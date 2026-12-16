@@ -8,12 +8,13 @@ package com.taocrypt.micmask.repo
 object RepoShare {
     const val HEAD_ZH = "MicMask 模型仓库"
     const val HEAD_EN = "MicMask model repo"
-    private val HEAD = Regex("^\\s*MicMask\\s*(?:模型仓库|model\\s*repo(?:sitory)?)\\s*[:：]?\\s*(.*)$", RegexOption.IGNORE_CASE)
+    const val HEAD_ES = "Repositorio de voces de MicMask"
+    private val HEAD = Regex("^\\s*(?:MicMask\\s*(?:模型仓库|model\\s*repo(?:sitory)?)|Repositorio de (?:voces|modelos) de MicMask)\\s*[:：]?\\s*(.*)$", RegexOption.IGNORE_CASE)
 
-    fun format(name: String, url: String, english: Boolean = false): String {
-        val h = if (english) HEAD_EN else HEAD_ZH
+    fun format(name: String, url: String, english: Boolean = false, spanish: Boolean = false): String {
+        val h = when { spanish -> HEAD_ES; english -> HEAD_EN; else -> HEAD_ZH }
         val n = name.trim()
-        return (if (n.isEmpty()) h else if (english) "$h: $n" else "$h：$n") + "\n" + url.trim()
+        return (if (n.isEmpty()) h else if (english || spanish) "$h: $n" else "$h：$n") + "\n" + url.trim()
     }
 
     data class Parsed(val name: String, val url: String)

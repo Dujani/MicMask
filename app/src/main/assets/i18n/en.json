@@ -2275,5 +2275,16 @@
   "深浅色、莫奈取色、底栏样式": "Light/dark, Monet colors, bottom bar style",
   "形状": "Shapes",
   "系统开启省电模式时，顶栏模糊、底栏玻璃与下拉面板改为半透明纯色": "When system battery saver is on, the top bar blur, bottom bar glass and dropdown panels switch to translucent solid colors",
-  "回退规则：液态玻璃需要 Android 13 及以上，更低版本只能用柔光玻璃。柔光玻璃、模糊顶栏和下拉选择面板在 Android 12 及以上是实时模糊，Android 12 以下改为半透明底色。主页左右边缘的系统返回手势区域内不会触发翻页。": "Fallbacks: liquid glass needs Android 13 or later; older versions can only use soft glass. Soft glass, the blurred top bar and dropdown panels blur in real time on Android 12 and later, and use a translucent background below Android 12. Swipes that start in the system back-gesture area at the left and right edges of the home tabs don't switch tabs."
+  "回退规则：液态玻璃需要 Android 13 及以上，更低版本只能用柔光玻璃。柔光玻璃、模糊顶栏和下拉选择面板在 Android 12 及以上是实时模糊，Android 12 以下改为半透明底色。主页左右边缘的系统返回手势区域内不会触发翻页。": "Fallbacks: liquid glass needs Android 13 or later; older versions can only use soft glass. Soft glass, the blurred top bar and dropdown panels blur in real time on Android 12 and later, and use a translucent background below Android 12. Swipes that start in the system back-gesture area at the left and right edges of the home tabs don't switch tabs.",
+  "RedMagic 10 Pro 预设": "RedMagic 10 Pro preset",
+  "RMVPE · 检索比例 0.30 · 无声段保护 0.33 · 耳返开（戴耳机用）": "RMVPE · index rate 0.30 · unvoiced protection 0.33 · monitor on (use headphones)",
+  "应用": "Apply",
+  "已应用 RedMagic 10 Pro 预设：RMVPE、检索 0.30、保护 0.33、耳返开（请戴耳机）": "RedMagic 10 Pro preset applied: RMVPE, index 0.30, protection 0.33, monitor on (please wear headphones)",
+  "{0}：zip 条目太多或解压后太大，已停止导入": "{0}: too many entries in the ZIP or too large when uncompressed; import stopped",
+  "{0}：zip 里有不安全的路径，已跳过": "{0}: the ZIP contains unsafe paths; skipped",
+  "{0}：zip 里没有模型文件（要 .pth/.index、.onnx 或 MicMask 模型包）": "{0}: no model files in the ZIP (needs .pth/.index, .onnx or a MicMask voice pack)",
+  "{0}：不是有效的 zip，或 zip 里没有文件": "{0}: not a valid ZIP, or the ZIP is empty",
+  "{0}：zip 里检测到 {1}": "{0}: detected in the ZIP: {1}",
+  "OGG（Opus 64kbps，体积最小）": "OGG (Opus 64 kbps, smallest)",
+  "OGG/Opus 需要 Android 10 以上": "OGG/Opus needs Android 10 or later"
 }

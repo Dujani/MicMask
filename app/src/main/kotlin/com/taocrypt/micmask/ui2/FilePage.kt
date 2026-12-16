@@ -287,6 +287,8 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                 TextButton(tr("WAV（无损，体积大）"), onClick = { vm.exportResult(f, m4a = false); expOpen = null }, modifier = Modifier.fillMaxWidth())
                 TextButton(tr("M4A（AAC 128kbps，约小 5 倍）"), onClick = { vm.exportResult(f, m4a = true); expOpen = null }, modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.textButtonColorsPrimary())
+                if (com.taocrypt.micmask.AudioFormats.oggSupported(android.os.Build.VERSION.SDK_INT))
+                    TextButton(tr("OGG（Opus 64kbps，体积最小）"), onClick = { vm.exportResult(f, com.taocrypt.micmask.AudioFormats.OGG); expOpen = null }, modifier = Modifier.fillMaxWidth())
                 TextButton(tr("分享 WAV"), onClick = { vm.shareResult(f); expOpen = null }, modifier = Modifier.fillMaxWidth())
                 TextButton(tr("取消"), onClick = { expOpen = null }, modifier = Modifier.fillMaxWidth())
             }

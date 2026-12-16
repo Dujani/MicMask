@@ -82,6 +82,12 @@ jobs:
           fi
           echo "SIGNING_PROPS=$K/signing.properties" >> "$GITHUB_ENV"
 
+      # Pruebas unitarias JVM (fork en español): si fallan, no se construye la APK
+      - name: Unit tests
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:testDebugUnitTest
+
       - name: Build APK
         # Beacon 后台密钥（client_key 是公开的只读/上报密钥）；fork 没有 Secrets 时为空，App 内 Beacon 自动关闭
         env:

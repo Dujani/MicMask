@@ -44,6 +44,10 @@ object ModelRepo {
         val repo: String = "",
         /** 可选试听：清单 "preview":{"male":{…},"female":{…}}，键只有 male / female；没有就是空（不显示试听），见 VoicePreview */
         val preview: Map<String, VoicePreview.Clip> = emptyMap(),
+        /** 可选元数据（fork en español，retrocompatible）：清单 "language":"es"/"es-MX"、"country":"MX"、"type":"natural"…；旧清单没有就是空 */
+        val language: String = "",
+        val country: String = "",
+        val type: String = "",
     ) {
         val totalSize: Long get() = files.sumOf { it.size }
     }
@@ -248,7 +252,10 @@ object ModelRepo {
             RModel(o.getString("id"), o.optString("name", o.getString("id")), o.optString("author", ""),
                 o.optString("desc", ""), o.optString("license", ""), files(o.optJSONArray("files")),
                 o.optString("gender", "").lowercase().let { if (it in setOf("female", "male", "anime")) it else "other" },
-                preview = clips(o.optJSONObject("preview")))
+                preview = clips(o.optJSONObject("preview")),
+                language = o.optString("language", "").trim().lowercase(),
+                country = o.optString("country", "").trim().uppercase(),
+                type = o.optString("type", "").trim().lowercase())
         }
         val ss = root.optJSONArray("sounds")
         val sounds = if (ss == null) emptyList() else (0 until ss.length()).map { i ->

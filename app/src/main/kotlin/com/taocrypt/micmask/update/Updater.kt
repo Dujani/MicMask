@@ -47,9 +47,12 @@ import kotlin.coroutines.coroutineContext
  * 强制更新：发布说明里的「最低支持版本: x」，低于它时更新对话框不能关闭。
  */
 object Updater {
-    const val REPO = "https://github.com/Taocrypt/MicMask"
+    // Fork en español (Dujani/MicMask): las actualizaciones se buscan en el fork, no en el upstream,
+    // para que una versión del upstream no borre el español. Hasta que el fork publique su primera
+    // release, la comprobación responderá que no hay versiones publicadas.
+    const val REPO = "https://github.com/Dujani/MicMask"
     const val RELEASES = "$REPO/releases"
-    private const val API_LIST = "https://api.github.com/repos/Taocrypt/MicMask/releases?per_page=20"
+    private const val API_LIST = "https://api.github.com/repos/Dujani/MicMask/releases?per_page=20"
     /** 滚动发布 update-feed 里的通道清单：stable.json（只含正式版）/ beta.json（含测试版） */
     const val FEED_TAG = "update-feed"
     private fun feedJson(beta: Boolean) = "$RELEASES/download/$FEED_TAG/${if (beta) "beta" else "stable"}.json"

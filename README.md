@@ -2,7 +2,7 @@
 
 **安卓端真正的原生实时 AI 变声软件**
 
-中文 | [English](README.en.md)
+中文 | [English](README.en.md) | [Español](README.es.md)
 
 ![MicMask](docs/screenshots/banner.png)
 

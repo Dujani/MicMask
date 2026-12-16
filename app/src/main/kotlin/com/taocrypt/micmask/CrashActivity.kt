@@ -94,12 +94,16 @@ class CrashActivity : Activity() {
         if (mode == "export") export()
     }
 
-    private fun localize(line: String): String = if (!I18n.english) line else line
+    private fun localize(line: String): String = if (I18n.spanish) line
+        .replace("类型：", "Tipo: ").replace("组件：", "Componente: ").replace("摘要：", "Resumen: ").replace("信号：", "Señal: ").replace("时间：", "Hora: ")
+        .replace("Java 未捕获异常", "excepción Java no capturada").replace("Java 崩溃", "fallo Java").replace("原生崩溃", "fallo nativo")
+        .replace("无响应（ANR）", "sin respuesta (ANR)").replace("异常退出", "salida anormal").replace("Tailscale 插件", "complemento Tailscale").replace("未知", "desconocido")
+        else if (!I18n.english) line else line
         .replace("类型：", "Type: ").replace("组件：", "Component: ").replace("摘要：", "Summary: ").replace("信号：", "Signal: ").replace("时间：", "Time: ")
         .replace("Java 未捕获异常", "uncaught Java exception").replace("Java 崩溃", "Java crash").replace("原生崩溃", "native crash")
         .replace("无响应（ANR）", "ANR").replace("异常退出", "abnormal exit").replace("Tailscale 插件", "Tailscale plugin").replace("未知", "unknown")
 
-    private fun localizePath(p: String) = if (I18n.english) p.replace("下载/", "Download/") else p
+    private fun localizePath(p: String) = when { I18n.spanish -> p.replace("下载/", "Descargas/"); I18n.english -> p.replace("下载/", "Download/"); else -> p }
 
     private fun startSafe() {
         CrashGuard.requestSafeOnce(applicationContext)

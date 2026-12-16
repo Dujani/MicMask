@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MicMask</string>
+    <string name="share_label">Importar a MicMask</string>
+    <string name="qq_watch_desc">Cuando mantienes pulsado «Hablar» en QQ, reproduce automáticamente la voz ya convertida para que el micrófono de QQ la grabe y la envíe. Solo se activa al detectar la pantalla de grabación de QQ; no lee el contenido de tus chats.</string>
+</resources>

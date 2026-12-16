@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "mi-voz",
+      "name": "Mi voz",
+      "author": "Tu nombre",
+      "desc": "Voz natural en español, grabada y entrenada por mí. Sustituye este ejemplo por tu voz real.",
+      "license": "Uso personal",
+      "gender": "female",
+      "language": "es",
+      "country": "MX",
+      "type": "natural",
+      "files": [
+        {
+          "name": "mi-voz_stream_b50_qdq.onnx",
+          "url": "mi-voz/mi-voz_stream_b50_qdq.onnx",
+          "sha256": "PON_AQUI_EL_SHA256_DEL_ARCHIVO",
+          "size": 41800000
+        }
+      ]
+    },
+    {
+      "id": "otra-voz",
+      "name": "Otra voz",
+      "author": "Tu nombre",
+      "desc": "Segunda voz de ejemplo, masculina.",
+      "license": "Uso personal",
+      "gender": "male",
+      "language": "es-MX",
+      "country": "MX",
+      "type": "natural",
+      "files": [
+        {
+          "name": "otra-voz_stream_b50_qdq.onnx",
+          "url": "otra-voz/otra-voz_stream_b50_qdq.onnx",
+          "sha256": "PON_AQUI_EL_SHA256_DEL_ARCHIVO",
+          "size": 41800000
+        }
+      ]
+    }
+  ]
+}

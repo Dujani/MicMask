@@ -12,11 +12,13 @@ class RepoShareTest {
     @Test fun formatWithName() = assertEquals("MicMask 模型仓库：我的音色\n$u", RepoShare.format(" 我的音色 ", u))
     @Test fun formatNoName() = assertEquals("MicMask 模型仓库\n$u", RepoShare.format("", u))
     @Test fun formatEnglish() = assertEquals("MicMask model repo: Mine\n$u", RepoShare.format("Mine", u, english = true))
+    @Test fun formatSpanish() = assertEquals("Repositorio de voces de MicMask: La mía\n$u", RepoShare.format("La mía", u, spanish = true))
 
     @Test fun roundTrip() {
         assertEquals(RepoShare.Parsed("我的音色", u), RepoShare.parseShare(RepoShare.format("我的音色", u)))
         assertEquals(RepoShare.Parsed("", u), RepoShare.parseShare(RepoShare.format("", u)))
         assertEquals(RepoShare.Parsed("Mine", u), RepoShare.parseShare(RepoShare.format("Mine", u, true)))
+        assertEquals(RepoShare.Parsed("La mía", u), RepoShare.parseShare(RepoShare.format("La mía", u, spanish = true)))
     }
     @Test fun parseLenient() {
         // 前后有别的文字、半角冒号、多余空行、地址有全角符号

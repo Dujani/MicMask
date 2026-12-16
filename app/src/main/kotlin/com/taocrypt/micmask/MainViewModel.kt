@@ -218,6 +218,8 @@ data class UiState(
     /** AI 页模型仓库：搜索词、只看某个仓库（地址，空 = 全部） */
     val repoQuery: String = "",
     val repoFilter: String = "",
+    /** 模型仓库：只看某个语言（清单 language 字段，空 = 全部） */
+    val repoLang: String = "",
     /** 正在下载的音色 id（null=空闲） */
     val dlId: String? = null,
     val dlProgress: Float = 0f,
@@ -672,6 +674,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 等用户决定覆盖与否的导入配置 */
     private val importCfgPending = java.util.concurrent.ConcurrentHashMap<String, VoiceTune>()
     private var compatErr: String? = null
+    /** Qué se detectó en cada ZIP importado, para el mensaje final */
+    private val zipNotes = ArrayList<String>()
     private var pthOk = 0
     private var idxOk = 0
     /** 本次导入每个 .index 实际保留的条数，拼进导入完成提示 */
@@ -699,7 +703,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching {
                     val dir = ModelStore.internalDir(ctx).also { it.mkdirs() }
                     var n = 0
-                    compat = 0; compatErr = null; pthOk = 0; idxOk = 0; idxNotes.clear(); importAliases.clear(); importCfgs.clear()
+                    compat = 0; compatErr = null; pthOk = 0; idxOk = 0; idxNotes.clear(); zipNotes.clear(); importAliases.clear(); importCfgs.clear()
                     val pthVids = ArrayList<String>(); val indexUris = ArrayList<Pair<Uri, String>>(); var pthTried = 0
                     mv2b = Mv2Batch()   // round5：MeanVC2 文件（实时套装 / 说话人编码器）也认
                     val mv2Tick = { nm: String, nb: Long -> _state.value = _state.value.copy(importName = "$nm · ${nb shr 20} MB") }
@@ -722,28 +726,124 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         n++
                         _state.value = _state.value.copy(importDone = n)
                     }
+                    // ZIP (fork en español): .pth/.index/.onnx dentro del ZIP se extraen a temporal y se
+                    // procesan con los mismos conversores que los archivos sueltos, tras validar el ZIP.
+                    val zipTmp = File(ctx.cacheDir, "zip-import").apply { mkdirs() }
+                    val pthQueue = ArrayList<Pair<Uri, String>>()
+                    val compatQueue = ArrayList<Pair<File, String>>()
+                    fun processPth(u: Uri, base: String) {
+                        pthTried++
+                        val why = runCatching { PthConvert.run(ctx, u, base) { st -> _state.value = _state.value.copy(importName = "$base · $st") } }
+                            .fold({ n += 2; pthOk++; pthVids += it; _state.value = _state.value.copy(importDone = n); null }, { L.e("pth 导入 $base 失败", it); it.message ?: it.toString() })
+                        if (why != null) compatErr = listOfNotNull(compatErr, "$base：$why").joinToString("；")
+                    }
+                    fun processCompat(tmp: File, base: String) {
+                        _state.value = _state.value.copy(importName = base)
+                        val why = ModelStore.checkCompatOnnx(tmp)
+                        if (why != null) { tmp.delete(); L.w("兼容导入 $base 失败：$why"); compatErr = listOfNotNull(compatErr, "$base：$why").joinToString("；"); return }
+                        val vid = base.substringBeforeLast('.').replace(Regex("[^\\p{L}\\p{N}-]+"), "_").replace("_stream", "").trim('_').ifEmpty { "compat" }
+                        val dst = File(dir, "${vid}_stream_compat.onnx")
+                        dst.delete()
+                        if (!tmp.renameTo(dst)) { tmp.copyTo(dst, overwrite = true); tmp.delete() }
+                        L.i("兼容模式导入 $base → ${dst.name}")
+                        n++; compat++
+                        _state.value = _state.value.copy(importDone = n)
+                    }
                     for (u in uris) {
                         val disp = queryName(u) ?: u.lastPathSegment.orEmpty()
                         val base = canon(disp.substringAfterLast('/'))
                         if (base.lowercase().endsWith(".zip")) {
-                            ctx.contentResolver.openInputStream(u)!!.use { raw ->
-                                java.util.zip.ZipInputStream(raw.buffered(1 shl 20)).use { z ->
-                                    while (true) {
-                                        val e = z.nextEntry ?: break
-                                        val en = canon(e.name.substringAfterLast('/'))
-                                        if (!e.isDirectory && en == VOICE_MANIFEST) {
-                                            // phone15：音色导出包的说明文件 → 记下显示名，导入完套上（本机已起过名的不覆盖）
-                                            runCatching {
-                                                val j = org.json.JSONObject(String(z.readBytes().let { b -> if (b.size > 65536) b.copyOf(65536) else b }, Charsets.UTF_8))
-                                                val vid = j.optString("voice"); val nm = j.optString("name")
-                                                if (vid.isNotBlank() && nm.isNotBlank()) importAliases[vid] = nm
-                                                // 音色独立配置：导出包可带该音色的配置（config 字段，旧版导出包没有）
-                                                if (vid.isNotBlank()) j.optJSONObject("config")?.let { c -> VoiceCfg.decode(c.toString())?.let { importCfgs[vid] = it } }
+                            // 1) Validar antes de guardar nada: firma ZIP, rutas seguras, límites y que haya modelo
+                            val head = runCatching { ctx.contentResolver.openInputStream(u)!!.use { it.readNBytesCompat(4) } }.getOrNull()
+                            val inspection = if (head == null || !ZipImport.looksLikeZip(head)) null else
+                                runCatching { ctx.contentResolver.openInputStream(u)!!.use { ZipImport.inspect(it) } }
+                                    .onFailure { e ->
+                                        compatErr = listOfNotNull(compatErr, when (e) {
+                                            is ZipImport.LimitException -> tr("{0}：zip 条目太多或解压后太大，已停止导入", base)
+                                            else -> tr("{0}：不是有效的 zip，或 zip 里没有文件", base)
+                                        }).joinToString("；")
+                                        L.w("导入 zip $base 校验失败：${e.message}")
+                                    }.getOrNull()
+                            if (inspection == null) {
+                                if (compatErr == null) compatErr = tr("{0}：不是有效的 zip，或 zip 里没有文件", base)
+                                continue
+                            }
+                            if (inspection.unsafe.isNotEmpty()) {
+                                L.w("导入 zip $base： rutas inseguras ${inspection.unsafe}")
+                                compatErr = listOfNotNull(compatErr, tr("{0}：zip 里有不安全的路径，已跳过", base)).joinToString("；")
+                                continue
+                            }
+                            val hasModel = inspection.entries.any { e ->
+                                val en = canon(e.base)
+                                en == VOICE_MANIFEST || en in known || Mv2Import.identify(e.name) != null ||
+                                    ZipImport.kind(en) != ZipImport.Kind.OTHER
+                            }
+                            // Qué se detectó en el ZIP, para decirlo en el mensaje final
+                            val detected = inspection.entries.groupingBy { e ->
+                                val en = canon(e.base)
+                                when {
+                                    en == VOICE_MANIFEST -> "MicMask"
+                                    en in known -> ".onnx/.bin"
+                                    ZipImport.kind(en) == ZipImport.Kind.PTH -> ".pth"
+                                    ZipImport.kind(en) == ZipImport.Kind.INDEX -> ".index"
+                                    ZipImport.kind(en) == ZipImport.Kind.ONNX -> ".onnx"
+                                    Mv2Import.identify(e.name) != null -> "MeanVC2"
+                                    else -> ""
+                                }
+                            }.eachCount().filterKeys { it.isNotEmpty() }
+                            if (detected.isNotEmpty()) zipNotes += tr("{0}：zip 里检测到 {1}", base,
+                                detected.entries.joinToString("、") { "${it.key}×${it.value}" })
+                            if (!hasModel) {
+                                compatErr = listOfNotNull(compatErr, tr("{0}：zip 里没有模型文件（要 .pth/.index、.onnx 或 MicMask 模型包）", base)).joinToString("；")
+                                continue
+                            }
+                            // 2) Extraer solo archivos de modelo conocidos, con contador de límites
+                            val counter = ZipImport.Counter()
+                            try {
+                                ctx.contentResolver.openInputStream(u)!!.use { raw ->
+                                    java.util.zip.ZipInputStream(raw.buffered(1 shl 20)).use { z ->
+                                        while (true) {
+                                            val e = z.nextEntry ?: break
+                                            if (e.isDirectory) continue
+                                            val safe = ZipImport.safeBaseName(e.name) ?: continue
+                                            val en = canon(safe)
+                                            counter.beginEntry()
+                                            val cs = counter.wrap(z)
+                                            when {
+                                                en == VOICE_MANIFEST -> {
+                                                    // 音色导出包的说明文件 → 记下显示名，导入完套上（本机已起过名的不覆盖）
+                                                    runCatching {
+                                                        val j = org.json.JSONObject(String(cs.readNBytesCompat(65536), Charsets.UTF_8))
+                                                        val vid = j.optString("voice"); val nm = j.optString("name")
+                                                        if (vid.isNotBlank() && nm.isNotBlank()) importAliases[vid] = nm
+                                                        if (vid.isNotBlank()) j.optJSONObject("config")?.let { c -> VoiceCfg.decode(c.toString())?.let { importCfgs[vid] = it } }
+                                                    }
+                                                }
+                                                en in known -> save(en, cs)
+                                                mv2ImportEntry(e.name, cs, mv2b, mv2Tick) -> { n++; _state.value = _state.value.copy(importDone = n) }
+                                                ZipImport.kind(en) == ZipImport.Kind.PTH -> {
+                                                    val tmp = File(zipTmp, "pth_${pthQueue.size}_$en")
+                                                    tmp.outputStream().use { cs.copyTo(it, 1 shl 20) }
+                                                    pthQueue += Uri.fromFile(tmp) to en
+                                                }
+                                                ZipImport.kind(en) == ZipImport.Kind.INDEX -> {
+                                                    val tmp = File(zipTmp, "idx_${indexUris.size}_$en")
+                                                    tmp.outputStream().use { cs.copyTo(it, 1 shl 20) }
+                                                    indexUris += Uri.fromFile(tmp) to en
+                                                }
+                                                ZipImport.kind(en) == ZipImport.Kind.ONNX -> {
+                                                    val tmp = File(zipTmp, "compat_${compatQueue.size}_$en")
+                                                    tmp.outputStream().use { cs.copyTo(it, 1 shl 20) }
+                                                    compatQueue += tmp to en
+                                                }
+                                                else -> L.i("导入 zip $base：跳过 $en")
                                             }
-                                        } else if (!e.isDirectory && en in known) save(en, z)
-                                        else if (!e.isDirectory && mv2ImportEntry(e.name, z, mv2b, mv2Tick)) { n++; _state.value = _state.value.copy(importDone = n) }
+                                        }
                                     }
                                 }
+                            } catch (e: ZipImport.LimitException) {
+                                L.w("导入 zip $base 超过大小限制：${e.message}")
+                                compatErr = listOfNotNull(compatErr, tr("{0}：zip 条目太多或解压后太大，已停止导入", base)).joinToString("；")
                             }
                         } else if (base in known) {
                             ctx.contentResolver.openInputStream(u)!!.use { save(base, it) }
@@ -753,29 +853,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         } else if (base.lowercase().endsWith(".onnx")) {
                             // 兼容模式：w-okada voice-changer 导出的 RVC ONNX，先落盘检查再改名成 <音色>_stream_compat.onnx
                             val tmp = File(dir, "compat_import.part")
-                            _state.value = _state.value.copy(importName = base)
                             ctx.contentResolver.openInputStream(u)!!.use { i -> tmp.outputStream().use { i.copyTo(it, 1 shl 20) } }
-                            val why = ModelStore.checkCompatOnnx(tmp)
-                            if (why != null) { tmp.delete(); L.w("兼容导入 $base 失败：$why"); compatErr = "$base：$why"; continue }
-                            val vid = base.substringBeforeLast('.').replace(Regex("[^\\p{L}\\p{N}-]+"), "_").replace("_stream", "").trim('_').ifEmpty { "compat" }
-                            val dst = File(dir, "${vid}_stream_compat.onnx")
-                            dst.delete()
-                            if (!tmp.renameTo(dst)) throw java.io.IOException(tr("改名失败：{0}", dst.name))
-                            L.i("兼容模式导入 $base → ${dst.name}")
-                            n++; compat++
-                            _state.value = _state.value.copy(importDone = n)
+                            processCompat(tmp, base)
                         } else if (base.lowercase().endsWith(".pth")) {
                             // 手机直接导入 RVC .pth：模板 + 权重配方 + 校准量化（PthConvert），生成标准档/省电档两个流式模型
-                            pthTried++
-                            val why = runCatching { PthConvert.run(ctx, u, base) { s -> _state.value = _state.value.copy(importName = "$base · $s") } }
-                                .fold({ n += 2; pthOk++; pthVids += it; _state.value = _state.value.copy(importDone = n); null }, { L.e("pth 导入 $base 失败", it); it.message ?: it.toString() })
-                            if (why != null) compatErr = "$base：$why"
+                            processPth(u, base)
                         } else if (base.lowercase().endsWith(".index")) {
                             indexUris += u to base   // 等 .pth 都转完再配对音色
                         } else {
                             L.w("跳过不认识的文件：$base")
                         }
                     }
+                    // ZIP 里的 .pth / 兼容 .onnx 在全部文件读完后再处理，.index 最后配对
+                    for ((u, base) in pthQueue) processPth(u, base)
+                    for ((tmp, base) in compatQueue) processCompat(tmp, base)
                     for ((u, base) in indexUris) {
                         if (pthTried > 0 && pthVids.isEmpty()) continue   // 同批的 .pth 失败了，索引不要挂到别的音色上；错误已由 .pth 报出
                         val v = IndexConvert.pickVoice(ctx, base, pthVids)
@@ -787,6 +878,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                     else tr("{0} 保留 {1} / {2} 条", base, inf.kept, inf.ntotal) }
                             .onFailure { L.e("index 导入 $base 失败", it); compatErr = listOfNotNull(compatErr, "$base：${it.message}").joinToString("；") }
                     }
+                    zipTmp.deleteRecursively()
                     n
                 }
             }
@@ -811,6 +903,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     } },
                     { L.e("模型导入失败", it); tr("模型导入失败：{0}", it.message) },
                 ).let { t -> if (mv2Note == null) t else if (result.getOrNull() == mv2b.ok.size + mv2b.errs.size + (if (mv2b.spkNoConsent) 1 else 0)) mv2Note else "$t；$mv2Note" }
+                    .let { t -> if (zipNotes.isEmpty()) t else t + "；" + zipNotes.joinToString("；") }
             )
         }
     }
@@ -1424,12 +1517,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 分享模型仓库：系统分享面板，文字格式见 RepoShare */
     fun shareRepo(r: RepoEntry) {
         val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(android.content.Intent.EXTRA_TEXT, com.taocrypt.micmask.repo.RepoShare.format(r.name, r.url, I18n.english))
+            .putExtra(android.content.Intent.EXTRA_TEXT, com.taocrypt.micmask.repo.RepoShare.format(r.name, r.url, I18n.english, I18n.spanish))
         ctx.startActivity(android.content.Intent.createChooser(i, tr("分享模型仓库")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
     }
     fun copyRepo(r: RepoEntry) {
         ctx.getSystemService(android.content.ClipboardManager::class.java)
-            ?.setPrimaryClip(android.content.ClipData.newPlainText("MicMask", com.taocrypt.micmask.repo.RepoShare.format(r.name, r.url, I18n.english)))
+            ?.setPrimaryClip(android.content.ClipData.newPlainText("MicMask", com.taocrypt.micmask.repo.RepoShare.format(r.name, r.url, I18n.english, I18n.spanish)))
         _state.value = _state.value.copy(toast = tr("已复制"))
     }
     /** 添加仓库弹窗打开时读剪贴板，判断要不要自动填（规则见 RepoShare.clipFill） */
@@ -2295,6 +2388,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putFloat("ai_protect", n).apply(); vcfgTouch()
         com.taocrypt.micmask.inject.MicInjector.tuneProtect = n
         clipEngine?.protect = n
+    }
+    /**
+     * Preset RedMagic 10 Pro (fork en español): RMVPE + índice 0.30 + protección 0.33 + monitorización,
+     * en tiempo real y en conversión de archivo, persistido como los demás ajustes.
+     * Sirve también para restablecer esos valores después de cambiarlos.
+     */
+    fun applyRedMagicPreset() {
+        setAiF0(false)                 // RMVPE
+        setAiIndex(0.30f)              // tiempo real: ai_index
+        setAiProtect(0.33f)            // tiempo real: ai_protect
+        setIndexRate(0.30f)            // archivo: indexRate
+        setProtect(0.33f)              // archivo: protect
+        setLiveMonitor(true)           // monitorización (usar auriculares)
+        commitAiTune()
+        aiResetGen.intValue++          // refresca sliders/selector que leen de prefs
+        L.i("Preset RedMagic 10 Pro aplicado: RMVPE, índice 0.30, protección 0.33, monitorización activada")
+        toast(tr("已应用 RedMagic 10 Pro 预设：RMVPE、检索 0.30、保护 0.33、耳返开（请戴耳机）"))
     }
     /** 改声码器：运行中推给注入进程（会重新加载合成器，停顿 1~3 秒；首次用 NEON 还要拆分模型） */
     fun setAiVocoder(v: Int) {
@@ -3368,6 +3478,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setRepoTab(t: String) { _state.value = _state.value.copy(repoTab = t) }
     fun setRepoQuery(q: String) { _state.value = _state.value.copy(repoQuery = q) }
     fun setRepoFilter(u: String) { _state.value = _state.value.copy(repoFilter = u) }
+    fun setRepoLang(l: String) { _state.value = _state.value.copy(repoLang = l) }
     fun setRepoUrl(v: String) = setRepos(listOf(RepoEntry(v.trim())))
     /** 保存仓库列表（去空、按地址去重）；旧键 repoUrl 同步为第一个启用的，降级到旧版本也能用 */
     fun setRepos(list: List<RepoEntry>, refresh: Boolean = false) {
@@ -5035,14 +5146,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = _state.value.copy(toast = tr("已删除 {0} 条", fs.size))
     }
 
-    /** 导出：wav 原样，m4a 用系统 AAC 编码；都存进「音乐/MicMask」 */
-    fun exportResult(f: File, m4a: Boolean) {
+    /** 导出：wav 原样，m4a 用系统 AAC 编码，ogg 用系统 Opus 编码（Android 10+）；都存进「音乐/MicMask」 */
+    fun exportResult(f: File, m4a: Boolean) = exportResult(f, if (m4a) AudioFormats.M4A else AudioFormats.WAV)
+    fun exportResult(f: File, format: String) {
+        val fmt = AudioFormats.extension(format)
         viewModelScope.launch(Dispatchers.Default) {
             try {
-                val src = if (m4a) File(AudioIo.outputDir(ctx), f.nameWithoutExtension + ".m4a").also { dst ->
-                    if (!dst.exists()) { val t = System.currentTimeMillis(); AudioIo.encodeM4a(f, dst); L.i("导出 m4a ${dst.length() shr 10}KB 用时 ${System.currentTimeMillis() - t}ms") }
-                } else f
-                val where = AudioIo.copyToMusic(ctx, src, if (m4a) "audio/mp4" else "audio/wav") ?: src.absolutePath
+                val src = if (fmt == AudioFormats.WAV) f else File(AudioIo.outputDir(ctx), f.nameWithoutExtension + "." + fmt).also { dst ->
+                    if (!dst.exists()) {
+                        val t = System.currentTimeMillis()
+                        if (fmt == AudioFormats.OGG) AudioIo.encodeOggOpus(f, dst) else AudioIo.encodeM4a(f, dst)
+                        L.i("导出 $fmt ${dst.length() shr 10}KB 用时 ${System.currentTimeMillis() - t}ms")
+                    }
+                }
+                val where = AudioIo.copyToMusic(ctx, src, AudioFormats.mime(fmt)) ?: src.absolutePath
                 _state.value = _state.value.copy(toast = tr("已导出到 {0}", where))
             } catch (t: Throwable) {
                 L.e("导出失败", t)
@@ -5056,7 +5173,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         runCatching {
             val uri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
             val i = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                type = if (f.extension == "m4a") "audio/mp4" else "audio/wav"
+                type = AudioFormats.mime(f.extension)
                 putExtra(android.content.Intent.EXTRA_STREAM, uri)
                 addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }

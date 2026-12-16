@@ -311,7 +311,7 @@ object AudioIo {
 
     /** 结果历史：output/ 里的 wav/m4a，新→旧 */
     fun listOutputs(ctx: Context): List<File> = outputDir(ctx).listFiles()
-        ?.filter { it.isFile && it.extension.lowercase() in setOf("wav", "m4a") && !it.name.startsWith("autorun") }
+        ?.filter { it.isFile && it.extension.lowercase() in AudioFormats.OUTPUT_EXTENSIONS && !it.name.startsWith("autorun") }
         ?.sortedByDescending { it.lastModified() } ?: emptyList()
 
     /** LRU：只留最近 [keep] 条（App 内副本；已存进「音乐/MicMask」的不动） */
@@ -325,19 +325,34 @@ object AudioIo {
      * WAV → M4A（AAC-LC 单声道 128 kbps），用系统 MediaCodec + MediaMuxer，不引第三方编码库。
      * AAC 不支持 40 kHz，先重采样到 48 kHz。
      */
-    fun encodeM4a(src: File, dst: File, bitRate: Int = 128_000) {
+    fun encodeM4a(src: File, dst: File, bitRate: Int = 128_000) =
+        encode(src, dst, android.media.MediaFormat.MIMETYPE_AUDIO_AAC, bitRate,
+            android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4, aac = true)
+
+    /**
+     * WAV → OGG/Opus (单声道 64 kbps, fork en español), con el codificador Opus del sistema.
+     * Necesita Android 10+ (API 29): muxer OGG y codificador Opus del sistema, sin terceros.
+     */
+    fun encodeOggOpus(src: File, dst: File, bitRate: Int = 64_000) {
+        if (!AudioFormats.oggSupported(Build.VERSION.SDK_INT))
+            throw IllegalStateException(tr("OGG/Opus 需要 Android 10 以上"))
+        encode(src, dst, android.media.MediaFormat.MIMETYPE_AUDIO_OPUS, bitRate,
+            android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_OGG, aac = false)
+    }
+
+    private fun encode(src: File, dst: File, mime: String, bitRate: Int, muxFormat: Int, aac: Boolean) {
         val w = Wav.read(src)
         val sr = 48000
         val pcm = if (w.sampleRate == sr) w.samples else micmask.core.Resampler.convert(w.samples, w.sampleRate, sr)
-        val fmt = android.media.MediaFormat.createAudioFormat(android.media.MediaFormat.MIMETYPE_AUDIO_AAC, sr, 1).apply {
-            setInteger(android.media.MediaFormat.KEY_AAC_PROFILE, android.media.MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+        val fmt = android.media.MediaFormat.createAudioFormat(mime, sr, 1).apply {
+            if (aac) setInteger(android.media.MediaFormat.KEY_AAC_PROFILE, android.media.MediaCodecInfo.CodecProfileLevel.AACObjectLC)
             setInteger(android.media.MediaFormat.KEY_BIT_RATE, bitRate)
             setInteger(android.media.MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
         }
-        val enc = android.media.MediaCodec.createEncoderByType(android.media.MediaFormat.MIMETYPE_AUDIO_AAC)
+        val enc = android.media.MediaCodec.createEncoderByType(mime)
         enc.configure(fmt, null, null, android.media.MediaCodec.CONFIGURE_FLAG_ENCODE)
         enc.start()
-        val mux = android.media.MediaMuxer(dst.absolutePath, android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        val mux = android.media.MediaMuxer(dst.absolutePath, muxFormat)
         var track = -1; var muxing = false
         val info = android.media.MediaCodec.BufferInfo()
         var pos = 0; var inDone = false; var outDone = false

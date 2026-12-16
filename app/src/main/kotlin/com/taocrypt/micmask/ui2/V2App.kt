@@ -1063,7 +1063,7 @@ private fun ModeSwitch(vm: MainViewModel, st: UiState) {
     Row(Modifier.fillMaxWidth().padding(PagePad).padding(top = 4.dp, bottom = 4.dp)
         .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).background(MiuixTheme.colorScheme.secondaryContainer).padding(4.dp)) {
         // 三段：英文按全称放不下，换成短写
-        (if (com.taocrypt.micmask.I18n.english) listOf("AI", "Basic", "Sound Card") else listOf(tr("AI 变声"), tr("普通变声"), tr("虚拟声卡"))).forEachIndexed { i, n ->
+        (when { com.taocrypt.micmask.I18n.english -> listOf("AI", "Basic", "Sound Card"); com.taocrypt.micmask.I18n.spanish -> listOf("IA", "Normal", "Tarjeta"); else -> listOf(tr("AI 变声"), tr("普通变声"), tr("虚拟声卡")) }).forEachIndexed { i, n ->
             val sel = st.voiceTab == i
             val bg by animateColorAsState(if (sel) primary else androidx.compose.ui.graphics.Color.Transparent, tween(260), label = "seg$i")
             Box(Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).background(bg)
@@ -1198,6 +1198,14 @@ private fun AiAdvanced(vm: MainViewModel, st: UiState) {
 
     // ② 音质与音色：静音门限、检索比例最常用；检索条数上限只影响之后的导入，放最后
     AdvGroupTitle(tr("音质与音色"), tr("像不像原音色、吞字和底噪；多数可在变声中直接调"))
+    // Preset RedMagic 10 Pro (fork en español): un toque deja RMVPE + índice 0.30 + protección 0.33 + monitorización
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(tr("RedMagic 10 Pro 预设"), fontSize = 14.sp)
+            Text(tr("RMVPE · 检索比例 0.30 · 无声段保护 0.33 · 耳返开（戴耳机用）"), fontSize = 12.sp, color = Summary)
+        }
+        TextButton(tr("应用"), onClick = { vm.applyRedMagicPreset() })
+    }
     Row(Modifier.padding(top = 14.dp)) { Text(tr("静音门限"), Modifier.weight(1f), fontSize = 14.sp); Text("${st.aiGate.roundToInt()} dB", color = Summary) }
     Slider(value = st.aiGate, onValueChange = { vm.setAiTune(gate = it.roundToInt().toFloat()) }, valueRange = -75f..com.taocrypt.micmask.LiveRvc.GATE_MAX, steps = 34,
         onValueChangeFinished = { vm.commitAiTune() })
@@ -1743,7 +1751,9 @@ private fun repoFiltered(st: UiState): List<com.taocrypt.micmask.repo.ModelRepo.
     val q = st.repoQuery.trim()
     return st.repoModels.filter { m ->
         (st.repoFilter.isEmpty() || m.repo == st.repoFilter) &&
-            (q.isEmpty() || m.name.contains(q, true) || m.id.contains(q, true) || m.author.contains(q, true) || m.desc.contains(q, true))
+            (st.repoLang.isEmpty() || m.language == st.repoLang || m.language.startsWith(st.repoLang + "-")) &&
+            (q.isEmpty() || m.name.contains(q, true) || m.id.contains(q, true) || m.author.contains(q, true) || m.desc.contains(q, true) ||
+                m.language.contains(q, true) || m.country.contains(q, true) || m.type.contains(q, true))
     }
 }
 
@@ -1761,6 +1771,19 @@ private fun RepoTabs(vm: MainViewModel, st: UiState) {
             Text(label, Modifier.clip(RoundedCornerShape(12.dp))
                 .background(if (sel) MiuixTheme.colorScheme.primary.copy(alpha = 0.15f) else MiuixTheme.colorScheme.surfaceContainer)
                 .clickable { vm.setRepoFilter(u) }.padding(horizontal = 12.dp, vertical = 6.dp),
+                fontSize = 13.sp, maxLines = 1, color = if (sel) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceContainer)
+        }
+    }
+    // 语言筛选（fork en español）：清单带 language 字段时才显示，按主语言标签（es / en…）筛
+    val langs = st.repoModels.map { it.language.substringBefore('-') }.filter { it.isNotEmpty() }.distinct().sorted()
+    if (langs.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(tr("语言"), fontSize = 13.sp, color = Summary)
+        for (l in listOf("") + langs) {
+            val sel = st.repoLang == l
+            Text(if (l.isEmpty()) tr("全部") else l.uppercase(), Modifier.clip(RoundedCornerShape(12.dp))
+                .background(if (sel) MiuixTheme.colorScheme.primary.copy(alpha = 0.15f) else MiuixTheme.colorScheme.surfaceContainer)
+                .clickable { vm.setRepoLang(l) }.padding(horizontal = 12.dp, vertical = 6.dp),
                 fontSize = 13.sp, maxLines = 1, color = if (sel) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceContainer)
         }
     }
@@ -2915,8 +2938,8 @@ private fun ThemePage(ui: UiPrefs) {
         com.taocrypt.micmask.ui2.chrome.ChromeTopSpacer()
         SmallTitle(tr("语言"))
         Card(Modifier.fillMaxWidth().padding(PagePad)) {
-            GlassDropdownPreference(items = listOf(tr("跟随系统"), "简体中文", "English"),
-                selectedIndex = com.taocrypt.micmask.I18n.lang.coerceIn(0, 2), title = tr("界面语言"),
+            GlassDropdownPreference(items = listOf(tr("跟随系统"), "简体中文", "English", "Español"),
+                selectedIndex = com.taocrypt.micmask.I18n.lang.coerceIn(0, 3), title = tr("界面语言"),
                 summary = tr("日志始终为中文"),
                 onSelectedIndexChange = { v ->
                     if (v != com.taocrypt.micmask.I18n.lang) {
