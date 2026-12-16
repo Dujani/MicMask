@@ -129,6 +129,6 @@ interface TtsProvider {
 
 /** Registro de proveedores disponibles en esta fase. */
 object TtsProviders {
-    fun all(): List<TtsProvider> = listOf(PiperProvider, SystemTtsProvider)
+    fun all(): List<TtsProvider> = listOf(PiperProvider, PocketProvider, SystemTtsProvider)
     fun byId(id: String): TtsProvider = all().firstOrNull { it.id == id } ?: PiperProvider
 }

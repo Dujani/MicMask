@@ -19,8 +19,8 @@ android {
         applicationId = "com.taocrypt.micmask"
         minSdk = 26
         targetSdk = 34
-        versionCode = 207
-        versionName = "2.1.4-alpha.13-es.2"
+        versionCode = 208
+        versionName = "2.1.4-alpha.13-es.3"
         // Beacon 后台（公告 / 推荐位 / 匿名统计 / 反馈）：CI 从 Secrets 注入，源码与本地构建为空 → SDK 关闭
         fun env(k: String) = (System.getenv(k) ?: "").replace("\\", "").replace("\"", "")
         buildConfigField("String", "BEACON_URL", "\"${env("BEACON_URL")}\"")
@@ -180,6 +180,13 @@ dependencies {
     // Licencias: sherpa-onnx Apache-2.0, ONNX Runtime MIT, espeak-ng GPL-3.0-or-later
     // (compatible con MicMask GPL-3.0). Detalle en docs/tts-fase-a.md.
     implementation(files("libs/sherpa-onnx-static-link-onnxruntime-1.13.8.aar"))
+
+    // Pocket TTS en español (fase B): MediaPipe tasks-audio 1.4.0 (Apache-2.0)
+    // ejecuta el paquete LiteRT .litertlm descargable (voces predefinidas
+    // lola/alba; sin clonación nativa en Android, ver docs/tts-fase-b.md).
+    // Su AAR declara minSdk 28: en Android 8/8.1 el motor se marca no
+    // disponible en PocketProvider y el manifiesto usa overrideLibrary.
+    implementation("com.google.mediapipe:tasks-audio:1.4.0")
 
     testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")

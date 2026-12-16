@@ -2342,5 +2342,10 @@
   "西班牙语男声（Davefx）": "Español masculino (Davefx)",
   "西班牙语男声（Sharvard）": "Español masculino (Sharvard)",
   "系统语音（无需下载）": "Voz del sistema (sin descarga)",
-  "系统西班牙语语音": "Voz española del sistema"
+  "系统西班牙语语音": "Voz española del sistema",
+  "Pocket TTS（离线西班牙语）": "Pocket TTS (español sin conexión)",
+  "西班牙语女声（Pocket Lola）": "Español femenino (Pocket Lola)",
+  "西班牙语女声（Pocket Alba）": "Español femenino (Pocket Alba)",
+  "Pocket TTS 可离线使用，但安卓包只有预设语音（Lola、Alba），不能用录音直接克隆；克隆仍通过转换为你的 RVC/MeanVC2 语音完成。模型由 Kyutai 提供（CC BY 4.0）。": "Pocket TTS funciona sin conexión, pero el paquete Android solo trae voces predefinidas (Lola, Alba) y no puede clonar directamente desde una grabación; la clonación sigue haciéndose al convertir a tu voz RVC/MeanVC2. Modelo de Kyutai (CC BY 4.0).",
+  "Pocket TTS 需要 Android 9 或更高版本；请使用 Piper 或系统语音。": "Pocket TTS necesita Android 9 o superior; usa Piper o la voz del sistema."
 }

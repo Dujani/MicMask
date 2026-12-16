@@ -348,3 +348,16 @@ Piper 语音模型不随 APK / 仓库分发，用户使用时从 Hugging Face
   与 docs/tts-fase-a.md。
 
 详情（大小、哈希、为何不用 es_MX 与 sherpa 的旧语音包）见 docs/tts-fase-a.md。
+
+## Componente de terceros · Pocket TTS en español (fork fase B)
+
+La voz base Pocket TTS usa MediaPipe tasks-audio 1.4.0 (Google, Apache-2.0)
+para ejecutar el paquete LiteRT español descargable. El modelo es Pocket TTS
+de **Kyutai** (código MIT, pesos **CC BY 4.0**: atribución a Kyutai aquí, en
+la app y en docs/tts-fase-b.md), convertido a `.litertlm` int8 en
+`litert-community/pocket-tts` (Hugging Face, revisión fijada en el código).
+El paquete no va en la APK ni en el repositorio: se descarga bajo demanda con
+tamaño y SHA-256 verificados. Voces predefinidas: `lola` (Mozilla Common
+Voice en español, CC0) y `alba` (Alba MacKenna, CC BY 4.0), según
+`kyutai/tts-voices`. El paquete Android no incluye clonación desde grabación;
+detalle y fuentes en docs/tts-fase-b.md.

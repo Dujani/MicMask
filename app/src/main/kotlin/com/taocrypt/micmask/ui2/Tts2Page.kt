@@ -34,6 +34,7 @@ import com.taocrypt.micmask.MainViewModel
 import com.taocrypt.micmask.UiState
 import com.taocrypt.micmask.tr
 import com.taocrypt.micmask.tts.PiperProvider
+import com.taocrypt.micmask.tts.PocketProvider
 import com.taocrypt.micmask.tts.SystemTtsProvider
 import com.taocrypt.micmask.tts.TtsFlowState
 import com.taocrypt.micmask.tts.TtsVoice
@@ -61,13 +62,14 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
     DisposableEffect(Unit) { onDispose { clip.stop() } }
     LaunchedEffect(Unit) { vm.tts2Refresh(); vm.refreshVoices() }
 
-    val provider = if (t2.providerId == "system") SystemTtsProvider else PiperProvider
+    val provider = when (t2.providerId) { "system" -> SystemTtsProvider; "pocket" -> PocketProvider; else -> PiperProvider }
     val voices: List<TtsVoice> = if (provider.id == "system") {
         t2.systemVoices.ifEmpty { provider.voices(ctx) }
     } else provider.voices(ctx)
-    val selectedId = if (provider.id == "system") t2.systemVoiceId else t2.voiceId
+    val selectedId = when (provider.id) { "system" -> t2.systemVoiceId; "pocket" -> t2.pocketVoiceId; else -> t2.voiceId }
     val voice = voices.firstOrNull { it.id == selectedId } ?: voices.firstOrNull()
-    val installed = voice != null && (provider.id == "system" || voice.id in t2.piperInstalled)
+    val installedIds = if (provider.id == "pocket") t2.pocketInstalled else t2.piperInstalled
+    val installed = voice != null && (provider.id == "system" || voice.id in installedIds)
     val busy = !t2.flow.canStart()
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 24.dp)) {
@@ -83,7 +85,7 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
         Card(Modifier.fillMaxWidth().padding(Pad2)) {
             Column(Modifier.padding(16.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(PiperProvider, SystemTtsProvider).forEach { p ->
+                    listOf(PiperProvider, PocketProvider, SystemTtsProvider).forEach { p ->
                         val sel = t2.providerId == p.id
                         Box(
                             Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
@@ -100,7 +102,18 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
                         }
                     }
                 }
-                if (provider.id == "piper") {
+                if (provider.id == "pocket") {
+                    Text(
+                        tr("Pocket TTS 可离线使用，但安卓包只有预设语音（Lola、Alba），不能用录音直接克隆；克隆仍通过转换为你的 RVC/MeanVC2 语音完成。模型由 Kyutai 提供（CC BY 4.0）。"),
+                        Modifier.padding(top = 10.dp), fontSize = 12.sp, color = Dim,
+                    )
+                    if (!PocketProvider.isSupported()) {
+                        Text(
+                            tr("Pocket TTS 需要 Android 9 或更高版本；请使用 Piper 或系统语音。"),
+                            Modifier.padding(top = 6.dp), fontSize = 12.sp, color = Color(0xFFE5484D),
+                        )
+                    }
+                } else if (provider.id == "piper") {
                     Text(
                         tr("Piper 可离线使用。语音为西班牙（es-ES）：官方目录里目前没有许可证干净的墨西哥语音。"),
                         Modifier.padding(top = 10.dp), fontSize = 12.sp, color = Dim,
@@ -123,7 +136,7 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
                 }
                 voices.take(30).forEach { v ->
                     val sel = voice?.id == v.id
-                    val isInstalled = provider.id == "system" || v.id in t2.piperInstalled
+                    val isInstalled = provider.id == "system" || v.id in installedIds
                     Row(
                         Modifier.fillMaxWidth()
                             .clickable(enabled = !busy) { vm.tts2SetVoice(v.id) }
@@ -162,7 +175,7 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
         }
 
         // ---- Descarga / borrado del paquete Piper ----
-        if (provider.id == "piper" && voice != null) {
+        if (provider.id != "system" && voice != null) {
             val dl = t2.flow as? TtsFlowState.Downloading
             Card(Modifier.fillMaxWidth().padding(Pad2).padding(top = 12.dp)) {
                 Column(Modifier.padding(16.dp)) {
