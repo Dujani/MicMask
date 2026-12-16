@@ -90,6 +90,9 @@ object PocketProvider : TtsProvider {
     override fun languages(): List<String> = listOf("es-ES")
     override fun voices(ctx: Context): List<TtsVoice> = VOICES
 
+    /** Catálogo sin contexto, para pruebas unitarias. */
+    internal fun catalog(): List<TtsVoice> = VOICES
+
     fun dir(ctx: Context): File = File(ctx.filesDir, "tts/pocket")
     private fun packFile(ctx: Context): File = File(dir(ctx), PACK_NAME)
 

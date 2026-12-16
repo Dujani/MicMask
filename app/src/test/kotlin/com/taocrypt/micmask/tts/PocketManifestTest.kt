@@ -17,9 +17,7 @@ class PocketManifestTest {
     }
 
     @Test fun voicesShareSpanishPack() {
-        // voices() no usa el contexto en este proveedor.
-        @Suppress("UNCHECKED_CAST")
-        val voices = PocketProvider.voices(null as android.content.Context)
+        val voices = PocketProvider.catalog()
         assertEquals(listOf("pocket-lola", "pocket-alba"), voices.map { it.id })
         assertTrue(voices.all { it.languageTag == "es-ES" && it.sampleRate == 24000 })
         assertTrue(voices.all { it.downloadBytes == PocketProvider.PACK_SIZE })
