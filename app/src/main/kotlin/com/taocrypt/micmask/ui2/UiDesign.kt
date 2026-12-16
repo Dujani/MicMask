@@ -138,22 +138,26 @@ internal fun DesignHeader(page: Int, mode: UiMode, onToggleMode: () -> Unit, sta
         Row(verticalAlignment = Alignment.CenterVertically) {
             HexIcon(Icons.Outlined.Mic, null, 46.dp)
             Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Row {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("MicMask ", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = DesignText)
                     Text("AI", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = DesignGreen)
+                    Spacer(Modifier.width(10.dp))
+                    // UN SOLO botón junto a «AI», centrado arriba: muestra el modo actual
+                    // (NORMAL/AVANZADA); al presionarlo cambia al otro y otra vez vuelve.
+                    Box(Modifier.clip(cutShape()).border(1.dp, DesignRed, cutShape())
+                        .background(if (mode == UiMode.ADVANCED) DesignRedDark else DesignCard)
+                        .clickable { onToggleMode() }.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                        Text(if (mode == UiMode.NORMAL) "NORMAL" else "AVANZADA",
+                            fontSize = 13.sp, fontWeight = FontWeight.Bold, color = DesignGreen)
+                    }
                 }
                 Text(tr("界面：ESPAÑOL"), fontSize = 10.sp, color = DesignRed)
             }
-            // Botón para intercalar Normal <-> Avanzada (visible en las 4 pestañas)
-            Row(Modifier.clip(cutShape()).border(1.dp, DesignRed, cutShape()).background(DesignCard)
-                .clickable { onToggleMode() }.padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Tune, tr("界面：Normal / Avanzada"), tint = DesignGreen, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(if (mode == UiMode.NORMAL) tr("界面：Normal") else tr("界面：Avanzada"),
-                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
-            }
+            Spacer(Modifier.weight(1f))
+            HexIcon(Icons.Outlined.Notifications, null, 42.dp)
+            Spacer(Modifier.width(8.dp))
+            HexIcon(Icons.Outlined.Bolt, null, 42.dp)
         }
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.Bottom) {
