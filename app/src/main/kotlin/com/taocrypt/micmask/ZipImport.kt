@@ -56,32 +56,47 @@ object ZipImport {
     }
 
     /**
-     * Primera pasada: lista entradas sin extraer nada. Lanza [LimitException] si hay demasiadas
-     * entradas o el tamaño declarado supera los límites, y [CorruptException] si no hay entradas.
-     * Las entradas inseguras se devuelven en [Inspection.unsafe] para rechazar el ZIP entero.
+     * Primera pasada: lista entradas sin guardar nada, pero sí descomprime y cuenta los bytes
+     * reales de cada una. No basta el tamaño declarado: con descriptor de datos (lo habitual al
+     * crear el ZIP) [java.util.zip.ZipEntry.getSize] vale -1 hasta leer la entrada, así que un
+     * límite basado solo en él no cortaría una zip-bomb. Lanza [LimitException] si hay demasiadas
+     * entradas o el tamaño real supera los límites por entrada o total, y [CorruptException] si
+     * no hay entradas o el ZIP está dañado. Las entradas inseguras se devuelven en
+     * [Inspection.unsafe] para rechazar el ZIP entero, y también cuentan para los límites.
      */
     fun inspect(input: InputStream, maxEntries: Int = MAX_ENTRIES,
                 maxEntryBytes: Long = MAX_ENTRY_BYTES, maxTotalBytes: Long = MAX_TOTAL_BYTES): Inspection {
         val entries = ArrayList<EntryInfo>()
         val unsafe = ArrayList<String>()
+        var seen = 0
         var total = 0L
+        val buf = ByteArray(8192)
         ZipInputStream(input.buffered()).use { z ->
             while (true) {
                 val e = try { z.nextEntry } catch (ex: Exception) {
                     throw CorruptException("zip corrupto: ${ex.message}")
                 } ?: break
-                if (entries.size + unsafe.size >= maxEntries)
+                seen++
+                if (seen > maxEntries)
                     throw LimitException("demasiadas entradas en el zip (más de $maxEntries)")
-                if (e.isDirectory) continue
-                val base = safeBaseName(e.name)
-                if (base == null) { unsafe += e.name; continue }
+                val base = if (e.isDirectory) null else safeBaseName(e.name)
+                if (!e.isDirectory && base == null) unsafe += e.name
+                // Atajo: si el tamaño declarado ya supera el límite, no hace falta descomprimir.
                 if (e.size > maxEntryBytes)
-                    throw LimitException("archivo demasiado grande en el zip: $base")
-                if (e.size > 0) {
-                    total += e.size
+                    throw LimitException("archivo demasiado grande en el zip: ${base ?: e.name}")
+                var entryBytes = 0L
+                while (true) {
+                    val n = try { z.read(buf) } catch (ex: Exception) {
+                        throw CorruptException("zip corrupto: ${ex.message}")
+                    }
+                    if (n < 0) break
+                    entryBytes += n
+                    if (entryBytes > maxEntryBytes)
+                        throw LimitException("archivo demasiado grande en el zip: ${base ?: e.name}")
+                    total += n
                     if (total > maxTotalBytes) throw LimitException("zip descomprimido demasiado grande")
                 }
-                entries += EntryInfo(e.name, base, e.size)
+                if (base != null) entries += EntryInfo(e.name, base, entryBytes)
             }
         }
         if (entries.isEmpty() && unsafe.isEmpty()) throw CorruptException("zip vacío o no válido")

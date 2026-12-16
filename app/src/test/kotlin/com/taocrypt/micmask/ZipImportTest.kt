@@ -35,6 +35,8 @@ class ZipImportTest {
         assertEquals(3, ins.entries.size)
         assertTrue(ins.unsafe.isEmpty())
         assertEquals(listOf("mi-voz.pth", "mi-voz.index", "leeme.txt"), ins.entries.map { it.base })
+        // Tamaños reales descomprimidos, aunque el ZIP no los declare en la cabecera local
+        assertEquals(listOf(100L, 50L, 4L), ins.entries.map { it.size })
         assertEquals(ZipImport.Kind.PTH, ZipImport.kind(ins.entries[0].base))
         assertEquals(ZipImport.Kind.INDEX, ZipImport.kind(ins.entries[1].base))
     }
@@ -108,6 +110,14 @@ class ZipImportTest {
         try {
             ZipImport.inspect(ByteArrayInputStream(big), maxEntryBytes = 1024)
             fail("debió lanzar LimitException por tamaño")
+        } catch (e: ZipImport.LimitException) {
+            // esperado
+        }
+        // El límite total también suma bytes reales entre entradas
+        val twoBig = zip("a.pth" to ByteArray(600), "b.index" to ByteArray(600))
+        try {
+            ZipImport.inspect(ByteArrayInputStream(twoBig), maxEntryBytes = 4096, maxTotalBytes = 1024)
+            fail("debió lanzar LimitException por tamaño total")
         } catch (e: ZipImport.LimitException) {
             // esperado
         }
