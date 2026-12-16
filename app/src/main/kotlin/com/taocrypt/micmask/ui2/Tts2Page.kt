@@ -34,6 +34,7 @@ import com.taocrypt.micmask.MainViewModel
 import com.taocrypt.micmask.UiState
 import com.taocrypt.micmask.tr
 import com.taocrypt.micmask.tts.PiperProvider
+import com.taocrypt.micmask.tts.ChatterboxProvider
 import com.taocrypt.micmask.tts.PocketProvider
 import com.taocrypt.micmask.tts.SystemTtsProvider
 import com.taocrypt.micmask.tts.TtsFlowState
@@ -62,13 +63,21 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
     DisposableEffect(Unit) { onDispose { clip.stop() } }
     LaunchedEffect(Unit) { vm.tts2Refresh(); vm.refreshVoices() }
 
-    val provider = when (t2.providerId) { "system" -> SystemTtsProvider; "pocket" -> PocketProvider; else -> PiperProvider }
+    val provider = when (t2.providerId) {
+        "system" -> SystemTtsProvider; "pocket" -> PocketProvider
+        "chatterbox" -> ChatterboxProvider; else -> PiperProvider
+    }
     val voices: List<TtsVoice> = if (provider.id == "system") {
         t2.systemVoices.ifEmpty { provider.voices(ctx) }
     } else provider.voices(ctx)
-    val selectedId = when (provider.id) { "system" -> t2.systemVoiceId; "pocket" -> t2.pocketVoiceId; else -> t2.voiceId }
+    val selectedId = when (provider.id) {
+        "system" -> t2.systemVoiceId; "pocket" -> t2.pocketVoiceId
+        "chatterbox" -> t2.chatterboxVoiceId; else -> t2.voiceId
+    }
     val voice = voices.firstOrNull { it.id == selectedId } ?: voices.firstOrNull()
-    val installedIds = if (provider.id == "pocket") t2.pocketInstalled else t2.piperInstalled
+    val installedIds = when (provider.id) {
+        "pocket" -> t2.pocketInstalled; "chatterbox" -> t2.chatterboxInstalled; else -> t2.piperInstalled
+    }
     val installed = voice != null && (provider.id == "system" || voice.id in installedIds)
     val busy = !t2.flow.canStart()
 
@@ -85,7 +94,7 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
         Card(Modifier.fillMaxWidth().padding(Pad2)) {
             Column(Modifier.padding(16.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(PiperProvider, PocketProvider, SystemTtsProvider).forEach { p ->
+                    listOf(PiperProvider, PocketProvider, ChatterboxProvider, SystemTtsProvider).forEach { p ->
                         val sel = t2.providerId == p.id
                         Box(
                             Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
@@ -113,6 +122,11 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
                             Modifier.padding(top = 6.dp), fontSize = 12.sp, color = Color(0xFFE5484D),
                         )
                     }
+                } else if (provider.id == "chatterbox") {
+                    Text(
+                        tr("Chatterbox 质量模式可离线使用，但下载约 829 MB、计算较重，适合提前准备的句子，不是实时。安卓没有 es-MX 专用包，这里是通用西班牙语；克隆仍通过转换为你的 RVC/MeanVC2 语音完成。模型由 Resemble AI 提供（MIT）。"),
+                        Modifier.padding(top = 10.dp), fontSize = 12.sp, color = Dim,
+                    )
                 } else if (provider.id == "piper") {
                     Text(
                         tr("Piper 可离线使用。语音为西班牙（es-ES）：官方目录里目前没有许可证干净的墨西哥语音。"),

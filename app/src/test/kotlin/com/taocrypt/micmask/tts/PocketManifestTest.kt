@@ -36,7 +36,7 @@ class PocketManifestTest {
     }
 
     @Test fun providerRegistered() {
-        assertEquals(listOf("piper", "pocket", "system"), TtsProviders.all().map { it.id })
+        assertEquals(listOf("piper", "pocket", "chatterbox", "system"), TtsProviders.all().map { it.id })
         assertEquals("pocket", TtsProviders.byId("pocket").id)
     }
 }

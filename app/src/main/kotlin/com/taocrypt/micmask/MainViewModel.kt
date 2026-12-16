@@ -3751,6 +3751,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val piperInstalled: Set<String> = emptySet(),
         val pocketVoiceId: String = "pocket-lola",
         val pocketInstalled: Set<String> = emptySet(),
+        val chatterboxVoiceId: String = "chatterbox-es",
+        val chatterboxInstalled: Set<String> = emptySet(),
         val convert: Boolean = true,
         val speed: Float = 1.0f,
         val flow: com.taocrypt.micmask.tts.TtsFlowState = com.taocrypt.micmask.tts.TtsFlowState.Idle,
@@ -3762,6 +3764,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             voiceId = prefs.getString("tts2_voice", "es_ES-sharvard-medium-f") ?: "es_ES-sharvard-medium-f",
             systemVoiceId = prefs.getString("tts2_system_voice", "system:es") ?: "system:es",
             pocketVoiceId = prefs.getString("tts2_pocket_voice", "pocket-lola") ?: "pocket-lola",
+            chatterboxVoiceId = prefs.getString("tts2_chatterbox_voice", "chatterbox-es") ?: "chatterbox-es",
             convert = prefs.getBoolean("tts2_convert", true),
             speed = prefs.getFloat("tts2_speed", 1.0f),
         )
@@ -3775,7 +3778,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val installed = piper.voices(ctx).filter { piper.isInstalled(ctx, it) }.map { it.id }.toSet()
         val pocket = com.taocrypt.micmask.tts.PocketProvider
         val pocketInstalled = pocket.voices(ctx).filter { pocket.isInstalled(ctx, it) }.map { it.id }.toSet()
-        _tts2.value = _tts2.value.copy(piperInstalled = installed, pocketInstalled = pocketInstalled)
+        val chatterbox = com.taocrypt.micmask.tts.ChatterboxProvider
+        val chatterboxInstalled = chatterbox.voices(ctx).filter { chatterbox.isInstalled(ctx, it) }.map { it.id }.toSet()
+        _tts2.value = _tts2.value.copy(
+            piperInstalled = installed, pocketInstalled = pocketInstalled,
+            chatterboxInstalled = chatterboxInstalled,
+        )
         viewModelScope.launch(Dispatchers.IO) {
             if (com.taocrypt.micmask.tts.SystemTtsProvider.ensureInit(ctx)) {
                 _tts2.value = _tts2.value.copy(systemVoices = com.taocrypt.micmask.tts.SystemTtsProvider.voices(ctx))
@@ -3796,6 +3804,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } else if (_tts2.value.providerId == "pocket") {
             prefs.edit().putString("tts2_pocket_voice", id).apply()
             _tts2.value = _tts2.value.copy(pocketVoiceId = id)
+        } else if (_tts2.value.providerId == "chatterbox") {
+            prefs.edit().putString("tts2_chatterbox_voice", id).apply()
+            _tts2.value = _tts2.value.copy(chatterboxVoiceId = id)
         } else {
             prefs.edit().putString("tts2_voice", id).apply()
             _tts2.value = _tts2.value.copy(voiceId = id)
@@ -3815,7 +3826,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val st = _tts2.value
         val provider = tts2Provider()
         val voices = if (provider.id == "system") st.systemVoices.ifEmpty { provider.voices(ctx) } else provider.voices(ctx)
-        val want = when (provider.id) { "system" -> st.systemVoiceId; "pocket" -> st.pocketVoiceId; else -> st.voiceId }
+        val want = when (provider.id) {
+            "system" -> st.systemVoiceId; "pocket" -> st.pocketVoiceId
+            "chatterbox" -> st.chatterboxVoiceId; else -> st.voiceId
+        }
         return voices.firstOrNull { it.id == want } ?: voices.firstOrNull()
     }
 

@@ -361,3 +361,17 @@ tamaño y SHA-256 verificados. Voces predefinidas: `lola` (Mozilla Common
 Voice en español, CC0) y `alba` (Alba MacKenna, CC BY 4.0), según
 `kyutai/tts-voices`. El paquete Android no incluye clonación desde grabación;
 detalle y fuentes en docs/tts-fase-b.md.
+
+## Componente de terceros · Chatterbox en español (fork fase C)
+
+El modo calidad Chatterbox usa Chatterbox Multilingual de **Resemble AI**
+(licencia **MIT**, código y pesos), en la exportación ONNX de
+`onnx-community/chatterbox-multilingual-ONNX` cuantizada q4 por ipsilondev
+(`ipsilondev/chatterbox-multilingual-ONNX-q4`, revisión fijada en el
+código). El paquete no va en la APK ni en el repositorio: se descarga bajo
+demanda con tamaño y SHA-256 verificados por archivo y corre con el ONNX
+Runtime ya incluido en la app. El ajuste fino es-mx-latam no tiene paquete
+Android; se usa el multilingüe genérico con etiqueta de español. La salida
+ONNX no lleva la marca de agua Perth del paquete Python de Resemble AI;
+úsese con responsabilidad y sin suplantar a nadie. Detalle y fuentes en
+docs/tts-fase-c.md.

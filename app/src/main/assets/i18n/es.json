@@ -2347,5 +2347,8 @@
   "西班牙语女声（Pocket Lola）": "Español femenino (Pocket Lola)",
   "西班牙语女声（Pocket Alba）": "Español femenino (Pocket Alba)",
   "Pocket TTS 可离线使用，但安卓包只有预设语音（Lola、Alba），不能用录音直接克隆；克隆仍通过转换为你的 RVC/MeanVC2 语音完成。模型由 Kyutai 提供（CC BY 4.0）。": "Pocket TTS funciona sin conexión, pero el paquete Android solo trae voces predefinidas (Lola, Alba) y no puede clonar directamente desde una grabación; la clonación sigue haciéndose al convertir a tu voz RVC/MeanVC2. Modelo de Kyutai (CC BY 4.0).",
-  "Pocket TTS 需要 Android 9 或更高版本；请使用 Piper 或系统语音。": "Pocket TTS necesita Android 9 o superior; usa Piper o la voz del sistema."
+  "Pocket TTS 需要 Android 9 或更高版本；请使用 Piper 或系统语音。": "Pocket TTS necesita Android 9 o superior; usa Piper o la voz del sistema.",
+  "Chatterbox（质量模式）": "Chatterbox (modo calidad)",
+  "西班牙语（Chatterbox 质量）": "Español (Chatterbox calidad)",
+  "Chatterbox 质量模式可离线使用，但下载约 829 MB、计算较重，适合提前准备的句子，不是实时。安卓没有 es-MX 专用包，这里是通用西班牙语；克隆仍通过转换为你的 RVC/MeanVC2 语音完成。模型由 Resemble AI 提供（MIT）。": "Chatterbox modo calidad funciona sin conexión, pero descarga unos 829 MB y calcula pesado: es para frases preparadas, no tiempo real. No hay paquete Android es-MX dedicado; aquí es español genérico y la clonación sigue haciéndose al convertir a tu voz RVC/MeanVC2. Modelo de Resemble AI (MIT)."
 }
