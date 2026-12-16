@@ -298,6 +298,7 @@ fun V2App(vm: MainViewModel) {
             val page = stack.lastOrNull()
             Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.background)) {
                 when (page) {
+                    "tts2" -> SubPage(tr("克隆语音朗读"), { goBack(page) }, underScroll = true) { Tts2Page(vm, st) }
                     "tts" -> SubPage(tr("文字转语音"), { goBack(page) }, underScroll = true) { TtsPage(vm, st) }
                     "file" -> SubPage(tr("文件变声"), { goBack(page) }, underScroll = true) { FilePage(vm, st) }
                     "mv2extract" -> SubPage(tr("提取音色"), { goBack(page) }, underScroll = true) { Mv2ExtractPage(vm, st) }
@@ -1741,6 +1742,7 @@ private fun LazyListScope.aiPage(vm: MainViewModel, st: UiState, open: (String) 
         Card(Modifier.fillMaxWidth().padding(PagePad)) {
             ArrowPreference(title = tr("提取音色"), summary = tr("录音或选音频提取声纹，基于 MeanVC2"), onClick = { open("mv2extract") })
             ArrowPreference(title = tr("文件变声"), summary = tr("导入或录制音频整段转换，基于 RVC 合成"), onClick = { open("file") })
+            ArrowPreference(title = tr("克隆语音朗读"), summary = tr("用西班牙语输入，用你的克隆语音朗读（Piper 或系统语音）"), onClick = { open("tts2") })
             ArrowPreference(title = tr("文字转语音"), summary = tr("输入文字合成语音，基于 GPT-SoVITS 合成"), onClick = { open("tts") })
         }
     }

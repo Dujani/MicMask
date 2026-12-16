@@ -325,3 +325,26 @@ VB-CABLE A+B、C+D 不可分发，MicMask 不附带。VB-CABLE 不是 GPL 软件
 ## RVC 性能测试人声
 
 `core/src/main/resources/micmask/bench-speech.wav` 取自 John F. Kennedy 于 1961 年 1 月 20 日发表的就职演说录音，由 John F. Kennedy Presidential Library and Museum 收藏。音频来源页将录音标为美国联邦政府公共领域作品。节选原录音的 94.300 至 100.300 秒，重采样为 48 kHz 单声道 PCM16，首尾各淡化 5 ms 供循环回放。[录音来源与权利说明](https://commons.wikimedia.org/wiki/File:JFK_inaugural_address.ogg)
+
+## 第三方组件 · 西班牙语文字转语音（Piper / sherpa-onnx，fork 阶段 A）
+
+「克隆语音朗读」的离线西班牙语基础语音使用 sherpa-onnx 1.13.8（AAR static-link，
+构建时从官方 release 下载并校验 SHA-256，不进仓库；APK 内含其 arm64 原生库）：
+
+- **sherpa-onnx**（k2-fsa，Apache-2.0，全文见 notices/Apache-2.0.txt）：
+  https://github.com/k2-fsa/sherpa-onnx
+- **ONNX Runtime**（Microsoft，MIT）：静态链接进 libsherpa-onnx-jni.so。
+- **espeak-ng**（GPL-3.0-or-later）：发音引擎链接在上述原生库内，espeak-ng-data
+  按需下载；与 MicMask 的 GPL-3.0 兼容。https://github.com/espeak-ng/espeak-ng
+
+Piper 语音模型不随 APK / 仓库分发，用户使用时从 Hugging Face
+`rhasspy/piper-voices`（固定 revision）按需下载并校验 SHA-256：
+
+- **es_ES-davefx-medium**（男声）：数据集 OHF-Voice/voice-datasets（CC0），
+  基础模型 rdh（CC0）。
+- **es_ES-sharvard-medium**（男声 0 / 女声 1）：数据集 Sharvard，
+  University of Edinburgh（https://datashare.ed.ac.uk/handle/10283/574，
+  CC BY 3.0）；基础模型 hifi_tts_92 / Hi-Fi TTS（CC BY 4.0）。按 CC BY 署名于此
+  与 docs/tts-fase-a.md。
+
+详情（大小、哈希、为何不用 es_MX 与 sherpa 的旧语音包）见 docs/tts-fase-a.md。

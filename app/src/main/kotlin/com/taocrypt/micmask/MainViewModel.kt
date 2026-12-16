@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.taocrypt.micmask.tts.canStart
 import micmask.core.RvcConfig
 import micmask.core.Wav
 import kotlinx.coroutines.Dispatchers
@@ -2944,9 +2945,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     /** 文件变声结果：有 Shizuku 送麦，没有就设为待发送（交给变声页的悬浮球外放） */
-    fun sendOrArm(f: File) {
+    fun sendOrArm(f: File, name: String = f.nameWithoutExtension) {
         if (speakerMode()) { armQqPending(f); runCatching { playPendingNow() }; _state.value = _state.value.copy(toast = tr("正在外放")) }
-        else sendFileToMic(f, f.nameWithoutExtension)
+        else sendFileToMic(f, name)
     }
 
     /** 把单独的 mp3 等音频直接加进音效包的某个分组（新分组会自动创建） */
@@ -3732,6 +3733,239 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             r.onSuccess { s -> _state.value = _state.value.copy(sounds = SoundBoard.list(ctx)); playSound(s.id) }
                 .onFailure { L.e("送麦失败", it); _state.value = _state.value.copy(toast = tr("送麦失败：{0}", it.message)) }
         }
+    }
+
+    // ---------------------------------------------------------------- Texto a voz clonada (fase A: Piper/sistema + conversión)
+    // Motor 1 de tres: voz base en español (Piper descargable o TTS del sistema)
+    // → conversión a la voz clonada activa (RVC importada o huella MeanVC2) con
+    // LiveRvc.offline, el mismo camino que la grabación rápida. Arquitectura de
+    // proveedores en tts/TtsProvider.kt, preparada para Pocket (fase B) y
+    // Chatterbox (fase C). Detalle y licencias: docs/tts-fase-a.md.
+
+    data class Tts2State(
+        val text: String = "",
+        val providerId: String = "piper",
+        val voiceId: String = "es_ES-sharvard-medium-f",
+        val systemVoiceId: String = "system:es",
+        val systemVoices: List<com.taocrypt.micmask.tts.TtsVoice> = emptyList(),
+        val piperInstalled: Set<String> = emptySet(),
+        val convert: Boolean = true,
+        val speed: Float = 1.0f,
+        val flow: com.taocrypt.micmask.tts.TtsFlowState = com.taocrypt.micmask.tts.TtsFlowState.Idle,
+    )
+
+    private val _tts2 = MutableStateFlow(
+        Tts2State(
+            providerId = prefs.getString("tts2_provider", "piper") ?: "piper",
+            voiceId = prefs.getString("tts2_voice", "es_ES-sharvard-medium-f") ?: "es_ES-sharvard-medium-f",
+            systemVoiceId = prefs.getString("tts2_system_voice", "system:es") ?: "system:es",
+            convert = prefs.getBoolean("tts2_convert", true),
+            speed = prefs.getFloat("tts2_speed", 1.0f),
+        )
+    )
+    val tts2: StateFlow<Tts2State> = _tts2.asStateFlow()
+    @Volatile private var tts2Cancel = false
+    private var tts2Job: kotlinx.coroutines.Job? = null
+
+    fun tts2Refresh() {
+        val piper = com.taocrypt.micmask.tts.PiperProvider
+        val installed = piper.voices(ctx).filter { piper.isInstalled(ctx, it) }.map { it.id }.toSet()
+        _tts2.value = _tts2.value.copy(piperInstalled = installed)
+        viewModelScope.launch(Dispatchers.IO) {
+            if (com.taocrypt.micmask.tts.SystemTtsProvider.ensureInit(ctx)) {
+                _tts2.value = _tts2.value.copy(systemVoices = com.taocrypt.micmask.tts.SystemTtsProvider.voices(ctx))
+            }
+        }
+    }
+
+    fun tts2SetText(v: String) { _tts2.value = _tts2.value.copy(text = v.take(2000)) }
+    fun tts2SetProvider(id: String) {
+        prefs.edit().putString("tts2_provider", id).apply()
+        _tts2.value = _tts2.value.copy(providerId = id)
+        tts2Refresh()
+    }
+    fun tts2SetVoice(id: String) {
+        if (_tts2.value.providerId == "system") {
+            prefs.edit().putString("tts2_system_voice", id).apply()
+            _tts2.value = _tts2.value.copy(systemVoiceId = id)
+        } else {
+            prefs.edit().putString("tts2_voice", id).apply()
+            _tts2.value = _tts2.value.copy(voiceId = id)
+        }
+    }
+    fun tts2SetConvert(v: Boolean) {
+        prefs.edit().putBoolean("tts2_convert", v).apply()
+        _tts2.value = _tts2.value.copy(convert = v)
+    }
+    fun tts2SetSpeed(v: Float) {
+        prefs.edit().putFloat("tts2_speed", v).apply()
+        _tts2.value = _tts2.value.copy(speed = v)
+    }
+
+    private fun tts2Provider() = com.taocrypt.micmask.tts.TtsProviders.byId(_tts2.value.providerId)
+    private fun tts2Voice(): com.taocrypt.micmask.tts.TtsVoice? {
+        val st = _tts2.value
+        val provider = tts2Provider()
+        val voices = if (provider.id == "system") st.systemVoices.ifEmpty { provider.voices(ctx) } else provider.voices(ctx)
+        val want = if (provider.id == "system") st.systemVoiceId else st.voiceId
+        return voices.firstOrNull { it.id == want } ?: voices.firstOrNull()
+    }
+
+    fun tts2Download() {
+        val st = _tts2.value
+        if (!st.flow.canStart()) return
+        val provider = tts2Provider()
+        val voice = tts2Voice() ?: return
+        if (!voice.needsDownload || provider.isInstalled(ctx, voice)) { tts2Refresh(); return }
+        tts2Cancel = false
+        _tts2.value = st.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Downloading(voice.id, 0f))
+        tts2Job = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                com.taocrypt.micmask.repo.DownloadService.start(ctx, tr(voice.labelKey), com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_TTS)
+                try {
+                    provider.download(ctx, voice, { p ->
+                        _tts2.value = _tts2.value.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Downloading(voice.id, p))
+                        com.taocrypt.micmask.repo.DownloadService.progress(ctx, p, voice.files.firstOrNull()?.name ?: "")
+                    }, { tts2Cancel })
+                } finally {
+                    com.taocrypt.micmask.repo.DownloadService.stop(ctx)
+                }
+                _tts2.value = _tts2.value.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Idle)
+                toast(tr("基础语音已下载并校验"))
+                tts2Refresh()
+            } catch (t: java.util.concurrent.CancellationException) {
+                _tts2.value = _tts2.value.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Cancelled)
+            } catch (t: Throwable) {
+                L.e("Descarga de voz Piper falló", t)
+                _tts2.value = _tts2.value.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Error(
+                    tr("无法下载语音：{0}", t.message ?: t.javaClass.simpleName)))
+            }
+        }
+    }
+
+    fun tts2DeleteVoice() {
+        val provider = tts2Provider()
+        val voice = tts2Voice() ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            val freed = runCatching { provider.delete(ctx, voice) }.getOrDefault(0L)
+            toast(tr("语音包已删除（释放 {0} MB）", "%.0f".format(freed / 1048576.0)))
+            tts2Refresh()
+        }
+    }
+
+    fun tts2Cancel() {
+        tts2Cancel = true
+    }
+
+    /**
+     * Genera: texto → voz base → (opcional) conversión a la voz clonada activa.
+     * No es tiempo real: tarda unos segundos por frase según el teléfono; el
+     * tiempo medido se muestra al terminar, sin promesas.
+     */
+    fun tts2Generate() {
+        val st = _tts2.value
+        if (!st.flow.canStart()) return
+        val text = st.text.trim()
+        if (text.isEmpty()) {
+            _tts2.value = st.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Error(tr("请先输入想说的话")))
+            return
+        }
+        val provider = tts2Provider()
+        val voice = tts2Voice()
+        if (voice == null) {
+            _tts2.value = st.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Error(tr("没有可用的基础语音")))
+            return
+        }
+        if (voice.needsDownload && !provider.isInstalled(ctx, voice)) {
+            _tts2.value = st.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Error(tr("请先下载西班牙语基础语音")))
+            return
+        }
+        val targetVoice = if (st.convert) ModelStore.currentVoice(ctx) else null
+        if (st.convert && targetVoice == null) {
+            _tts2.value = st.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Error(
+                tr("还没有选择克隆语音：导入 RVC 语音或提取 MeanVC2 声纹并在语音页选择，或关闭转换。")))
+            return
+        }
+        if (st.convert && _state.value.liveOn) {
+            _tts2.value = st.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Error(
+                tr("实时变声正在运行；请先停止，以免通话或游戏卡顿。")))
+            return
+        }
+        tts2Cancel = false
+        _tts2.value = st.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Synthesizing(0, 1, 0f))
+        tts2Job = viewModelScope.launch(Dispatchers.Default) {
+            val t0 = System.currentTimeMillis()
+            try {
+                val chunks = if (voice.languageTag.startsWith("es")) {
+                    com.taocrypt.micmask.tts.SpanishText.prepare(text)
+                } else {
+                    com.taocrypt.micmask.tts.SpanishText.chunk(text)
+                }
+                if (chunks.isEmpty()) throw IllegalStateException(tr("请先输入想说的话"))
+                val base = provider.synthesize(ctx, voice, chunks, st.speed, { c, n, p ->
+                    _tts2.value = _tts2.value.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Synthesizing(c, n, p))
+                }, { tts2Cancel })
+                if (tts2Cancel) throw java.util.concurrent.CancellationException()
+
+                val stamp = SimpleDateFormat("MMdd_HHmmss", Locale.US).format(Date())
+                val outFile: File
+                val outSeconds: Float
+                if (st.convert && targetVoice != null) {
+                    _tts2.value = _tts2.value.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Converting(0f))
+                    val at48 = if (base.sampleRate == SoundBoard.SR) base.samples
+                        else micmask.core.Resampler.convert(base.samples, base.sampleRate, SoundBoard.SR)
+                    val pcm = ShortArray(at48.size) { i -> (at48[i].coerceIn(-1f, 1f) * 32767f).toInt().toShort() }
+                    val tu = _state.value
+                    val e = LiveRvc { canon -> ModelStore.engineLocate(ctx, targetVoice, canon) }
+                    try {
+                        e.pickCache = File(ctx.filesDir, "pick_tts2_$targetVoice.txt")
+                        e.tune(tu.aiTier, tu.aiGate, tu.aiFeatTh, tu.aiSynTh)
+                        e.setVocoder(aiTuneVoc())
+                        e.indexRate = aiIndex(); e.protect = aiProtect()
+                        e.rmsFollow = aiRms(); e.formant = aiFormant(); e.formantAlgo = aiFormantAlgo()
+                        e.phaseLock = aiPhaseLock()
+                        e.semis = prefs.getFloat("ai_semis", 0f)
+                        e.load({ m -> L.i("TTS2 conversión: $m") })
+                        val converted = e.offline(pcm) { p ->
+                            if (tts2Cancel) throw java.util.concurrent.CancellationException()
+                            _tts2.value = _tts2.value.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Converting(p))
+                        }
+                        val floats = FloatArray(converted.size) { converted[it] / 32768f }
+                        outFile = AudioIo.saveLocalWav(ctx, floats, SoundBoard.SR, "tts2", "tts2_$stamp", normalize = false)
+                        outSeconds = converted.size.toFloat() / SoundBoard.SR
+                    } finally {
+                        runCatching { e.release() }
+                    }
+                } else {
+                    outFile = AudioIo.saveLocalWav(ctx, base.samples, base.sampleRate, "tts2", "tts2_$stamp", normalize = false)
+                    outSeconds = base.seconds
+                }
+                val ms = System.currentTimeMillis() - t0
+                L.i("TTS2 generado: ${outFile.name} ${"%.1f".format(outSeconds)}s en ${ms}ms (proveedor=${provider.id} voz=${voice.id} convertido=${st.convert})")
+                _tts2.value = _tts2.value.copy(
+                    flow = com.taocrypt.micmask.tts.TtsFlowState.Done(outFile, outSeconds, ms, st.convert)
+                )
+            } catch (t: java.util.concurrent.CancellationException) {
+                _tts2.value = _tts2.value.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Cancelled)
+            } catch (t: Throwable) {
+                L.e("TTS2 generar falló", t)
+                _tts2.value = _tts2.value.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Error(
+                    t.message ?: tr("无法生成音频")))
+            }
+        }
+    }
+
+    /** Exporta el resultado con el exportador existente (WAV/M4A/OGG a Música/MicMask). */
+    fun tts2Export(format: String) {
+        val done = _tts2.value.flow as? com.taocrypt.micmask.tts.TtsFlowState.Done ?: return
+        exportResult(done.file, format)
+    }
+
+    /** Envía el resultado al micrófono virtual (SoundBoard/Shizuku); sin Shizuku
+     *  queda pendiente de envío para la bola flotante, igual que el resultado de archivo. */
+    fun tts2SendToMic() {
+        val done = _tts2.value.flow as? com.taocrypt.micmask.tts.TtsFlowState.Done ?: return
+        sendOrArm(done.file, _tts2.value.text.ifBlank { done.file.nameWithoutExtension })
     }
 
     fun repoInstalled(m: com.taocrypt.micmask.repo.ModelRepo.RModel): Boolean = com.taocrypt.micmask.repo.ModelRepo.installed(ctx, m)

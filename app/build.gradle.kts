@@ -14,8 +14,8 @@ android {
         applicationId = "com.taocrypt.micmask"
         minSdk = 26
         targetSdk = 34
-        versionCode = 206
-        versionName = "2.1.4-alpha.13-es.1"
+        versionCode = 207
+        versionName = "2.1.4-alpha.13-es.2"
         // Beacon 后台（公告 / 推荐位 / 匿名统计 / 反馈）：CI 从 Secrets 注入，源码与本地构建为空 → SDK 关闭
         fun env(k: String) = (System.getenv(k) ?: "").replace("\\", "").replace("\"", "")
         buildConfigField("String", "BEACON_URL", "\"${env("BEACON_URL")}\"")
@@ -168,6 +168,14 @@ dependencies {
     implementation("com.google.zxing:core:3.5.3")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0") { isTransitive = false }
 
+    // Piper en español (fase A texto→voz clonada): sherpa-onnx 1.13.8, AAR oficial
+    // static-link (ONNX Runtime enlazado dentro de libsherpa-onnx-jni.so, sin duplicar
+    // libonnxruntime.so con el de arriba). No va en el repo: la tarea downloadSherpaAar
+    // lo baja de la release oficial y verifica su SHA-256 antes de compilar.
+    // Licencias: sherpa-onnx Apache-2.0, ONNX Runtime MIT, espeak-ng GPL-3.0-or-later
+    // (compatible con MicMask GPL-3.0). Detalle en docs/tts-fase-a.md.
+    implementation(files("libs/sherpa-onnx-static-link-onnxruntime-1.13.8.aar"))
+
     testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
@@ -192,3 +200,53 @@ androidComponents {
 kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }
+
+// Descarga el AAR de sherpa-onnx 1.13.8 (static-link) desde la release oficial de
+// k2-fsa/sherpa-onnx y verifica tamaño + SHA-256 fijados. Si ya está y cuadra, no baja nada.
+// El AAR no se guarda en git (app/libs/*.aar está en .gitignore).
+abstract class DownloadSherpaAar : DefaultTask() {
+    @get:OutputFile abstract val out: RegularFileProperty
+    @TaskAction fun run() {
+        val url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-static-link-onnxruntime-1.13.8.aar"
+        val expectedSize = 38_691_998L
+        val expectedSha = "b22c3fc1b6a45666d28892bb2f7694beeb77a8362d7ebd77c1a5431ec9435471"
+        val f = out.get().asFile
+        fun sha256(file: java.io.File): String {
+            val md = java.security.MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buf = ByteArray(1 shl 20)
+                while (true) { val n = input.read(buf); if (n < 0) break; md.update(buf, 0, n) }
+            }
+            return md.digest().joinToString("") { "%02x".format(it) }
+        }
+        if (f.isFile && f.length() == expectedSize && sha256(f) == expectedSha) return
+        f.parentFile.mkdirs()
+        val tmp = java.io.File(f.path + ".part")
+        var lastError: Exception? = null
+        repeat(3) { attempt ->
+            try {
+                val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                conn.connectTimeout = 30_000; conn.readTimeout = 120_000
+                conn.instanceFollowRedirects = true
+                conn.inputStream.use { input -> tmp.outputStream().use { input.copyTo(it, 1 shl 20) } }
+                if (tmp.length() != expectedSize) throw java.io.IOException("tamaño ${tmp.length()} != $expectedSize")
+                val sha = sha256(tmp)
+                if (sha != expectedSha) throw java.io.IOException("SHA-256 no cuadra: $sha")
+                f.delete()
+                if (!tmp.renameTo(f)) throw java.io.IOException("no se pudo mover el AAR a ${f.path}")
+                return
+            } catch (e: Exception) {
+                lastError = e
+                logger.warn("downloadSherpaAar intento ${attempt + 1} falló: ${e.message}")
+                Thread.sleep(2_000)
+            }
+        }
+        throw GradleException("No se pudo descargar sherpa-onnx 1.13.8 desde $url", lastError)
+    }
+}
+val downloadSherpaAar = tasks.register<DownloadSherpaAar>("downloadSherpaAar") {
+    out.set(layout.projectDirectory.file("libs/sherpa-onnx-static-link-onnxruntime-1.13.8.aar"))
+    // Sin up-to-date de Gradle: la propia tarea comprueba hash y sale al instante si cuadra
+    outputs.upToDateWhen { false }
+}
+tasks.named("preBuild") { dependsOn(downloadSherpaAar) }
