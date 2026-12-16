@@ -1,5 +1,10 @@
 import java.util.Properties
 import java.io.FileInputStream
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
 
 plugins {
     id("com.android.application")
@@ -211,8 +216,8 @@ abstract class DownloadSherpaAar : DefaultTask() {
         val expectedSize = 38_691_998L
         val expectedSha = "b22c3fc1b6a45666d28892bb2f7694beeb77a8362d7ebd77c1a5431ec9435471"
         val f = out.get().asFile
-        fun sha256(file: java.io.File): String {
-            val md = java.security.MessageDigest.getInstance("SHA-256")
+        fun sha256(file: File): String {
+            val md = MessageDigest.getInstance("SHA-256")
             file.inputStream().use { input ->
                 val buf = ByteArray(1 shl 20)
                 while (true) { val n = input.read(buf); if (n < 0) break; md.update(buf, 0, n) }
@@ -221,19 +226,19 @@ abstract class DownloadSherpaAar : DefaultTask() {
         }
         if (f.isFile && f.length() == expectedSize && sha256(f) == expectedSha) return
         f.parentFile.mkdirs()
-        val tmp = java.io.File(f.path + ".part")
+        val tmp = File(f.path + ".part")
         var lastError: Exception? = null
         repeat(3) { attempt ->
             try {
-                val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                val conn = URL(url).openConnection() as HttpURLConnection
                 conn.connectTimeout = 30_000; conn.readTimeout = 120_000
                 conn.instanceFollowRedirects = true
                 conn.inputStream.use { input -> tmp.outputStream().use { input.copyTo(it, 1 shl 20) } }
-                if (tmp.length() != expectedSize) throw java.io.IOException("tamaño ${tmp.length()} != $expectedSize")
+                if (tmp.length() != expectedSize) throw IOException("tamaño ${tmp.length()} != $expectedSize")
                 val sha = sha256(tmp)
-                if (sha != expectedSha) throw java.io.IOException("SHA-256 no cuadra: $sha")
+                if (sha != expectedSha) throw IOException("SHA-256 no cuadra: $sha")
                 f.delete()
-                if (!tmp.renameTo(f)) throw java.io.IOException("no se pudo mover el AAR a ${f.path}")
+                if (!tmp.renameTo(f)) throw IOException("no se pudo mover el AAR a ${f.path}")
                 return
             } catch (e: Exception) {
                 lastError = e
