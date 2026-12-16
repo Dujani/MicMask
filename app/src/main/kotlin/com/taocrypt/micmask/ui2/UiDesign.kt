@@ -50,6 +50,7 @@ import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material.icons.outlined.WaterDrop
@@ -145,11 +146,9 @@ internal fun DesignHeader(page: Int, mode: UiMode, onToggleMode: () -> Unit, sta
                     Spacer(Modifier.width(10.dp))
                     // UN SOLO botón junto a «AI», centrado arriba: muestra el modo actual
                     // (NORMAL/AVANZADA); al presionarlo cambia al otro y otra vez vuelve.
-                    Box(Modifier.clip(cutShape()).border(1.dp, DesignRed, cutShape())
-                        .background(if (mode == UiMode.ADVANCED) DesignRedDark else DesignCard)
-                        .clickable { onToggleMode() }.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                        Text(if (mode == UiMode.NORMAL) "NORMAL" else "AVANZADA",
-                            fontSize = 13.sp, fontWeight = FontWeight.Bold, color = DesignGreen)
+                    Box(Modifier.clip(CircleShape).clickable { onToggleMode() }) {
+                        HexIcon(Icons.Outlined.SwapHoriz,
+                            if (mode == UiMode.NORMAL) "NORMAL" else "AVANZADA", 44.dp)
                     }
                 }
                 Text(tr("界面：ESPAÑOL"), fontSize = 10.sp, color = DesignRed)
@@ -165,8 +164,6 @@ internal fun DesignHeader(page: Int, mode: UiMode, onToggleMode: () -> Unit, sta
                 Text(kickers[page], fontSize = 11.sp, color = DesignMuted)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(titles[page], fontSize = 32.sp, fontWeight = FontWeight.Bold, color = DesignText)
-                    if (mode == UiMode.ADVANCED) Text(" · " + tr("界面：Avanzado"), fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold, color = DesignGreen)
                 }
             }
             Column(horizontalAlignment = Alignment.End) {
@@ -357,7 +354,7 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                     .clickable { if (!mine) vm.startMode(0) }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
                     Text("⏻ " + tr("界面：Iniciar"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF06281A))
                 }
-                Box(Modifier.weight(1f).clip(cutShape()).border(1.dp, DesignRed, cutShape).background(DesignCard)
+                Box(Modifier.weight(1f).clip(cutShape()).border(1.dp, DesignRed, cutShape()).background(DesignCard)
                     .clickable { if (mine) vm.startMode(0) }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
                     Text("■ " + tr("界面：Detener"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
                 }
@@ -442,7 +439,7 @@ internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: 
                             val sel = LinkHub.codecPref() == codec && label != tr("界面：Ahorro")
                             Box(Modifier.weight(1f).clip(cutShape())
                                 .background(if (sel) DesignGreen else DesignBg)
-                                .border(1.dp, DesignRed.copy(alpha = 0.5f), cutShape)
+                                .border(1.dp, DesignRed.copy(alpha = 0.5f), cutShape())
                                 .clickable { LinkHub.setCodecPref(codec) }.padding(vertical = 8.dp),
                                 contentAlignment = Alignment.Center) {
                                 Text(label, fontSize = 13.sp, color = if (sel) Color(0xFF06281A) else DesignText) }
@@ -508,7 +505,7 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
             listOf(tr("界面：Todos"), tr("界面：Español"), tr("界面：Masculina"), tr("界面：Femenina")).forEachIndexed { i, label ->
                 Box(Modifier.weight(1f).clip(cutShape())
                     .background(if (filter == i) DesignRedDark else DesignCard)
-                    .border(1.dp, DesignRed.copy(alpha = 0.6f), cutShape)
+                    .border(1.dp, DesignRed.copy(alpha = 0.6f), cutShape())
                     .clickable { filter = i }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
                     Text(label, fontSize = 14.sp, color = DesignText) }
             }
@@ -568,7 +565,7 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("RVC · " + tr("界面：Compatible"), fontSize = 12.sp, color = DesignGreen)
                     }
-                    Box(Modifier.clip(cutShape()).background(DesignRedDark).border(1.dp, DesignRed, cutShape)
+                    Box(Modifier.clip(cutShape()).background(DesignRedDark).border(1.dp, DesignRed, cutShape())
                         .clickable { vm.setLiveVoice(v) }.padding(horizontal = 18.dp, vertical = 9.dp)) {
                         Text(if (v == st.liveVoice) tr("界面：Activa") else tr("界面：Usar"), fontSize = 15.sp, color = DesignText) }
                 }
@@ -593,7 +590,7 @@ internal fun DesignSettingsPage(vm: MainViewModel, st: UiState, mode: UiMode, op
                 Switch(checked = true, onCheckedChange = { if (!it) vm.toast(tr("界面：En preparación: los externos siguen bloqueados")) })
             }
         }
-        fun group(title: String, items: List<Triple<ImageVector, String, () -> Unit>>) {
+        @Composable fun group(title: String, items: List<Triple<ImageVector, String, () -> Unit>>) {
             Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = DesignText,
                 modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp))
             items.chunked(2).forEach { row ->
