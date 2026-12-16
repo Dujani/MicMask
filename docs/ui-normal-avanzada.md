@@ -53,3 +53,11 @@ función existente.
 
 `2.1.4-alpha.13-es.2-ui` (versionCode 207) para no colisionar con la fase B Pocket
 (`es.3`/208) que avanza en paralelo en su rama; al fusionar ramas se renumera.
+
+## Medición en el RedMagic (preparada)
+
+Dujani autorizó el 2026-12-16 medir en su RedMagic con ADB y Shizuku leyendo
+registros, sin instalar por ADB ni capturas. El panel avanzado muestra la latencia
+real del motor cuando hay datos (`livePerf`) o «sin medir», y la pantalla Cambiar
+voz deja en el registro una línea `UI-MEDICION` sin datos personales con modo,
+motor, NPU, estado Shizuku, en vivo y latencia, lista para leerse luego por ADB.

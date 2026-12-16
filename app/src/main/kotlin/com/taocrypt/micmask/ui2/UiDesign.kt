@@ -55,6 +55,7 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -234,6 +235,16 @@ private fun BigSlider(title: String, desc: String, value: Float, icon: ImageVect
 @Composable
 internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open: (String) -> Unit, goTab: (Int) -> Unit) {
     val mine = st.liveOn && st.liveMode == 0
+    // Medición preparada para lectura por ADB (autorizada por Dujani 2026-12-16, sin instalar
+    // por ADB ni capturas): registro claro sin datos personales con motor, NPU, Shizuku y
+    // latencia real del motor si hay datos, o «sin medir».
+    LaunchedEffect(mode, st.liveOn, st.livePerf) {
+        runCatching { com.taocrypt.micmask.L.i(
+            "UI-MEDICION modo=" + (if (mode == UiMode.ADVANCED) "AVANZADA" else "NORMAL") +
+            " motor=RVC/RMVPE npu=" + (if (vm.aiHubNpu()) "si" else "no") +
+            " shizuku=" + (if (st.speakerMode) "no-autorizado" else "activo") +
+            " enVivo=" + mine + " latencia=" + st.livePerf.ifEmpty { "sin medir" }) }
+    }
     Column(Modifier.fillMaxWidth().background(DesignBg).padding(bottom = 14.dp)) {
         EnvSelector(vm)
         Spacer(Modifier.height(16.dp))
