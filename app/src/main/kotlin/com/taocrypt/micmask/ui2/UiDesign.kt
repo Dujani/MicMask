@@ -1,0 +1,625 @@
+package com.taocrypt.micmask.ui2
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Article
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Book
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.PowerSettingsNew
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.SportsEsports
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Upload
+import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.taocrypt.micmask.BuildConfig
+import com.taocrypt.micmask.MainViewModel
+import com.taocrypt.micmask.UiState
+import com.taocrypt.micmask.link.LinkHub
+import com.taocrypt.micmask.tr
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Slider
+import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+// Diseño ordenado por Dujani 2026-12-16: Normal imágenes 1-4, Avanzada imágenes 5-8.
+// Negro grafito, bordes rojo suave, TODOS los iconos verdes en contorno hexagonal sin fondo,
+// tarjetas de esquinas recortadas. Valores de ejemplo de las imágenes NO se copian: datos
+// reales o «sin medir»; funciones inexistentes «En preparación» con la misma tarjeta.
+internal val DesignBg = Color(0xFF0B0B0D)
+internal val DesignCard = Color(0xFF151114)
+internal val DesignRed = Color(0xFFB8545E)
+internal val DesignRedDark = Color(0xFF5E1F28)
+internal val DesignGreen = Color(0xFF2EE59D)
+internal val DesignText = Color(0xFFF2EDEA)
+internal val DesignMuted = Color(0xFFB9A8A4)
+
+private fun cutShape() = RoundedCornerShape(topStart = 4.dp, topEnd = 16.dp, bottomEnd = 4.dp, bottomStart = 16.dp)
+
+@Composable
+internal fun HexIcon(icon: ImageVector, desc: String?, size: androidx.compose.ui.unit.Dp = 52.dp, tint: Color = DesignGreen) {
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(size)) {
+            val r = this.size.minDimension / 2f - 2f
+            val c = Offset(this.size.width / 2f, this.size.height / 2f)
+            val p = Path()
+            for (i in 0..5) {
+                val a = (PI / 3 * i - PI / 2).toFloat()
+                val x = c.x + r * cos(a); val y = c.y + r * sin(a)
+                if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+            }
+            p.close()
+            drawPath(p, DesignRed.copy(alpha = 0.75f), style = Stroke(width = 2.2f))
+        }
+        Icon(icon, desc, tint = tint, modifier = Modifier.size(size * 0.46f))
+    }
+}
+
+@Composable
+private fun DesignCardBox(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
+    var m = modifier.clip(cutShape()).background(DesignCard).border(1.dp, DesignRed.copy(alpha = 0.55f), cutShape())
+    if (onClick != null) m = m.clickable { onClick() }
+    Box(m.padding(14.dp)) { content() }
+}
+
+/** Cabecera común: logo hexagonal, MicMask AI Español, botón Normal/Avanzada y título de pestaña. */
+@Composable
+internal fun DesignHeader(page: Int, mode: UiMode, onToggleMode: () -> Unit, status: String, statusSub: String) {
+    val titles = listOf(tr("界面：Cambiar voz"), tr("界面：Transmitir"), tr("界面：Voz"), tr("界面：Ajustes"))
+    val kickers = listOf(tr("界面：VOZ EN TIEMPO REAL"), tr("界面：VOZ EN TIEMPO REAL"), tr("界面：BIBLIOTECA Y HERRAMIENTAS"), tr("界面：CONFIGURACIÓN"))
+    Column(Modifier.fillMaxWidth().background(DesignBg).padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            HexIcon(Icons.Outlined.Mic, null, 46.dp)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Row {
+                    Text("MicMask ", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = DesignText)
+                    Text("AI", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = DesignGreen)
+                }
+                Text(tr("界面：ESPAÑOL"), fontSize = 10.sp, color = DesignRed)
+            }
+            // Botón para intercalar Normal <-> Avanzada (visible en las 4 pestañas)
+            Row(Modifier.clip(cutShape()).border(1.dp, DesignRed, cutShape()).background(DesignCard)
+                .clickable { onToggleMode() }.padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Tune, tr("界面：Normal / Avanzada"), tint = DesignGreen, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(if (mode == UiMode.NORMAL) tr("界面：Normal") else tr("界面：Avanzada"),
+                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f)) {
+                Text(kickers[page], fontSize = 11.sp, color = DesignMuted)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(titles[page], fontSize = 32.sp, fontWeight = FontWeight.Bold, color = DesignText)
+                    if (mode == UiMode.ADVANCED) Text(" · " + tr("界面：Avanzado"), fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold, color = DesignGreen)
+                }
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Row(Modifier.clip(cutShape()).border(1.dp, DesignGreen.copy(alpha = 0.7f), cutShape())
+                    .padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(DesignGreen))
+                    Spacer(Modifier.width(6.dp))
+                    Text(status, fontSize = 13.sp, color = DesignGreen)
+                }
+                Text(statusSub, fontSize = 12.sp, color = DesignMuted, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun EnvSelector(vm: MainViewModel) {
+    val labels = listOf("LOCAL", "ONLINE", tr("界面：NUBE"), tr("界面：AUTOMÁTICO"))
+    val icons = listOf(Icons.Outlined.Memory, Icons.Outlined.Public, Icons.Outlined.Cloud, Icons.Outlined.AutoAwesome)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(cutShape())
+        .border(1.dp, DesignRed.copy(alpha = 0.6f), cutShape()).background(DesignCard).padding(4.dp)) {
+        labels.forEachIndexed { i, label ->
+            val enabled = UiModeLogic.environmentEnabled(i)
+            Row(Modifier.weight(1f).clip(cutShape())
+                .background(if (enabled) DesignRedDark else Color.Transparent)
+                .clickable { if (!enabled) vm.toast(tr("界面：En preparación: este entorno aún no está implementado")) }
+                .padding(vertical = 9.dp), horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically) {
+                Icon(icons[i], null, tint = DesignGreen, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    color = if (enabled) DesignText else DesignMuted, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccessTile(icon: ImageVector, label: String, sub: String = "", on: Boolean = false,
+                       modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(modifier.clip(cutShape()).border(1.dp, DesignRed.copy(alpha = 0.55f), cutShape())
+        .background(DesignCard).clickable { onClick() }.padding(vertical = 12.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        HexIcon(icon, label, 54.dp)
+        Spacer(Modifier.height(6.dp))
+        Text(label, fontSize = 13.sp, color = DesignText, textAlign = TextAlign.Center, maxLines = 2)
+        if (sub.isNotEmpty()) Text(sub, fontSize = 11.sp, color = DesignMuted, textAlign = TextAlign.Center, maxLines = 2)
+        if (on) Box(Modifier.padding(top = 4.dp).size(7.dp).clip(CircleShape).background(DesignGreen))
+    }
+}
+
+@Composable
+private fun BigSlider(title: String, desc: String, value: Float, icon: ImageVector, modifier: Modifier, onChange: (Float) -> Unit) {
+    DesignCardBox(modifier) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            HexIcon(icon, title, 54.dp)
+            Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText,
+                modifier = Modifier.padding(top = 8.dp))
+            Text(desc, fontSize = 12.sp, color = DesignMuted, textAlign = TextAlign.Center)
+            Text("%.2f".format(value), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = DesignRed,
+                modifier = Modifier.padding(vertical = 6.dp))
+            Slider(value = value.coerceIn(0f, 1f), onValueChange = onChange, valueRange = 0f..1f)
+        }
+    }
+}
+
+/** Imagen 1 (Normal) y 5 (Avanzada): Cambiar voz. */
+@Composable
+internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open: (String) -> Unit, goTab: (Int) -> Unit) {
+    val mine = st.liveOn && st.liveMode == 0
+    Column(Modifier.fillMaxWidth().background(DesignBg).padding(bottom = 14.dp)) {
+        EnvSelector(vm)
+        Spacer(Modifier.height(16.dp))
+        if (mode == UiMode.NORMAL) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BigSlider(tr("界面：Índice"), tr("界面：Afecta similitud de la voz"), st.indexRate, Icons.Outlined.Tune,
+                    Modifier.weight(1f)) { vm.setIndexRate(it) }
+                // Botón circular central Iniciar/Detener real
+                Box(Modifier.size(168.dp).clip(CircleShape)
+                    .background(Brush.radialGradient(listOf(DesignRedDark, DesignBg)))
+                    .border(2.dp, DesignRed, CircleShape)
+                    .clickable { vm.startMode(0) }, contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Outlined.PowerSettingsNew, null, tint = DesignText, modifier = Modifier.size(34.dp))
+                        Text(if (mine) tr("界面：Detener") else tr("界面：Iniciar"), fontSize = 30.sp,
+                            fontWeight = FontWeight.Bold, color = DesignText)
+                        Text(if (mine) tr("界面：Cambio de voz activo") else tr("界面：Activar cambio de voz"),
+                            fontSize = 12.sp, color = DesignMuted)
+                    }
+                }
+                BigSlider(tr("界面：Protección"), tr("界面：Evita artefactos y respiraciones"), st.protect, Icons.Outlined.Shield,
+                    Modifier.weight(1f)) { vm.setProtect(it) }
+            }
+            Text(tr("界面：Pulsa para empezar a transformar tu voz"), fontSize = 13.sp, color = DesignMuted,
+                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AccessTile(Icons.Outlined.WaterDrop, "Shizuku", on = !st.speakerMode, modifier = Modifier.weight(1f)) {
+                    vm.toast(if (st.speakerMode) tr("界面：Shizuku no autorizado: modo normal") else tr("界面：Shizuku activo"))
+                }
+                AccessTile(Icons.Outlined.Headphones, tr("界面：Monitorización"), on = st.liveMonitor, modifier = Modifier.weight(1f)) {
+                    vm.requestLiveMonitor(!st.liveMonitor)
+                }
+                AccessTile(Icons.Outlined.PhoneAndroid, tr("界面：Preset RedMagic"), modifier = Modifier.weight(1f)) { vm.applyRedMagicPreset() }
+                AccessTile(Icons.Outlined.AutoAwesome, tr("界面：Efectos"), modifier = Modifier.weight(1f)) { vm.setVoiceTab(1) }
+                AccessTile(Icons.Outlined.GraphicEq, "SoundBoard", modifier = Modifier.weight(1f)) { goTab(2) }
+            }
+        } else {
+            // Panel profesional (imagen 5): datos reales o «sin medir»
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DesignCardBox(Modifier.weight(1f)) { Column {
+                    Text(tr("界面：Motor"), fontSize = 12.sp, color = DesignMuted)
+                    Text("RVC · RMVPE", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = DesignText) } }
+                DesignCardBox(Modifier.weight(1f)) { Column {
+                    Text("NPU", fontSize = 12.sp, color = DesignMuted)
+                    Text(if (vm.aiHubNpu()) "Snapdragon" else tr("界面：Sin usar"), fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold, color = DesignText) } }
+                DesignCardBox(Modifier.weight(1f)) { Column {
+                    Text(tr("界面：Latencia"), fontSize = 12.sp, color = DesignMuted)
+                    Text(if (st.livePerf.isNotEmpty()) st.livePerf else tr("界面：sin medir"), fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold, color = DesignRed, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
+            }
+            Spacer(Modifier.height(10.dp))
+            DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        HexIcon(Icons.Outlined.GraphicEq, null, 40.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(tr("界面：FORMA DE ONDA EN VIVO"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
+                            Text(tr("界面：ENTRADA → PROCESADA"), fontSize = 11.sp, color = DesignMuted)
+                        }
+                        Text(if (mine) "● " + tr("界面：EN DIRECTO") else tr("界面：Sin señal"), fontSize = 12.sp, color = DesignGreen)
+                    }
+                    // Onda solo con nivel real de grabación; sin datos, estado vacío honesto
+                    if (st.recLevel > 0f) {
+                        Canvas(Modifier.fillMaxWidth().height(90.dp).padding(top = 8.dp)) {
+                            val n = 48; val w = size.width / n
+                            for (i in 0 until n) {
+                                val h = (st.recLevel * (0.35f + 0.65f * kotlin.math.abs(sin(i * 0.7f)))) * size.height
+                                drawLine(DesignGreen, Offset(i * w + w / 2, (size.height - h) / 2),
+                                    Offset(i * w + w / 2, (size.height + h) / 2), strokeWidth = w * 0.55f)
+                            }
+                        }
+                    } else Text(tr("界面：Sin datos de audio todavía: inicia el cambio de voz o graba para ver la onda real."),
+                        fontSize = 13.sp, color = DesignMuted, modifier = Modifier.padding(top = 10.dp))
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BigSlider(tr("界面：Índice"), tr("界面：CONVERSIÓN DE VOZ"), st.indexRate, Icons.Outlined.GraphicEq,
+                    Modifier.weight(1f)) { vm.setIndexRate(it) }
+                BigSlider(tr("界面：Protección"), tr("界面：ESTABILIDAD"), st.protect, Icons.Outlined.Shield,
+                    Modifier.weight(1f)) { vm.setProtect(it) }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                DesignCardBox(Modifier.weight(1f)) { Column {
+                    Text(tr("界面：Tono"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
+                    Text("PITCH / FORMANTE", fontSize = 11.sp, color = DesignMuted)
+                    Text(tr("界面：{0} semitonos", "%+.1f".format(st.aiSemis)), fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold, color = DesignGreen)
+                    Slider(value = st.aiSemis.coerceIn(-24f, 24f), onValueChange = { vm.setAiSemis(it) }, valueRange = -24f..24f)
+                } }
+                DesignCardBox(Modifier.weight(1f)) { Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Alkove Focus", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
+                            Text(tr("界面：ENFOQUE DE VOZ"), fontSize = 11.sp, color = DesignMuted)
+                        }
+                        Switch(checked = vm.vpMode() == 2, onCheckedChange = { vm.setVpMode(if (it) 2 else 0) {} })
+                    }
+                    Text(tr("界面：Aislamiento del entorno"), fontSize = 13.sp, color = DesignMuted,
+                        modifier = Modifier.padding(top = 8.dp))
+                    Text(tr("界面：Reduce ruido y realza voz."), fontSize = 12.sp, color = DesignMuted)
+                } }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AccessTile(Icons.Outlined.AutoAwesome, tr("界面：Efectos"), tr("界面：CADENA FX"), modifier = Modifier.weight(1f)) { vm.setVoiceTab(1) }
+                AccessTile(Icons.Outlined.GraphicEq, "SoundBoard", tr("界面：ATAJOS RÁPIDOS"), modifier = Modifier.weight(1f)) { goTab(2) }
+                AccessTile(Icons.Outlined.Headphones, tr("界面：Monitorización"), on = st.liveMonitor, modifier = Modifier.weight(1f)) {
+                    vm.requestLiveMonitor(!st.liveMonitor) }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.weight(1.4f).clip(cutShape()).background(DesignGreen)
+                    .clickable { if (!mine) vm.startMode(0) }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+                    Text("⏻ " + tr("界面：Iniciar"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF06281A))
+                }
+                Box(Modifier.weight(1f).clip(cutShape()).border(1.dp, DesignRed, cutShape).background(DesignCard)
+                    .clickable { if (mine) vm.startMode(0) }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+                    Text("■ " + tr("界面：Detener"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HexIcon(Icons.Outlined.Mic, null, 52.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(tr("界面：Voz activa") + " · " + (if (st.liveVoice.isEmpty()) tr("界面：Sin voz") else vm.voiceLabel(st.liveVoice)) + " · RVC · RMVPE",
+                        fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = DesignText, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                    Text("⚡ " + tr("界面：Latencia") + ": " + if (st.livePerf.isNotEmpty()) st.livePerf else tr("界面：sin medir"),
+                        fontSize = 13.sp, color = DesignRed, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(if (mine) "● " + tr("界面：EN VIVO") else tr("界面：EN ESPERA"), fontSize = 13.sp, color = DesignGreen)
+            }
+        }
+    }
+}
+
+/** Imagen 2 (Normal) y 6 (Avanzada): Transmitir. */
+@Composable
+internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: (String) -> Unit) {
+    val ls by LinkHub.state.collectAsStateWithLifecycle()
+    val connected = ls.rxPeer != null || ls.txOn
+    Column(Modifier.fillMaxWidth().background(DesignBg).padding(bottom = 14.dp)) {
+        EnvSelector(vm)
+        Spacer(Modifier.height(14.dp))
+        DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text((if (connected) "● " + tr("界面：Conectado") else "● " + tr("界面：Sin conectar")) + " · " + tr("界面：Red local"),
+                    fontSize = 13.sp, color = if (connected) DesignGreen else DesignRed)
+                Text(tr("界面：Vincular otro dispositivo"), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = DesignText,
+                    modifier = Modifier.padding(top = 8.dp))
+                Text(tr("界面：Muestra este código para conectar y transmitir tu voz en tiempo real"),
+                    fontSize = 13.sp, color = DesignMuted, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(12.dp))
+                val qr = remember(ls.addrs, ls.code, ls.name) { runCatching { LinkHub.pairUri() }.getOrDefault("") }
+                if (qr.isNotEmpty()) QrImage(qr, Modifier.size(210.dp))
+                else Text(tr("界面：Activa «Este teléfono recibe» para generar tu código real."), fontSize = 13.sp, color = DesignMuted)
+                if (ls.code.isNotEmpty()) {
+                    Text(tr("界面：Código de vinculación"), fontSize = 12.sp, color = DesignMuted,
+                        modifier = Modifier.padding(top = 10.dp))
+                    Text(ls.code, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = DesignGreen)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            DesignCardBox(Modifier.weight(1f), onClick = { if (ls.txOn) LinkHub.stopSend() else vm.toast(tr("界面：Elige un dispositivo abajo para enviar")) }) {
+                Column { HexIcon(Icons.Outlined.Upload, null, 44.dp)
+                    Text(tr("界面：Este teléfono envía"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
+                    Text(tr("界面：Envía la voz transformada"), fontSize = 12.sp, color = DesignMuted) } }
+            DesignCardBox(Modifier.weight(1f), onClick = { LinkHub.setReceive(!ls.rxWant) }) {
+                Column { HexIcon(Icons.Outlined.CloudUpload, null, 44.dp)
+                    Text(tr("界面：Este teléfono recibe"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
+                    Text(tr("界面：Recibe la voz de otro dispositivo"), fontSize = 12.sp, color = DesignMuted)
+                    if (ls.rxWant) Box(Modifier.padding(top = 4.dp).size(7.dp).clip(CircleShape).background(DesignGreen)) } }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AccessTile(Icons.Outlined.QrCodeScanner, tr("界面：Escanear código"), tr("界面：Vincular como receptor"), modifier = Modifier.weight(1f)) {
+                vm.toast(tr("界面：Usa «Escanear» en la tarjeta de envío de abajo")) }
+            AccessTile(Icons.Outlined.Link, tr("界面：Crear enlace"), tr("界面：Compartir conexión"), modifier = Modifier.weight(1f)) {
+                vm.toast(tr("界面：Tu código real está arriba")) }
+            AccessTile(Icons.Outlined.Apps, tr("界面：Aplicaciones objetivo"), tr("界面：Elige dónde transmitir"), modifier = Modifier.weight(1f)) { open("whitelist") }
+            AccessTile(Icons.Outlined.PhoneAndroid, tr("界面：Ventana flotante"), tr("界面：Control superpuesto"), modifier = Modifier.weight(1f)) {
+                vm.setLiveFloat(!st.liveFloat) }
+        }
+        if (mode == UiMode.ADVANCED) {
+            Spacer(Modifier.height(12.dp))
+            DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                Column {
+                    Text(tr("界面：Calidad de audio"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
+                    Text(tr("界面：Equilibrio entre nitidez y latencia"), fontSize = 12.sp, color = DesignMuted)
+                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Cableado real al códec existente: Alta=PCM, Equilibrada/Ahorro=Opus
+                        listOf(tr("界面：Alta") to 1, tr("界面：Equilibrada") to 0, tr("界面：Ahorro") to 0).forEach { (label, codec) ->
+                            val sel = LinkHub.codecPref() == codec && label != tr("界面：Ahorro")
+                            Box(Modifier.weight(1f).clip(cutShape())
+                                .background(if (sel) DesignGreen else DesignBg)
+                                .border(1.dp, DesignRed.copy(alpha = 0.5f), cutShape)
+                                .clickable { LinkHub.setCodecPref(codec) }.padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center) {
+                                Text(label, fontSize = 13.sp, color = if (sel) Color(0xFF06281A) else DesignText) }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                DesignCardBox(Modifier.weight(1f)) { Column {
+                    Text(tr("界面：Latencia de red"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
+                    Text(if (connected) tr("界面：Conectado") else "● " + tr("界面：sin conectar"), fontSize = 13.sp, color = DesignRed) } }
+                DesignCardBox(Modifier.weight(1f)) { Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("界面：Solo red local"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
+                        Text(tr("界面：Bloquea conexiones externas"), fontSize = 12.sp, color = DesignMuted) }
+                    Switch(checked = true, onCheckedChange = { if (!it) vm.toast(tr("界面：En preparación: los externos siguen bloqueados")) })
+                } }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HexIcon(Icons.Outlined.Mic, null, 48.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(tr("界面：Red local") + " · Wi-Fi", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
+                    Text("⚡ " + tr("界面：Latencia") + ": " + if (connected) tr("界面：conectado") else tr("界面：sin conectar"),
+                        fontSize = 13.sp, color = DesignRed)
+                }
+                Text(if (connected) tr("界面：CONECTADO") else tr("界面：SIN CONEXIÓN"), fontSize = 13.sp,
+                    color = if (connected) DesignGreen else DesignRed)
+            }
+        }
+    }
+}
+
+/** Imagen 3 (Normal) y 7 (Avanzada): Voz. */
+@Composable
+internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, open: (String) -> Unit, goTab: (Int) -> Unit) {
+    var query by remember { mutableStateOf("") }
+    var filter by remember { mutableIntStateOf(0) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) vm.importModelFiles(uris)
+    }
+    Column(Modifier.fillMaxWidth().background(DesignBg).padding(bottom = 14.dp)) {
+        DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 16.dp), onClick = { picker.launch(arrayOf("*/*")) }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HexIcon(Icons.Outlined.Folder, null, 52.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(tr("界面：Importar ZIP"), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = DesignText)
+                    Text(tr("界面：Añade paquetes de voces RVC"), fontSize = 13.sp, color = DesignMuted)
+                }
+                Text("›", fontSize = 28.sp, color = DesignGreen)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        TextField(value = query, onValueChange = { query = it }, label = tr("界面：Buscar voces"), singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(tr("界面：Todos"), tr("界面：Español"), tr("界面：Masculina"), tr("界面：Femenina")).forEachIndexed { i, label ->
+                Box(Modifier.weight(1f).clip(cutShape())
+                    .background(if (filter == i) DesignRedDark else DesignCard)
+                    .border(1.dp, DesignRed.copy(alpha = 0.6f), cutShape)
+                    .clickable { filter = i }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+                    Text(label, fontSize = 14.sp, color = DesignText) }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        val tools = mutableListOf<Triple<ImageVector, String, () -> Unit>>()
+        if (mode == UiMode.ADVANCED) tools += Triple(Icons.Outlined.Storage, tr("界面：Repositorio de voces")) { goTab(0) }
+        tools += Triple(Icons.Outlined.GraphicEq, tr("界面：Texto a voz clonada")) { open("tts2") }
+        tools += Triple(Icons.Outlined.Fingerprint, tr("界面：Extraer timbre")) { open("mv2extract") }
+        tools += Triple(Icons.Outlined.Article, tr("界面：Cambiar voz de archivo")) { open("file") }
+        tools += Triple(Icons.Outlined.Mic, tr("界面：Grabación rápida")) { open("mv2extract") }
+        if (mode == UiMode.ADVANCED) {
+            tools += Triple(Icons.Outlined.People, tr("界面：Perfiles de voz")) { vm.toast(tr("界面：En preparación")) }
+            tools += Triple(Icons.Outlined.GraphicEq, tr("界面：Comparador A/B")) { vm.toast(tr("界面：En preparación")) }
+            tools += Triple(Icons.Outlined.SportsEsports, tr("界面：Presets por juego")) { vm.toast(tr("界面：En preparación")) }
+        }
+        tools.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { (icon, label, act) ->
+                    AccessTile(icon, label, modifier = Modifier.weight(1f)) { act() }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+        if (mode == UiMode.ADVANCED) {
+            DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 16.dp), onClick = { open("file") }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    HexIcon(Icons.Outlined.Upload, null, 48.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("界面：Exportar WAV · M4A · OGG"), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = DesignText)
+                        Text(tr("界面：Guarda tu audio final"), fontSize = 13.sp, color = DesignMuted)
+                    }
+                    Text("›", fontSize = 26.sp, color = DesignGreen)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+        val voices = st.liveVoices.filter { v ->
+            val name = vm.voiceLabel(v)
+            (query.isBlank() || name.contains(query, true)) && when (filter) {
+                2 -> name.contains("masc", true) || name.contains("male", true) || name.contains("hombre", true)
+                3 -> name.contains("fem", true) || name.contains("female", true) || name.contains("mujer", true)
+                else -> true
+            }
+        }
+        if (voices.isEmpty()) Text(tr("界面：Todavía no hay voces: importa un ZIP o descarga del repositorio."),
+            fontSize = 13.sp, color = DesignMuted, modifier = Modifier.padding(horizontal = 16.dp))
+        voices.forEach { v ->
+            DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    HexIcon(Icons.Outlined.GraphicEq, null, 52.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(vm.voiceLabel(v), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("RVC · " + tr("界面：Compatible"), fontSize = 12.sp, color = DesignGreen)
+                    }
+                    Box(Modifier.clip(cutShape()).background(DesignRedDark).border(1.dp, DesignRed, cutShape)
+                        .clickable { vm.setLiveVoice(v) }.padding(horizontal = 18.dp, vertical = 9.dp)) {
+                        Text(if (v == st.liveVoice) tr("界面：Activa") else tr("界面：Usar"), fontSize = 15.sp, color = DesignText) }
+                }
+            }
+        }
+    }
+}
+
+/** Imagen 4 (Normal) y 8 (Avanzada): Ajustes en tarjetas de dos columnas por grupos. */
+@Composable
+internal fun DesignSettingsPage(vm: MainViewModel, st: UiState, mode: UiMode, open: (String) -> Unit, goTab: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().background(DesignBg).padding(bottom = 14.dp)) {
+        DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HexIcon(Icons.Outlined.Lock, null, 52.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(tr("界面：Entorno") + ": LOCAL · " + tr("界面：Servicios externos bloqueados"),
+                        fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
+                    Text(tr("界面：Todo el procesamiento se realiza en tu dispositivo"), fontSize = 12.sp, color = DesignMuted)
+                }
+                Switch(checked = true, onCheckedChange = { if (!it) vm.toast(tr("界面：En preparación: los externos siguen bloqueados")) })
+            }
+        }
+        fun group(title: String, items: List<Triple<ImageVector, String, () -> Unit>>) {
+            Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = DesignText,
+                modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp))
+            items.chunked(2).forEach { row ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { (icon, label, act) -> AccessTile(icon, label, modifier = Modifier.weight(1f)) { act() } }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+        }
+        val voiceItems = mutableListOf(
+            Triple(Icons.Outlined.Tune, tr("界面：Calidad y voz")) { goTab(0) },
+            Triple(Icons.Outlined.PhoneAndroid, tr("界面：Preset RedMagic 10 Pro")) { vm.applyRedMagicPreset() },
+            Triple(Icons.Outlined.Apps, tr("界面：Aplicaciones objetivo")) { open("whitelist") })
+        if (mode == UiMode.ADVANCED) voiceItems += Triple(Icons.Outlined.GraphicEq, tr("界面：Panel profesional")) { goTab(0) }
+        group(tr("界面：Voz"), voiceItems)
+        val appItems = mutableListOf(
+            Triple(Icons.Outlined.Language, tr("界面：Idioma")) { goTab(3) },
+            Triple(Icons.Outlined.Palette, tr("界面：Apariencia")) { open("theme") },
+            Triple(Icons.Outlined.Storage, tr("界面：Recursos y modelos")) { goTab(3) },
+            Triple(Icons.Outlined.CloudUpload, tr("界面：Copia de seguridad")) { goTab(3) },
+            Triple(Icons.Outlined.Refresh, tr("界面：Actualizaciones")) { open("about") })
+        if (mode == UiMode.ADVANCED) appItems += Triple(Icons.Outlined.Speed, tr("界面：Rendimiento")) { vm.toast(tr("界面：En preparación")) }
+        group(tr("界面：Aplicación"), appItems)
+        val helpItems = mutableListOf(
+            Triple(Icons.Outlined.Book, tr("界面：Manual")) { open("manual") },
+            Triple(Icons.Outlined.Shield, tr("界面：Privacidad")) { open("privacy") },
+            Triple(Icons.Outlined.Article, tr("界面：Registros")) { open("logs") },
+            Triple(Icons.Outlined.Info, tr("界面：Acerca de") + " v" + BuildConfig.VERSION_NAME) { open("about") })
+        if (mode == UiMode.ADVANCED) helpItems.add(3, Triple(Icons.Outlined.Bolt, tr("界面：Diagnóstico")) { open("logs") })
+        group(tr("界面：Ayuda"), helpItems)
+    }
+}
