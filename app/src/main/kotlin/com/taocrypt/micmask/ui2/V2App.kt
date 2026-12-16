@@ -618,7 +618,7 @@ private fun MainTabs(vm: MainViewModel, st: UiState, ui: UiPrefs, page0: Int, on
                         scaleX = sc; scaleY = sc
                     }, topBar = { },
                     contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0)) { pad ->
-                    val bottom = if (wide) 24.dp else 100.dp
+                    val bottom = if (wide) 32.dp else 150.dp
                     val req = topReq[page]
                     val done = remember { intArrayOf(req) }
                     LaunchedEffect(req) {
@@ -665,9 +665,9 @@ private fun MainTabs(vm: MainViewModel, st: UiState, ui: UiPrefs, page0: Int, on
                     LazyColumn(
                         Modifier.fillMaxSize()
                             .then(if (chrome.topBar && blur) Modifier.hazeSource(pageHaze) else Modifier)
-                            .overScrollVertical().nestedScroll(sb.nestedScrollConnection),
+                            .overScrollVertical(),
                         state = listState,
-                        contentPadding = PaddingValues(top = pad.calculateTopPadding(), bottom = bottom),
+                        contentPadding = PaddingValues(top = androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 12.dp, bottom = bottom),
                     ) {
                         item(key = "design_header") {
                             DesignHeader(page, ui.uiMode, { ui.toggleUiMode() },
@@ -705,37 +705,10 @@ private fun MainTabs(vm: MainViewModel, st: UiState, ui: UiPrefs, page0: Int, on
                     hazeState = if (blur) navHaze else null,
                     modifier = Modifier.align(Alignment.CenterStart).padding(start = ChromeNavDefaults.RailMargin),
                 )
-            } else if (soft) {
-                SoftGlassBottomBar(
-                    items = navItems,
-                    selectedIndex = { pager.targetPage },
-                    onClick = { i -> tabTap(i) },
-                    hazeState = if (blur) navHaze else null,
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp)
-                        .padding(horizontal = 24.dp),
-                )
             } else {
-                FloatingBottomBar(
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp)
-                        .clickable(remember { MutableInteractionSource() }, null) {},
-                    // 用 targetPage：跨两页切换时 currentPage 会经过中间页，玻璃条拿到中间页会回调 onSelected 把翻页截停在中间
-                    selectedIndex = { pager.targetPage },
-                    onSelected = { i -> if (i != pager.targetPage) scope.launch { pager.animateScrollToPage(i, animationSpec = tabSpring) } },
-                    backdrop = backdrop,
-                    onReselect = { tabTap(pager.targetPage) },
-                    tabsCount = Tabs.size,
-                    // uiround2：去掉「高斯模糊」选项，液态玻璃固定用透镜折射
-                    isBlurEnabled = true,
-                    isGaussianBlurEnabled = false,
-                ) {
-                    Tabs.forEachIndexed { i, t ->
-                        FloatingBottomBarItem(onClick = { tabTap(i) },
-                            modifier = Modifier.defaultMinSize(minWidth = 72.dp)) {
-                            Icon(t.icon, t.title, tint = if (pager.targetPage == i) DesignGreen else DesignMuted)
-                            Text(t.title, fontSize = 11.sp, lineHeight = 14.sp, color = if (pager.targetPage == i) DesignGreen else DesignMuted,
-                                maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
-                        }
-                    }
+                Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                    .background(DesignBg.copy(alpha = 0.92f))) {
+                    DesignBottomBar(pager.targetPage) { i -> tabTap(i) }
                 }
             }
         }
@@ -782,7 +755,7 @@ private fun SubPage(title: String, onBack: () -> Unit, underScroll: Boolean = fa
     }
 }
 
-private val PagePad = PaddingValues(horizontal = 12.dp)
+private val PagePad = PaddingValues(horizontal = 20.dp)
 private val Summary @Composable get() = MiuixTheme.colorScheme.onSurfaceVariantSummary
 
 // ------------------------------------------------------------------ 主控卡（三栏共用）

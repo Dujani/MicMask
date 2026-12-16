@@ -43,10 +43,10 @@ internal fun OledTheme(controller: ThemeController, oled: Boolean, content: @Com
             background = if (oled) black else Color(0xFF0B0B0D), surface = Color(0xFF100D10),
             surfaceContainer = Color(0xFF151114),
             surfaceContainerHigh = Color(0xFF1E171B), surfaceContainerHighest = Color(0xFF282027),
-            primary = Color(0xFFB8545E), onPrimary = Color(0xFFF7ECEA),
-            secondaryContainer = Color(0xFF17352A), onSecondaryContainer = Color(0xFFD8F5E8),
+            primary = Color(0xFFFF1F4D), onPrimary = Color(0xFFF7ECEA),
+            secondaryContainer = Color(0xFF06301F), onSecondaryContainer = Color(0xFFD8F5E8),
             onSurface = Color(0xFFF2EDEA), onBackground = Color(0xFFF2EDEA),
-            onSurfaceVariantSummary = Color(0xFFB9A8A4), dividerLine = Color(0xFF6E3A42)) else base
+            onSurfaceVariantSummary = Color(0xFFB9A8A4), dividerLine = Color(0xFF8A1230)) else base
         MiuixTheme(colors = colors, content = content)
     }
 }

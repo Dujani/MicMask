@@ -61,3 +61,11 @@ registros, sin instalar por ADB ni capturas. El panel avanzado muestra la latenc
 real del motor cuando hay datos (`livePerf`) o «sin medir», y la pantalla Cambiar
 voz deja en el registro una línea `UI-MEDICION` sin datos personales con modo,
 motor, NPU, estado Shizuku, en vivo y latencia, lista para leerse luego por ADB.
+
+## Corrección tras comprobación real de Dujani (es.2-ui.1)
+Insets de barra de estado respetados, márgenes 20dp, scroll vertical completo con
+espacio final, iconos hexagonales uniformes 52dp, neón carmesí/verde con brillo
+(fuera rosa; selección cruzada rojo↔verde), Iniciar hexagonal funcional con guía
+si falta voz, barra inferior con contorno hexagonal individual por acción y
+descargas automáticas al tocar Descargar (sin diálogo «Entendido»; sin
+repositorio no hay fuente y lleva directo a configurarlo).

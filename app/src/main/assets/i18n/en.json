@@ -2473,5 +2473,7 @@
   "界面：Transmitiendo": "Streaming",
   "界面：Motor en vivo": "Engine live",
   "界面：Motor listo": "Engine ready",
-  "界面：Listo para usar": "Ready to use"
+  "界面：Listo para usar": "Ready to use",
+  "界面：Primero descarga o importa una voz en la pestaña Voz": "First download or import a voice in the Voice tab",
+  "界面：Iniciando cambio de voz…": "Starting voice change…"
 }
