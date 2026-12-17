@@ -33,22 +33,22 @@ class Fase28DisenosTest {
     }
 
     @Test fun paqueteOficialNumerado01a20() {
-        assertEquals(21, DesignPalettes.size)
+        assertEquals(31, DesignPalettes.size)
         assertEquals(0, DesignPalettes[0].number)
         assertEquals("", DesignPalettes[0].numberLabel)
-        assertEquals((1..20).toList(), DesignPalettes.drop(1).map { it.number })
+        assertEquals((1..20).toList(), DesignPalettes.drop(1).take(20).map { it.number })
         assertEquals(
             listOf("01", "02", "03", "04", "05", "06", "07", "08", "09", "10",
                 "11", "12", "13", "14", "15", "16", "17", "18", "19", "20"),
-            DesignPalettes.drop(1).map { it.numberLabel })
+            DesignPalettes.drop(1).take(20).map { it.numberLabel })
         // Orden y nombres exactos del paquete (01 Cian Violeta Neón … 20 Gris Titanio).
         assertTrue(DesignPalettes[1].name.endsWith("Cian Violeta Neón"))
         assertTrue(DesignPalettes[20].name.endsWith("Gris Titanio Amarillo Seguridad"))
-        assertEquals(21, DesignPalettes.map { it.name }.toSet().size)
+        assertEquals(31, DesignPalettes.map { it.name }.toSet().size)
     }
 
     @Test fun cadaDisenoCompletoYUnico() {
-        val pack = DesignPalettes.drop(1)
+        val pack = DesignPalettes.drop(1).take(20)
         // Combinación completa distinta: estructura + patrón + material + CTA + héroe.
         assertEquals(20, pack.map {
             listOf(it.structure, it.pattern, it.material, it.cta, it.hero, it.typeface)

@@ -3101,14 +3101,21 @@ private fun ThemePage(ui: UiPrefs, open: (String) -> Unit) {
                             modifier = Modifier.align(Alignment.TopStart).padding(5.dp))
                     }
                     Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
+                    // No. 29 (captura): el título no se justifica ni invade el
+                    // botón; la columna reserva su ancho y la tarjeta crece.
+                    Column(Modifier.weight(1f).padding(end = 10.dp)) {
                         Text((if (pal.numberLabel.isEmpty()) "" else pal.numberLabel + " · ") + tr(pal.name),
-                            fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold))
-                        Text(tr(pal.desc), fontSize = persFontSize(14f), color = Summary)
+                            fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Start, softWrap = true)
+                        Text(tr(pal.desc), fontSize = persFontSize(14f), color = Summary,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Justify, softWrap = true)
                     }
-                    if (CurrentDesign.index == i) Text(tr("界面：Actual"), fontSize = persFontSize(14f),
-                        color = pal.secondary, fontWeight = persFontWeight(FontWeight.SemiBold))
-                    else TextButton(tr("界面：Aplicar"), onClick = { CurrentDesign.apply(ctx, i) })
+                    Box(Modifier.width(104.dp), contentAlignment = Alignment.Center) {
+                        if (CurrentDesign.index == i) Text(tr("界面：Actual"), fontSize = persFontSize(14f),
+                            color = pal.secondary, fontWeight = persFontWeight(FontWeight.SemiBold),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        else TextButton(tr("界面：Aplicar"), onClick = { CurrentDesign.apply(ctx, i) })
+                    }
                 }
             }
         }

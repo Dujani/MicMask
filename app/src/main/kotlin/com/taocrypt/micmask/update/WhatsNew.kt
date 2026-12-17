@@ -62,6 +62,7 @@ object WhatsNew {
         "No. 28: corregidas las tarjetas con varias filas encimadas (Ajustes del cambio de voz, Otro y demás): la tarjeta crece en altura con su contenido sin encimar ni recortar, en toda la interfaz y los 20 diseños.",
         "No. 28: corregida la detección automática de actualización: al abrir, cada 3 minutos y al volver a primer plano se detecta la versión nueva y sale el diálogo en la interfaz principal con Descargar y progreso 0–100, sin depender de la cuota de la API de GitHub.",
         "No. 28: descargas de modelos simultáneas en Catálogo y Recursos, varias a la vez con cola y progreso independiente de porcentaje, MB, velocidad y tiempo; en el mismo sitio que Descargar aparece Cancelar, que detiene esa descarga y elimina su parcial sin residuos.",
+        "No. 29: 10 diseños nuevos con fondo negro puro numerados 21 a 30 en Apariencia → Diseños, con vista previa, descripción y Aplicar/Actual, aplicados a toda la interfaz, diálogos y panel flotante.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -110,5 +111,6 @@ object WhatsNew {
         "No. 28: fixed multi-row cards overlapping (Voice change settings, Other and more): cards grow in height with their content without overlapping or clipping, across the whole interface and the 20 designs.",
         "No. 28: fixed automatic update detection: on opening, every 3 minutes and when returning to the foreground the new version is detected and the dialog appears on the main interface with Download and 0–100 progress, without depending on the GitHub API quota.",
         "No. 28: simultaneous model downloads in Catalog and Resources, several at once with a queue and independent percent, MB, speed and time progress; Cancel appears in the same place as Download, stops that download and removes its partial file with no leftovers.",
+        "No. 29: 10 new pure-black designs numbered 21 to 30 in Appearance → Designs, with preview, description and Apply/Current, applied across the whole interface, dialogs and floating panel.",
     )
 }

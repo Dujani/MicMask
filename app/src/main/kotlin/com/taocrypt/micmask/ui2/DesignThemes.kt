@@ -7,8 +7,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 
 /**
- * Apariencia → Diseños: diseño actual (0) + paquete oficial de 20 diseños
- * numerados 01–20 (No. 28, clonación desde las imágenes de Dujani).
+ * Apariencia → Diseños: diseño actual (0) + paquetes oficiales de 30 diseños
+ * numerados 01–30 (No. 28 + 10 negros No. 29, clonación desde las imágenes de Dujani).
  *
  * No. 28: cada diseño lleva, además de su estructura (forma de tarjeta,
  * icono y navegación, borde, densidad y tipografía), los colores HEX
@@ -78,7 +78,7 @@ internal data class DesignStructure(
 )
 
 internal data class DesignPalette(
-    /** 0 = diseño actual; 1–20 = número en el paquete oficial. */
+    /** 0 = diseño actual; 1–30 = número en el paquete oficial. */
     val number: Int,
     val name: String, val desc: String,
     val bg: Color, val bgEnd: Color, val card: Color,
@@ -94,11 +94,33 @@ internal data class DesignPalette(
     val letterSpacingEm: Float = 0f,
     val structure: DesignStructure,
 ) {
-    /** Etiqueta numerada tal cual el paquete: «01»…«20»; el actual no lleva número. */
+    /** Etiqueta numerada tal cual el paquete: «01»…«30»; el actual no lleva número. */
     val numberLabel: String get() = if (number == 0) "" else number.toString().padStart(2, '0')
     /** Color de resplandor: el acento secundario brillante de la imagen. */
     val glow: Color get() = secondary
 }
+
+/**
+ * No. 29: tokens únicos por diseño (manifiesto medido) consumidos por
+ * fondo, tarjetas, botones, iconos, navegación, diálogos, flotante y
+ * vista previa. Estados derivados del acento medido, sin colores nuevos.
+ */
+internal data class DesignTokens(
+    val palette: DesignPalette,
+    val pressed: Color, val disabled: Color, val selected: Color,
+    val shadow: Color, val border: Color,
+) {
+    val structure get() = palette.structure
+    val glowAlpha get() = palette.glowAlpha
+}
+internal val DesignPalette.tokens: DesignTokens get() = DesignTokens(
+    palette = this,
+    pressed = primary.copy(alpha = 0.72f),
+    disabled = muted.copy(alpha = 0.38f),
+    selected = secondary,
+    shadow = primary.copy(alpha = glowAlpha * 0.55f),
+    border = primary,
+)
 
 private fun s(card: DesignCardShape, icon: DesignIconShape, nav: DesignNavShape,
               border: Float, pad: Float, density: Float, type: Float, title: Float,
@@ -284,6 +306,87 @@ internal val DesignPalettes: List<DesignPalette> = listOf(
         typeface = DesignTypeface.MONO, glowAlpha = 0.35f, letterSpacingEm = 0.02f,
         structure = s(DesignCardShape.NOTCH, DesignIconShape.SHIELD, DesignNavShape.SHARP_BAR,
             2.0f, 12f, 0.94f, 0.98f, 1.00f, 800, false, 16f)),
+    // No. 29: 10 diseños con fondo negro puro (21–30), HEX medidos de píxeles.
+    p(21, "界面：Cian Violeta Negro", "界面：Negro puro con cian eléctrico y violeta neón.",
+        0xFF000000, 0xFF050214, 0xFF050510, 0xFF7A5DCB, 0xFF150852, 0xFF0ADCF8,
+        text = 0xFFF4F7FF, muted = 0xFFA8B4D8, light = false,
+        pattern = DesignPattern.HEX_GRID, material = DesignMaterial.NEON_GLASS,
+        cta = DesignCta.ANGLED, hero = DesignIconShape.OCTAGON,
+        typeface = DesignTypeface.SANS, glowAlpha = 0.5f, letterSpacingEm = 0.01f,
+        structure = s(DesignCardShape.BEVEL, DesignIconShape.OCTAGON, DesignNavShape.BEVEL_BAR,
+            1.4f, 13f, 0.97f, 1.00f, 1.03f, 800, true, 18f)),
+    p(22, "界面：Verde Fosforescente Negro", "界面：Negro puro con verde fosforescente y lima.",
+        0xFF000000, 0xFF020A00, 0xFF040A02, 0xFF85D511, 0xFF1E3D00, 0xFFBDFF2B,
+        text = 0xFFF2F7E8, muted = 0xFFA9B89A, light = false,
+        pattern = DesignPattern.CIRCUIT, material = DesignMaterial.NEON_GLASS,
+        cta = DesignCta.ANGLED, hero = DesignIconShape.HEXAGON,
+        typeface = DesignTypeface.SANS, glowAlpha = 0.5f, letterSpacingEm = 0.0f,
+        structure = s(DesignCardShape.SOFT, DesignIconShape.HEXAGON, DesignNavShape.MINIMAL_LINE,
+            1.1f, 12f, 0.95f, 0.98f, 0.97f, 700, true, 10f)),
+    p(23, "界面：Carmesí Brasa Negro", "界面：Negro puro con carmesí y naranja brasa.",
+        0xFF000000, 0xFF0D0200, 0xFF0D0503, 0xFFD85510, 0xFF4D0D00, 0xFFFE8B2E,
+        text = 0xFFFFF0E8, muted = 0xFFC4A396, light = false,
+        pattern = DesignPattern.DIAGONAL, material = DesignMaterial.NEON_GLASS,
+        cta = DesignCta.SHARP, hero = DesignIconShape.HEXAGON,
+        typeface = DesignTypeface.ITALIC_SANS, glowAlpha = 0.5f, letterSpacingEm = 0.01f,
+        structure = s(DesignCardShape.SHARP, DesignIconShape.HEXAGON, DesignNavShape.FLOATING,
+            1.75f, 12f, 0.94f, 1.02f, 1.06f, 900, true, 3f)),
+    p(24, "界面：Dorado Cobre Negro", "界面：Negro puro con dorado champán y cobre metálico.",
+        0xFF000000, 0xFF0A0600, 0xFF0C0904, 0xFFD6BB2D, 0xFF573B1E, 0xFFF3C17D,
+        text = 0xFFF7EEDD, muted = 0xFFB3A58C, light = false,
+        pattern = DesignPattern.CARBON, material = DesignMaterial.METAL,
+        cta = DesignCta.ANGLED, hero = DesignIconShape.HEXAGON,
+        typeface = DesignTypeface.SERIF, glowAlpha = 0.42f, letterSpacingEm = 0.01f,
+        structure = s(DesignCardShape.NOTCH, DesignIconShape.HEXAGON, DesignNavShape.FLOATING,
+            1.5f, 16f, 1.02f, 1.01f, 1.04f, 800, true, 12f)),
+    p(25, "界面：Magenta Negro", "界面：Negro puro con magenta y rosa neón.",
+        0xFF000000, 0xFF0D0010, 0xFF0D020B, 0xFFCA0D85, 0xFF57032E, 0xFFFA3AD6,
+        text = 0xFFFFF0F8, muted = 0xFFC4A3BC, light = false,
+        pattern = DesignPattern.HEX_GRID, material = DesignMaterial.NEON_GLASS,
+        cta = DesignCta.PILL, hero = DesignIconShape.OCTAGON,
+        typeface = DesignTypeface.SANS, glowAlpha = 0.52f, letterSpacingEm = 0.01f,
+        structure = s(DesignCardShape.PILL, DesignIconShape.OCTAGON, DesignNavShape.PILL_BAR,
+            1.4f, 14f, 0.98f, 1.02f, 1.05f, 800, true, 26f)),
+    p(26, "界面：Azul Hielo Negro", "界面：Negro puro con azul hielo y plata holográfica.",
+        0xFF000000, 0xFF000A18, 0xFF020A14, 0xFF5B9CCE, 0xFF01295D, 0xFF68E4F9,
+        text = 0xFFEEF7FF, muted = 0xFFA9C2D6, light = false,
+        pattern = DesignPattern.DIAGONAL, material = DesignMaterial.GLASS,
+        cta = DesignCta.ANGLED, hero = DesignIconShape.HEXAGON,
+        typeface = DesignTypeface.SANS, glowAlpha = 0.45f, letterSpacingEm = 0.0f,
+        structure = s(DesignCardShape.SOFT, DesignIconShape.OCTAGON, DesignNavShape.ROUND_BAR,
+            1.0f, 15f, 1.02f, 1.00f, 1.00f, 600, true, 18f)),
+    p(27, "界面：Turquesa Coral Negro", "界面：Negro puro con turquesa y coral.",
+        0xFF000000, 0xFF00100F, 0xFF030B0C, 0xFF05CCCC, 0xFF0A575A, 0xFFFF7A66,
+        text = 0xFFEAFBFF, muted = 0xFF9FC0CC, light = false,
+        pattern = DesignPattern.WAVES, material = DesignMaterial.GLASS,
+        cta = DesignCta.HEX, hero = DesignIconShape.HEXAGON,
+        typeface = DesignTypeface.SANS, glowAlpha = 0.45f, letterSpacingEm = 0.0f,
+        structure = s(DesignCardShape.ASYM, DesignIconShape.HEXAGON, DesignNavShape.PILL_BAR,
+            1.25f, 15f, 1.00f, 1.00f, 1.00f, 700, true, 22f)),
+    p(28, "界面：Amarillo Titanio Negro", "界面：Negro puro industrial con amarillo y titanio.",
+        0xFF000000, 0xFF0A0800, 0xFF0C0B08, 0xFFFFC602, 0xFF514207, 0xFFE2C67A,
+        text = 0xFFF5F3EC, muted = 0xFFABA89E, light = false,
+        pattern = DesignPattern.HAZARD, material = DesignMaterial.METAL,
+        cta = DesignCta.SHARP, hero = DesignIconShape.HEXAGON,
+        typeface = DesignTypeface.MONO, glowAlpha = 0.4f, letterSpacingEm = 0.02f,
+        structure = s(DesignCardShape.NOTCH, DesignIconShape.SHIELD, DesignNavShape.SHARP_BAR,
+            2.0f, 12f, 0.94f, 0.98f, 1.00f, 800, false, 16f)),
+    p(29, "界面：Platino Negro", "界面：Negro puro con blanco platino y gris titanio.",
+        0xFF000000, 0xFF070707, 0xFF0A0A0A, 0xFFD8DDE3, 0xFF3A3F45, 0xFFFFFFFF,
+        text = 0xFFF5F6F7, muted = 0xFFAEB4BA, light = false,
+        pattern = DesignPattern.CIRCUIT, material = DesignMaterial.METAL,
+        cta = DesignCta.ROUND, hero = DesignIconShape.HEXAGON,
+        typeface = DesignTypeface.SANS, glowAlpha = 0.3f, letterSpacingEm = 0.02f,
+        structure = s(DesignCardShape.BEVEL, DesignIconShape.HEXAGON, DesignNavShape.MINIMAL_LINE,
+            1.0f, 15f, 1.00f, 0.99f, 0.98f, 700, true, 14f)),
+    p(30, "界面：Menta Zafiro Negro", "界面：Negro puro con verde menta y azul zafiro.",
+        0xFF000000, 0xFF000A12, 0xFF030D0B, 0xFF43E6A6, 0xFF072159, 0xFF2B7DDE,
+        text = 0xFFEFFFF8, muted = 0xFF9FC4B8, light = false,
+        pattern = DesignPattern.WAVES, material = DesignMaterial.NEON_GLASS,
+        cta = DesignCta.PILL, hero = DesignIconShape.CIRCLE,
+        typeface = DesignTypeface.SANS, glowAlpha = 0.48f, letterSpacingEm = 0.0f,
+        structure = s(DesignCardShape.ARCH, DesignIconShape.CIRCLE, DesignNavShape.ARCH_BAR,
+            1.25f, 16f, 1.01f, 1.00f, 1.03f, 700, true, 26f)),
 )
 
 /** Índice del diseño aplicado; estado Compose para repintar toda la interfaz al cambiar. */

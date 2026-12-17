@@ -220,7 +220,7 @@ internal fun DesignPreviewThumbnail(pal: DesignPalette, modifier: Modifier = Mod
         val heroC = Offset(w / 2f, h * 0.34f)
         val heroR = min(w, h) * 0.21f
         val heroPath = designOutlinePath(pal.hero, heroC, heroR)
-        drawPath(heroPath, pal.primary.copy(alpha = pal.glowAlpha), style = Stroke(width = h * 0.035f))
+        drawPath(heroPath, pal.tokens.shadow, style = Stroke(width = h * 0.035f))
         drawPath(heroPath, pal.primary, style = Stroke(width = h * 0.014f))
         drawWaveBars(heroC, w * 0.52f, h * 0.13f, pal.secondary)
         // Tarjeta con fila de iconos (contorno del diseño).
@@ -228,7 +228,7 @@ internal fun DesignPreviewThumbnail(pal: DesignPalette, modifier: Modifier = Mod
         drawRoundRect(pal.card.copy(alpha = 0.92f), topLeft = Offset(pad, cardTop),
             size = androidx.compose.ui.geometry.Size(w - pad * 2, cardH),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.06f))
-        drawRoundRect(pal.primary.copy(alpha = 0.65f), topLeft = Offset(pad, cardTop),
+        drawRoundRect(pal.tokens.border.copy(alpha = 0.65f), topLeft = Offset(pad, cardTop),
             size = androidx.compose.ui.geometry.Size(w - pad * 2, cardH),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.06f),
             style = Stroke(width = h * 0.008f))
@@ -242,7 +242,7 @@ internal fun DesignPreviewThumbnail(pal: DesignPalette, modifier: Modifier = Mod
         // Botón principal con la forma CTA del diseño y degradado acento→secundario.
         val ctaTop = h * 0.81f; val ctaH = h * 0.11f
         val ctaPath = designCtaPath(pal.cta, pad, ctaTop, w - pad * 2, ctaH)
-        drawPath(ctaPath, Brush.horizontalGradient(listOf(pal.primary, pal.secondary)))
+        drawPath(ctaPath, Brush.horizontalGradient(listOf(pal.tokens.border, pal.tokens.selected)))
         drawLine(pal.text.copy(alpha = 0.9f), Offset(w * 0.36f, ctaTop + ctaH / 2f),
             Offset(w * 0.64f, ctaTop + ctaH / 2f), strokeWidth = h * 0.020f)
     }
