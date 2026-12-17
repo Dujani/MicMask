@@ -4171,6 +4171,313 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+
+    // ---------------------------------------------------------------- ONLINE (fase 8)
+    // Deepgram y OpenAI, ambos seleccionables. Bloqueado por defecto: no se
+    // envía nada hasta desbloquear; el audio además exige consentimiento
+    // explícito de la sesión. La clave vive cifrada en el Keystore y nunca
+    // se registra. Resultado a voz clonada/escuchar/exportar/enviar.
+
+    data class OnlineState(
+        val provider: String = "deepgram",
+        val blocked: Boolean = true,
+        val consent: Boolean = false,
+        val hasDeepgramKey: Boolean = false,
+        val hasOpenAiKey: Boolean = false,
+        val srcLang: String = "auto",
+        val dstLang: String = "en",
+        val feminine: Boolean = true,
+        val inputText: String = "",
+        val recognized: String = "",
+        val translated: String = "",
+        val busy: String = "",
+        val status: String = "",
+        val error: String = "",
+        val elapsedMs: Long = -1L,
+    ) {
+        val hasKey: Boolean get() = if (provider == "deepgram") hasDeepgramKey else hasOpenAiKey
+    }
+
+    private val _online = MutableStateFlow(
+        OnlineState(
+            provider = prefs.getString("on_provider", "deepgram") ?: "deepgram",
+            blocked = prefs.getBoolean("on_blocked", true),
+            srcLang = prefs.getString("on_src", "auto") ?: "auto",
+            dstLang = prefs.getString("on_dst", "en") ?: "en",
+            feminine = prefs.getBoolean("on_feminine", true),
+        )
+    )
+    val online: StateFlow<OnlineState> = _online.asStateFlow()
+
+    fun onRefresh() {
+        val eng = com.taocrypt.micmask.online.OnlineEngine
+        _online.value = _online.value.copy(
+            hasDeepgramKey = eng.hasKey(ctx, eng.DEEPGRAM),
+            hasOpenAiKey = eng.hasKey(ctx, eng.OPENAI),
+        )
+    }
+
+    fun onSetProvider(id: String) {
+        prefs.edit().putString("on_provider", id).apply()
+        _online.value = _online.value.copy(provider = id, error = "", status = "")
+        onRefresh()
+    }
+
+    fun onSetBlocked(v: Boolean) {
+        prefs.edit().putBoolean("on_blocked", v).apply()
+        // Al bloquear se retira también el consentimiento de la sesión.
+        _online.value = _online.value.copy(blocked = v, consent = if (v) false else _online.value.consent)
+    }
+
+    fun onSetConsent(v: Boolean) { _online.value = _online.value.copy(consent = v) }
+    fun onSetSrc(code: String) {
+        prefs.edit().putString("on_src", code).apply()
+        _online.value = _online.value.copy(srcLang = code, error = "")
+    }
+    fun onSetDst(code: String) {
+        prefs.edit().putString("on_dst", code).apply()
+        _online.value = _online.value.copy(dstLang = code, error = "")
+    }
+    fun onSetFeminine(v: Boolean) {
+        prefs.edit().putBoolean("on_feminine", v).apply()
+        _online.value = _online.value.copy(feminine = v)
+    }
+    fun onSetInput(v: String) { _online.value = _online.value.copy(inputText = v.take(1000)) }
+
+    fun onSaveKey(key: String) {
+        val st = _online.value
+        if (key.isBlank()) {
+            _online.value = st.copy(error = tr("Pega primero tu clave del proveedor."))
+            return
+        }
+        runCatching {
+            com.taocrypt.micmask.online.OnlineEngine.saveKey(ctx, st.provider, key)
+        }.onSuccess {
+            _online.value = _online.value.copy(
+                error = "", status = tr("Clave guardada cifrada en el teléfono."),
+            )
+            onRefresh()
+        }.onFailure {
+            _online.value = _online.value.copy(error = tr("No se pudo guardar la clave cifrada."))
+        }
+    }
+
+    fun onDeleteKey() {
+        com.taocrypt.micmask.online.OnlineEngine.deleteKey(ctx, _online.value.provider)
+        _online.value = _online.value.copy(status = tr("Clave borrada del teléfono."), error = "")
+        onRefresh()
+    }
+
+    /** Prueba real de conexión con la clave guardada (no envía audio). */
+    fun onTestConnection() {
+        val st = _online.value
+        if (st.busy.isNotEmpty()) return
+        if (st.blocked) {
+            _online.value = st.copy(error = tr("Servicios externos bloqueados. Desbloquea para probar la conexión."))
+            return
+        }
+        val eng = com.taocrypt.micmask.online.OnlineEngine
+        val key = eng.loadKey(ctx, st.provider)
+        if (key == null) {
+            _online.value = st.copy(error = tr("Primero guarda tu clave del proveedor."))
+            return
+        }
+        _online.value = st.copy(busy = "test", error = "", status = "")
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                eng.testConnection(st.provider, key)
+                _online.value = _online.value.copy(
+                    busy = "", status = tr("Conexión correcta: la clave funciona."),
+                )
+            } catch (t: Throwable) {
+                _online.value = _online.value.copy(
+                    busy = "", error = t.message ?: tr("No se pudo conectar."),
+                )
+            }
+        }
+    }
+
+    /**
+     * Frase ONLINE: [samples16k] grabada o texto escrito si es null.
+     * Reconoce con el proveedor elegido, traduce (OpenAI con su modelo;
+     * Deepgram no traduce texto: se usa ML Kit local ya descargado) y lee
+     * el resultado con voz clonada (Deepgram Aura-2 como base convertida;
+     * OpenAI por el flujo local, su lectura /audio/speech se retira en 2027).
+     */
+    fun onRun(samples16k: FloatArray?) {
+        val st = _online.value
+        if (st.busy.isNotEmpty()) return
+        if (st.blocked) {
+            _online.value = st.copy(error = tr("Servicios externos bloqueados. Desbloquea y consiente el envío para usar ONLINE."))
+            return
+        }
+        if (samples16k != null && !st.consent) {
+            _online.value = st.copy(error = tr("Marca el consentimiento para enviar tu audio al proveedor elegido."))
+            return
+        }
+        if (samples16k == null && st.inputText.isBlank()) {
+            _online.value = st.copy(error = tr("Escribe una frase o graba tu voz."))
+            return
+        }
+        val eng = com.taocrypt.micmask.online.OnlineEngine
+        val key = eng.loadKey(ctx, st.provider)
+        if (key == null) {
+            _online.value = st.copy(error = tr("Primero guarda tu clave del proveedor."))
+            return
+        }
+        _online.value = st.copy(busy = "run", error = "", status = "", elapsedMs = -1L)
+        viewModelScope.launch(Dispatchers.IO) {
+            val t0 = System.currentTimeMillis()
+            try {
+                var recognized = ""
+                val text: String
+                if (samples16k != null) {
+                    _online.value = _online.value.copy(status = tr("Enviando audio a {0}…",
+                        if (st.provider == "deepgram") "Deepgram" else "OpenAI"))
+                    recognized = eng.transcribe(st.provider, key, samples16k, st.srcLang)
+                    if (recognized.isBlank()) throw IllegalStateException(
+                        tr("El proveedor no reconoció voz en la grabación."))
+                    text = recognized
+                } else {
+                    text = st.inputText.trim()
+                }
+                val src = if (st.srcLang != "auto") st.srcLang else {
+                    val trEng = com.taocrypt.micmask.translate.TranslateEngine
+                    runCatching { trEng.detectLanguage(text) }.getOrDefault("")
+                        .ifEmpty { trEng.guessEsEn(text) }
+                }
+                if (src == st.dstLang) throw IllegalStateException(
+                    tr("El idioma de origen y destino es el mismo ({0}). Cambia el destino.", src))
+                _online.value = _online.value.copy(status = tr("Traduciendo…"))
+                val out = if (st.provider == "openai") {
+                    eng.translateOpenAi(key, text, src, st.dstLang)
+                } else {
+                    // Deepgram no ofrece traducción de texto: ML Kit local.
+                    com.taocrypt.micmask.translate.TranslateEngine
+                        .translateMlkit(text, src, st.dstLang)
+                }
+                val ms = System.currentTimeMillis() - t0
+                L.i("ONLINE ${st.provider} $src→${st.dstLang} en ${ms}ms")
+                _online.value = _online.value.copy(
+                    busy = "", recognized = recognized, translated = out,
+                    elapsedMs = ms, status = "",
+                )
+                if (st.provider == "deepgram") {
+                    onSpeakDeepgram(key, out, st.dstLang, st.feminine)
+                } else {
+                    tts2SetText(out)
+                    tts2Generate()
+                }
+            } catch (t: Throwable) {
+                L.e("ONLINE falló", t)
+                _online.value = _online.value.copy(
+                    busy = "", status = "",
+                    error = t.message ?: tr("No se pudo completar la frase ONLINE."),
+                )
+            }
+        }
+    }
+
+    /** Aura-2 como voz base y conversión a la voz clonada elegida. */
+    private fun onSpeakDeepgram(key: String, text: String, dstLang: String, feminine: Boolean) {
+        val eng = com.taocrypt.micmask.online.OnlineEngine
+        _online.value = _online.value.copy(busy = "speak", status = tr("Generando voz Aura-2…"))
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val wav = eng.speakDeepgram(key, text, dstLang, feminine)
+                val (samples, rate) = decodeWavPcm16(wav)
+                val stamp = SimpleDateFormat("MMdd_HHmmss", Locale.US).format(Date())
+                val targetVoice = ModelStore.currentVoice(ctx)
+                val outFile: File
+                val outSeconds: Float
+                var converted = false
+                if (targetVoice != null && !_state.value.liveOn) {
+                    _tts2.value = _tts2.value.copy(
+                        flow = com.taocrypt.micmask.tts.TtsFlowState.Converting(0f))
+                    val at48 = if (rate == SoundBoard.SR) samples
+                        else micmask.core.Resampler.convert(samples, rate, SoundBoard.SR)
+                    val pcm = ShortArray(at48.size) { i ->
+                        (at48[i].coerceIn(-1f, 1f) * 32767f).toInt().toShort()
+                    }
+                    val tu = _state.value
+                    val e = LiveRvc { canon -> ModelStore.engineLocate(ctx, targetVoice, canon) }
+                    try {
+                        e.pickCache = File(ctx.filesDir, "pick_tts2_$targetVoice.txt")
+                        e.tune(tu.aiTier, tu.aiGate, tu.aiFeatTh, tu.aiSynTh)
+                        e.setVocoder(aiTuneVoc())
+                        e.indexRate = aiIndex(); e.protect = aiProtect()
+                        e.rmsFollow = aiRms(); e.formant = aiFormant(); e.formantAlgo = aiFormantAlgo()
+                        e.phaseLock = aiPhaseLock()
+                        e.semis = prefs.getFloat("ai_semis", 0f)
+                        e.load({ m -> L.i("ONLINE conversión: $m") })
+                        val conv = e.offline(pcm) { p ->
+                            _tts2.value = _tts2.value.copy(
+                                flow = com.taocrypt.micmask.tts.TtsFlowState.Converting(p))
+                        }
+                        val floats = FloatArray(conv.size) { conv[it] / 32768f }
+                        outFile = AudioIo.saveLocalWav(ctx, floats, SoundBoard.SR, "online", "online_$stamp", normalize = false)
+                        outSeconds = conv.size.toFloat() / SoundBoard.SR
+                        converted = true
+                    } finally {
+                        runCatching { e.release() }
+                    }
+                } else {
+                    outFile = AudioIo.saveLocalWav(ctx, samples, rate, "online", "online_$stamp", normalize = false)
+                    outSeconds = samples.size.toFloat() / rate
+                }
+                tts2SetText(text)
+                _tts2.value = _tts2.value.copy(
+                    flow = com.taocrypt.micmask.tts.TtsFlowState.Done(
+                        outFile, outSeconds, _online.value.elapsedMs.coerceAtLeast(0), converted,
+                    ),
+                )
+                _online.value = _online.value.copy(busy = "", status = "")
+            } catch (t: Throwable) {
+                L.e("ONLINE Aura falló", t)
+                _online.value = _online.value.copy(
+                    busy = "", status = "",
+                    error = t.message ?: tr("No se pudo generar la voz Aura-2."),
+                )
+            }
+        }
+    }
+
+    /** Decodifica WAV PCM16 (mono o estéreo → mono) a muestras float. */
+    private fun decodeWavPcm16(wav: ByteArray): Pair<FloatArray, Int> {
+        fun u32(o: Int) = (wav[o].toInt() and 0xFF) or ((wav[o + 1].toInt() and 0xFF) shl 8) or
+            ((wav[o + 2].toInt() and 0xFF) shl 16) or ((wav[o + 3].toInt() and 0xFF) shl 24)
+        fun u16(o: Int) = (wav[o].toInt() and 0xFF) or ((wav[o + 1].toInt() and 0xFF) shl 8)
+        require(wav.size > 44 && String(wav, 0, 4) == "RIFF") { tr("Aura-2 no devolvió audio WAV.") }
+        var rate = 24000
+        var channels = 1
+        var bits = 16
+        var dataOff = -1
+        var dataLen = 0
+        var o = 12
+        while (o + 8 <= wav.size) {
+            val id = String(wav, o, 4)
+            val len = u32(o + 4)
+            if (id == "fmt ") {
+                channels = u16(o + 10); rate = u32(o + 12); bits = u16(o + 22)
+            } else if (id == "data") {
+                dataOff = o + 8; dataLen = minOf(len, wav.size - dataOff); break
+            }
+            o += 8 + len + (len and 1)
+        }
+        require(dataOff >= 0 && bits == 16) { tr("Aura-2 no devolvió audio WAV.") }
+        val frames = dataLen / (2 * channels)
+        val out = FloatArray(frames)
+        for (i in 0 until frames) {
+            var sum = 0
+            for (c in 0 until channels) {
+                val p = dataOff + (i * channels + c) * 2
+                sum += ((wav[p].toInt() and 0xFF) or (wav[p + 1].toInt() shl 8)).toShort().toInt()
+            }
+            out[i] = sum / channels / 32768f
+        }
+        return out to rate
+    }
+
     fun repoInstalled(m: com.taocrypt.micmask.repo.ModelRepo.RModel): Boolean = com.taocrypt.micmask.repo.ModelRepo.installed(ctx, m)
     fun repoMissing(m: com.taocrypt.micmask.repo.ModelRepo.RModel): Int = com.taocrypt.micmask.repo.ModelRepo.missing(ctx, m).size
 
