@@ -16,6 +16,11 @@ class Fase22TemasTest {
         assertEquals(5, DesignPalettes.count { it.light })
     }
 
+    @Test fun modeloComercialRedMagic() {
+        assertEquals("10 Pro (NX789J)", DeviceBrand.modelName("NX789J"))
+        assertEquals("SM-S928B", DeviceBrand.modelName("SM-S928B"))
+    }
+
     @Test fun dialogoAutomaticoSalvoSaltadoOPospuesto() {
         assertTrue(Updater.shouldAutoShow("v2.1.4-alpha.13-es.22", null, null))
         assertFalse(Updater.shouldAutoShow("v2.1.4-alpha.13-es.22", "v2.1.4-alpha.13-es.22", null))

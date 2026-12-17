@@ -210,11 +210,17 @@ private fun EnvSelector(vm: MainViewModel, open: (String) -> Unit) {
 
 @Composable
 private fun AccessTile(icon: ImageVector, label: String, sub: String = "", on: Boolean = false,
-                       modifier: Modifier = Modifier, onClick: () -> Unit) {
+                       modifier: Modifier = Modifier, onClick: () -> Unit) =
+    AccessTileContent(label, sub, on, modifier, onClick) { HexIcon(icon, label, 44.dp) }
+
+@Composable
+private fun AccessTileContent(label: String, sub: String = "", on: Boolean = false,
+                       modifier: Modifier = Modifier, onClick: () -> Unit,
+                       iconContent: @Composable () -> Unit) {
     Column(modifier.clip(cutShape()).border(1.dp, DesignRed.copy(alpha = 0.55f), cutShape())
         .background(DesignCard).clickable { onClick() }.padding(vertical = 8.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        HexIcon(icon, label, 44.dp)
+        iconContent()
         Spacer(Modifier.height(4.dp))
         Text(label, fontSize = 11.sp, color = DesignText, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
         if (sub.isNotEmpty()) Text(sub, fontSize = 10.sp, color = DesignMuted, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
@@ -299,7 +305,11 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                 AccessTile(Icons.Outlined.Headphones, tr("界面：Monitorización"), on = st.liveMonitor, modifier = Modifier.weight(1f)) {
                     vm.requestLiveMonitor(!st.liveMonitor)
                 }
-                AccessTile(Icons.Outlined.PhoneAndroid, tr("界面：Preset {0}", com.taocrypt.micmask.DeviceBrand.currentBrand()), sub = com.taocrypt.micmask.DeviceBrand.currentModel(), modifier = Modifier.weight(1f)) { vm.applyRedMagicPreset() }
+                AccessTileContent(tr("界面：Preset {0}", com.taocrypt.micmask.DeviceBrand.currentBrand()),
+                    sub = com.taocrypt.micmask.DeviceBrand.currentModelName(), modifier = Modifier.weight(1f),
+                    onClick = { vm.applyRedMagicPreset() }) {
+                    BrandHexIcon(com.taocrypt.micmask.DeviceBrand.currentBrand(), 44.dp)
+                }
                 AccessTile(Icons.Outlined.AutoAwesome, tr("界面：Efectos"), modifier = Modifier.weight(1f)) { vm.setVoiceTab(1) }
                 AccessTile(Icons.Outlined.GraphicEq, "SoundBoard", modifier = Modifier.weight(1f)) { goTab(2) }
             }
@@ -646,7 +656,11 @@ internal fun DesignSettingsPage(vm: MainViewModel, st: UiState, mode: UiMode, op
                 modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 8.dp))
             items.chunked(2).forEach { row ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { (icon, label, act) -> AccessTile(icon, label, modifier = Modifier.weight(1f)) { act() } }
+                    row.forEach { (icon, label, act) ->
+                        if (label.startsWith("Preset")) AccessTileContent(label, modifier = Modifier.weight(1f), onClick = act) {
+                            BrandHexIcon(com.taocrypt.micmask.DeviceBrand.currentBrand(), 44.dp)
+                        } else AccessTile(icon, label, modifier = Modifier.weight(1f)) { act() }
+                    }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(10.dp))
@@ -654,7 +668,7 @@ internal fun DesignSettingsPage(vm: MainViewModel, st: UiState, mode: UiMode, op
         }
         val voiceItems = mutableListOf(
             Triple(Icons.Outlined.Tune, tr("界面：Calidad y voz")) { goTab(0) },
-            Triple(Icons.Outlined.PhoneAndroid, tr("界面：Preset RedMagic 10 Pro")) { vm.applyRedMagicPreset() },
+            Triple(Icons.Outlined.PhoneAndroid, tr("界面：Preset {0}", com.taocrypt.micmask.DeviceBrand.currentBrand()) + " " + com.taocrypt.micmask.DeviceBrand.currentModelName()) { vm.applyRedMagicPreset() },
             Triple(Icons.Outlined.Apps, tr("界面：Aplicaciones objetivo")) { open("whitelist") })
         if (mode == UiMode.ADVANCED) voiceItems += Triple(Icons.Outlined.GraphicEq, tr("界面：Panel profesional")) { goTab(0) }
         group(tr("界面：Voz"), voiceItems)

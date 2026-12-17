@@ -5,8 +5,8 @@ import android.os.Build
 /**
  * Marca/modelo reales del teléfono para la tarjeta Preset (corrección Dujani
  * 2026-12-16): se detectan de Build.MANUFACTURER/BRAND/MODEL y se muestran
- * como texto de marca + icono de teléfono. No se dibujan logotipos de marcas
- * porque no hay assets oficiales con licencia en el proyecto.
+ * como texto de marca + símbolo vectorial fiel de la marca en el hexágono
+ * (BrandMark.kt; sin incrustar logotipos con licencia de terceros).
  */
 object DeviceBrand {
 
@@ -39,4 +39,12 @@ object DeviceBrand {
         Build.MANUFACTURER.orEmpty(), Build.BRAND.orEmpty(), Build.MODEL.orEmpty())
 
     fun currentModel(): String = Build.MODEL.orEmpty()
+
+    /** Nombre comercial conocido + código de modelo; si no se conoce, el código tal cual. */
+    fun modelName(model: String): String = when (model.uppercase()) {
+        "NX789J" -> "10 Pro (NX789J)"
+        else -> model
+    }
+
+    fun currentModelName(): String = modelName(currentModel())
 }

@@ -39,6 +39,7 @@ object WhatsNew {
         "Opciones de latencia extrema Automático/Manual/Apagado con ganancia, coste y estado real; protección de calidad y latencia por etapa en el panel.",
         "Temas → Diseño No. 22: 21 diseños completos con vista previa, descripción y Aplicar, guardados y aplicados a toda la aplicación.",
         "El diálogo de actualización ahora sale automáticamente en la interfaz principal al abrir, también el aviso del proyecto original.",
+        "Preset con el icono de la marca detectada (RedMagic, Samsung, Xiaomi y demás) y nombre y modelo del teléfono.",
         "Icono principal más pequeño y en alta calidad: hexágono completo, mitad carmesí y mitad verde, sin fondo ni blanco.",
     )
     private val EN = listOf(
@@ -65,6 +66,7 @@ object WhatsNew {
         "Extreme-latency options Automatic/Manual/Off with gain, cost and real state; quality protection and per-stage latency in the panel.",
         "Themes → Design No. 22: 21 complete designs with preview, description and Apply, saved and applied across the whole app.",
         "The update dialog now appears automatically on the main interface when opening, including the original-project notice.",
+        "Preset with the detected brand icon (RedMagic, Samsung, Xiaomi and more) plus phone name and model.",
         "Smaller high-quality main icon: complete hexagon, half crimson and half green, no background or white.",
     )
 }
