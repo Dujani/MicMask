@@ -84,23 +84,106 @@ object AnalysisPack {
         val pitch: VoiceAnalysis.Pitch?,
         val rhythm: VoiceAnalysis.Rhythm?,
         val embedding: FloatArray,
+        /** Motores realmente usados en esta pasada (fusión fase 17). */
+        val enginesUsed: List<String> = emptyList(),
+        /** pyannote: fracción con voz y solapamiento, si estaba descargado. */
+        val speechRatio: Float? = null,
+        val overlapRatio: Float? = null,
     )
 
     /**
-     * Analiza 16 kHz mono en el teléfono: idioma y transcripción (Whisper),
-     * timbre (embedding CAM++ 192-d), tono F0, ritmo y acento probable.
-     * Si Whisper no entiende nada, idioma/transcripción quedan vacíos y el
-     * resto del análisis sigue (no se inventa texto).
+     * Segmentación pyannote-3.0 por ONNX Runtime: trozos de 10 s con salto
+     * de 5 s, salida powerset de 7 clases por fotograma. Devuelve fracción
+     * con voz y con más de un hablante; null si el modelo no responde.
+     */
+    fun pyannoteRatios(file: File, samples16k: FloatArray): Pair<Float, Float>? = runCatching {
+        val env = ai.onnxruntime.OrtEnvironment.getEnvironment()
+        val sess = env.createSession(file.absolutePath,
+            ai.onnxruntime.OrtSession.SessionOptions().apply { setIntraOpNumThreads(2) })
+        sess.use {
+            val inName = sess.inputNames.first()
+            var frames = 0L; var speech = 0L; var overlap = 0L
+            val chunk = 16000 * 10; val hop = 16000 * 5
+            var start = 0
+            while (start < samples16k.size) {
+                val seg = samples16k.copyOfRange(start, minOf(start + chunk, samples16k.size))
+                if (seg.size < 16000) break
+                ai.onnxruntime.OnnxTensor.createTensor(env,
+                    java.nio.FloatBuffer.wrap(seg), longArrayOf(1, 1, seg.size.toLong())).use { inp ->
+                    sess.run(mapOf(inName to inp)).use { r ->
+                        @Suppress("UNCHECKED_CAST")
+                        val out = (r.get(0).value as Array<Array<FloatArray>>)[0]
+                        for (frame in out) {
+                            val best = frame.indices.maxByOrNull { frame[it] } ?: 0
+                            frames++
+                            // Powerset: 0 silencio, 1-3 un hablante, 4-6 dos hablantes.
+                            if (best in 1..6) speech++
+                            if (best in 4..6) overlap++
+                        }
+                    }
+                }
+                if (start + chunk >= samples16k.size) break
+                start += hop
+            }
+            if (frames == 0L) null
+            else (speech.toFloat() / frames) to (overlap.toFloat() / frames)
+        }
+    }.onFailure { L.w("pyannote no respondió: ${it.message}") }.getOrNull()
+
+    /**
+     * Analiza con TODOS los motores descargados a la vez (fase 17): Whisper
+     * idioma/transcripción, CAM++/ECAPA/ResNet timbre, pyannote segmentos,
+     * más tono/ritmo propios. Fusión para el acento probable y la clonación;
+     * [Result.enginesUsed] dice qué motores entraron de verdad.
      */
     fun analyze(ctx: Context, samples16k: FloatArray): Result {
-        if (!installed(ctx)) throw IllegalStateException(
-            tr("Primero descarga el paquete de análisis (Whisper + CAM++)."))
-        val emb = SpeakerEmbedder(camFile(ctx), threads = 2).use { it.embed(samples16k) }
-            ?: throw IllegalStateException(tr("El audio es demasiado corto para extraer el timbre."))
+        val engines = ArrayList<String>()
         var lang = ""; var text = ""
-        runCatching { TranslateEngine.transcribe(ctx, samples16k, "") }
-            .onSuccess { lang = it.lang; text = it.text }
-            .onFailure { L.w("Análisis de voz: Whisper no devolvió texto (${it.message})") }
+        if (TranslateEngine.whisperInstalled(ctx)) {
+            runCatching { TranslateEngine.transcribe(ctx, samples16k, "") }
+                .onSuccess { lang = it.lang; text = it.text; engines += "Whisper" }
+                .onFailure { L.w("Análisis: Whisper no devolvió texto (${it.message})") }
+        }
+        // Timbre: todos los embeddings descargados; el principal (perfil) es
+        // CAM++ si está, si no ECAPA, si no ResNet.
+        var embedding = FloatArray(0)
+        val timbreModels = listOf(
+            "CAM++" to camFile(ctx).takeIf { camInstalled(ctx) },
+            "ECAPA-TDNN" to AnalysisModels.file(ctx, AnalysisModels.model(AnalysisModels.Id.ECAPA)),
+            "WeSpeaker ResNet" to AnalysisModels.file(ctx, AnalysisModels.model(AnalysisModels.Id.RESNET)),
+        )
+        for ((name, f) in timbreModels) {
+            if (f == null) continue
+            val emb = runCatching { SpeakerEmbedder(f, threads = 2).use { it.embed(samples16k) } }
+                .onFailure { L.w("Análisis: $name no respondió (${it.message})") }.getOrNull()
+            if (emb != null) {
+                engines += name
+                if (embedding.isEmpty()) embedding = emb
+            }
+        }
+        // Modelos locales compatibles: entran en la misma fusión.
+        for (local in LocalAnalysisModels.list(ctx)) {
+            if (local.kind == LocalAnalysisModels.Kind.EMBEDDING) {
+                val emb = runCatching { SpeakerEmbedder(local.file, threads = 2).use { it.embed(samples16k) } }
+                    .onFailure { L.w("Análisis: modelo local ${local.file.name} no respondió (${it.message})") }.getOrNull()
+                if (emb != null) { engines += local.file.name; if (embedding.isEmpty()) embedding = emb }
+            }
+        }
+        var speech: Float? = null; var overlap: Float? = null
+        AnalysisModels.file(ctx, AnalysisModels.model(AnalysisModels.Id.PYANNOTE))?.let { f ->
+            pyannoteRatios(f, samples16k)?.let { (sp, ov) ->
+                speech = sp; overlap = ov; engines += "pyannote"
+            }
+        }
+        for (local in LocalAnalysisModels.list(ctx)) {
+            if (local.kind == LocalAnalysisModels.Kind.SEGMENTATION && speech == null) {
+                pyannoteRatios(local.file, samples16k)?.let { (sp, ov) ->
+                    speech = sp; overlap = ov; engines += local.file.name
+                }
+            }
+        }
+        if (engines.isEmpty()) throw IllegalStateException(
+            tr("Descarga al menos un motor de análisis para analizar la voz."))
         val pitch = VoiceAnalysis.pitch(samples16k)
         val rhythm = VoiceAnalysis.rhythm(samples16k)
         return Result(
@@ -109,7 +192,10 @@ object AnalysisPack {
             accentTop3 = VoiceAnalysis.accentTop3(lang, text, rhythm, pitch),
             pitch = pitch,
             rhythm = rhythm,
-            embedding = emb,
+            embedding = embedding,
+            enginesUsed = engines,
+            speechRatio = speech,
+            overlapRatio = overlap,
         )
     }
 }

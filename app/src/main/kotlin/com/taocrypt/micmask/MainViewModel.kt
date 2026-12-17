@@ -2399,6 +2399,58 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     @Volatile private var vaCancel = false
 
     fun vaPackReady() = com.taocrypt.micmask.analysis.AnalysisPack.installed(ctx)
+    // Fase 17: motores uno por uno, detectados sin re-descargar.
+    fun vaModelInstalled(m: com.taocrypt.micmask.analysis.AnalysisModels.Model) =
+        com.taocrypt.micmask.analysis.AnalysisModels.installed(ctx, m)
+    fun vaModelOwnCopy(m: com.taocrypt.micmask.analysis.AnalysisModels.Model) =
+        com.taocrypt.micmask.analysis.AnalysisModels.isOwnCopy(ctx, m)
+    fun vaDownloadModel(m: com.taocrypt.micmask.analysis.AnalysisModels.Model) {
+        if (vaJob?.isActive == true) return
+        if (vaModelInstalled(m)) { vaMsg.value = tr("{0} ya está descargado", m.name); return }
+        vaCancel = false; vaMsg.value = null
+        com.taocrypt.micmask.repo.DownloadNetHint.setResume { vaDownloadModel(m) }
+        vaJob = viewModelScope.launch(Dispatchers.IO) {
+            com.taocrypt.micmask.repo.DownloadService.start(ctx, m.name)
+            try {
+                vaStage.value = tr("Descargando {0} {1}%", m.name, 0)
+                com.taocrypt.micmask.analysis.AnalysisModels.download(ctx, m, { p ->
+                    vaProgress.value = p
+                    vaStage.value = tr("Descargando {0} {1}%", m.name, (p * 100).toInt())
+                    com.taocrypt.micmask.repo.DownloadService.progress(ctx, p, m.fileName)
+                }, { vaCancel })
+                vaMsg.value = tr("{0} descargado", m.name)
+            } catch (t: Throwable) {
+                if (t is java.util.concurrent.CancellationException) vaMsg.value = tr("已取消下载，下次会接着下")
+                else { L.e("Análisis: descarga de ${m.name} falló", t); vaMsg.value = tr("失败：{0}", t.message ?: t.javaClass.simpleName) + dlNetNote(t) }
+            } finally {
+                com.taocrypt.micmask.repo.DownloadService.stop(ctx)
+                vaStage.value = null; vaProgress.value = -1f
+            }
+        }
+    }
+    fun vaLocalModels() = com.taocrypt.micmask.analysis.LocalAnalysisModels.list(ctx)
+    fun vaImportLocalModel(uri: android.net.Uri) {
+        if (vaJob?.isActive == true) return
+        vaMsg.value = null
+        vaJob = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                vaStage.value = tr("Validando modelo local…")
+                val names = com.taocrypt.micmask.analysis.LocalAnalysisModels.import(ctx, uri)
+                vaMsg.value = tr("Modelo local agregado: {0}", names.joinToString(", "))
+            } catch (t: Throwable) {
+                vaMsg.value = t.message ?: tr("Ese archivo no es un modelo compatible.")
+            } finally { vaStage.value = null }
+        }
+    }
+    fun vaDeleteLocalModel(local: com.taocrypt.micmask.analysis.LocalAnalysisModels.Local) {
+        vaMsg.value = if (com.taocrypt.micmask.analysis.LocalAnalysisModels.delete(local))
+            tr("{0} eliminado", local.file.name) else tr("No se pudo eliminar {0}", local.file.name)
+    }
+    fun vaDeleteModel(m: com.taocrypt.micmask.analysis.AnalysisModels.Model) {
+        val ok = com.taocrypt.micmask.analysis.AnalysisModels.delete(ctx, m)
+        vaMsg.value = if (ok) tr("{0} eliminado", m.name)
+            else tr("{0} está descargado por otra parte de la app y se enlaza sin duplicar; no se borra desde aquí", m.name)
+    }
     fun vaPackBytes() = com.taocrypt.micmask.analysis.AnalysisPack.totalBytes
     fun vaPackMissingBytes() = com.taocrypt.micmask.analysis.AnalysisPack.missingBytes(ctx)
 
@@ -2432,7 +2484,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun vaAnalyze() {
         val r = mvxResult.value ?: run { vaMsg.value = tr("Primero extrae una voz (audio, vídeo o grabación)"); return }
         if (vaJob?.isActive == true) return
-        if (!vaPackReady()) { vaDownloadPack(); return }
         if (r.samples16k.isEmpty()) { vaMsg.value = tr("Primero extrae una voz (audio, vídeo o grabación)"); return }
         vaCancel = false; vaMsg.value = null; vaResult.value = null
         vaJob = viewModelScope.launch(Dispatchers.IO) {
