@@ -85,7 +85,7 @@ internal fun Mv2ExtractPage(vm: MainViewModel, st: UiState) {
                 Text(tr("录 5–10 秒想要的声音，或选一段音频（wav / m4a / mp3 等）。自动转成 16 kHz 单声道、裁掉首尾静音，有效语音至少 3 秒。提取出的声纹存成一个音色，在变声页选它即可用 MeanVC2 实时变声，不需要训练。"),
                     fontSize = 14.sp, color = Dim)
                 Text(tr("只提取你本人或已取得本人同意的声音，不得用于冒充、诈骗或侵犯他人权益。"), fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
-                if (live) Text(tr("正在实时变声，请先停止变声再提取音色"), fontSize = 14.sp, color = MiuixTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+                if (live) Text(tr("El cambio de voz en tiempo real está activado; al tocar Descargar se detendrá para descargar y extraer"), fontSize = 14.sp, color = MiuixTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
                 Spacer(Modifier.height(10.dp))
                 if (recording) {
                     Text(tr("已录 {0} 秒 · 电平 {1} dB", "%.1f".format(recMs / 1000f), "%.0f".format(recDb)), fontSize = 14.sp)
@@ -150,7 +150,7 @@ internal fun Mv2ExtractPage(vm: MainViewModel, st: UiState) {
         Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text(tr("说话人编码器"), fontWeight = FontWeight.Medium)
-                Text(if (encReady) tr("已下载（{0} MB），只在提取时加载，提取完立即释放", vm.mvxEncoderMb()) else tr("未下载：提取音色前需从已添加的模型仓库下载"),
+                Text(if (encReady) tr("已下载（{0} MB），只在提取时加载，提取完立即释放", vm.mvxEncoderMb()) else tr("Sin descargar: toca Descargar y se baja automáticamente dentro de la aplicación"),
                     fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
                 Text(tr("WavLM-Large + ECAPA-TDNN（Microsoft UniSpeech），CC BY-SA 3.0；ONNX 由 kiarina/MeanVC2-ONNX 导出并 int8 量化"),
                     fontSize = 11.sp, color = Dim, modifier = Modifier.padding(top = 2.dp))
@@ -172,7 +172,7 @@ internal fun Mv2ExtractPage(vm: MainViewModel, st: UiState) {
         Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text(tr("MeanVC2 模型"), fontWeight = FontWeight.Medium)
-                Text(if (mdlReady) tr("已下载（{0}），MeanVC2 音色实时变声和试听都用它", mdlSize) else tr("未下载：用 MeanVC2 音色实时变声或试听前需要从已添加的模型仓库下载"),
+                Text(if (mdlReady) tr("已下载（{0}），MeanVC2 音色实时变声和试听都用它", mdlSize) else tr("Sin descargar: toca Descargar y se baja automáticamente dentro de la aplicación"),
                     fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
                 Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     if (!mdlReady && !busy) Text(tr("下载 MeanVC2 模型"), Modifier.clip(RoundedCornerShape(6.dp)).clickable { vm.mv2ModelDownload() }.padding(vertical = 4.dp),

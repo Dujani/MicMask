@@ -19,6 +19,17 @@ import java.io.File
  *    只在提取声纹时下载；分片多（275 段），每段先落到 speaker/.parts/ 下，中断后再下只补缺的段（断点续传），拼好后整体校验。
  */
 object MeanVc2Store {
+    /** Fuente comunitaria fijada (misma que modelos base): repositorio Taocrypt/MicMask en ModelScope.
+     *  No es oficial; cada archivo se valida contra tamaño+SHA-256 fijados en [Mv2Import]. */
+    const val COMMUNITY_REPO = "https://www.modelscope.ai/models/Taocrypt/MicMask"
+    val pinnedTotal: Long get() = Mv2Import.ALL.sumOf { it.size }
+    /** Descarga codificador + modelos MeanVC2 dentro de la app, progreso real 0..1 ponderado por bytes fijados. */
+    fun downloadAll(ctx: Context, progress: (Float, String) -> Unit) {
+        val spk = Mv2Import.SPEAKER.size.toFloat() / pinnedTotal
+        downloadSpeaker(ctx, listOf(COMMUNITY_REPO)) { p, f -> progress(p * spk, f) }
+        download(ctx, listOf(COMMUNITY_REPO)) { p, f -> progress(spk + p * (1f - spk), f) }
+        progress(1f, "")
+    }
     private const val SET = "stream_int8"
     const val SPEAKER_SET = "speaker_int8"
     /** 分片多于这个数的文件按段落盘、可跨次续传（说话人编码器 275 段；实时套装各文件 ≤13 段，仍走原来的整文件接收） */
@@ -145,6 +156,10 @@ object MeanVc2Store {
         val ok = JSONObject()
         for (it in items) {
             val path = it.getString("path"); val size = it.getLong("size"); val sha = it.getString("sha256")
+            // Fijado: si el manifiesto no coincide con tamaño/SHA conocidos, se rechaza (no se acepta otra versión en silencio)
+            Mv2Import.ALL.firstOrNull { s -> s.path == path }?.let { s ->
+                if (size != s.size || !sha.equals(s.sha256, true)) throw java.io.IOException(tr("{0} no coincide con el tamaño/SHA-256 fijado", path))
+            }
             val dst = File(d, path)
             dst.parentFile?.mkdirs()
             val parts = it.optJSONArray("parts")?.let { a -> List(a.length()) { i -> VoicePreview.resolve(hu, a.getString(i)) } }

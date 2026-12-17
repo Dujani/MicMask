@@ -111,17 +111,24 @@ internal fun DownloadNetHintDialog(openRepo: () -> Unit, manualImport: ((Int) ->
     val noOff = DownloadNetHint.noOfficial.value
     if (noRepo || noOff) {
         WindowDialog(show = true, title = if (noRepo) tr("还没有启用模型仓库") else tr("没有启用官方模型仓库"), onDismissRequest = { show = false }) {
-            if (noRepo) Text(tr("在线下载要先在「设置 › 模型仓库」添加并启用官方仓库，地址可在 QQ 群或腾讯频道获取。"), fontSize = 17.sp)
+            if (noRepo && kind != 0) Text(tr("Al tocar Descargar se cierra este aviso y se descargan automáticamente dentro de la aplicación el codificador de hablante y los modelos MeanVC2, con progreso real. Fuente comunitaria fijada, verificada por tamaño y SHA-256. Si el cambio de voz en vivo está activo, se detendrá para descargar."), fontSize = 17.sp)
+            else if (noRepo) Text(tr("在线下载要先在「设置 › 模型仓库」添加并启用官方仓库，地址可在 QQ 群或腾讯频道获取。"), fontSize = 17.sp)
             else Text(tr("已启用的模型仓库都不是官方仓库。第三方仓库由第三方维护，MicMask 无法审核其内容，里面可能没有基础模型等文件，下载可能失败或用不了。建议在「设置 › 模型仓库」添加并启用官方仓库，地址可在 QQ 群或腾讯频道获取。"), fontSize = 17.sp)
-            Text(tr("也可以：") + resourceTip(topic, baseReady), fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+            if (kind == 0) Text(tr("也可以：") + resourceTip(topic, baseReady), fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
             // round9（用户 12-15 16:46）：说明「仍然下载」后不再提醒（noOfficialAck 只在本次运行内有效，与 round6 规则一致）
             if (noOff) Text(tr("点「仍然下载」后，在你关闭并重新打开 App 之前不会再提醒。"), fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
             // Sin repositorio no hay fuente de donde descargar: un toque lleva directo a
             // configurarlo (sin «Entendido» que no descarga nada); al volver, Descargar baja solo.
-            TextButton(tr("打开模型仓库设置"), onClick = { show = false; openRepo() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                colors = ButtonDefaults.textButtonColorsPrimary())
-            ResourcePageButtons(anchors)
-            TextButton(tr("取消"), onClick = { show = false }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            if (kind != 0) {
+                // Corrección Dujani: Cancelar -> Descargar; cierra y descarga automática en la app
+                TextButton(tr("下载"), onClick = { show = false; DownloadNetHint.proceed?.invoke() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    colors = ButtonDefaults.textButtonColorsPrimary())
+            } else {
+                TextButton(tr("打开模型仓库设置"), onClick = { show = false; openRepo() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    colors = ButtonDefaults.textButtonColorsPrimary())
+                ResourcePageButtons(anchors)
+                TextButton(tr("取消"), onClick = { show = false }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            }
         }
         return
     }

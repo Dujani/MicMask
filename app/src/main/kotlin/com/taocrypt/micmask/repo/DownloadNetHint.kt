@@ -80,9 +80,9 @@ object DownloadNetHint {
     val noRepo = androidx.compose.runtime.mutableStateOf(false)
 
     /** 没有启用仓库：弹「还没有启用模型仓库」（[kind] 非 0 时带「手动导入」；搜索提示 kind 非 0 时 #MeanVC2基础模型，否则按入口 [t]） */
-    fun noRepo(kind: Int, t: Int = TOPIC_GENERIC) = runCatching {
+    fun noRepo(kind: Int, t: Int = TOPIC_GENERIC, onProceed: (() -> Unit)? = null) = runCatching {
         android.os.Handler(android.os.Looper.getMainLooper()).post {
-            importKind.value = kind; noOfficial.value = false; proceed = null
+            importKind.value = kind; noOfficial.value = false; proceed = onProceed
             topic.value = if (kind != 0) TOPIC_MV2 else t; failMsg.value = ""; noRepo.value = true; show.value = true
         }
     }

@@ -47,5 +47,8 @@ class Mv2ImportTest {
         assertEquals(listOf("fbank.onnx", "asr.int8.onnx", "dit.int8.onnx", "vocos.int8.onnx", "gtm.onnx"), Mv2Import.STREAM.map { it.path })
         Mv2Import.ALL.forEach { assertEquals(true, Regex("[0-9a-f]{64}").matches(it.sha256)) }
         assertEquals(listOf("dit.int8.onnx", "gtm.onnx"), Mv2Import.missingStream(listOf("fbank.onnx", "asr.int8.onnx", "vocos.int8.onnx")))
+        // Descarga automática fijada: codificador + modelos, total exacto para el % real
+        assertEquals(387_106_790L, Mv2Import.SPEAKER.size)
+        assertEquals(460_960_208L, Mv2Import.ALL.sumOf { it.size })
     }
 }

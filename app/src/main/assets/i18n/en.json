@@ -2782,5 +2782,12 @@
   "界面：Compactar": "Compact",
   "界面：Panel flotante": "Floating panel",
   "界面：Presets por paquete": "Presets by package",
-  "界面：Inicia el cambio de voz para silenciar": "Start voice change to mute"
+  "界面：Inicia el cambio de voz para silenciar": "Start voice change to mute",
+  "Al tocar Descargar se cierra este aviso y se descargan automáticamente dentro de la aplicación el codificador de hablante y los modelos MeanVC2, con progreso real. Fuente comunitaria fijada, verificada por tamaño y SHA-256. Si el cambio de voz en vivo está activo, se detendrá para descargar.": "Tapping Download closes this notice and automatically downloads the speaker encoder and MeanVC2 models inside the app, with real progress. Pinned community source, verified by size and SHA-256. If live voice change is on, it will stop to download.",
+  "Sin descargar: toca Descargar y se baja automáticamente dentro de la aplicación": "Not downloaded: tap Download and it downloads automatically inside the app",
+  "El cambio de voz en tiempo real está activado; al tocar Descargar se detendrá para descargar y extraer": "Live voice change is on; tapping Download will stop it to download and extract",
+  "Preparando descarga…": "Preparing download…",
+  "Descargando codificador y modelos MeanVC2 {0}%": "Downloading speaker encoder and MeanVC2 models {0}%",
+  "MeanVC2 listo: ya puedes elegir audio, grabar o usar la grabadora flotante": "MeanVC2 ready: you can now pick audio, record or use the floating recorder",
+  "{0} no coincide con el tamaño/SHA-256 fijado": "{0} does not match the pinned size/SHA-256"
 }

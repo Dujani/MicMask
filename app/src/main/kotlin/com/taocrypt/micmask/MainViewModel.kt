@@ -2015,30 +2015,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             kotlinx.coroutines.withContext(Dispatchers.Main) { done(r.getOrNull(), r.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }) }
         }
     }
-    /** 首次使用弹窗确认：记下同意，从已启用仓库下载说话人编码器（已下好则直接可用） */
-    fun mvxAcceptAndDownload() {
+    /** Descarga automática dentro de la app: codificador + modelos MeanVC2 (fuente comunitaria fijada, % real).
+     *  Si el cambio de voz en vivo está activo, tocar Descargar consiente detenerlo primero. */
+    fun mv2DownloadAll() {
         prefs.edit().putBoolean("mv2_spk_consent", true).apply()
-        L.i("提取声纹：用户已确认编码器许可（CC BY-SA 3.0）并勾选已取得声音本人同意")
-        if (mvxEncoderReady() || mvxBusy()) return
-        if (noRepoBlock("说话人编码器", com.taocrypt.micmask.repo.DownloadNetHint.IMPORT_MV2_SPEAKER) { mvxAcceptAndDownload() }) return
+        if (mvxBusy()) return
+        if (mvxEncoderReady() && MeanVc2Store.ready(ctx)) { mvxMsg.value = tr("MeanVC2 listo: ya puedes elegir audio, grabar o usar la grabadora flotante"); return }
+        if (mvxLive()) { L.i("MeanVC2: deteniendo cambio de voz en vivo para descargar (consentido al tocar Descargar)"); stopAll() }
         mvxCancel = false; mvxMsg.value = null
         mvxJob = viewModelScope.launch(Dispatchers.IO) {
-            com.taocrypt.micmask.repo.DownloadService.start(ctx, tr("说话人编码器"), com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_MV2)
+            com.taocrypt.micmask.repo.DownloadService.start(ctx, tr("MeanVC2"), com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_MV2)
             try {
-                mvxStage.value = tr("准备下载…")
-                MeanVc2Store.downloadSpeaker(ctx, mvxRepos()) { p, f ->
+                mvxStage.value = tr("Preparando descarga…")
+                MeanVc2Store.downloadAll(ctx) { p, file ->
                     if (mvxCancel) throw java.util.concurrent.CancellationException(tr("已取消"))
-                    mvxStage.value = tr("下载说话人编码器 {0}%", (p * 100).toInt()); com.taocrypt.micmask.repo.DownloadService.progress(ctx, p, f)
+                    mvxStage.value = tr("Descargando codificador y modelos MeanVC2 {0}%", (p * 100).toInt())
+                    com.taocrypt.micmask.repo.DownloadService.progress(ctx, p, file)
                 }
-                L.i("提取声纹：说话人编码器已就绪 ${MeanVc2Store.speakerSizeMb(ctx)}MB")
-                mvxMsg.value = tr("说话人编码器已下载，可以录音或选择音频了")
+                mvxMsg.value = tr("MeanVC2 listo: ya puedes elegir audio, grabar o usar la grabadora flotante")
             } catch (t: Throwable) {
-                if (t is java.util.concurrent.CancellationException) { L.i("提取声纹：编码器下载已取消（已下好的分片保留，下次续传）"); mvxMsg.value = tr("已取消下载，下次会接着下") }
-                else { L.e("提取声纹：编码器下载失败", t); mvxMsg.value = tr("失败：{0}", t.message ?: t.javaClass.simpleName) + dlNetNote(t)
-                    com.taocrypt.micmask.repo.DownloadNetHint.failedWithImport(com.taocrypt.micmask.repo.DownloadNetHint.IMPORT_MV2_SPEAKER) }
+                if (t is java.util.concurrent.CancellationException) mvxMsg.value = tr("已取消下载，下次会接着下")
+                else { L.e("MeanVC2 descarga automática falló", t); mvxMsg.value = tr("失败：{0}", t.message ?: t.javaClass.simpleName) + dlNetNote(t) }
             } finally { com.taocrypt.micmask.repo.DownloadService.stop(ctx); mvxStage.value = null }
         }
     }
+    fun mvxAcceptAndDownload() = mv2DownloadAll()
     fun mvxDeleteEncoder() {
         if (mvxBusy()) { toast(tr("正在提取音色，完成后再删")); return }
         val mb = MeanVc2Store.speakerSizeMb(ctx)
@@ -2068,28 +2069,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun dismissMv2Miss() { _state.value = _state.value.copy(mv2MissDialog = emptyList()) }
     fun mv2ModelBytes() = MeanVc2Store.sizeBytes(ctx)
-    /** 从已启用仓库下载实时套装（已下好则不动）；进度显示在提取页的步骤行，可取消（已下好的分片保留，下次续传） */
-    fun mv2ModelDownload() {
-        if (MeanVc2Store.ready(ctx) || mvxBusy()) return
-        if (noRepoBlock("MeanVC2 模型", com.taocrypt.micmask.repo.DownloadNetHint.IMPORT_MV2) { mv2ModelDownload() }) return
-        mvxCancel = false; mvxMsg.value = null
-        mvxJob = viewModelScope.launch(Dispatchers.IO) {
-            com.taocrypt.micmask.repo.DownloadService.start(ctx, tr("MeanVC2 模型"), com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_MV2)
-            try {
-                mvxStage.value = tr("准备下载…")
-                MeanVc2Store.download(ctx, mvxRepos()) { p, f ->
-                    if (mvxCancel) throw java.util.concurrent.CancellationException(tr("已取消"))
-                    mvxStage.value = tr("下载 MeanVC2 模型 {0}%", (p * 100).toInt()); com.taocrypt.micmask.repo.DownloadService.progress(ctx, p, f)
-                }
-                L.i("MeanVC2 模型：手动下载完成 ${MeanVc2Store.sizeMb(ctx)}MB")
-                mvxMsg.value = tr("MeanVC2 模型已下载")
-            } catch (t: Throwable) {
-                if (t is java.util.concurrent.CancellationException) { L.i("MeanVC2 模型：下载已取消（已下好的分片保留，下次续传）"); mvxMsg.value = tr("已取消下载，下次会接着下") }
-                else { L.e("MeanVC2 模型：下载失败", t); mvxMsg.value = tr("失败：{0}", t.message ?: t.javaClass.simpleName) + dlNetNote(t)
-                    com.taocrypt.micmask.repo.DownloadNetHint.failedWithImport(com.taocrypt.micmask.repo.DownloadNetHint.IMPORT_MV2) }
-            } finally { com.taocrypt.micmask.repo.DownloadService.stop(ctx); mvxStage.value = null }
-        }
-    }
+    fun mv2ModelDownload() = mv2DownloadAll()
     /**
      * round5：没有启用的模型仓库就不下载（也不启动下载前台服务），弹「还没有启用模型仓库」提示（打开模型仓库设置 / 打开官网资源下载页（round8）；round9 起不再给「手动导入」按钮）。
      * round6：启用了仓库但里面没有官方仓库（判定与「添加仓库」时同一套 OfficialRepo.isOfficial，见 RepoGate.check）→ 仓库汇总里可能没有基础模型 /
@@ -2101,7 +2081,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!com.taocrypt.micmask.repo.RepoGate.blocks(st, noOfficialAck)) return false
         if (st == com.taocrypt.micmask.repo.RepoGate.State.NONE) {
             L.w("$what：没有启用的模型仓库，不下载，提示去模型仓库设置 / 官网资源下载页")
-            com.taocrypt.micmask.repo.DownloadNetHint.noRepo(kind, topic)
+            com.taocrypt.micmask.repo.DownloadNetHint.noRepo(kind, topic, retry)
         } else {
             // Corrección Dujani 2026-12-16: tocar «Descargar» ya es la orden; descarga automática
             // sin diálogo de opciones ni «Entendido» que no descarga nada.

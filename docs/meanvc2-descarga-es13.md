@@ -1,0 +1,3 @@
+# MeanVC2 descarga automática (es.13)
+
+En Extraer voz, el aviso sin repositorio ya no manda a QQ/Tencent/web: Cancelar pasa a **Descargar**. Al tocarlo se cierra el aviso y se descargan dentro de la app el codificador de hablante (387.106.790 bytes) y los modelos MeanVC2 (73.853.418 bytes), total 460.960.208 bytes, con progreso real en %. Fuente comunitaria fijada Taocrypt/MicMask en ModelScope (no oficial, como modelos base); cada archivo se valida contra tamaño y SHA-256 fijados en `Mv2Import` y se rechaza si el manifiesto difiere. Si el cambio de voz en vivo está activo, tocar Descargar consiente detenerlo. Al completar se activan Elegir audio, Grabar y Grabadora flotante.

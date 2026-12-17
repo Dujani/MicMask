@@ -2782,5 +2782,12 @@
   "界面：Compactar": "Compactar",
   "界面：Panel flotante": "Panel flotante",
   "界面：Presets por paquete": "Presets por paquete",
-  "界面：Inicia el cambio de voz para silenciar": "Inicia el cambio de voz para silenciar"
+  "界面：Inicia el cambio de voz para silenciar": "Inicia el cambio de voz para silenciar",
+  "Al tocar Descargar se cierra este aviso y se descargan automáticamente dentro de la aplicación el codificador de hablante y los modelos MeanVC2, con progreso real. Fuente comunitaria fijada, verificada por tamaño y SHA-256. Si el cambio de voz en vivo está activo, se detendrá para descargar.": "Al tocar Descargar se cierra este aviso y se descargan automáticamente dentro de la aplicación el codificador de hablante y los modelos MeanVC2, con progreso real. Fuente comunitaria fijada, verificada por tamaño y SHA-256. Si el cambio de voz en vivo está activo, se detendrá para descargar.",
+  "Sin descargar: toca Descargar y se baja automáticamente dentro de la aplicación": "Sin descargar: toca Descargar y se baja automáticamente dentro de la aplicación",
+  "El cambio de voz en tiempo real está activado; al tocar Descargar se detendrá para descargar y extraer": "El cambio de voz en tiempo real está activado; al tocar Descargar se detendrá para descargar y extraer",
+  "Preparando descarga…": "Preparando descarga…",
+  "Descargando codificador y modelos MeanVC2 {0}%": "Descargando codificador y modelos MeanVC2 {0}%",
+  "MeanVC2 listo: ya puedes elegir audio, grabar o usar la grabadora flotante": "MeanVC2 listo: ya puedes elegir audio, grabar o usar la grabadora flotante",
+  "{0} no coincide con el tamaño/SHA-256 fijado": "{0} no coincide con el tamaño/SHA-256 fijado"
 }
