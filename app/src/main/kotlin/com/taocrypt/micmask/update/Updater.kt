@@ -57,6 +57,31 @@ object Updater {
     const val FEED_TAG = "update-feed"
     private fun feedJson(beta: Boolean) = "$RELEASES/download/$FEED_TAG/${if (beta) "beta" else "stable"}.json"
     private const val UPDATE_JSON = "$RELEASES/latest/download/update.json"
+    /**
+     * No. 28 (corrección de detección): todas las releases del fork son
+     * pre-releases, así que `releases/latest` responde 404 y el
+     * `update.json` de «latest» nunca existió; el feed `update-feed`
+     * tampoco existe (404). La única vía que funcionaba era la API de
+     * GitHub sin autenticar (60 peticiones/hora por IP): con comprobación
+     * al abrir + cada 3 min + primer plano/cambio de pantalla se agota y
+     * la detección fallaba en silencio (403) sin diálogo. El Atom de
+     * releases incluye pre-releases, no consume cuota de API y trae la
+     * etiqueta más nueva; con ella se lee el `update.json` real de esa
+     * release. La API queda como respaldo.
+     */
+    const val RELEASES_ATOM = "$RELEASES.atom"
+    fun updateJsonUrl(tag: String) = "$RELEASES/download/$tag/update.json"
+
+    /** Etiquetas de versión del Atom de releases, en orden de publicación. */
+    fun parseAtomTags(atom: String): List<String> =
+        Regex("""releases/tag/([A-Za-z0-9._\-]+)""").findAll(atom)
+            .map { it.groupValues[1] }.filter { verTag.containsMatchIn(it) }
+            .distinct().toList()
+
+    /** Mejor etiqueta según canal: en estable se ignoran alpha/beta/rc. */
+    fun bestTag(tags: List<String>, beta: Boolean): String? =
+        tags.filter { beta || !isPre(it) }
+            .maxWithOrNull { a, b -> if (isNewer(a, b)) 1 else if (isNewer(b, a)) -1 else 0 }
     private const val MIRROR_LIST_API = "https://git.mxg.pub/api/github/list"
     val BUILTIN_MIRRORS = listOf(
         "https://gh-proxy.com", "https://fastgit.cc", "https://ghfile.geekertao.top", "https://tvv.tw", "https://git.yylx.win",
@@ -113,11 +138,15 @@ object Updater {
     /** Fase 22: «Más tarde» en esta sesión; no reabrir el diálogo de esa versión hasta la próxima apertura. */
     @Volatile var dismissedTag: String? = null
     fun later(tag: String) { dismissedTag = tag; dialog.value = false }
-    /** Decisión pura: mostrar automáticamente al abrir si no se saltó ni se pospuso esta sesión. */
-    fun shouldAutoShow(tag: String, skipped: String?, dismissed: String?): Boolean =
-        tag.isNotBlank() && tag != skipped && tag != dismissed
-    fun shouldAutoShow(ctx: Context, tag: String): Boolean =
-        shouldAutoShow(tag, skipped(ctx), dismissedTag)
+    /** Decisión pura: mostrar automáticamente si no se saltó ni se pospuso
+     *  esta sesión («Más tarde» solo silencia esa versión hasta reabrir;
+     *  una posterior sí sale). Con la comprobación automática apagada solo
+     *  sale si es forzada. */
+    fun shouldAutoShow(tag: String, skipped: String?, dismissed: String?,
+                       auto: Boolean = true, forced: Boolean = false): Boolean =
+        tag.isNotBlank() && tag != skipped && (forced || (auto && tag != dismissed))
+    fun shouldAutoShow(ctx: Context, tag: String, forced: Boolean = false): Boolean =
+        shouldAutoShow(tag, skipped(ctx), dismissedTag, autoCheck(ctx), forced)
 
     /** 用户输入的镜像 → https://host[/path]，不合法返回 null */
     fun normalizeMirror(input: String): String? {
@@ -174,6 +203,10 @@ object Updater {
 
     private fun conn(url: String, timeout: Int) = (URL(url).openConnection() as HttpURLConnection).apply {
         connectTimeout = timeout; readTimeout = timeout; instanceFollowRedirects = true
+        // Sin caché: una respuesta guardada de antes de publicar la nueva
+        // versión no debe esconder la actualización.
+        useCaches = false
+        setRequestProperty("Cache-Control", "no-cache")
         setRequestProperty("User-Agent", "MicMask-updater/${BuildConfig.VERSION_NAME}")
     }
 
@@ -239,12 +272,31 @@ object Updater {
         val beta = betaChannel(ctx)
         val noStable = Exception(tr("还没有发布稳定版，可在设置里切到测试版"))
         var last: Exception = Exception(tr("网络不通"))
+        // 1) Atom de releases (incluye pre-releases, sin cuota de API) →
+        //    update.json real de la etiqueta más nueva del canal.
+        try {
+            val tag = bestTag(parseAtomTags(getText(RELEASES_ATOM, 8000)), beta)
+            if (tag != null) {
+                for (m in userMirrors(ctx) + listOf<String?>(null)) {
+                    try {
+                        val r = fromUpdateJson(JSONObject(getText(mirrorUrl(m, updateJsonUrl(tag)), 6000)))
+                        if (r.tag.isNotEmpty()) return r
+                    } catch (e: Exception) { last = e }
+                }
+                L.i("更新：Atom dio $tag pero su update.json no se pudo leer (${last.message}); se prueba la API")
+            }
+        } catch (e: Exception) {
+            last = e
+            L.i("更新：Atom de releases no disponible (${e.message}); se prueba la API")
+        }
+        // 2) API de GitHub (respaldo; sin autenticar tiene cuota por IP).
         try {
             val arr = JSONArray(getText(API_LIST, 8000, "application/vnd.github+json"))
             val rs = (0 until arr.length()).map { arr.getJSONObject(it) }
                 .filter { !it.optBoolean("draft") && it.optString("tag_name") != FEED_TAG }
                 .map { fromApi(it) }.filter { verTag.containsMatchIn(it.tag) && (beta || !isPre(it.tag)) }
-            val best = rs.maxWithOrNull { a, b -> if (isNewer(a.tag, b.tag)) 1 else if (isNewer(b.tag, a.tag)) -1 else 0 }
+            val bestTagApi = bestTag(rs.map { it.tag }, beta)
+            val best = rs.firstOrNull { it.tag == bestTagApi }
             if (best != null) return best
             if (arr.length() > 0) throw if (beta) Exception(tr("暂无公开发布版本")) else noStable
             throw Exception(tr("暂无公开发布版本"))
@@ -316,13 +368,20 @@ object Updater {
      *  mínimo para primer plano/cambio de pantalla (60 s), para detectar una
      *  actualización subida sin cerrar/reabrir sin saturar GitHub. */
     const val PERIODIC_MS = 180_000L
-    const val MIN_INTERVAL_MS = 60_000L
+    const val MIN_INTERVAL_MS = 30_000L
     @Volatile private var lastCheckAt = 0L
     @Volatile private var checkingNow = false
 
     /** Decisión pura de si toca comprobar ahora. */
     fun shouldCheck(now: Long, last: Long, minInterval: Long, auto: Boolean, busy: Boolean): Boolean =
         auto && !busy && (last <= 0L || now - last >= minInterval)
+
+    /** Tras un fallo, el próximo intento (primer plano/pantalla/periódico)
+     *  puede llegar a los 30 s, no esperar todo el intervalo: un 403 o un
+     *  corte de red no debe esconder una actualización ya publicada. */
+    const val RETRY_AFTER_FAIL_MS = 30_000L
+    fun lastCheckAfterFail(startedAt: Long, failedAt: Long): Long =
+        minOf(startedAt, failedAt - (MIN_INTERVAL_MS - RETRY_AFTER_FAIL_MS).coerceAtLeast(0L))
 
     /**
      * Comprobación en segundo plano con la app abierta: periódica, al volver
@@ -351,11 +410,12 @@ object Updater {
                 if (isNewer(r.tag, BuildConfig.VERSION_NAME)) {
                     L.i("更新：发现 ${r.tag}${if (r.forces()) "（强制）" else ""}")
                     if (r.forces()) forced.value = r
-                    if (r.forces() || shouldAutoShow(ctx, r.tag)) dialog.value = true // en la interfaz principal; descargar solo si acepta
+                    if (shouldAutoShow(ctx, r.tag, forced = r.forces())) dialog.value = true // en la interfaz principal; descargar solo si acepta
                     _state.value = State.Newer(r)
                 } else _state.value = State.Latest(r.tag)
             } catch (e: Exception) {
                 L.w("更新：检查失败 ${e.message}")
+                lastCheckAt = lastCheckAfterFail(lastCheckAt, System.currentTimeMillis())
                 // Un fallo silencioso no borra una versión nueva ya detectada.
                 if (!background || _state.value is State.Checking)
                     _state.value = State.Fail(e.message ?: tr("检查失败"))

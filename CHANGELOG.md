@@ -10,7 +10,8 @@
 
 - No. 28: paquete oficial de 20 diseños numerados 01 a 20 en Apariencia → Diseños, clonados de las imágenes con colores medidos de los píxeles, fondo con patrón, héroe con onda, iconos, botón principal y tipografía de cada diseño en toda la interfaz, diálogos y panel flotante.
 - Vista previa numerada de cada diseño dibujada por código con su geometría real, sin capturas de fondo; el diseño actual se conserva intacto y Personalización sigue mandando si se fijan colores o letra.
-- Sin verificar en el dispositivo: pendiente la comprobación diseño por diseño en el teléfono.
+- Corregida la detección automática de actualización: la vía principal ya no depende de la cuota de la API de GitHub ni de «latest» (404 con pre-releases); al abrir, cada 3 minutos y al volver a primer plano se detecta la versión nueva y sale el diálogo en la interfaz principal con Descargar y progreso 0–100. «Más tarde» solo silencia esa versión en la sesión.
+- Sin verificar en el dispositivo: pendiente la comprobación diseño por diseño y de la detección desde la No. 27 en el teléfono.
 
 ## [2.1.4-alpha.13-es.16] - 2026-12-17
 
