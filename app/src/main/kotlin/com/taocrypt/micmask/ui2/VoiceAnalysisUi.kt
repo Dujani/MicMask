@@ -89,9 +89,6 @@ internal fun VoiceAnalysisCard(vm: MainViewModel) {
     // Modelos locales compatibles agregados por el usuario.
     Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp)) {
         Column(Modifier.padding(16.dp)) {
-            TextButton(tr("Agregar modelo localmente"),
-                onClick = { localPicker.launch(arrayOf("*/*")) },
-                enabled = !busy, modifier = Modifier.fillMaxWidth())
             val locals = remember(stage, msg, tick) { vm.vaLocalModels() }
             for (local in locals) {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -114,6 +111,13 @@ internal fun VoiceAnalysisCard(vm: MainViewModel) {
             TextButton(tr("Analizar voz extraída"), onClick = { vm.vaAnalyze() },
                 enabled = !busy, modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.textButtonColorsPrimary())
+            Spacer(Modifier.height(8.dp))
+            TextButton(tr("Agregar IA localmente"),
+                onClick = { localPicker.launch(arrayOf("*/*")) },
+                enabled = !busy, modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.textButtonColorsPrimary())
+            Text(tr("Modelos recomendables: segmentación sherpa-onnx (pyannote), HuBERT/WavLM como rasgos, SenseVoice solo para emoción (sin español) y Whisper + ECAPA-TDNN para idioma y timbre. OpenVoice V2, Seed-VC, CosyVoice y XTTS clonan con más potencia, pero son de servidor o con licencia limitada: solo entran como paquete ONNX compatible o por servidor, no como descarga directa."),
+                fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 8.dp))
             if (busy) {
                 Spacer(Modifier.height(10.dp))
                 Text(stage ?: "", fontSize = 14.sp)

@@ -2919,5 +2919,7 @@
   "Ese archivo no es un modelo compatible.": "Ese archivo no es un modelo compatible.",
   "No se pudo eliminar {0}": "No se pudo eliminar {0}",
   "No se pudo leer el archivo elegido.": "No se pudo leer el archivo elegido.",
-  "Ese archivo no es un modelo ONNX compatible de análisis o clonación de voz (embedding de hablante o segmentación). No se guardó nada.": "Ese archivo no es un modelo ONNX compatible de análisis o clonación de voz (embedding de hablante o segmentación). No se guardó nada."
+  "Ese archivo no es un modelo ONNX compatible de análisis o clonación de voz (embedding de hablante o segmentación). No se guardó nada.": "Ese archivo no es un modelo ONNX compatible de análisis o clonación de voz (embedding de hablante o segmentación). No se guardó nada.",
+  "Agregar IA localmente": "Agregar IA localmente",
+  "Modelos recomendables: segmentación sherpa-onnx (pyannote), HuBERT/WavLM como rasgos, SenseVoice solo para emoción (sin español) y Whisper + ECAPA-TDNN para idioma y timbre. OpenVoice V2, Seed-VC, CosyVoice y XTTS clonan con más potencia, pero son de servidor o con licencia limitada: solo entran como paquete ONNX compatible o por servidor, no como descarga directa.": "Modelos recomendables: segmentación sherpa-onnx (pyannote), HuBERT/WavLM como rasgos, SenseVoice solo para emoción (sin español) y Whisper + ECAPA-TDNN para idioma y timbre. OpenVoice V2, Seed-VC, CosyVoice y XTTS clonan con más potencia, pero son de servidor o con licencia limitada: solo entran como paquete ONNX compatible o por servidor, no como descarga directa."
 }
