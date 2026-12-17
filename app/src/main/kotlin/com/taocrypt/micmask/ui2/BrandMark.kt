@@ -52,7 +52,7 @@ internal fun BrandHexIcon(brand: String, size: Dp = 44.dp) {
 
 @Composable
 private fun Wordmark(text: String, color: Color, size: Dp, bg: Color? = null, oval: Boolean = false) {
-    var m = Modifier
+    var m: Modifier = Modifier
     if (bg != null) m = m.clip(if (oval) CircleShape else RoundedCornerShape(4.dp)).background(bg)
         .padding(horizontal = 4.dp, vertical = 2.dp)
     Text(text, modifier = m, fontSize = (size.value * 0.19f).sp, fontWeight = FontWeight.Bold,
