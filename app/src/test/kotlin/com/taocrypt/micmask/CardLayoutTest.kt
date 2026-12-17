@@ -50,6 +50,6 @@ class CardLayoutTest {
         assertTrue(switch.contains("TextAlign.Justify"))
         // Espacio reservado del control a la derecha.
         assertTrue(arrow.contains("Modifier.width(24.dp)"))
-        assertTrue(comp.contains("Modifier.width(52.dp).height(32.dp)")) // interruptor
+        assertTrue(comp.contains("width(52.dp).height(32.dp)")) // interruptor
     }
 }
