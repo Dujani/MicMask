@@ -130,7 +130,7 @@ class Fase25PersonalizacionTest {
         assertFalse(Updater.shouldCheck(1_000_000, 0, Updater.MIN_INTERVAL_MS, auto = false, busy = false))
         assertFalse(Updater.shouldCheck(1_000_000, 0, Updater.MIN_INTERVAL_MS, auto = true, busy = true))
         assertEquals(180_000L, Updater.PERIODIC_MS)
-        assertEquals(60_000L, Updater.MIN_INTERVAL_MS)
+        assertEquals(30_000L, Updater.MIN_INTERVAL_MS) // No. 28: primer plano/pantalla a los 30 s
     }
 
     @Test fun laterDoesNotRepeatButNewerVersionShows() {
