@@ -79,6 +79,29 @@ object I18n {
         }
     }
 
+    /** Fase 22: textos dinámicos generados en chino (resúmenes de medición, notas
+     *  de nivel, errores) se traducen por fragmentos al idioma elegido; en chino
+     *  se dejan tal cual. Sin mezclar idiomas en la interfaz. */
+    private val dynamicFragments = listOf(
+        "此音色缺标准档（0.3 s）模型，已按 0.5 s 块长运行，延迟偏高；可重新下载该音色",
+        "此音色缺省电档（0.5 s）模型，已按标准档运行",
+        "标准档(高级跟不上自动退回)", "天玑没有 QNN GPU 组件，留在 CPU",
+        "本次没有配置同时通过连续出声和积压测量，保留原配置",
+        "端到端延迟待外部录音测量", "初筛估算负载", "沿用本次降档", "包络（实验）",
+        "完成人声回放", "校验未通过", "音质可能下降", "新维度先用 CPU",
+        "本机不可用", "本机不支持", "兼容模式", "有效初筛",
+        "标准档", "省电档", "高级档", "声码器", "已回退", "不可用",
+        "每步", "特征", "合成", "负载", "串行", "音高", "整图", "预算",
+        "丢块", "失败", "自动", "准备中", "线程", "并行", "绑大核", "组",
+    ).sortedByDescending { it.length }
+
+    fun localizeDynamic(text: String): String {
+        if (code == "zh" || text.isEmpty()) return text
+        var s = text
+        for (frag in dynamicFragments) if (s.contains(frag)) s = s.replace(frag, tr(frag))
+        return s.replace("：", ": ").replace("（", " (").replace("）", ")").replace("；", "; ")
+    }
+
     fun tr(zh: String, vararg a: Any?): String {
         var s = when (code) {
             "zh" -> zh
