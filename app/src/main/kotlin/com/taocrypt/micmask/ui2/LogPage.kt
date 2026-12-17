@@ -139,7 +139,7 @@ fun LogPage(vm: MainViewModel) {
                     .padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(if (on) l.color else summary.copy(alpha = 0.4f)))
                     Spacer(Modifier.width(5.dp))
-                    Text("${l.name} ${counts[l.c] ?: 0}", fontSize = 12.sp, color = if (on) l.color else summary,
+                    Text("${l.name} ${counts[l.c] ?: 0}", fontSize = 14.sp, color = if (on) l.color else summary,
                         fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
                 }
             }
@@ -149,7 +149,7 @@ fun LogPage(vm: MainViewModel) {
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             (listOf<String?>(null) + cats).forEach { c ->
                 val on = cat == c
-                Text(c ?: tr("全部"), fontSize = 12.sp, color = if (on) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSecondaryContainer,
+                Text(c ?: tr("全部"), fontSize = 14.sp, color = if (on) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) primary else chipBg)
                         .clickable { cat = c }.padding(horizontal = 12.dp, vertical = 6.dp))
             }
@@ -174,7 +174,7 @@ fun LogPage(vm: MainViewModel) {
                         Column(Modifier.padding(start = 8.dp).foldContentSize()) {
                             Text("${e.time.substring(6)}  ${e.level}  ${e.cat} · ${e.thread}", fontSize = 10.sp, color = summary,
                                 fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(e.msg, fontSize = 12.sp, fontFamily = FontFamily.Monospace, lineHeight = 16.sp,
+                            Text(e.msg, fontSize = 14.sp, fontFamily = FontFamily.Monospace, lineHeight = 16.sp,
                                 color = if (e.level == 'E' || e.level == 'W') lvColor(e.level) else MiuixTheme.colorScheme.onBackground,
                                 maxLines = if (open) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
                         }
@@ -182,7 +182,7 @@ fun LogPage(vm: MainViewModel) {
                 }
             }
             if (!follow && shown.isNotEmpty()) {
-                Text(tr("↓ 回到最新"), fontSize = 13.sp, color = MiuixTheme.colorScheme.onPrimary,
+                Text(tr("↓ 回到最新"), fontSize = 14.sp, color = MiuixTheme.colorScheme.onPrimary,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).clip(RoundedCornerShape(50)).background(primary)
                         .clickable { follow = true }.padding(horizontal = 14.dp, vertical = 8.dp))
             }
@@ -248,11 +248,11 @@ private fun ExportLogDialog(onDismiss: () -> Unit, onConfirm: (String, String, S
         summary = tr("标题用作导出文件名；遇到的具体问题会写进压缩包里的 report.txt（至少 20 字）。日志不含录音。"),
         onDismissRequest = onDismiss) {
         Column {
-            Text(tr("问题类型（选填）"), fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+            Text(tr("问题类型（选填）"), fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("延迟高" to tr("延迟高"), "下载慢或中断" to tr("下载慢或中断"), "断音卡顿" to tr("断音卡顿"), "对方听不到" to tr("对方听不到"), "其他" to tr("其他")).forEach { (k, t) ->
                     val on = kind == k
-                    Text(t, fontSize = 12.sp, maxLines = 1, color = if (on) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSecondaryContainer,
+                    Text(t, fontSize = 14.sp, maxLines = 1, color = if (on) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.secondaryContainer)
                             .clickable {
                                 kind = if (on) "" else k
@@ -262,18 +262,18 @@ private fun ExportLogDialog(onDismiss: () -> Unit, onConfirm: (String, String, S
                 }
             }
             if (kind == "延迟高") Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("先做一次延迟自检，结果会自动附进日志"), Modifier.weight(1f).padding(start = 4.dp), fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                Text(tr("先做一次延迟自检，结果会自动附进日志"), Modifier.weight(1f).padding(start = 4.dp), fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                 TextButton(tr("延迟自检"), onClick = { LatencyHelpUi.open() })
             }
             if (kind == "下载慢或中断") Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("通常是网络问题，与 App 无关；仍可继续导出"), Modifier.weight(1f).padding(start = 4.dp), fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                Text(tr("通常是网络问题，与 App 无关；仍可继续导出"), Modifier.weight(1f).padding(start = 4.dp), fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                 TextButton(tr("查看办法"), onClick = { com.taocrypt.micmask.repo.DownloadNetHint.open() })
             }
             Spacer(Modifier.height(8.dp))
             TextField(value = title, onValueChange = { title = it.replace('\n', ' ').take(60) }, label = tr("标题（必填）"),
                 singleLine = true, modifier = Modifier.fillMaxWidth())
             Text(tr("请尽量详细描述情况或复现步骤（做了什么、出现了什么、什么时候开始），并建议留下 QQ 号方便联系，否则反馈可能被忽略。"),
-                fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp, start = 4.dp))
+                fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp, start = 4.dp))
             TextField(value = problem, onValueChange = { problem = it.take(2000) }, label = tr("遇到的具体问题（必填，至少 20 字）"),
                 minLines = 4, maxLines = 10, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(8.dp))
@@ -290,7 +290,7 @@ private fun ExportLogDialog(onDismiss: () -> Unit, onConfirm: (String, String, S
                 com.taocrypt.micmask.LogExportCheck.Issue.REASON_REPEAT -> tr("请不要用重复的字或句子凑字数，具体说说遇到了什么、怎么复现")
             }
             // 没点过「导出」时只在具体问题已经开始写（或 QQ 号已填）之后提示，避免一打开就满屏红字
-            if (hint != null && (tried || problem.isNotBlank() || qq.isNotBlank())) Text(hint, fontSize = 12.sp, color = MiuixTheme.colorScheme.error,
+            if (hint != null && (tried || problem.isNotBlank() || qq.isNotBlank())) Text(hint, fontSize = 14.sp, color = MiuixTheme.colorScheme.error,
                 modifier = Modifier.padding(top = 4.dp, start = 4.dp))
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -339,7 +339,7 @@ private fun AdbSelfCheckDialog(onDismiss: () -> Unit) {
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun Action(t: String, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
-    Text(t, fontSize = 14.sp, color = MiuixTheme.colorScheme.primary, fontWeight = FontWeight.Medium,
+    Text(t, fontSize = 17.sp, color = MiuixTheme.colorScheme.primary, fontWeight = FontWeight.Medium,
         modifier = Modifier.clip(RoundedCornerShape(10.dp))
             .then(if (onLongClick == null) Modifier.clickable(onClick = onClick)
                 else Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick))

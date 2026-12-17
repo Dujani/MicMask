@@ -242,7 +242,7 @@ fun SoftGlassRail(
             ) {
                 Icon(item.icon, item.label, tint = c, modifier = Modifier.size(24.dp))
                 Spacer(Modifier.width(14.dp))
-                Text(item.label, fontSize = 15.sp, color = c, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Text(item.label, fontSize = 17.sp, color = c, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     fontWeight = if (i == sel) FontWeight.Medium else FontWeight.Normal)
             }
         }

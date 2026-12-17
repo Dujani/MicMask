@@ -135,8 +135,9 @@ object Updater {
         val pre = s.substringAfter('-', "")
         val nums = main.split('.').map { it.toIntOrNull() ?: 0 }.let { it + List((3 - it.size).coerceAtLeast(0)) { 0 } }
         val stage = when { pre.startsWith("alpha") -> 0; pre.startsWith("beta") -> 1; pre.startsWith("rc") -> 2; pre.isEmpty() -> 3; else -> 0 }
-        val n = Regex("\\d+").find(pre)?.value?.toIntOrNull() ?: 0
-        return nums.take(3) + stage + n
+        // Todos los números del sufijo: alpha.13-es.12 → [13,12], para que es.12 > es.11
+        val ns = Regex("\\d+").findAll(pre).map { it.value.toIntOrNull() ?: 0 }.toList()
+        return nums.take(3) + stage + ns
     }
 
     /** 版本号标签（v2.0.0、v2.0-alpha.111）；qnntest-3 这类测试资产发布不参与更新 */
@@ -144,9 +145,16 @@ object Updater {
 
     fun isNewer(remote: String, local: String): Boolean {
         val a = verKey(remote); val b = verKey(local)
-        for (i in a.indices) if (a[i] != b[i]) return a[i] > b[i]
+        for (i in 0 until maxOf(a.size, b.size)) {
+            val x = a.getOrElse(i) { 0 }; val y = b.getOrElse(i) { 0 }
+            if (x != y) return x > y
+        }
         return false
     }
+
+    /** Progreso de descarga 0–100 para el diálogo; sin total conocido, 0. */
+    fun percent(got: Long, total: Long): Int =
+        if (total <= 0) 0 else ((got.coerceIn(0, total) * 100) / total).toInt()
 
     private val minRe = Regex("""^[ \t]*(?:<!--[ \t]*)?(?:[-*][ \t]*)?(?:最低支持版本|min-version|min_supported_version)[ \t]*[:：][ \t]*[vV]?([0-9][0-9A-Za-z.\-]*)[ \t]*(?:-->)?[ \t]*$""",
         setOf(RegexOption.MULTILINE, RegexOption.IGNORE_CASE))
@@ -306,7 +314,7 @@ object Updater {
                 if (isNewer(r.tag, BuildConfig.VERSION_NAME)) {
                     L.i("更新：发现 ${r.tag}${if (r.forces()) "（强制）" else ""}")
                     if (r.forces()) forced.value = r
-                    if (!silent || r.forces() || (autoCheck(ctx) && skipped(ctx) != r.tag)) dialog.value = true
+                    dialog.value = true // al abrir: anunciar; descargar solo si Dujani acepta en el diálogo
                     State.Newer(r)
                 } else State.Latest(r.tag)
             } catch (e: Exception) {

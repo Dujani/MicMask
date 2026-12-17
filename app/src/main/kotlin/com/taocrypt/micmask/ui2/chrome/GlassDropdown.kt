@@ -228,7 +228,7 @@ private fun DropdownRow(label: String, selected: Boolean, enabled: Boolean, onCl
     val c = if (enabled) base else MiuixTheme.colorScheme.disabledOnSecondaryVariant
     Layout(
         content = {
-            Text(label, color = c, fontSize = 16.sp, fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal)
+            Text(label, color = c, fontSize = 17.sp, fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal)
             Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
                 if (selected) Icon(MiuixIcons.Ok, null, tint = c, modifier = Modifier.size(20.dp))
             }

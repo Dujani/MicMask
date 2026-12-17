@@ -94,7 +94,7 @@ internal fun TranslatePage(vm: MainViewModel, st: UiState) {
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                label, fontSize = 13.sp,
+                label, fontSize = 14.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (selected) MiuixTheme.colorScheme.onPrimary
                 else MiuixTheme.colorScheme.onSecondaryContainer,
@@ -109,7 +109,7 @@ internal fun TranslatePage(vm: MainViewModel, st: UiState) {
         com.taocrypt.micmask.ui2.chrome.ChromeTopSpacer()
         Text(
             tr("Habla o escribe una frase y escúchala traducida con tu voz clonada. Todo en el teléfono, por frases: cada una tarda unos segundos, no es tiempo real."),
-            Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 13.sp, color = Dim,
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 14.sp, color = Dim,
         )
 
         // ---- Motor de traducción: ambos seleccionables ----
@@ -131,12 +131,12 @@ internal fun TranslatePage(vm: MainViewModel, st: UiState) {
                         tr("Opus-MT abierto (Helsinki-NLP): solo español ⇄ inglés, {0} MB por dirección, sin Google y verificado con SHA-256.",
                             "%.0f".format(TranslateEngine.opusBytes("es", "en") / 1048576.0))
                     },
-                    Modifier.padding(top = 10.dp), fontSize = 12.sp, color = Dim,
+                    Modifier.padding(top = 10.dp), fontSize = 14.sp, color = Dim,
                 )
                 if (trState.engine == "opus" && !opusOk) {
                     Text(
                         tr("Opus-MT solo traduce español ⇄ inglés. Para otros idiomas elige ML Kit."),
-                        Modifier.padding(top = 6.dp), fontSize = 12.sp, color = Color(0xFFE5484D),
+                        Modifier.padding(top = 6.dp), fontSize = 14.sp, color = Color(0xFFE5484D),
                     )
                 }
             }
@@ -146,7 +146,7 @@ internal fun TranslatePage(vm: MainViewModel, st: UiState) {
         SmallTitle(tr("Idiomas"))
         Card(Modifier.fillMaxWidth().padding(Pad2)) {
             Column(Modifier.padding(16.dp)) {
-                Text(tr("Desde"), fontSize = 12.sp, color = Dim)
+                Text(tr("Desde"), fontSize = 14.sp, color = Dim)
                 Row(
                     Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -164,7 +164,7 @@ internal fun TranslatePage(vm: MainViewModel, st: UiState) {
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                Text(tr("Hacia"), fontSize = 12.sp, color = Dim)
+                Text(tr("Hacia"), fontSize = 14.sp, color = Dim)
                 Row(
                     Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -214,11 +214,11 @@ internal fun TranslatePage(vm: MainViewModel, st: UiState) {
                         )
                         Text(
                             tr("Solo desde la fuente oficial, verificado con SHA-256 antes de usar. No va dentro de la aplicación."),
-                            Modifier.padding(top = 6.dp), fontSize = 12.sp, color = Dim,
+                            Modifier.padding(top = 6.dp), fontSize = 14.sp, color = Dim,
                         )
                         Spacer(Modifier.height(10.dp))
                     } else {
-                        Text(tr("Reconocimiento Whisper listo, sin internet."), fontSize = 13.sp)
+                        Text(tr("Reconocimiento Whisper listo, sin internet."), fontSize = 14.sp)
                         Spacer(Modifier.height(10.dp))
                     }
                     if (trState.engine == "mlkit") {
@@ -231,7 +231,7 @@ internal fun TranslatePage(vm: MainViewModel, st: UiState) {
                                 colors = ButtonDefaults.textButtonColorsPrimary(),
                             )
                         } else {
-                            Text(tr("Idiomas ML Kit listos, sin internet."), fontSize = 13.sp)
+                            Text(tr("Idiomas ML Kit listos, sin internet."), fontSize = 14.sp)
                         }
                     } else if (opusOk) {
                         if (!trState.opusInstalled) {
@@ -246,7 +246,7 @@ internal fun TranslatePage(vm: MainViewModel, st: UiState) {
                                 colors = ButtonDefaults.textButtonColorsPrimary(),
                             )
                         } else {
-                            Text(tr("Opus-MT listo para esta dirección, sin internet."), fontSize = 13.sp)
+                            Text(tr("Opus-MT listo para esta dirección, sin internet."), fontSize = 14.sp)
                         }
                     }
                 }
@@ -262,7 +262,7 @@ internal fun TranslatePage(vm: MainViewModel, st: UiState) {
                         tr("录音中：{0} 秒 · 电平 {1}% · 峰值 {2}%",
                             "%.1f".format(recState.elapsedMs / 1000f),
                             (recState.level * 100).toInt(), (recState.peakLevel * 100).toInt()),
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                     )
                     Spacer(Modifier.height(6.dp))
                     LinearProgressIndicator(progress = recState.level)
@@ -295,25 +295,25 @@ internal fun TranslatePage(vm: MainViewModel, st: UiState) {
                     )
                     if (st.liveOn) Text(
                         tr("先停止实时变声再录。"),
-                        Modifier.padding(top = 6.dp), fontSize = 12.sp, color = Dim,
+                        Modifier.padding(top = 6.dp), fontSize = 14.sp, color = Dim,
                     )
                 }
                 msg?.let {
-                    Text(it, Modifier.padding(top = 8.dp), fontSize = 13.sp, color = Dim)
+                    Text(it, Modifier.padding(top = 8.dp), fontSize = 14.sp, color = Dim)
                 }
                 Spacer(Modifier.height(14.dp))
                 val onSurface = MiuixTheme.colorScheme.onSurface
                 androidx.compose.foundation.text.BasicTextField(
                     value = trState.inputText, onValueChange = { vm.trSetInput(it) },
                     textStyle = androidx.compose.ui.text.TextStyle(
-                        fontSize = 16.sp, lineHeight = 24.sp, color = onSurface,
+                        fontSize = 17.sp, lineHeight = 24.sp, color = onSurface,
                     ),
                     cursorBrush = androidx.compose.ui.graphics.SolidColor(MiuixTheme.colorScheme.primary),
                     minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth(),
                     decorationBox = { inner ->
                         Box {
                             if (trState.inputText.isEmpty()) {
-                                Text(tr("O escribe la frase aquí…"), fontSize = 16.sp, color = Dim)
+                                Text(tr("O escribe la frase aquí…"), fontSize = 17.sp, color = Dim)
                             }
                             inner()
                         }
@@ -329,7 +329,7 @@ internal fun TranslatePage(vm: MainViewModel, st: UiState) {
                 )
                 Text(
                     tr("La lectura usa la voz base elegida en «Texto a voz clonada» y se convierte a tu voz clonada. Para leer en inglés elige ahí una voz del sistema en inglés."),
-                    Modifier.padding(top = 8.dp), fontSize = 12.sp, color = Dim,
+                    Modifier.padding(top = 8.dp), fontSize = 14.sp, color = Dim,
                 )
             }
         }
@@ -344,7 +344,7 @@ internal fun TranslatePage(vm: MainViewModel, st: UiState) {
                     if (trState.recognized.isNotEmpty()) {
                         Text(
                             tr("Escuchado ({0}): {1}", langName(trState.detectedLang), trState.recognized),
-                            fontSize = 14.sp,
+                            fontSize = 17.sp,
                         )
                         Spacer(Modifier.height(8.dp))
                     }
@@ -355,21 +355,21 @@ internal fun TranslatePage(vm: MainViewModel, st: UiState) {
                                 tr("Traducido en {0} segundos con {1}.",
                                     "%.1f".format(trState.elapsedMs / 1000.0),
                                     if (trState.engine == "opus") "Opus-MT" else "ML Kit"),
-                                Modifier.padding(top = 6.dp), fontSize = 12.sp, color = Dim,
+                                Modifier.padding(top = 6.dp), fontSize = 14.sp, color = Dim,
                             )
                         }
                     }
                     if (trState.error.isNotEmpty()) {
-                        Text(trState.error, fontSize = 13.sp, color = Color(0xFFE5484D))
+                        Text(trState.error, fontSize = 14.sp, color = Color(0xFFE5484D))
                     }
                     when (val flow = t2.flow) {
                         is TtsFlowState.Synthesizing, is TtsFlowState.Converting -> {
                             Spacer(Modifier.height(10.dp))
-                            Text(tr("正在转换为你的语音…"), fontSize = 13.sp, color = Dim)
+                            Text(tr("正在转换为你的语音…"), fontSize = 14.sp, color = Dim)
                         }
                         is TtsFlowState.Error -> {
                             Spacer(Modifier.height(10.dp))
-                            Text(flow.message, fontSize = 13.sp, color = Color(0xFFE5484D))
+                            Text(flow.message, fontSize = 14.sp, color = Color(0xFFE5484D))
                         }
                         is TtsFlowState.Done -> {
                             Spacer(Modifier.height(10.dp))

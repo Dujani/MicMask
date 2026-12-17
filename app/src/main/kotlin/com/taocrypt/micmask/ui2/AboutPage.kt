@@ -223,7 +223,7 @@ fun AboutPage(vm: MainViewModel, openLogs: () -> Unit, openMirrors: () -> Unit =
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { boom++ })
             Spacer(Modifier.height(12.dp))
             Text("MicMask", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text(tr("安卓实时变声 · 直通游戏与通话麦克风"), fontSize = 13.sp, color = summary, textAlign = TextAlign.Center)
+            Text(tr("安卓实时变声 · 直通游戏与通话麦克风"), fontSize = 14.sp, color = summary, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // 三个胶囊同款：图标 + 文字；底色跟随莫奈取色，压成低饱和的浅色/深色调
@@ -326,8 +326,8 @@ fun AboutPage(vm: MainViewModel, openLogs: () -> Unit, openMirrors: () -> Unit =
 @Composable
 private fun InfoRow(k: String, v: String) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(k, fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-        Text(v, fontSize = 14.sp, textAlign = TextAlign.End, modifier = Modifier.padding(start = 16.dp))
+        Text(k, fontSize = 17.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+        Text(v, fontSize = 17.sp, textAlign = TextAlign.End, modifier = Modifier.padding(start = 16.dp))
     }
 }
 
@@ -338,7 +338,7 @@ internal fun Collapsible(summary: String, content: @Composable () -> Unit) {
     Column {
         Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Text(if (open) tr("收起") else summary, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Text(if (open) tr("收起") else summary, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.weight(1f))
             FoldArrow(open, MiuixTheme.colorScheme.onSurfaceVariantSummary, Modifier.padding(start = 8.dp))
         }
@@ -364,6 +364,6 @@ private fun Pill(icon: Int, text: String, bg: androidx.compose.ui.graphics.Color
         verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(icon), null, Modifier.size(14.dp), tint = fg)
         Spacer(Modifier.width(4.dp))
-        Text(text, fontSize = 12.sp, color = fg)
+        Text(text, fontSize = 14.sp, color = fg)
     }
 }

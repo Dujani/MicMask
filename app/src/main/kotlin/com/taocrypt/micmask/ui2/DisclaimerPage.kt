@@ -34,7 +34,7 @@ fun DisclaimerPage() {
         sections.forEach { (t, b) ->
             SmallTitle(t)
             Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                Text(b, fontSize = 14.sp, lineHeight = 22.sp, modifier = Modifier.padding(16.dp))
+                Text(b, fontSize = 17.sp, lineHeight = 22.sp, modifier = Modifier.padding(16.dp))
             }
         }
         Text(tr("本声明不构成法律意见。"), fontSize = 11.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,

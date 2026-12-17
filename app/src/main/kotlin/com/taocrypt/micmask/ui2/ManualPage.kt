@@ -157,7 +157,7 @@ fun ManualPage(jump: String? = null) {
                 0 -> tr("正在获取最新版…")
                 1 -> tr("已是最新版")
                 else -> if (first.second) tr("网络不通，显示上次获取的版本") else tr("网络不通，显示内置版本")
-            }, fontSize = 12.sp, color = summary, modifier = Modifier.padding(bottom = 8.dp))
+            }, fontSize = 14.sp, color = summary, modifier = Modifier.padding(bottom = 8.dp))
         }
         if (blocks.isEmpty()) item(key = "empty") { Text(tr("教程内容为空"), color = summary) }
         itemsIndexed(blocks) { _, b -> MdBlock(b, onLink, 0) }
@@ -194,7 +194,7 @@ private fun MdBlock(b: Md.Block, onLink: (String) -> Unit, depth: Int) {
         is Md.Block.Hr -> Box(Modifier.padding(vertical = 14.dp).fillMaxWidth().height(1.dp).background(cs.dividerLine))
         is Md.Block.Code -> Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(cs.surfaceContainerHigh)
             .horizontalScroll(rememberScrollState()).padding(12.dp)) {
-            BasicText(b.text, style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 19.sp, color = cs.onSurface))
+            BasicText(b.text, style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 19.sp, color = cs.onSurface))
         }
         is Md.Block.Quote -> Row(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(IntrinsicSize.Min)
             .clip(RoundedCornerShape(6.dp)).background(cs.surfaceContainer)) {
@@ -385,7 +385,7 @@ internal object Md {
                     val end = s.indexOf('`', i + 1)
                     if (end < 0) { plain.append(c); i++ } else {
                         flushPlain()
-                        withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = codeBg, fontSize = 13.sp)) { append(" ${s.substring(i + 1, end)} ") }
+                        withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = codeBg, fontSize = 14.sp)) { append(" ${s.substring(i + 1, end)} ") }
                         i = end + 1
                     }
                 }

@@ -152,27 +152,27 @@ private fun StatusLine(state: Int, text: String, chips: List<Chip> = emptyList()
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(10.dp).alpha(pulse).clip(CircleShape).background(color))
             Spacer(Modifier.width(10.dp))
-            Text(text, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = if (state == 3) color else MiuixTheme.colorScheme.onSurface)
+            Text(text, fontSize = 17.sp, fontWeight = FontWeight.Medium, color = if (state == 3) color else MiuixTheme.colorScheme.onSurface)
         }
         if (chips.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             chips.forEach { c ->
                 val chipColor = MiuixTheme.colorScheme.onSurface
                 val chipMod = Modifier.clip(RoundedCornerShape(8.dp)).background(MiuixTheme.colorScheme.surface.copy(alpha = 0.7f)).padding(horizontal = 8.dp, vertical = 3.dp)
-                if (c.icon == null) Text(c.text, fontSize = 13.sp, color = chipColor, maxLines = 1, modifier = chipMod)
+                if (c.icon == null) Text(c.text, fontSize = 14.sp, color = chipColor, maxLines = 1, modifier = chipMod)
                 else Row(chipMod, verticalAlignment = Alignment.CenterVertically) {
                     Icon(c.icon, contentDescription = null, modifier = Modifier.size(13.dp), tint = chipColor)
                     Spacer(Modifier.width(3.dp))
-                    Text(c.text, fontSize = 13.sp, color = chipColor, maxLines = 1)
+                    Text(c.text, fontSize = 14.sp, color = chipColor, maxLines = 1)
                 }
             }
         }
-        if (detail.isNotEmpty()) Text(detail, fontSize = 13.sp, color = summary)
+        if (detail.isNotEmpty()) Text(detail, fontSize = 14.sp, color = summary)
     }
 }
 
 @Composable
 private fun SectionLabel(text: String, modifier: Modifier = Modifier) =
-    Text(text, modifier, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+    Text(text, modifier, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
 
 @Composable
 private fun DeviceRow(phone: Boolean, title: String, sub: String, tag: String?, enabled: Boolean, active: Boolean, onClick: () -> Unit, onEdit: (() -> Unit)? = null) {
@@ -185,10 +185,10 @@ private fun DeviceRow(phone: Boolean, title: String, sub: String, tag: String?, 
         Icon(if (phone) MiuixIcons.Phone else MiuixIcons.ScreenMirroring, null, Modifier.size(24.dp), tint = if (active) primary else MiuixTheme.colorScheme.onSecondaryContainer)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(sub, fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sub, fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (tag != null) Text(tag, fontSize = 12.sp, color = Green, maxLines = 1,
+        if (tag != null) Text(tag, fontSize = 14.sp, color = Green, maxLines = 1,
             modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(8.dp)).background(Green.copy(alpha = 0.12f)).padding(horizontal = 7.dp, vertical = 2.dp))
         if (onEdit != null) IconButton(onClick = onEdit) { Icon(MiuixIcons.Edit, tr("编辑"), Modifier.size(20.dp), tint = MiuixTheme.colorScheme.onSurfaceVariantSummary) }
     }
@@ -245,8 +245,8 @@ private fun LinkSendCard(st: UiState) {
         // alpha.25：代为变声改为自动（本机「接收」开着、对方开着「为对方变声」时才请求），这里只显示状态
         val vcReq = mm && ls.vcRemote
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (vcReq) Text(tr("对方正在为本机变声（发原声，回传的变声声音注入本机目标应用）") + if (ls.vcPeer.isNotEmpty()) "\n" + ls.vcPeer else "", fontSize = 14.sp, color = primary)
-            if (ls.modeNote.isNotEmpty()) Text(ls.modeNote, fontSize = 13.sp, color = MiuixTheme.colorScheme.error)
+            if (vcReq) Text(tr("对方正在为本机变声（发原声，回传的变声声音注入本机目标应用）") + if (ls.vcPeer.isNotEmpty()) "\n" + ls.vcPeer else "", fontSize = 17.sp, color = primary)
+            if (ls.modeNote.isNotEmpty()) Text(ls.modeNote, fontSize = 14.sp, color = MiuixTheme.colorScheme.error)
             // 状态
             when {
                 ls.txPhase == 2 -> StatusLine(if (ls.vcRemote && ls.vcPeerMissing) 3 else 2, tr("已连接 {0}", ls.txTarget), latencyChips(ls),
@@ -279,7 +279,7 @@ private fun LinkSendCard(st: UiState) {
             // 附近设备
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SectionLabel(tr("附近设备"), Modifier.weight(1f))
-                Text(if (ls.discovering) tr("搜索中…") else tr("搜索"), fontSize = 15.sp, color = if (ls.discovering || ls.txOn) summary else primary,
+                Text(if (ls.discovering) tr("搜索中…") else tr("搜索"), fontSize = 17.sp, color = if (ls.discovering || ls.txOn) summary else primary,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = !ls.discovering && !ls.txOn) { LinkHub.discoverFor(20_000) }.padding(horizontal = 8.dp, vertical = 4.dp))
             }
             // 按 mDNS 能力位过滤：列出能接收或能「为对方变声」的设备
@@ -289,7 +289,7 @@ private fun LinkSendCard(st: UiState) {
                 ls.searchEmpty -> tr("没有找到。两台设备要在同一个 Wi-Fi / 热点里；跨网段或用 EasyTier、Tailscale 组网时搜不到，请在下面手填对方 IP")
                 ls.txOn -> tr("发送中，停止后可搜索其他设备")
                 else -> tr("点「搜索」查找同一 Wi-Fi 里的设备")
-            }, fontSize = 14.sp, color = summary)
+            }, fontSize = 17.sp, color = summary)
             nearby.forEach { d ->
                 val node = d.caps >= 0 && d.caps and MmLink.CAP_VC_NODE != 0
                 DeviceRow(d.phone, d.name, "${d.host}:${d.port}" + (if (node) " · " + tr("可为对方变声") else ""), null, enabled = !ls.txOn, active = false,
@@ -300,7 +300,7 @@ private fun LinkSendCard(st: UiState) {
             if (mm && tsu.phase == LinkTailscale.RUNNING) {
                 SectionLabel(tr("Tailscale 里的设备"))
                 val peers = tsu.peers.filter { it.ips.isNotEmpty() }
-                if (peers.isEmpty()) Text(tr("tailnet 里还没有别的设备：在另一台设备的 MicMask 里也打开「远程连接」并登录同一个账号"), fontSize = 14.sp, color = summary)
+                if (peers.isEmpty()) Text(tr("tailnet 里还没有别的设备：在另一台设备的 MicMask 里也打开「远程连接」并登录同一个账号"), fontSize = 17.sp, color = summary)
                 peers.forEach { pe ->
                     val ip = pe.ips.firstOrNull { !it.contains(':') } ?: pe.ips.first()
                     val sv = ls.saved.firstOrNull { it.isTarget && it.host == ip && it.proto == LinkHub.PROTO_MM }
@@ -313,10 +313,10 @@ private fun LinkSendCard(st: UiState) {
             // 手动连接（自有协议可扫码）
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SectionLabel(tr("手动连接"), Modifier.weight(1f))
-                if (mm) Text(tr("扫码"), fontSize = 15.sp, color = if (ls.txOn) summary else primary,
+                if (mm) Text(tr("扫码"), fontSize = 17.sp, color = if (ls.txOn) summary else primary,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = !ls.txOn) { scanner() }.padding(horizontal = 8.dp, vertical = 4.dp))
             }
-            if (mm && !ls.txOn) Text(tr("点「扫码」扫接收端页面上的二维码，自动填好地址和配对码并记住设备"), fontSize = 13.sp, color = summary)
+            if (mm && !ls.txOn) Text(tr("点「扫码」扫接收端页面上的二维码，自动填好地址和配对码并记住设备"), fontSize = 14.sp, color = summary)
             TextField(value = host, onValueChange = { host = it.trim().take(64) }, label = tr("对方 IP（USB 填 127.0.0.1）"), singleLine = true,
                 modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
             if (mm) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -344,7 +344,7 @@ private fun LinkSendCard(st: UiState) {
                         withMic { LinkHub.startSend(parsed.first, parsed.second, "", code) }
                     }
                 })
-            if (reason != null && !(host.isBlank() && (saved.isNotEmpty() || nearby.isNotEmpty()))) Text(reason, Modifier.fillMaxWidth(), fontSize = 13.sp, color = summary, textAlign = TextAlign.Center)
+            if (reason != null && !(host.isBlank() && (saved.isNotEmpty() || nearby.isNotEmpty()))) Text(reason, Modifier.fillMaxWidth(), fontSize = 14.sp, color = summary, textAlign = TextAlign.Center)
         }
     }
 
@@ -367,7 +367,7 @@ private fun CodeDialog(pc: PendingConn, onDismiss: () -> Unit, onOk: (String) ->
                     Icon(MiuixIcons.Paste, tr("粘贴"), Modifier.size(22.dp), tint = MiuixTheme.colorScheme.primary)
                 }
             }
-            if (fromClip) Text(tr("已从剪贴板填入"), fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            if (fromClip) Text(tr("已从剪贴板填入"), fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(tr("取消"), onClick = onDismiss, modifier = Modifier.weight(1f))
                 TextButton(tr("连接"), onClick = { onOk(v) }, enabled = v.length == 6, modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
@@ -415,10 +415,10 @@ private fun AddrBlock(a: MmNet.LocalAddr, port: Int) {
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(addrKind(a), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = if (a.kind == "vpn") primary else MiuixTheme.colorScheme.onSecondaryContainer, maxLines = 1)
-                if (a.iface.isNotEmpty()) Text("  ${a.iface}", fontSize = 12.sp, color = summary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(addrKind(a), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (a.kind == "vpn") primary else MiuixTheme.colorScheme.onSecondaryContainer, maxLines = 1)
+                if (a.iface.isNotEmpty()) Text("  ${a.iface}", fontSize = 14.sp, color = summary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text(hostPort, fontSize = 15.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(hostPort, fontSize = 17.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         IconButton(onClick = { copyText(ctx, a.ip, tr("已复制 {0}", a.ip)) }) { Icon(MiuixIcons.Copy, tr("复制"), Modifier.size(20.dp), tint = primary) }
     }
@@ -441,7 +441,7 @@ private fun LinkRecvCard(st: UiState) {
                 ls.vcServing.isNotEmpty() -> tr("正在为「{0}」变声 · {1}", ls.vcServing, ls.vcNodeLine.ifEmpty { tr("运行中") })
                 ls.rxWant -> tr("「为对方变声」已开（高级）：等待对方请求")
                 else -> tr("「为对方变声」已开（高级）：本机在监听但不注入收到的声音，配对码和地址见下")
-            }, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontSize = 14.sp, color = primary)
+            }, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontSize = 17.sp, color = primary)
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             // rxUsb = USB 接收（端口被电脑版 USB 映射占着，经本机连 127.0.0.1 的发送连接接收），按「接收开着」显示
             val rxLive = ls.rxOn || ls.rxUsb
@@ -457,10 +457,10 @@ private fun LinkRecvCard(st: UiState) {
                 else StatusLine(1, tr("等待发送端连接…"), detail = ls.rxStatus.takeIf { it.isNotEmpty() && !it.startsWith(tr("等待发送端连接…")) } ?: "")
             } else if (!rxLive && ls.rxStatus.isNotEmpty() && ls.rxStatus != tr("已关闭")) StatusLine(3, ls.rxStatus)
             // 12-09：mDNS 广播没生效 / 本机开着热点 → 提示电脑扫码或手填本机 IP（已连上时不显示）
-            if (rxLive && ls.rxPeer == null && ls.rxNetHint.isNotEmpty()) Text(ls.rxNetHint, fontSize = 14.sp, color = primary)
-            if (rxLive && ls.rxWant && st.liveOn && !ls.rxInjecting) Text(tr("变声正在运行：接收的声音改为外放（停止变声后自动改回注入）"), fontSize = 14.sp, color = primary)
-            if (rxLive && ls.rxWant && ls.txOn && ls.biDir) Text(tr("双向会开本机麦，部分 App 可能被系统静音"), fontSize = 14.sp, color = primary)
-            if (rxLive && ls.rxWant && ls.txOn) Text(tr("同时在发送：接收注入时发送取的是真麦，不会把收到的声音发回去；外放播放时请戴耳机，否则对方会听到回声"), fontSize = 13.sp, color = summary)
+            if (rxLive && ls.rxPeer == null && ls.rxNetHint.isNotEmpty()) Text(ls.rxNetHint, fontSize = 17.sp, color = primary)
+            if (rxLive && ls.rxWant && st.liveOn && !ls.rxInjecting) Text(tr("变声正在运行：接收的声音改为外放（停止变声后自动改回注入）"), fontSize = 17.sp, color = primary)
+            if (rxLive && ls.rxWant && ls.txOn && ls.biDir) Text(tr("双向会开本机麦，部分 App 可能被系统静音"), fontSize = 17.sp, color = primary)
+            if (rxLive && ls.rxWant && ls.txOn) Text(tr("同时在发送：接收注入时发送取的是真麦，不会把收到的声音发回去；外放播放时请戴耳机，否则对方会听到回声"), fontSize = 14.sp, color = summary)
 
             if (mm) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SectionLabel(tr("配对码"))
@@ -471,31 +471,31 @@ private fun LinkRecvCard(st: UiState) {
                             .padding(horizontal = 4.dp, vertical = 2.dp))
                     IconButton(onClick = { copyText(ctx, ls.code, tr("配对码已复制")) }) { Icon(MiuixIcons.Copy, tr("复制"), Modifier.size(22.dp), tint = primary) }
                     Spacer(Modifier.weight(1f))
-                    Text(tr("换一个"), fontSize = 15.sp, color = if (ls.rxPeer == null) primary else summary,
+                    Text(tr("换一个"), fontSize = 17.sp, color = if (ls.rxPeer == null) primary else summary,
                         modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
                             if (ls.rxPeer == null) LinkHub.regenCode() else toast(ctx, tr("有设备连着时不能换配对码，先让对方断开"))
                         }.padding(horizontal = 8.dp, vertical = 6.dp))
                 }
-                Text(tr("在发送端输入这 6 位数字，点数字可复制"), fontSize = 13.sp, color = summary)
+                Text(tr("在发送端输入这 6 位数字，点数字可复制"), fontSize = 14.sp, color = summary)
                 if (ls.rxOn) {
                     val qr = remember(ls.addrs, ls.code, ls.name) { LinkHub.pairUri() }
                     Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         QrImage(qr, Modifier.size(176.dp))
                         Spacer(Modifier.width(12.dp))
-                        Text(tr("或在发送端点「扫码」扫这个二维码：自动填好本机地址和配对码，连上后记住本机"), Modifier.weight(1f), fontSize = 13.sp, color = summary)
+                        Text(tr("或在发送端点「扫码」扫这个二维码：自动填好本机地址和配对码，连上后记住本机"), Modifier.weight(1f), fontSize = 14.sp, color = summary)
                     }
                 }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionLabel(tr("本机地址"))
-                if (ls.addrs.isEmpty()) Text(tr("没有可用网络：请连接 Wi-Fi、热点或 VPN"), fontSize = 14.sp, color = summary)
+                if (ls.addrs.isEmpty()) Text(tr("没有可用网络：请连接 Wi-Fi、热点或 VPN"), fontSize = 17.sp, color = summary)
                 val port = if (mm) MmLink.DEFAULT_PORT else MicYou.DEFAULT_PORT
                 // 每个地址一个圆角分块：上行网卡类型 + 名称，下行 IP:端口（等宽），右侧复制
                 ls.addrs.forEach { a -> AddrBlock(a, port) }
                 Text(if (mm) tr("端口 {0}（TCP/UDP）· 本机名称「{1}」· 点地址可复制", MmLink.DEFAULT_PORT, ls.name)
-                     else tr("端口 {0}（TCP）/ {1}（UDP）· 本机名称「{2}」", MicYou.DEFAULT_PORT, MicYou.DEFAULT_PORT + 1, ls.name), fontSize = 13.sp, color = summary)
+                     else tr("端口 {0}（TCP）/ {1}（UDP）· 本机名称「{2}」", MicYou.DEFAULT_PORT, MicYou.DEFAULT_PORT + 1, ls.name), fontSize = 14.sp, color = summary)
             }
         }
     }
@@ -512,12 +512,12 @@ private fun LinkTailscaleSection() {
     Column {
         Row(Modifier.fillMaxWidth().clickable { open = !open }, verticalAlignment = Alignment.CenterVertically) {
             SmallTitle(tr("远程连接"), Modifier.weight(1f))
-            if (!open) Text((if (!ts.enabled) tr("已关") else if (ts.phase == LinkTailscale.RUNNING) tr("在线") else tr("已开")) + "  ", fontSize = 13.sp, color = summary, maxLines = 1)
-            Text(if (open) tr("收起") else tr("展开"), fontSize = 13.sp, color = summary)
+            if (!open) Text((if (!ts.enabled) tr("已关") else if (ts.phase == LinkTailscale.RUNNING) tr("在线") else tr("已开")) + "  ", fontSize = 14.sp, color = summary, maxLines = 1)
+            Text(if (open) tr("收起") else tr("展开"), fontSize = 14.sp, color = summary)
             FoldArrow(open, summary, Modifier.padding(start = 2.dp, end = 24.dp), size = 18.dp)
         }
         FoldContent(open) { TailscaleSetting() }
-        FoldContent(!open && ts.notice.isNotEmpty()) { Text(ts.notice, Modifier.padding(horizontal = 28.dp), fontSize = 13.sp, color = MiuixTheme.colorScheme.error) }
+        FoldContent(!open && ts.notice.isNotEmpty()) { Text(ts.notice, Modifier.padding(horizontal = 28.dp), fontSize = 14.sp, color = MiuixTheme.colorScheme.error) }
     }
 }
 
@@ -538,8 +538,8 @@ private fun LinkAdvanced(st: UiState) {
             SmallTitle(tr("高级"), Modifier.weight(1f))
             if (!open) Text(listOfNotNull(if (ls.auto) tr("自动连接开") else tr("自动连接关"), if (ls.proto == LinkHub.PROTO_MM) "MicMask" else "MicYou",
                 if (ls.vcNode && ls.proto == LinkHub.PROTO_MM) tr("为对方变声开") else null).joinToString(" · ") + "  ",
-                fontSize = 13.sp, color = summary, maxLines = 1)
-            Text(if (open) tr("收起") else tr("展开"), fontSize = 13.sp, color = summary)
+                fontSize = 14.sp, color = summary, maxLines = 1)
+            Text(if (open) tr("收起") else tr("展开"), fontSize = 14.sp, color = summary)
             FoldArrow(open, summary, Modifier.padding(start = 2.dp, end = 24.dp), size = 18.dp)
         }
         FoldContent(open) { Card(Modifier.fillMaxWidth().padding(LinkPad)) {
@@ -594,7 +594,7 @@ private fun LinkAdvanced(st: UiState) {
                 SwitchPreference(checked = ls.plainOn, onCheckedChange = { if (it) warnPlain = true else LinkHub.setPlain(false) }, title = tr("隧道内不加密"),
                     summary = tr("只对经 Tailscale / WireGuard / ZeroTier / EasyTier 等 VPN 隧道的连接生效（隧道本身已加密），省去音频加解密；局域网 / 公网直连始终加密。双方都打开才生效，下次连接起作用"))
                 if (warnPlain) WindowDialog(show = true, title = tr("隧道内不加密"), onDismissRequest = { warnPlain = false }) {
-                    Text(tr("打开后，经 VPN 隧道的连接里音频不再由 MicMask 加密，只靠隧道（如 Tailscale 的 WireGuard）保护；配对码认证和控制消息仍加密。\n\n局域网、热点、公网直连不经隧道，仍会加密——这一点无法关闭。确定打开？"), fontSize = 14.sp)
+                    Text(tr("打开后，经 VPN 隧道的连接里音频不再由 MicMask 加密，只靠隧道（如 Tailscale 的 WireGuard）保护；配对码认证和控制消息仍加密。\n\n局域网、热点、公网直连不经隧道，仍会加密——这一点无法关闭。确定打开？"), fontSize = 17.sp)
                     Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         TextButton(tr("取消"), onClick = { warnPlain = false }, modifier = Modifier.weight(1f))
                         TextButton(tr("打开"), onClick = { warnPlain = false; LinkHub.setPlain(true) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
@@ -652,7 +652,7 @@ private fun LinkAdvanced(st: UiState) {
                 tr("· 电脑端：装 MicYou 电脑端并打开，选它或填电脑 IP 即可；USB 连接时在电脑上执行 adb reverse tcp:8554 tcp:8554，再填 127.0.0.1。"),
                 tr("· 手机之间：一台打开「接收」（需要 Shizuku/ROOT/系统权限才能注入），另一台在「发送」里选它；建议连同一个 5 GHz Wi-Fi 或一台开热点。"),
                 tr("· 暂不支持电脑 → 手机（MicYou 电脑端只收不发），后续版本提供。接收只支持 PCM，MicYou 安卓端（Opus）暂不能当发送端。"),
-            )).joinToString("\n\n"), fontSize = 14.sp, lineHeight = 21.sp)
+            )).joinToString("\n\n"), fontSize = 17.sp, lineHeight = 21.sp)
             TextButton(tr("知道了"), onClick = { help = false }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.textButtonColorsPrimary())
         }
     }
@@ -670,7 +670,7 @@ private fun DeviceNameDialog(onDismiss: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             TextField(value = v, onValueChange = { v = it.take(32) }, label = tr("设备名称"), singleLine = true, modifier = Modifier.fillMaxWidth())
             Text(if (clean.isEmpty()) tr("留空则用默认名称「{0}」", LinkHub.defaultDeviceName()) else if (clean != v.trim()) tr("将显示为「{0}」（已去掉不支持的符号）", clean) else tr("支持中英文、数字、空格和 _ . -"),
-                fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(tr("恢复默认"), onClick = { LinkHub.setDeviceName(""); toast(ctx, tr("已恢复默认名称")); onDismiss() }, modifier = Modifier.weight(1f))
                 TextButton(tr("取消"), onClick = onDismiss, modifier = Modifier.weight(1f))
@@ -705,16 +705,16 @@ internal fun TailscaleSetting() {
             summary = tr("两台设备不在同一网络（4G ↔ 家里 Wi-Fi）时也能传音。需要下载插件（不随安装包附带）并登录 Tailscale 账号或自建 Headscale；同一 Wi-Fi 下仍走直连。"))
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (asking) {
-                Text(tr("开启前请了解"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr("开启前请了解"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 listOf(
                     tr("· 插件从 GitHub 发布页在线下载（大小以清单为准，下载时显示；国内会自动测速选镜像），按清单里的 SHA-256 校验后加载；不开就不下载、不联网。"),
                     tr("· 控制服务器（Tailscale 公司或你的 Headscale）会知道账号、设备名、系统、tailnet 地址、公网地址和在线状态；声音内容端到端加密（WireGuard + MicMask 自身加密），中继也看不到。"),
                     tr("· 遥测默认关闭：不向 log.tailscale.com 上传日志。节点在 App 进程里运行，App 被系统冻结或关掉时远程连接会断开。"),
                     tr("· 使用 Tailscale 托管服务即表示同意其服务条款与隐私政策。Tailscale 是 Tailscale Inc. 的商标，本功能不是 Tailscale 官方产品。"),
-                ).forEach { Text(it, fontSize = 13.sp, color = summary) }
+                ).forEach { Text(it, fontSize = 14.sp, color = summary) }
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(tr("服务条款"), fontSize = 14.sp, color = primary, modifier = Modifier.clickable { open(LinkTailscale.TERMS) })
-                    Text(tr("隐私政策"), fontSize = 14.sp, color = primary, modifier = Modifier.clickable { open(LinkTailscale.PRIVACY) })
+                    Text(tr("服务条款"), fontSize = 17.sp, color = primary, modifier = Modifier.clickable { open(LinkTailscale.TERMS) })
+                    Text(tr("隐私政策"), fontSize = 17.sp, color = primary, modifier = Modifier.clickable { open(LinkTailscale.PRIVACY) })
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TextButton(tr("取消"), onClick = { asking = false }, modifier = Modifier.weight(1f))
@@ -727,33 +727,33 @@ internal fun TailscaleSetting() {
                     LinkTailscale.RUNNING -> tr("在线 · tailnet {0}", ts.tailnet.ifEmpty { "?" })
                     LinkTailscale.ERROR -> tr("出错：{0}", ts.message)
                     else -> ts.message.ifEmpty { tr("准备中…") }
-                }, fontSize = 14.sp, color = c)
-                if (ts.phase == LinkTailscale.DOWNLOADING && ts.progress >= 0f) Text(tr("已下载 {0}%", (ts.progress * 100).toInt()), fontSize = 13.sp, color = summary)
+                }, fontSize = 17.sp, color = c)
+                if (ts.phase == LinkTailscale.DOWNLOADING && ts.progress >= 0f) Text(tr("已下载 {0}%", (ts.progress * 100).toInt()), fontSize = 14.sp, color = summary)
                 ts.loginUrl?.let { u ->
                     TextButton(tr("在浏览器中登录"), onClick = { open(u) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.textButtonColorsPrimary())
-                    Text(tr("登录完成后这里会自动变成「在线」。也可以复制网址到别的设备上登录（点这里复制）"), fontSize = 13.sp, color = summary,
+                    Text(tr("登录完成后这里会自动变成「在线」。也可以复制网址到别的设备上登录（点这里复制）"), fontSize = 14.sp, color = summary,
                         modifier = Modifier.clickable { copyText(ctx, u, tr("登录网址已复制")) })
                 }
                 if (ts.phase == LinkTailscale.RUNNING) {
-                    ts.ips.forEach { ip -> Text("$ip  ·  Tailscale", fontSize = 13.sp, color = summary, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { copyText(ctx, ip, tr("地址已复制")) }) }
-                    if (ts.selfName.isNotEmpty()) Text(ts.selfName, fontSize = 13.sp, color = summary, fontFamily = FontFamily.Monospace)
-                    Text(tr("tailnet 地址已并入传音页的「本机地址」和二维码；发送时可在「Tailscale 里的设备」里直接选。"), fontSize = 13.sp, color = summary)
-                    if (ts.health.isNotEmpty()) Text(tr("提示：{0}", ts.health.joinToString("；")), fontSize = 13.sp, color = summary)
+                    ts.ips.forEach { ip -> Text("$ip  ·  Tailscale", fontSize = 14.sp, color = summary, fontFamily = FontFamily.Monospace, modifier = Modifier.clickable { copyText(ctx, ip, tr("地址已复制")) }) }
+                    if (ts.selfName.isNotEmpty()) Text(ts.selfName, fontSize = 14.sp, color = summary, fontFamily = FontFamily.Monospace)
+                    Text(tr("tailnet 地址已并入传音页的「本机地址」和二维码；发送时可在「Tailscale 里的设备」里直接选。"), fontSize = 14.sp, color = summary)
+                    if (ts.health.isNotEmpty()) Text(tr("提示：{0}", ts.health.joinToString("；")), fontSize = 14.sp, color = summary)
                 }
                 if (ts.phase == LinkTailscale.ERROR || ts.phase == LinkTailscale.NOT_PUBLISHED)
-                    Text(tr("重试"), fontSize = 14.sp, color = primary, modifier = Modifier.clickable { LinkTailscale.enable() })
+                    Text(tr("重试"), fontSize = 17.sp, color = primary, modifier = Modifier.clickable { LinkTailscale.enable() })
                 if (ts.phase == LinkTailscale.PAUSED)
-                    Text(tr("启动"), fontSize = 14.sp, color = primary, modifier = Modifier.clickable { LinkTailscale.enable() })
+                    Text(tr("启动"), fontSize = 17.sp, color = primary, modifier = Modifier.clickable { LinkTailscale.enable() })
             }
-            if (ts.notice.isNotEmpty()) Text(ts.notice, fontSize = 13.sp, color = MiuixTheme.colorScheme.error)
+            if (ts.notice.isNotEmpty()) Text(ts.notice, fontSize = 14.sp, color = MiuixTheme.colorScheme.error)
             var ctl by remember { mutableStateOf(LinkTailscale.controlUrl) }
             TextField(value = ctl, onValueChange = { ctl = it.trim().take(200) }, label = tr("控制服务器（留空 = Tailscale；自建 Headscale 填 https://…）"), singleLine = true, modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-            if (ctl != LinkTailscale.controlUrl) Text(tr("保存（重新打开开关后生效）"), fontSize = 14.sp, color = primary, modifier = Modifier.clickable { LinkTailscale.setControlUrl(ctl); toast(ctx, tr("已保存")) })
+            if (ctl != LinkTailscale.controlUrl) Text(tr("保存（重新打开开关后生效）"), fontSize = 17.sp, color = primary, modifier = Modifier.clickable { LinkTailscale.setControlUrl(ctl); toast(ctx, tr("已保存")) })
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (ts.pluginVersion.isNotEmpty()) Text(tr("插件 {0} · 遥测上传：关", ts.pluginVersion), fontSize = 13.sp, color = summary)
+                if (ts.pluginVersion.isNotEmpty()) Text(tr("插件 {0} · 遥测上传：关", ts.pluginVersion), fontSize = 14.sp, color = summary)
                 Spacer(Modifier.weight(1f))
-                Text(tr("登出并删除插件"), fontSize = 14.sp, color = primary, modifier = Modifier.clickable { LinkTailscale.logoutAndRemove(); asking = false })
+                Text(tr("登出并删除插件"), fontSize = 17.sp, color = primary, modifier = Modifier.clickable { LinkTailscale.logoutAndRemove(); asking = false })
             }
         }
     }

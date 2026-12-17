@@ -93,10 +93,10 @@ internal fun LabeledSlider(title: String, value: String, hint: String?, v: Float
                            steps: Int = 0, enabled: Boolean = true, onValueClick: (() -> Unit)? = null, onChange: (Float) -> Unit) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f), fontSize = 15.sp)
-            Text(value, fontSize = 13.sp, color = MiuixTheme.colorScheme.primary, modifier = if (onValueClick != null && enabled) Modifier.clickable { onValueClick() } else Modifier)
+            Text(title, Modifier.weight(1f), fontSize = 17.sp)
+            Text(value, fontSize = 14.sp, color = MiuixTheme.colorScheme.primary, modifier = if (onValueClick != null && enabled) Modifier.clickable { onValueClick() } else Modifier)
         }
-        if (hint != null) Text(hint, fontSize = 12.sp, color = Dim)
+        if (hint != null) Text(hint, fontSize = 14.sp, color = Dim)
         Spacer(Modifier.height(6.dp))
         Slider(value = v.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range, steps = steps, enabled = enabled)
     }
@@ -122,11 +122,11 @@ internal fun TtsPage(vm: MainViewModel, st: UiState) {
                 Column(Modifier.padding(16.dp)) {
                     Text(tr("合成模型未就绪"), fontWeight = FontWeight.SemiBold)
                     val miss = st.ttsMissing.size + (RefFeatureStore.EMOTIONS.size - st.ttsRefsReady.size)
-                    Text(tr("还缺 {0} 个文件。从模型仓库一键下载（只下缺的），或导入模型 zip / 文件。", miss), fontSize = 13.sp, color = Dim)
+                    Text(tr("还缺 {0} 个文件。从模型仓库一键下载（只下缺的），或导入模型 zip / 文件。", miss), fontSize = 14.sp, color = Dim)
                     if (dl) {
                         Spacer(Modifier.height(10.dp))
                         LinearProgressIndicator(progress = st.dlProgress)
-                        Text("%.0f%%  %s".format(st.dlProgress * 100, st.dlName), fontSize = 12.sp, color = Dim)
+                        Text("%.0f%%  %s".format(st.dlProgress * 100, st.dlName), fontSize = 14.sp, color = Dim)
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -150,20 +150,20 @@ internal fun TtsPage(vm: MainViewModel, st: UiState) {
                 val onSurface = MiuixTheme.colorScheme.onSurface
                 androidx.compose.foundation.text.BasicTextField(
                     value = st.ttsText, onValueChange = { vm.setTtsText(it) },
-                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, lineHeight = 24.sp, color = onSurface),
+                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 17.sp, lineHeight = 24.sp, color = onSurface),
                     cursorBrush = androidx.compose.ui.graphics.SolidColor(MiuixTheme.colorScheme.primary),
                     minLines = 4, maxLines = 10, modifier = Modifier.fillMaxWidth(),
                     decorationBox = { inner ->
                         Box {
-                            if (st.ttsText.isEmpty()) Text(tr("在这里输入要读的文字…"), fontSize = 16.sp, color = Dim)
+                            if (st.ttsText.isEmpty()) Text(tr("在这里输入要读的文字…"), fontSize = 17.sp, color = Dim)
                             inner()
                         }
                     })
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("仅支持中文，英文和数字会被忽略"), Modifier.weight(1f), fontSize = 12.sp, color = Dim)
+                    Text(tr("仅支持中文，英文和数字会被忽略"), Modifier.weight(1f), fontSize = 14.sp, color = Dim)
                     if (st.ttsText.isNotEmpty()) Text(tr("清空"), Modifier.clip(RoundedCornerShape(10.dp)).clickable { vm.setTtsText("") }
-                        .padding(horizontal = 8.dp, vertical = 2.dp), fontSize = 12.sp, color = MiuixTheme.colorScheme.primary)
-                    Text(tr("{0} 字", st.ttsText.count { !it.isWhitespace() }), Modifier.padding(start = 8.dp), fontSize = 12.sp, color = Dim)
+                        .padding(horizontal = 8.dp, vertical = 2.dp), fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
+                    Text(tr("{0} 字", st.ttsText.count { !it.isWhitespace() }), Modifier.padding(start = 8.dp), fontSize = 14.sp, color = Dim)
                 }
             }
         }
@@ -183,7 +183,7 @@ internal fun TtsPage(vm: MainViewModel, st: UiState) {
                         val bg by androidx.compose.animation.animateColorAsState(if (sel) primary else Color.Transparent, label = "emo")
                         Box(Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(11.dp)).background(bg)
                             .clickable(enabled = ok && !sel) { vm.setTtsEmotion(e) }, contentAlignment = Alignment.Center) {
-                            Text(RefFeatureStore.LABELS[e]?.let { tr(it) } ?: e, fontSize = 14.sp, maxLines = 1,
+                            Text(RefFeatureStore.LABELS[e]?.let { tr(it) } ?: e, fontSize = 17.sp, maxLines = 1,
                                 fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
                                 color = when { sel -> MiuixTheme.colorScheme.onPrimary; ok -> MiuixTheme.colorScheme.onSecondaryContainer; else -> Dim.copy(alpha = 0.5f) })
                         }
@@ -192,7 +192,7 @@ internal fun TtsPage(vm: MainViewModel, st: UiState) {
                 if (emos.any { it !in st.ttsRefsReady }) Text(tr("灰色的语气缺参考音频，下载或导入 TTS 模型后可用"),
                     Modifier.padding(horizontal = 16.dp).padding(top = 6.dp), fontSize = 11.sp, color = Dim)
                 Text(tr("每种语气配了一段参考原声，合成时模仿它的起伏和节奏；音色不变。"),
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 12.sp, color = Dim)
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 14.sp, color = Dim)
                 LabeledSlider(tr("语速"), "%.2fx".format(st.ttsSpeed), null, st.ttsSpeed, 0.5f..2f, 29) { vm.setTtsSpeed(it) }
             }
         }
@@ -212,7 +212,7 @@ internal fun TtsPage(vm: MainViewModel, st: UiState) {
         }
         Text(tr("恢复默认参数"), Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp))
             .clickable { vm.resetTtsParams() }.padding(vertical = 6.dp, horizontal = 4.dp),
-            fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
+            fontSize = 17.sp, color = MiuixTheme.colorScheme.primary)
 
         // ---- 合成 ----
         Spacer(Modifier.height(16.dp))
@@ -225,8 +225,8 @@ internal fun TtsPage(vm: MainViewModel, st: UiState) {
                 if (st.ttsBusy) {
                     Spacer(Modifier.height(10.dp))
                     LinearProgressIndicator(progress = st.ttsProgress)
-                    Text("${st.ttsStage}  ${(st.ttsProgress * 100).roundToInt()}%", fontSize = 12.sp, color = Dim)
-                } else Text(tr("全在手机上算，一句要几十秒。"), Modifier.padding(top = 6.dp), fontSize = 12.sp, color = Dim)
+                    Text("${st.ttsStage}  ${(st.ttsProgress * 100).roundToInt()}%", fontSize = 14.sp, color = Dim)
+                } else Text(tr("全在手机上算，一句要几十秒。"), Modifier.padding(top = 6.dp), fontSize = 14.sp, color = Dim)
             }
         }
 
@@ -237,7 +237,7 @@ internal fun TtsPage(vm: MainViewModel, st: UiState) {
                 Column(Modifier.padding(16.dp)) {
                     Text(tr("%s · %.2f 秒 · 用时 %.1f 秒").format(RefFeatureStore.LABELS[st.ttsEmotion]?.let { tr(it) } ?: st.ttsEmotion,
                         st.ttsResultSeconds, st.ttsElapsedMs / 1000.0), fontWeight = FontWeight.Medium)
-                    Text(tr("已加入常用语音"), fontSize = 12.sp, color = Dim)
+                    Text(tr("已加入常用语音"), fontSize = 14.sp, color = Dim)
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(if (clip.isPlaying("res")) tr("停止") else tr("试听"), onClick = { clip.toggle(ctx, "res", f) }, modifier = Modifier.weight(1f))
@@ -254,12 +254,12 @@ internal fun TtsPage(vm: MainViewModel, st: UiState) {
         SmallTitle(tr("常用语音  {0}/{1}", st.library.size, TtsLibrary.MAX))
         Card(Modifier.fillMaxWidth().padding(Pad2)) {
             if (st.library.isEmpty()) Text(tr("合成一条就会出现在这里。用得多的一直留着，少用的自动清掉。"),
-                Modifier.padding(16.dp), fontSize = 13.sp, color = Dim)
+                Modifier.padding(16.dp), fontSize = 14.sp, color = Dim)
             st.library.forEach { e ->
                 val key = "lib:" + e.file.name
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(e.preview, fontSize = 14.sp, maxLines = 2)
+                        Text(e.preview, fontSize = 17.sp, maxLines = 2)
                         Text(tr("%s · %.1f 秒 · 用过 %d 次").format(RefFeatureStore.LABELS[e.emotion]?.let { tr(it) } ?: e.emotion, e.seconds, e.count),
                             fontSize = 11.sp, color = Dim)
                     }

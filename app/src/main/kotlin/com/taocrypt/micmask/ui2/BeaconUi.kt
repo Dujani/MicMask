@@ -154,18 +154,18 @@ fun BeaconConsentDialog(show: Boolean, onDone: () -> Unit) {
         Column {
             Column(Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
                 if (beacon) {
-                    Text(tr("信息收集说明"), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(tr("信息收集说明"), fontWeight = FontWeight.Bold, fontSize = 17.sp)
                     Spacer(Modifier.height(6.dp))
                     privacySections().forEach { (t, b) ->
-                        Text(t, fontWeight = FontWeight.Medium, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
-                        Text(b, fontSize = 13.sp, lineHeight = 19.sp, color = Dim)
+                        Text(t, fontWeight = FontWeight.Medium, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+                        Text(b, fontSize = 14.sp, lineHeight = 19.sp, color = Dim)
                     }
                     Spacer(Modifier.height(14.dp))
-                    Text(tr("软件免责声明"), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(tr("软件免责声明"), fontWeight = FontWeight.Bold, fontSize = 17.sp)
                     Spacer(Modifier.height(6.dp))
                 }
-                Text(disclaimerPoints(), fontSize = 13.sp, lineHeight = 19.sp)
-                Text(tr("完整内容见 设置 → 关于 MicMask → 免责声明。"), fontSize = 12.sp, color = Dim, modifier = Modifier.padding(top = 8.dp))
+                Text(disclaimerPoints(), fontSize = 14.sp, lineHeight = 19.sp)
+                Text(tr("完整内容见 设置 → 关于 MicMask → 免责声明。"), fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 8.dp))
             }
             if (beacon) {
                 Spacer(Modifier.height(12.dp))
@@ -174,7 +174,7 @@ fun BeaconConsentDialog(show: Boolean, onDone: () -> Unit) {
                     Checkbox(state = ToggleableState(stats), onClick = { stats = !stats })
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(tr("同意匿名统计"), fontSize = 14.sp)
+                        Text(tr("同意匿名统计"), fontSize = 17.sp)
                         Text(tr("可选，帮助改进兼容性；取消勾选也能正常使用，只保留基础统计"), fontSize = 11.sp, color = Dim)
                     }
                 }
@@ -223,7 +223,7 @@ private fun NoticeBody(n: Notice) {
     Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
         if (n.kind in KINDS) { NoticeKindTag(n); Spacer(Modifier.height(10.dp)) }
         NoticeHeaderImage(n, Modifier.padding(bottom = 12.dp))
-        if (n.body.isNotBlank()) Text(md(n.body), fontSize = 14.sp, lineHeight = 21.sp)
+        if (n.body.isNotBlank()) Text(md(n.body), fontSize = 17.sp, lineHeight = 21.sp)
     }
     Spacer(Modifier.height(12.dp))
 }
@@ -273,7 +273,7 @@ fun BeaconNoticeDialogs(blocked: Boolean) {
                     verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(state = ToggleableState(mute), onClick = { mute = !mute })
                     Spacer(Modifier.width(8.dp))
-                    Text(tr("不再提示"), fontSize = 14.sp, color = Dim)
+                    Text(tr("不再提示"), fontSize = 17.sp, color = Dim)
                 }
                 NoticeButtons(n, primaryLast = true) { close() }
                 if (n.buttons.isEmpty()) TextButton(tr("知道了"), onClick = { close() }, modifier = Modifier.fillMaxWidth(),
@@ -340,14 +340,14 @@ fun BeaconBanners() {
             Column(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 12.dp, end = 4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (n.kind in KINDS) { NoticeKindTag(n); Spacer(Modifier.width(8.dp)) }
-                    Text(n.title.ifBlank { tr("公告") }, fontWeight = FontWeight.Medium, fontSize = 15.sp, modifier = Modifier.weight(1f),
+                    Text(n.title.ifBlank { tr("公告") }, fontWeight = FontWeight.Medium, fontSize = 17.sp, modifier = Modifier.weight(1f),
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                     IconButton(onClick = { BeaconHub.banners.remove(n) }) {
                         Icon(MiuixIcons.Close, tr("关闭"), tint = Dim, modifier = Modifier.size(18.dp))
                     }
                 }
                 NoticeHeaderImage(n, Modifier.padding(end = 12.dp, bottom = 8.dp), minRatio = 2.2f)  // 横幅压成宽条
-                if (n.body.isNotBlank()) Text(md(n.body), fontSize = 13.sp, lineHeight = 19.sp, color = Dim, modifier = Modifier.padding(end = 12.dp))
+                if (n.body.isNotBlank()) Text(md(n.body), fontSize = 14.sp, lineHeight = 19.sp, color = Dim, modifier = Modifier.padding(end = 12.dp))
                 if (n.buttons.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
                     Box(Modifier.padding(end = 12.dp)) { NoticeButtons(n, primaryLast = true) { BeaconHub.banners.remove(n) } }
@@ -373,7 +373,7 @@ fun BeaconSlotBanner(liveOn: Boolean) {
                 Text(tr("推广"), fontSize = 11.sp, fontWeight = FontWeight.Medium, color = c,
                     modifier = Modifier.background(c.copy(alpha = 0.12f), RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 2.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(s.title, fontWeight = FontWeight.Medium, fontSize = 15.sp, modifier = Modifier.weight(1f),
+                Text(s.title, fontWeight = FontWeight.Medium, fontSize = 17.sp, modifier = Modifier.weight(1f),
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                 IconButton(onClick = { BeaconHub.dismissSlotItem(s, "banner") }) {
                     Icon(MiuixIcons.Close, tr("关闭推荐"), tint = Dim, modifier = Modifier.size(18.dp))
@@ -385,7 +385,7 @@ fun BeaconSlotBanner(liveOn: Boolean) {
                     Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 }
             }
-            if (s.subtitle.isNotBlank()) Text(s.subtitle, fontSize = 13.sp, lineHeight = 19.sp, color = Dim, modifier = Modifier.padding(end = 12.dp))
+            if (s.subtitle.isNotBlank()) Text(s.subtitle, fontSize = 14.sp, lineHeight = 19.sp, color = Dim, modifier = Modifier.padding(end = 12.dp))
         }
     }
 }
@@ -504,8 +504,8 @@ fun BeaconSlotCard(position: String, liveOn: Boolean, modifier: Modifier = Modif
                     Spacer(Modifier.width(12.dp))
                 }
                 Column(Modifier.weight(1f).padding(end = 64.dp)) {
-                    Text(s.title, fontWeight = FontWeight.Medium, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (s.subtitle.isNotBlank()) Text(s.subtitle, fontSize = 12.sp, color = Dim, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(s.title, fontWeight = FontWeight.Medium, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (s.subtitle.isNotBlank()) Text(s.subtitle, fontSize = 14.sp, color = Dim, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
             Row(Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -547,7 +547,7 @@ private fun SlotRepoItemBody(s: Slot, modifier: Modifier, onClose: () -> Unit) {
                     Spacer(Modifier.width(6.dp))
                     PromoTag()
                 }
-                if (s.subtitle.isNotBlank()) Text(s.subtitle, fontSize = 13.sp, color = Dim, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (s.subtitle.isNotBlank()) Text(s.subtitle, fontSize = 14.sp, color = Dim, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             SlotClose(onClose)
         }
@@ -562,7 +562,7 @@ fun BeaconSlotLink(position: String, liveOn: Boolean, modifier: Modifier = Modif
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         PromoTag()
         Spacer(Modifier.width(6.dp))
-        Text(s.title, fontSize = 12.sp, color = MiuixTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        Text(s.title, fontSize = 14.sp, color = MiuixTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).clickable { BeaconHub.openSlot(ctx, s) }.padding(vertical = 4.dp))
         SlotClose(s, position)
     }
@@ -590,7 +590,7 @@ fun SponsorDialog(show: Boolean, onDismiss: () -> Unit) {
     WindowDialog(show = true, title = tr("赞赏支持"), onDismissRequest = onDismiss) {
         Column {
             if (until > System.currentTimeMillis()) Text(tr("感谢支持！本设备的推广已隐藏至 {0}。", fmt.format(java.util.Date(until))),
-                fontSize = 14.sp, color = MiuixTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 8.dp))
+                fontSize = 17.sp, color = MiuixTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 8.dp))
             BeaconHub.deviceId?.let { id ->
                 Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
                     .background(MiuixTheme.colorScheme.secondaryContainer)
@@ -600,16 +600,16 @@ fun SponsorDialog(show: Boolean, onDismiss: () -> Unit) {
                         android.widget.Toast.makeText(ctx, tr("设备 ID 已复制"), android.widget.Toast.LENGTH_SHORT).show()
                     }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(tr("设备 ID"), fontSize = 12.sp, color = Dim)
-                        Text(id, fontSize = 13.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1,
+                        Text(tr("设备 ID"), fontSize = 14.sp, color = Dim)
+                        Text(id, fontSize = 14.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
-                    Text(tr("复制"), fontSize = 14.sp, color = MiuixTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp))
+                    Text(tr("复制"), fontSize = 17.sp, color = MiuixTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp))
                 }
             }
             if (!bindMode) {
                 Text(tr("从这里付款会自动关联本设备：名字上赞赏墙，赞助期内我所有 App 的推广都会关闭（付款后重启 App 生效）。留言随意写，不用填任何编号。"),
-                    fontSize = 14.sp, lineHeight = 21.sp, color = Dim)
+                    fontSize = 17.sp, lineHeight = 21.sp, color = Dim)
                 Spacer(Modifier.height(12.dp))
                 val list = plans.ifEmpty { listOf(SponsorPlan(AboutLinks.DONATE_PLAN, tr("每月赞助"), 5.0, "")) }
                 list.forEach { p ->
@@ -622,11 +622,11 @@ fun SponsorDialog(show: Boolean, onDismiss: () -> Unit) {
                 TextButton(tr("已赞助？输入订单号"), onClick = { bindMode = true; msg = null }, modifier = Modifier.fillMaxWidth())
             } else {
                 Text(tr("在网页上付款、换了手机或重装后，在爱发电「我的订单」里复制订单号填到这里。每位赞助者最多同时关联 3 台设备，新关联的会替换最早那台。"),
-                    fontSize = 14.sp, lineHeight = 21.sp, color = Dim)
+                    fontSize = 17.sp, lineHeight = 21.sp, color = Dim)
                 Spacer(Modifier.height(12.dp))
                 TextField(value = orderNo, onValueChange = { v -> orderNo = v.filter { it.isLetterOrDigit() }.take(40) }, label = tr("爱发电订单号"),
                     singleLine = true, modifier = Modifier.fillMaxWidth())
-                msg?.let { Text(it, fontSize = 13.sp, color = Dim, modifier = Modifier.padding(top = 8.dp)) }
+                msg?.let { Text(it, fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 8.dp)) }
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(tr("返回"), onClick = { bindMode = false; msg = null }, modifier = Modifier.weight(1f))
@@ -662,17 +662,17 @@ fun PrivacyPage() {
         com.taocrypt.micmask.ui2.chrome.ChromeTopSpacer()
         if (!BeaconHub.enabled) {
             Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 12.dp)) {
-                Text(tr("当前版本未启用统计与反馈后台（源码或本地构建），不会上传任何统计数据。"), fontSize = 14.sp, lineHeight = 22.sp,
+                Text(tr("当前版本未启用统计与反馈后台（源码或本地构建），不会上传任何统计数据。"), fontSize = 17.sp, lineHeight = 22.sp,
                     modifier = Modifier.padding(16.dp))
             }
         }
         privacySections().forEach { (t, b) ->
             SmallTitle(t)
             Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                Text(b, fontSize = 14.sp, lineHeight = 22.sp, modifier = Modifier.padding(16.dp))
+                Text(b, fontSize = 17.sp, lineHeight = 22.sp, modifier = Modifier.padding(16.dp))
             }
         }
-        Text(tr("变声、录音与模型推理都在本机完成，录音和模型不会上传。"), fontSize = 12.sp, color = Dim,
+        Text(tr("变声、录音与模型推理都在本机完成，录音和模型不会上传。"), fontSize = 14.sp, color = Dim,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp))
     }
 }
@@ -700,7 +700,7 @@ fun FeedbackPage(liveTier: Int, speakerMode: Boolean) {
                 ArrowPreference(title = tr("加入频道"), summary = tr("群满请加入频道{0}", AboutLinks.QQ_CHANNEL_NO), onClick = { openQqChannel(ctx) })
                 ArrowPreference(title = tr("提交问题"), summary = tr("GitHub Issues，附上日志更快定位"), onClick = { openUrl(ctx, AboutLinks.ISSUES) })
             }
-            Text(tr("当前版本未启用 App 内反馈（源码或本地构建），请通过以上渠道反馈。日志可在 设置 → 日志 导出。"), fontSize = 12.sp, color = Dim,
+            Text(tr("当前版本未启用 App 内反馈（源码或本地构建），请通过以上渠道反馈。日志可在 设置 → 日志 导出。"), fontSize = 14.sp, color = Dim,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp))
         }
         return
@@ -717,7 +717,7 @@ fun FeedbackPage(liveTier: Int, speakerMode: Boolean) {
     var fb405 by remember { mutableStateOf(false) }
     if (fb405) WindowDialog(show = true, title = tr("反馈提交失败"), onDismissRequest = { fb405 = false }) {
         Column {
-            Text(tr("反馈服务暂时无法接收（405）。请到腾讯频道的「bug反馈」板块反馈，附上日志（日志页可导出）更好定位问题。"), fontSize = 14.sp)
+            Text(tr("反馈服务暂时无法接收（405）。请到腾讯频道的「bug反馈」板块反馈，附上日志（日志页可导出）更好定位问题。"), fontSize = 17.sp)
             TextButton(tr("去腾讯频道"), onClick = { fb405 = false; openQqChannel(ctx) }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                 colors = ButtonDefaults.textButtonColorsPrimary())
             TextButton(tr("知道了"), onClick = { fb405 = false }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
@@ -766,7 +766,7 @@ fun FeedbackPage(liveTier: Int, speakerMode: Boolean) {
             Row(Modifier.fillMaxWidth().clickable(enabled = !busy) { withLog = !withLog }.padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(tr("附带日志"), fontSize = 15.sp)
+                    Text(tr("附带日志"), fontSize = 17.sp)
                     Text(tr("App 日志与本进程系统日志，不含录音；有助于定位问题"), fontSize = 11.sp, color = Dim)
                 }
                 Checkbox(state = ToggleableState(withLog), onClick = { if (!busy) withLog = !withLog })
@@ -774,7 +774,7 @@ fun FeedbackPage(liveTier: Int, speakerMode: Boolean) {
             shots.forEach { s ->
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(s.name, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(s.name, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(fmtSize(s.size), fontSize = 11.sp, color = Dim)
                     }
                     IconButton(onClick = { shots = shots - s }, enabled = !busy) { Icon(MiuixIcons.Close, tr("移除"), tint = Dim, modifier = Modifier.size(18.dp)) }
@@ -790,7 +790,7 @@ fun FeedbackPage(liveTier: Int, speakerMode: Boolean) {
         if (busy) {
             Column(Modifier.padding(horizontal = 24.dp)) {
                 LinearProgressIndicator(progress = null)
-                Text(stage, fontSize = 12.sp, color = Dim, modifier = Modifier.padding(top = 6.dp))
+                Text(stage, fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 6.dp))
             }
             Spacer(Modifier.height(12.dp))
         }

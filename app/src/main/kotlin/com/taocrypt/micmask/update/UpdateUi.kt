@@ -60,7 +60,7 @@ private fun Notes(md: String) {
             }
         }
     }
-    Text(text, fontSize = 13.sp, lineHeight = 19.sp)
+    Text(text, fontSize = 14.sp, lineHeight = 19.sp)
 }
 
 /** 全局更新对话框：V2App 里挂一次，Updater.dialog 控制显示。底部有推荐位 update（一行文字链接；强制更新与变声中不显示） */
@@ -101,8 +101,8 @@ fun UpdateDialog(liveOn: Boolean = false) {
                     val p = if (s.total > 0) s.got.toFloat() / s.total else 0f
                     LinearProgressIndicator(progress = p)
                     Spacer(Modifier.height(6.dp))
-                    Text(if (s.got == 0L) s.source else "${mb(s.got)} / ${mb(s.total)} · ${speed(s.bps)} · ${s.source}",
-                        fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    Text("${Updater.percent(s.got, s.total)}% · " + if (s.got == 0L) s.source else "${mb(s.got)} / ${mb(s.total)} · ${speed(s.bps)} · ${s.source}",
+                        fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(tr("取消下载"), onClick = { Updater.cancelDownload(ctx) }, modifier = Modifier.weight(1f))
@@ -116,11 +116,11 @@ fun UpdateDialog(liveOn: Boolean = false) {
                 }
                 else -> Column {
                     (st as? Updater.State.Fail)?.let {
-                        Text(tr("下载失败：{0}", it.msg), fontSize = 12.sp, color = MiuixTheme.colorScheme.error)
+                        Text(tr("下载失败：{0}", it.msg), fontSize = 14.sp, color = MiuixTheme.colorScheme.error)
                         Spacer(Modifier.height(8.dp))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (!forced) TextButton(tr("跳过此版"), onClick = { Updater.skip(ctx, r.tag) }, modifier = Modifier.weight(1f))
+                        if (!forced) TextButton(tr("稍后"), onClick = { close() }, modifier = Modifier.weight(1f))
                         TextButton(if (st is Updater.State.Fail) tr("重试") else tr("更新"), onClick = { startDl(r) }, modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.textButtonColorsPrimary())
                     }
@@ -159,14 +159,14 @@ fun MirrorPage() {
         Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
             list.forEachIndexed { i, m ->
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${i + 1}. $m", fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Text("${i + 1}. $m", fontSize = 17.sp, modifier = Modifier.weight(1f))
                     if (i > 0) TextButton(tr("上移"), onClick = { save(list.toMutableList().apply { add(i - 1, removeAt(i)) }) })
                     TextButton(tr("删除"), onClick = { save(list.filterIndexed { j, _ -> j != i }) })
                 }
             }
             Column(Modifier.padding(12.dp)) {
                 TextField(value = input, onValueChange = { input = it; err = null }, label = tr("添加镜像，如 https://gh-proxy.com"), singleLine = true)
-                err?.let { Text(it, fontSize = 12.sp, color = MiuixTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp)) }
+                err?.let { Text(it, fontSize = 14.sp, color = MiuixTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp)) }
                 Spacer(Modifier.height(8.dp))
                 TextButton(tr("添加"), modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.textButtonColorsPrimary(), onClick = {
                     val m = Updater.normalizeMirror(input)
@@ -188,8 +188,8 @@ fun MirrorPage() {
                 })
             results.forEach { r ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-                    Text(r.base ?: tr("GitHub 直连"), fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    Text(if (r.ok) speed(r.bps) else tr("不可用"), fontSize = 13.sp,
+                    Text(r.base ?: tr("GitHub 直连"), fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Text(if (r.ok) speed(r.bps) else tr("不可用"), fontSize = 14.sp,
                         color = if (r.ok) MiuixTheme.colorScheme.primary else summary)
                 }
             }

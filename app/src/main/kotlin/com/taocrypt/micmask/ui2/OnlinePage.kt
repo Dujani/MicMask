@@ -93,7 +93,7 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                label, fontSize = 13.sp,
+                label, fontSize = 14.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (selected) MiuixTheme.colorScheme.onPrimary
                 else MiuixTheme.colorScheme.onSecondaryContainer,
@@ -108,7 +108,7 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
         com.taocrypt.micmask.ui2.chrome.ChromeTopSpacer()
         Text(
             tr("Habla o escribe una frase y el proveedor elegido la reconoce y traduce; se lee con tu voz clonada. Tu audio y tu texto salen del teléfono solo si desbloqueas y consientes. Precios públicos verificados el 2026-12-16; pueden cambiar."),
-            Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 13.sp, color = Dim,
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 14.sp, color = Dim,
         )
 
         // ---- Bloqueo maestro de externos ----
@@ -152,11 +152,11 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                     } else {
                         tr("OpenAI: reconocimiento gpt-transcribe (0,0045 USD/min) y traducción de texto gpt-4o-mini (0,15/0,60 USD por millón de tokens). Su lectura /audio/speech se retira el 2027-01-06, así que la lectura va por tu voz clonada local.")
                     },
-                    Modifier.padding(top = 10.dp), fontSize = 12.sp, color = Dim,
+                    Modifier.padding(top = 10.dp), fontSize = 14.sp, color = Dim,
                 )
                 if (on.provider == "deepgram") {
                     Spacer(Modifier.height(10.dp))
-                    Text(tr("Voz base Aura-2"), fontSize = 12.sp, color = Dim)
+                    Text(tr("Voz base Aura-2"), fontSize = 14.sp, color = Dim)
                     Row(
                         Modifier.padding(top = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -173,7 +173,7 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
         Card(Modifier.fillMaxWidth().padding(Pad2)) {
             Column(Modifier.padding(16.dp)) {
                 if (on.hasKey) {
-                    Text(tr("Clave guardada cifrada en el teléfono (••••)."), fontSize = 13.sp)
+                    Text(tr("Clave guardada cifrada en el teléfono (••••)."), fontSize = 14.sp)
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(
@@ -192,19 +192,19 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                     }
                     if (on.blocked) Text(
                         tr("Desbloquea los servicios externos para probar la conexión."),
-                        Modifier.padding(top = 6.dp), fontSize = 12.sp, color = Dim,
+                        Modifier.padding(top = 6.dp), fontSize = 14.sp, color = Dim,
                     )
                 } else {
                     Text(
                         tr("Crea tu clave en la consola de {0} y pégala aquí. Se guarda cifrada con el Keystore de Android; nunca se muestra ni se registra.", providerName),
-                        fontSize = 12.sp, color = Dim,
+                        fontSize = 14.sp, color = Dim,
                     )
                     Spacer(Modifier.height(10.dp))
                     val onSurface = MiuixTheme.colorScheme.onSurface
                     androidx.compose.foundation.text.BasicTextField(
                         value = keyInput, onValueChange = { keyInput = it.trim() },
                         textStyle = androidx.compose.ui.text.TextStyle(
-                            fontSize = 15.sp, lineHeight = 22.sp, color = onSurface,
+                            fontSize = 17.sp, lineHeight = 22.sp, color = onSurface,
                         ),
                         cursorBrush = androidx.compose.ui.graphics.SolidColor(MiuixTheme.colorScheme.primary),
                         visualTransformation = PasswordVisualTransformation(),
@@ -212,7 +212,7 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                         decorationBox = { inner ->
                             Box {
                                 if (keyInput.isEmpty()) {
-                                    Text(tr("Pega tu clave aquí…"), fontSize = 15.sp, color = Dim)
+                                    Text(tr("Pega tu clave aquí…"), fontSize = 17.sp, color = Dim)
                                 }
                                 inner()
                             }
@@ -234,7 +234,7 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
         SmallTitle(tr("Idiomas"))
         Card(Modifier.fillMaxWidth().padding(Pad2)) {
             Column(Modifier.padding(16.dp)) {
-                Text(tr("Desde"), fontSize = 12.sp, color = Dim)
+                Text(tr("Desde"), fontSize = 14.sp, color = Dim)
                 Row(
                     Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -252,7 +252,7 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                Text(tr("Hacia"), fontSize = 12.sp, color = Dim)
+                Text(tr("Hacia"), fontSize = 14.sp, color = Dim)
                 Row(
                     Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -281,7 +281,7 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                         tr("录音中：{0} 秒 · 电平 {1}% · 峰值 {2}%",
                             "%.1f".format(recState.elapsedMs / 1000f),
                             (recState.level * 100).toInt(), (recState.peakLevel * 100).toInt()),
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                     )
                     Spacer(Modifier.height(6.dp))
                     LinearProgressIndicator(progress = recState.level)
@@ -314,25 +314,25 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                     )
                     if (st.liveOn) Text(
                         tr("先停止实时变声再录。"),
-                        Modifier.padding(top = 6.dp), fontSize = 12.sp, color = Dim,
+                        Modifier.padding(top = 6.dp), fontSize = 14.sp, color = Dim,
                     )
                 }
                 msg?.let {
-                    Text(it, Modifier.padding(top = 8.dp), fontSize = 13.sp, color = Dim)
+                    Text(it, Modifier.padding(top = 8.dp), fontSize = 14.sp, color = Dim)
                 }
                 Spacer(Modifier.height(14.dp))
                 val onSurface = MiuixTheme.colorScheme.onSurface
                 androidx.compose.foundation.text.BasicTextField(
                     value = on.inputText, onValueChange = { vm.onSetInput(it) },
                     textStyle = androidx.compose.ui.text.TextStyle(
-                        fontSize = 16.sp, lineHeight = 24.sp, color = onSurface,
+                        fontSize = 17.sp, lineHeight = 24.sp, color = onSurface,
                     ),
                     cursorBrush = androidx.compose.ui.graphics.SolidColor(MiuixTheme.colorScheme.primary),
                     minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth(),
                     decorationBox = { inner ->
                         Box {
                             if (on.inputText.isEmpty()) {
-                                Text(tr("O escribe la frase aquí…"), fontSize = 16.sp, color = Dim)
+                                Text(tr("O escribe la frase aquí…"), fontSize = 17.sp, color = Dim)
                             }
                             inner()
                         }
@@ -347,10 +347,10 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                     colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
                 if (on.status.isNotEmpty()) {
-                    Text(on.status, Modifier.padding(top = 8.dp), fontSize = 13.sp, color = Dim)
+                    Text(on.status, Modifier.padding(top = 8.dp), fontSize = 14.sp, color = Dim)
                 }
                 if (on.error.isNotEmpty()) {
-                    Text(on.error, Modifier.padding(top = 8.dp), fontSize = 13.sp, color = Color(0xFFE5484D))
+                    Text(on.error, Modifier.padding(top = 8.dp), fontSize = 14.sp, color = Color(0xFFE5484D))
                 }
             }
         }
@@ -361,7 +361,7 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
             Card(Modifier.fillMaxWidth().padding(Pad2)) {
                 Column(Modifier.padding(16.dp)) {
                     if (on.recognized.isNotEmpty()) {
-                        Text(tr("Escuchado: {0}", on.recognized), fontSize = 14.sp)
+                        Text(tr("Escuchado: {0}", on.recognized), fontSize = 17.sp)
                         Spacer(Modifier.height(8.dp))
                     }
                     if (on.translated.isNotEmpty()) {
@@ -370,18 +370,18 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                             Text(
                                 tr("Traducido en {0} segundos con {1}.",
                                     "%.1f".format(on.elapsedMs / 1000.0), providerName),
-                                Modifier.padding(top = 6.dp), fontSize = 12.sp, color = Dim,
+                                Modifier.padding(top = 6.dp), fontSize = 14.sp, color = Dim,
                             )
                         }
                     }
                     when (val flow = t2.flow) {
                         is TtsFlowState.Synthesizing, is TtsFlowState.Converting -> {
                             Spacer(Modifier.height(10.dp))
-                            Text(tr("正在转换为你的语音…"), fontSize = 13.sp, color = Dim)
+                            Text(tr("正在转换为你的语音…"), fontSize = 14.sp, color = Dim)
                         }
                         is TtsFlowState.Error -> {
                             Spacer(Modifier.height(10.dp))
-                            Text(flow.message, fontSize = 13.sp, color = Color(0xFFE5484D))
+                            Text(flow.message, fontSize = 14.sp, color = Color(0xFFE5484D))
                         }
                         is TtsFlowState.Done -> {
                             Spacer(Modifier.height(10.dp))

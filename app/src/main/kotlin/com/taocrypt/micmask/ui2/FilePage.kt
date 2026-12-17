@@ -99,8 +99,8 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
             st.modelItems.filterNot { it.name in ModelStore.DEFAULT_VOICE_NETG }.forEach { m ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(m.name + if (m.required) "" else tr("（可选）"), fontSize = 14.sp)
-                        Text(if (m.present) "%.1f MB".format(m.sizeBytes / 1048576.0) else tr("缺失"), fontSize = 12.sp,
+                        Text(m.name + if (m.required) "" else tr("（可选）"), fontSize = 17.sp)
+                        Text(if (m.present) "%.1f MB".format(m.sizeBytes / 1048576.0) else tr("缺失"), fontSize = 14.sp,
                             color = if (m.present) Dim else Color(0xFFE5484D))
                     }
                 }
@@ -133,12 +133,12 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                 if (st.srcLoading != null) {
                     // 读取/解码中：大文件要几秒，在这里显示，不然看起来像没反应
                     Text(st.srcLoading, fontWeight = FontWeight.Medium, maxLines = 1)
-                    Text(if (st.stage == tr("导入音频")) tr("正在导入到历史录音…") else tr("正在读取并解码，长音频要几秒…"), fontSize = 12.sp, color = Dim)
+                    Text(if (st.stage == tr("导入音频")) tr("正在导入到历史录音…") else tr("正在读取并解码，长音频要几秒…"), fontSize = 14.sp, color = Dim)
                     Spacer(Modifier.height(8.dp))
                     if (st.stage == tr("导入音频")) LinearProgressIndicator(progress = st.progress) else LinearProgressIndicator()
                 } else {
                 Text(st.srcName ?: tr("未选择"), fontWeight = FontWeight.Medium)
-                Text(st.srcInfo ?: tr("支持 wav / mp3 / m4a / flac / ogg，最长 {0} 分钟，或直接录一段", MainViewModel.MAX_FILE_SEC / 60), fontSize = 12.sp, color = Dim)
+                Text(st.srcInfo ?: tr("支持 wav / mp3 / m4a / flac / ogg，最长 {0} 分钟，或直接录一段", MainViewModel.MAX_FILE_SEC / 60), fontSize = 14.sp, color = Dim)
                 wave?.takeIf { it.isNotEmpty() && st.srcName != null }?.let { WaveThumb(it) }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -155,10 +155,10 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                 QuickRecButton(vm, com.taocrypt.micmask.QuickRec.TARGET_FILE, Modifier.fillMaxWidth(), enabled = !st.busy && !st.recording, live = st.liveOn)
                 if (st.recording) {
                     Spacer(Modifier.height(10.dp))
-                    Text(tr("录音中 %02d:%02d · %.1f kHz").format(st.recElapsedMs / 60000, st.recElapsedMs / 1000 % 60, st.recSampleRate / 1000f), fontSize = 13.sp)
+                    Text(tr("录音中 %02d:%02d · %.1f kHz").format(st.recElapsedMs / 60000, st.recElapsedMs / 1000 % 60, st.recSampleRate / 1000f), fontSize = 14.sp)
                     LevelMeter(st.recLevel)
                     Text(when { st.recLevel > 0.95f -> tr("音量偏大，可能削波"); st.recLevel < 0.12f -> tr("声音太小，靠近一点"); else -> tr("电平正常") },
-                        fontSize = 12.sp, color = Dim)
+                        fontSize = 14.sp, color = Dim)
                 }
                 if (!st.recording && st.recFile != null) {
                     Spacer(Modifier.height(6.dp))
@@ -177,7 +177,7 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
             var pitchInput by remember { mutableStateOf(false) }
             LabeledSlider(tr("变调"), tr("{0} 半音", fmtSigned(st.pitchShift)), tr("男声转女声一般 +8 ~ +12"), st.pitchShift, -24f..24f, onValueClick = { pitchInput = true }) { vm.setPitch(snapTo(it, 0.1f)) }
             if (pitchInput) NumberInputDialog(tr("变调"), tr("半音"), st.pitchShift, -24f, 24f, 0.1f, { pitchInput = false }) { vm.setPitch(it) }
-            if (kotlin.math.abs(st.pitchShift) > 12f) Text(tr("超过 ±12 半音：音高超出模型常见范围，可能失真、发虚"), fontSize = 12.sp, color = MiuixTheme.colorScheme.error,
+            if (kotlin.math.abs(st.pitchShift) > 12f) Text(tr("超过 ±12 半音：音高超出模型常见范围，可能失真、发虚"), fontSize = 14.sp, color = MiuixTheme.colorScheme.error,
                 modifier = Modifier.padding(horizontal = 16.dp))
             SwitchPreference(checked = st.useIndex, onCheckedChange = { vm.setUseIndex(it) }, title = tr("音色检索"),
                 summary = tr("更像目标音色，慢一点；需要检索文件"))
@@ -199,7 +199,7 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
         }
         Text(tr("恢复默认参数"), Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp))
             .clickable { vm.resetFileParams() }.padding(vertical = 6.dp, horizontal = 4.dp),
-            fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
+            fontSize = 17.sp, color = MiuixTheme.colorScheme.primary)
 
         // ---- 转换 ----
         Spacer(Modifier.height(16.dp))
@@ -211,7 +211,7 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                 if (st.busy && st.srcLoading == null) {
                     Spacer(Modifier.height(10.dp))
                     LinearProgressIndicator(progress = st.progress)
-                    Text("${st.stage}  ${(st.progress * 100).roundToInt()}%", fontSize = 12.sp, color = Dim)
+                    Text("${st.stage}  ${(st.progress * 100).roundToInt()}%", fontSize = 14.sp, color = Dim)
                     if (st.fileVcStarted) TextButton(tr("取消转换"), onClick = { vm.cancelFileVc() }, modifier = Modifier.fillMaxWidth())
                 }
             }
@@ -312,8 +312,8 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(f.nameWithoutExtension.substringBefore("_micmask_").ifBlank { f.nameWithoutExtension }, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                                Text(java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US).format(java.util.Date(f.lastModified())) + " · " + recInfo(f), fontSize = 12.sp, color = Dim)
+                                Text(f.nameWithoutExtension.substringBefore("_micmask_").ifBlank { f.nameWithoutExtension }, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                                Text(java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US).format(java.util.Date(f.lastModified())) + " · " + recInfo(f), fontSize = 14.sp, color = Dim)
                             }
                             if (picking) Checkbox(state = ToggleableState(on), onClick = { sel = if (on) sel - f else sel + f })
                         }
@@ -351,8 +351,8 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(recTitle(f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                                Text(recInfo(f), fontSize = 12.sp, color = Dim)
+                                Text(recTitle(f), fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                                Text(recInfo(f), fontSize = 14.sp, color = Dim)
                             }
                             if (picking) Checkbox(state = ToggleableState(on), onClick = { sel = if (on) sel - f else sel + f })
                         }

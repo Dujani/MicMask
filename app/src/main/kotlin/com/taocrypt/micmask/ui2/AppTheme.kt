@@ -5,6 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import com.taocrypt.micmask.tr
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -47,13 +49,32 @@ internal fun OledTheme(controller: ThemeController, oled: Boolean, content: @Com
             secondaryContainer = Color(0xFF06301F), onSecondaryContainer = Color(0xFFD8F5E8),
             onSurface = Color(0xFFF2EDEA), onBackground = Color(0xFFF2EDEA),
             onSurfaceVariantSummary = Color(0xFFB9A8A4), dividerLine = Color(0xFF8A1230)) else base
-        // Botones y textos más compactos y uniformes (corrección Dujani 2026-12-16):
-        // densidad y fuente ligeramente menores en toda la interfaz, sin perder legibilidad.
+        // Corrección Dujani 2026-12-16 22:39: barras y botones 20 % más compactos que es.11
+        // (densidad 0,96 → 0,768 = 0,96×0,80) y letra uniforme de verdad:
+        // textos y botones 17 sp (como «Modo de huella de voz» y «Toca una tarjeta…»),
+        // descripciones 14 sp (como su descripción). fontScale compensa la densidad
+        // (0,768×1,302≈1,0) para que la letra conserve ese tamaño físico.
+        // Excepción pedida: las 5 tarjetas (Monitorización) quedan a 11 sp en UiDesign.
         val density = androidx.compose.ui.platform.LocalDensity.current
+        val styles = top.yukonga.miuix.kmp.theme.defaultTextStyles(
+            main = androidx.compose.ui.text.TextStyle(fontSize = 17.sp),
+            paragraph = androidx.compose.ui.text.TextStyle(fontSize = 17.sp, lineHeight = 1.2.em),
+            body1 = androidx.compose.ui.text.TextStyle(fontSize = 17.sp),
+            body2 = androidx.compose.ui.text.TextStyle(fontSize = 14.sp),
+            button = androidx.compose.ui.text.TextStyle(fontSize = 17.sp),
+            footnote1 = androidx.compose.ui.text.TextStyle(fontSize = 14.sp),
+            footnote2 = androidx.compose.ui.text.TextStyle(fontSize = 14.sp),
+            headline1 = androidx.compose.ui.text.TextStyle(fontSize = 17.sp),
+            headline2 = androidx.compose.ui.text.TextStyle(fontSize = 17.sp),
+            subtitle = androidx.compose.ui.text.TextStyle(fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+            title4 = androidx.compose.ui.text.TextStyle(fontSize = 17.sp),
+            title3 = androidx.compose.ui.text.TextStyle(fontSize = 20.sp),
+            title2 = androidx.compose.ui.text.TextStyle(fontSize = 24.sp),
+            title1 = androidx.compose.ui.text.TextStyle(fontSize = 32.sp))
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
-                density = density.density * 0.96f, fontScale = density.fontScale * 0.94f)) {
-            MiuixTheme(colors = colors, content = content)
+                density = density.density * 0.768f, fontScale = density.fontScale * 1.302f)) {
+            MiuixTheme(colors = colors, textStyles = styles, content = content)
         }
     }
 }

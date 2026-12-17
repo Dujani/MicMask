@@ -90,20 +90,20 @@ internal fun ImporterPage(vm: MainViewModel, st: UiState, open: (String) -> Unit
             Column(Modifier.padding(16.dp)) {
                 Text(tr("通用导入器"), fontWeight = FontWeight.Medium)
                 Text(tr("按文件头识别，不只看扩展名。先分析再导入：不兼容的会用西班牙语说明原因，原文件保持不变。ZIP 仍是主要方式。"),
-                    fontSize = 12.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
+                    fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
                 Spacer(Modifier.height(10.dp))
                 Text(if (busy) tr("正在分析…") else tr("选择文件分析"),
                     Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = !busy) { picker.launch(arrayOf("*/*")) }
                         .padding(vertical = 6.dp),
-                    fontSize = 15.sp, color = MiuixTheme.colorScheme.primary)
+                    fontSize = 17.sp, color = MiuixTheme.colorScheme.primary)
                 for (r in rows) {
                     Spacer(Modifier.height(10.dp))
-                    Text(r.name, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text(r.name, fontSize = 17.sp, fontWeight = FontWeight.Medium)
                     Text("${r.d.architecture} · ${fmt(r.d.sizeBytes)} · ${tr("预计内存")} ${fmt(r.d.memoryBytes)}",
-                        fontSize = 12.sp, color = Dim)
+                        fontSize = 14.sp, color = Dim)
                     if (r.d.extensionMismatch)
-                        Text(tr("扩展名与文件头不一致，以文件头为准。"), fontSize = 12.sp, color = Dim)
-                    Text(tr(r.d.reasonKey), fontSize = 12.sp,
+                        Text(tr("扩展名与文件头不一致，以文件头为准。"), fontSize = 14.sp, color = Dim)
+                    Text(tr(r.d.reasonKey), fontSize = 14.sp,
                         color = if (UniversalImport.importable(r.d.verdict)) MiuixTheme.colorScheme.primary else Dim)
                 }
                 val ok = rows.filter { UniversalImport.importable(it.d.verdict) }
@@ -112,7 +112,7 @@ internal fun ImporterPage(vm: MainViewModel, st: UiState, open: (String) -> Unit
                     Text(tr("导入兼容的 {0} 个", ok.size),
                         Modifier.clip(RoundedCornerShape(8.dp)).clickable { vm.importModelFiles(ok.map { it.uri }) }
                             .padding(vertical = 6.dp),
-                        fontSize = 15.sp, color = MiuixTheme.colorScheme.primary)
+                        fontSize = 17.sp, color = MiuixTheme.colorScheme.primary)
                 }
             }
         }
@@ -121,17 +121,17 @@ internal fun ImporterPage(vm: MainViewModel, st: UiState, open: (String) -> Unit
             Column(Modifier.padding(16.dp)) {
                 Text(tr("本地模型目录"), fontWeight = FontWeight.Medium)
                 Text(tr("真实大小写在代码里；点一下自动下载并校验 SHA-256。"),
-                    fontSize = 12.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
+                    fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
                 for (e in UniversalImport.CATALOG) {
                     Spacer(Modifier.height(10.dp))
-                    Text(tr(e.nameKey), fontSize = 14.sp)
-                    Text("${e.engine} · ${fmt(e.sizeBytes)}", fontSize = 12.sp, color = Dim)
+                    Text(tr(e.nameKey), fontSize = 17.sp)
+                    Text("${e.engine} · ${fmt(e.sizeBytes)}", fontSize = 14.sp, color = Dim)
                     Text(tr("下载"), Modifier.clip(RoundedCornerShape(8.dp)).clickable {
                         when (e.route) {
                             "mv2" -> vm.mv2ModelDownload()
                             else -> open(e.route)
                         }
-                    }.padding(vertical = 4.dp), fontSize = 13.sp, color = MiuixTheme.colorScheme.primary)
+                    }.padding(vertical = 4.dp), fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
                 }
             }
         }

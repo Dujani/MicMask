@@ -78,7 +78,7 @@ fun BackupRestorePreference(vm: MainViewModel, st: UiState) {
         summary = tr("备份全部自定义内容：设置、用户预设、模型仓库地址、音色别名与排序、音效、声纹录入、常用语音。不含模型和音色文件，也不含日志、录音和输出。文件只保存在你选的位置，不会上传。"),
         onDismissRequest = { if (busy == null) menu = false }) {
         Column {
-            busy?.let { Text(it, fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.padding(bottom = 8.dp)) }
+            busy?.let { Text(it, fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.padding(bottom = 8.dp)) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TextButton(tr("备份到文件"), enabled = busy == null, onClick = { saver.launch(BackupManager.defaultName()) }, modifier = Modifier.weight(1f))
                 TextButton(tr("从文件恢复"), enabled = busy == null, onClick = { opener.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream", "*/*")) }, modifier = Modifier.weight(1f))
@@ -102,13 +102,13 @@ fun BackupRestorePreference(vm: MainViewModel, st: UiState) {
                     add(tr("音效 {0} 个文件 · 声纹 {1} 个文件 · 常用语音 {2} 个文件",
                         u.files["sounds"].orEmpty().size, u.files["voiceprint"].orEmpty().size, u.files["tts_library"].orEmpty().size))
                 }
-                Text(lines.joinToString("\n"), fontSize = 14.sp)
+                Text(lines.joinToString("\n"), fontSize = 17.sp)
                 if (BackupManager.fromNewer(m)) Text(tr("这个备份来自更新的版本，本机版本不认识的设置会被忽略，其余照常恢复。"),
-                    fontSize = 13.sp, color = MiuixTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
-                if (running) Text(tr("变声正在运行，恢复前会先停止变声。"), fontSize = 13.sp, color = MiuixTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+                    fontSize = 14.sp, color = MiuixTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+                if (running) Text(tr("变声正在运行，恢复前会先停止变声。"), fontSize = 14.sp, color = MiuixTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
                 Text(tr("恢复会覆盖本机当前的设置、预设、音效、声纹和常用语音（已下载的模型不受影响），完成后需要重启 App。"),
-                    fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.padding(top = 8.dp))
-                busy?.let { Text(it, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
+                    fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.padding(top = 8.dp))
+                busy?.let { Text(it, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp)) }
                 Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     TextButton(tr("取消"), enabled = busy == null, onClick = { pending = null; BackupManager.discard(ctx) }, modifier = Modifier.weight(1f))
                     TextButton(tr("恢复"), enabled = busy == null, onClick = {

@@ -173,9 +173,9 @@ internal fun DesignHeader(page: Int, mode: UiMode, onToggleMode: () -> Unit, sta
                     .padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(DesignGreen))
                     Spacer(Modifier.width(6.dp))
-                    Text(status, fontSize = 13.sp, color = DesignGreen)
+                    Text(status, fontSize = 14.sp, color = DesignGreen)
                 }
-                Text(statusSub, fontSize = 12.sp, color = DesignMuted, modifier = Modifier.padding(top = 4.dp))
+                Text(statusSub, fontSize = 14.sp, color = DesignMuted, modifier = Modifier.padding(top = 4.dp))
             }
         }
     }
@@ -197,7 +197,7 @@ private fun EnvSelector(vm: MainViewModel, open: (String) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(icons[i], null, tint = DesignGreen, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                     color = if (enabled) DesignText else DesignMuted, maxLines = 1)
             }
         }
@@ -225,7 +225,7 @@ private fun BigSlider(title: String, desc: String, value: Float, icon: ImageVect
             HexIcon(icon, title, 52.dp)
             Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText,
                 modifier = Modifier.padding(top = 8.dp))
-            Text(desc, fontSize = 12.sp, color = DesignMuted, textAlign = TextAlign.Center)
+            Text(desc, fontSize = 14.sp, color = DesignMuted, textAlign = TextAlign.Center)
             Text("%.2f".format(value), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = DesignRed,
                 modifier = Modifier.padding(vertical = 6.dp))
             Slider(value = value.coerceIn(0f, 1f), onValueChange = onChange, valueRange = 0f..1f)
@@ -280,13 +280,13 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                         Text(if (mine) tr("界面：Detener") else tr("界面：Iniciar"), fontSize = 24.sp,
                             fontWeight = FontWeight.Bold, color = DesignText)
                         Text(if (mine) tr("界面：Cambio de voz activo") else tr("界面：Activar cambio de voz"),
-                            fontSize = 12.sp, color = DesignMuted)
+                            fontSize = 14.sp, color = DesignMuted)
                     }
                 }
                 BigSlider(tr("界面：Protección"), tr("界面：Evita artefactos y respiraciones"), st.protect, Icons.Outlined.Shield,
                     Modifier.weight(1f)) { vm.setProtect(it) }
             }
-            Text(tr("界面：Pulsa para empezar a transformar tu voz"), fontSize = 13.sp, color = DesignMuted,
+            Text(tr("界面：Pulsa para empezar a transformar tu voz"), fontSize = 14.sp, color = DesignMuted,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AccessTile(Icons.Outlined.WaterDrop, "Shizuku", on = !st.speakerMode, modifier = Modifier.weight(1f)) {
@@ -303,15 +303,15 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
             // Panel profesional (imagen 5): datos reales o «sin medir»
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DesignCardBox(Modifier.weight(1f)) { Column {
-                    Text(tr("界面：Motor"), fontSize = 12.sp, color = DesignMuted)
-                    Text("RVC · RMVPE", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = DesignText) } }
+                    Text(tr("界面：Motor"), fontSize = 14.sp, color = DesignMuted)
+                    Text("RVC · RMVPE", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText) } }
                 DesignCardBox(Modifier.weight(1f)) { Column {
-                    Text("NPU", fontSize = 12.sp, color = DesignMuted)
-                    Text(if (vm.aiHubNpu()) "Snapdragon" else tr("界面：Sin usar"), fontSize = 15.sp,
+                    Text("NPU", fontSize = 14.sp, color = DesignMuted)
+                    Text(if (vm.aiHubNpu()) "Snapdragon" else tr("界面：Sin usar"), fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold, color = DesignText) } }
                 DesignCardBox(Modifier.weight(1f)) { Column {
-                    Text(tr("界面：Latencia"), fontSize = 12.sp, color = DesignMuted)
-                    Text(if (st.livePerf.isNotEmpty()) st.livePerf else tr("界面：sin medir"), fontSize = 15.sp,
+                    Text(tr("界面：Latencia"), fontSize = 14.sp, color = DesignMuted)
+                    Text(if (st.livePerf.isNotEmpty()) st.livePerf else tr("界面：sin medir"), fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold, color = DesignRed, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
             }
             Spacer(Modifier.height(10.dp))
@@ -321,10 +321,10 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                         HexIcon(Icons.Outlined.GraphicEq, null, 52.dp)
                         Spacer(Modifier.width(8.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(tr("界面：FORMA DE ONDA EN VIVO"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
+                            Text(tr("界面：FORMA DE ONDA EN VIVO"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
                             Text(tr("界面：ENTRADA → PROCESADA"), fontSize = 11.sp, color = DesignMuted)
                         }
-                        Text(if (mine) "● " + tr("界面：EN DIRECTO") else tr("界面：Sin señal"), fontSize = 12.sp, color = DesignGreen)
+                        Text(if (mine) "● " + tr("界面：EN DIRECTO") else tr("界面：Sin señal"), fontSize = 14.sp, color = DesignGreen)
                     }
                     // Onda solo con nivel real de grabación; sin datos, estado vacío honesto
                     if (st.recLevel > 0f) {
@@ -337,7 +337,7 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                             }
                         }
                     } else Text(tr("界面：Sin datos de audio todavía: inicia el cambio de voz o graba para ver la onda real."),
-                        fontSize = 13.sp, color = DesignMuted, modifier = Modifier.padding(top = 10.dp))
+                        fontSize = 14.sp, color = DesignMuted, modifier = Modifier.padding(top = 10.dp))
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -350,7 +350,7 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 DesignCardBox(Modifier.weight(1f)) { Column {
-                    Text(tr("界面：Tono"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
+                    Text(tr("界面：Tono"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
                     Text("PITCH / FORMANTE", fontSize = 11.sp, color = DesignMuted)
                     Text(tr("界面：{0} semitonos", "%+.1f".format(st.aiSemis)), fontSize = 20.sp,
                         fontWeight = FontWeight.Bold, color = DesignGreen)
@@ -359,14 +359,14 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                 DesignCardBox(Modifier.weight(1f)) { Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Alkove Focus", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
+                            Text("Alkove Focus", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
                             Text(tr("界面：ENFOQUE DE VOZ"), fontSize = 11.sp, color = DesignMuted)
                         }
                         Switch(checked = vm.vpMode() == 2, onCheckedChange = { vm.setVpMode(if (it) 2 else 0) {} })
                     }
-                    Text(tr("界面：Aislamiento del entorno"), fontSize = 13.sp, color = DesignMuted,
+                    Text(tr("界面：Aislamiento del entorno"), fontSize = 14.sp, color = DesignMuted,
                         modifier = Modifier.padding(top = 8.dp))
-                    Text(tr("界面：Reduce ruido y realza voz."), fontSize = 12.sp, color = DesignMuted)
+                    Text(tr("界面：Reduce ruido y realza voz."), fontSize = 14.sp, color = DesignMuted)
                 } }
             }
             Spacer(Modifier.height(10.dp))
@@ -384,7 +384,7 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                 }
                 Box(Modifier.weight(1f).clip(cutShape()).border(1.dp, DesignRed, cutShape()).background(DesignCard)
                     .clickable { if (mine) vm.startMode(0) }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
-                    Text("■ " + tr("界面：Detener"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
+                    Text("■ " + tr("界面：Detener"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
                 }
             }
         }
@@ -395,13 +395,13 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(tr("界面：Voz activa") + " · " + (if (st.liveVoice.isEmpty()) tr("界面：Sin voz") else vm.voiceLabel(st.liveVoice)) + " · RVC · RMVPE",
-                        fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = DesignText, maxLines = 1,
+                        fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
-                    if (st.liveMsg.isNotEmpty()) Text(st.liveMsg, fontSize = 13.sp, color = DesignGreen, maxLines = 2)
+                    if (st.liveMsg.isNotEmpty()) Text(st.liveMsg, fontSize = 14.sp, color = DesignGreen, maxLines = 2)
                     Text("⚡ " + tr("界面：Latencia") + ": " + if (st.livePerf.isNotEmpty()) st.livePerf else tr("界面：sin medir"),
-                        fontSize = 13.sp, color = DesignRed, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        fontSize = 14.sp, color = DesignRed, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Text(if (mine) "● " + tr("界面：EN VIVO") else tr("界面：EN ESPERA"), fontSize = 13.sp, color = DesignGreen)
+                Text(if (mine) "● " + tr("界面：EN VIVO") else tr("界面：EN ESPERA"), fontSize = 14.sp, color = DesignGreen)
             }
         }
     }
@@ -418,17 +418,17 @@ internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: 
         DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text((if (connected) "● " + tr("界面：Conectado") else "● " + tr("界面：Sin conectar")) + " · " + tr("界面：Red local"),
-                    fontSize = 13.sp, color = if (connected) DesignGreen else DesignRed)
+                    fontSize = 14.sp, color = if (connected) DesignGreen else DesignRed)
                 Text(tr("界面：Vincular otro dispositivo"), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = DesignText, textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 8.dp))
                 Text(tr("界面：Muestra este código para conectar y transmitir tu voz en tiempo real"),
-                    fontSize = 13.sp, color = DesignMuted, textAlign = TextAlign.Center)
+                    fontSize = 14.sp, color = DesignMuted, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(12.dp))
                 val qr = remember(ls.addrs, ls.code, ls.name) { runCatching { LinkHub.pairUri() }.getOrDefault("") }
                 if (qr.isNotEmpty()) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { QrImage(qr, Modifier.size(210.dp)) }
-                else Text(tr("界面：Activa «Este teléfono recibe» para generar tu código real."), fontSize = 13.sp, color = DesignMuted)
+                else Text(tr("界面：Activa «Este teléfono recibe» para generar tu código real."), fontSize = 14.sp, color = DesignMuted)
                 if (ls.code.isNotEmpty()) {
-                    Text(tr("界面：Código de vinculación"), fontSize = 12.sp, color = DesignMuted,
+                    Text(tr("界面：Código de vinculación"), fontSize = 14.sp, color = DesignMuted,
                         modifier = Modifier.padding(top = 10.dp))
                     Text(ls.code, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = DesignGreen, textAlign = TextAlign.Center)
                 }
@@ -439,11 +439,11 @@ internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: 
             DesignCardBox(Modifier.weight(1f), onClick = { if (ls.txOn) LinkHub.stopSend() else vm.toast(tr("界面：Elige un dispositivo abajo para enviar")) }) {
                 Column { HexIcon(Icons.Outlined.Upload, null, 52.dp)
                     Text(tr("界面：Este teléfono envía"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
-                    Text(tr("界面：Envía la voz transformada"), fontSize = 12.sp, color = DesignMuted) } }
+                    Text(tr("界面：Envía la voz transformada"), fontSize = 14.sp, color = DesignMuted) } }
             DesignCardBox(Modifier.weight(1f), onClick = { LinkHub.setReceive(!ls.rxWant) }) {
                 Column { HexIcon(Icons.Outlined.CloudUpload, null, 52.dp)
                     Text(tr("界面：Este teléfono recibe"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
-                    Text(tr("界面：Recibe la voz de otro dispositivo"), fontSize = 12.sp, color = DesignMuted)
+                    Text(tr("界面：Recibe la voz de otro dispositivo"), fontSize = 14.sp, color = DesignMuted)
                     if (ls.rxWant) Box(Modifier.padding(top = 4.dp).size(7.dp).clip(CircleShape).background(DesignGreen)) } }
         }
         Spacer(Modifier.height(12.dp))
@@ -460,8 +460,8 @@ internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: 
             Spacer(Modifier.height(12.dp))
             DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                 Column {
-                    Text(tr("界面：Calidad de audio"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
-                    Text(tr("界面：Equilibrio entre nitidez y latencia"), fontSize = 12.sp, color = DesignMuted)
+                    Text(tr("界面：Calidad de audio"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
+                    Text(tr("界面：Equilibrio entre nitidez y latencia"), fontSize = 14.sp, color = DesignMuted)
                     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         // Cableado real al códec existente: Alta=PCM, Equilibrada/Ahorro=Opus
                         listOf(tr("界面：Alta") to 1, tr("界面：Equilibrada") to 0, tr("界面：Ahorro") to 0).forEach { (label, codec) ->
@@ -471,7 +471,7 @@ internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: 
                                 .border(1.dp, DesignRed.copy(alpha = 0.5f), cutShape())
                                 .clickable { LinkHub.setCodecPref(codec) }.padding(vertical = 8.dp),
                                 contentAlignment = Alignment.Center) {
-                                Text(label, fontSize = 13.sp, color = if (sel) Color(0xFF06281A) else DesignText) }
+                                Text(label, fontSize = 14.sp, color = if (sel) Color(0xFF06281A) else DesignText) }
                         }
                     }
                 }
@@ -479,12 +479,12 @@ internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: 
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 DesignCardBox(Modifier.weight(1f)) { Column {
-                    Text(tr("界面：Latencia de red"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
-                    Text(if (connected) tr("界面：Conectado") else "● " + tr("界面：sin conectar"), fontSize = 13.sp, color = DesignRed) } }
+                    Text(tr("界面：Latencia de red"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
+                    Text(if (connected) tr("界面：Conectado") else "● " + tr("界面：sin conectar"), fontSize = 14.sp, color = DesignRed) } }
                 DesignCardBox(Modifier.weight(1f)) { Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(tr("界面：Solo red local"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
-                        Text(tr("界面：Bloquea conexiones externas"), fontSize = 12.sp, color = DesignMuted) }
+                        Text(tr("界面：Solo red local"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
+                        Text(tr("界面：Bloquea conexiones externas"), fontSize = 14.sp, color = DesignMuted) }
                     Switch(checked = true, onCheckedChange = { if (!it) vm.toast(tr("界面：En preparación: los externos siguen bloqueados")) })
                 } }
             }
@@ -495,11 +495,11 @@ internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: 
                 HexIcon(Icons.Outlined.Mic, null, 52.dp)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(tr("界面：Red local") + " · Wi-Fi", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
+                    Text(tr("界面：Red local") + " · Wi-Fi", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
                     Text("⚡ " + tr("界面：Latencia") + ": " + if (connected) tr("界面：conectado") else tr("界面：sin conectar"),
-                        fontSize = 13.sp, color = DesignRed)
+                        fontSize = 14.sp, color = DesignRed)
                 }
-                Text(if (connected) tr("界面：CONECTADO") else tr("界面：SIN CONEXIÓN"), fontSize = 13.sp,
+                Text(if (connected) tr("界面：CONECTADO") else tr("界面：SIN CONEXIÓN"), fontSize = 14.sp,
                     color = if (connected) DesignGreen else DesignRed)
             }
         }
@@ -521,7 +521,7 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(tr("界面：Importar ZIP"), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = DesignText)
-                    Text(tr("界面：Añade paquetes de voces RVC"), fontSize = 13.sp, color = DesignMuted)
+                    Text(tr("界面：Añade paquetes de voces RVC"), fontSize = 14.sp, color = DesignMuted)
                 }
                 Text("›", fontSize = 28.sp, color = DesignGreen)
             }
@@ -536,7 +536,7 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
                     .background(if (filter == i) DesignGreen.copy(alpha = 0.22f) else DesignCard)
                     .border(1.5.dp, if (filter == i) DesignGreen else DesignRed.copy(alpha = 0.6f), cutShape())
                     .clickable { filter = i }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
-                    Text(label, fontSize = 14.sp, color = DesignText) }
+                    Text(label, fontSize = 17.sp, color = DesignText) }
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -572,7 +572,7 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(tr("界面：Exportar WAV · M4A · OGG"), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = DesignText)
-                        Text(tr("界面：Guarda tu audio final"), fontSize = 13.sp, color = DesignMuted)
+                        Text(tr("界面：Guarda tu audio final"), fontSize = 14.sp, color = DesignMuted)
                     }
                     Text("›", fontSize = 26.sp, color = DesignGreen)
                 }
@@ -588,7 +588,7 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
             }
         }
         if (voices.isEmpty()) Text(tr("界面：Todavía no hay voces: importa un ZIP o descarga del repositorio."),
-            fontSize = 13.sp, color = DesignMuted, modifier = Modifier.padding(horizontal = 20.dp))
+            fontSize = 14.sp, color = DesignMuted, modifier = Modifier.padding(horizontal = 20.dp))
         voices.forEach { v ->
             DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -597,11 +597,11 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
                     Column(Modifier.weight(1f)) {
                         Text(vm.voiceLabel(v), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("RVC · " + tr("界面：Compatible"), fontSize = 12.sp, color = DesignGreen)
+                        Text("RVC · " + tr("界面：Compatible"), fontSize = 14.sp, color = DesignGreen)
                     }
                     Box(Modifier.clip(cutShape()).background(if (v == st.liveVoice) DesignGreen.copy(alpha = 0.25f) else DesignRedDark).border(1.5.dp, if (v == st.liveVoice) DesignGreen else DesignRed, cutShape())
                         .clickable { vm.setLiveVoice(v) }.padding(horizontal = 18.dp, vertical = 9.dp)) {
-                        Text(if (v == st.liveVoice) tr("界面：Activa") else tr("界面：Usar"), fontSize = 15.sp, color = DesignText) }
+                        Text(if (v == st.liveVoice) tr("界面：Activa") else tr("界面：Usar"), fontSize = 17.sp, color = DesignText) }
                 }
             }
         }
@@ -620,8 +620,8 @@ internal fun DesignSettingsPage(vm: MainViewModel, st: UiState, mode: UiMode, op
                 Column(Modifier.weight(1f)) {
                     Text(tr("界面：Entorno") + ": LOCAL · " + if (on.blocked) tr("界面：Servicios externos bloqueados")
                         else tr("Desbloqueado: ONLINE puede conectar con el proveedor elegido."),
-                        fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
-                    Text(tr("界面：Todo el procesamiento se realiza en tu dispositivo"), fontSize = 12.sp, color = DesignMuted)
+                        fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
+                    Text(tr("界面：Todo el procesamiento se realiza en tu dispositivo"), fontSize = 14.sp, color = DesignMuted)
                 }
                 Switch(checked = on.blocked, onCheckedChange = { vm.onSetBlocked(it) })
             }
@@ -688,7 +688,7 @@ internal fun DesignBottomBar(page: Int, onClick: (Int) -> Unit) {
                     }
                     Icon(icon, label, tint = DesignGreen, modifier = Modifier.size(26.dp))
                 }
-                Text(label, fontSize = 12.sp, color = if (sel) DesignRed else DesignMuted, maxLines = 1)
+                Text(label, fontSize = 14.sp, color = if (sel) DesignRed else DesignMuted, maxLines = 1)
             }
         }
     }
