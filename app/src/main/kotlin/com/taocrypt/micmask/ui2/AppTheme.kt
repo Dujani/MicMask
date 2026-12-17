@@ -37,9 +37,16 @@ internal fun OledTheme(controller: ThemeController, oled: Boolean, content: @Com
         // 深浅色 / 纯黑一切换，整个界面子树被销毁重建，rememberSaveable（当前二级页、tab、滚动位置）全部丢失而退回主页。
         // 改为始终套同一个内层 MiuixTheme，只换颜色（colors 版 MiuixTheme 只覆盖颜色 / 字体 / 按压 / 回弹，与外层取值相同），组合结构不变。
         val black = Color.Black
-        val colors = if (oled && base.background.luminance() < 0.5f) base.copy(background = black, surface = black, surfaceVariant = black,
-            surfaceContainer = Color(0xFF121212), surfaceContainerHigh = Color(0xFF1A1A1A),
-            surfaceContainerHighest = Color(0xFF222222)) else base
+        // Diseño Dujani 2026-12-16 (Normal/Avanzada): negro grafito, acento rojo suave,
+        // verde para iconos/estados, en toda la interfaz, menús y submenús (tema oscuro).
+        val colors = if (base.background.luminance() < 0.5f) base.copy(
+            background = if (oled) black else Color(0xFF0B0B0D), surface = Color(0xFF100D10),
+            surfaceContainer = Color(0xFF151114),
+            surfaceContainerHigh = Color(0xFF1E171B), surfaceContainerHighest = Color(0xFF282027),
+            primary = Color(0xFFFF1F4D), onPrimary = Color(0xFFF7ECEA),
+            secondaryContainer = Color(0xFF06301F), onSecondaryContainer = Color(0xFFD8F5E8),
+            onSurface = Color(0xFFF2EDEA), onBackground = Color(0xFFF2EDEA),
+            onSurfaceVariantSummary = Color(0xFFB9A8A4), dividerLine = Color(0xFF8A1230)) else base
         MiuixTheme(colors = colors, content = content)
     }
 }

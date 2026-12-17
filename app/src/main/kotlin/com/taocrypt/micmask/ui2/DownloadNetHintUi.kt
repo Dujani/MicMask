@@ -116,12 +116,12 @@ internal fun DownloadNetHintDialog(openRepo: () -> Unit, manualImport: ((Int) ->
             Text(tr("也可以：") + resourceTip(topic, baseReady), fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
             // round9（用户 12-15 16:46）：说明「仍然下载」后不再提醒（noOfficialAck 只在本次运行内有效，与 round6 规则一致）
             if (noOff) Text(tr("点「仍然下载」后，在你关闭并重新打开 App 之前不会再提醒。"), fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
-            TextButton(tr("打开模型仓库设置"), onClick = { show = false; openRepo() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
-            ResourcePageButtons(anchors)
-            if (noOff) TextButton(tr("仍然下载"), onClick = { show = false; val p = DownloadNetHint.proceed; DownloadNetHint.proceed = null; p?.invoke() },
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-            TextButton(tr("知道了"), onClick = { show = false }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            // Sin repositorio no hay fuente de donde descargar: un toque lleva directo a
+            // configurarlo (sin «Entendido» que no descarga nada); al volver, Descargar baja solo.
+            TextButton(tr("打开模型仓库设置"), onClick = { show = false; openRepo() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                 colors = ButtonDefaults.textButtonColorsPrimary())
+            ResourcePageButtons(anchors)
+            TextButton(tr("取消"), onClick = { show = false }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         }
         return
     }

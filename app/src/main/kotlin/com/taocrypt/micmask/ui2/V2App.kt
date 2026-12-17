@@ -44,6 +44,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -203,8 +206,8 @@ private class UiPrefs(ctx: Context) {
         // uiround3：「预测性返回」（pback）与「OS3 动态背景」（bgfx）两项已删除，清掉 uiround2 测试包留下的旧键
         if (sp.contains("pback") || sp.contains("bgfx")) sp.edit().remove("pback").remove("bgfx").apply()
     }
-    var mode by mutableIntStateOf(sp.getInt("mode", 0))          // 0 跟随系统 1 浅色 2 深色
-    var monet by mutableStateOf(sp.getBoolean("monet", true))
+    var mode by mutableIntStateOf(sp.getInt("mode", 2))          // 0 跟随系统 1 浅色 2 深色
+    var monet by mutableStateOf(sp.getBoolean("monet", false))
     var key by mutableIntStateOf(sp.getInt("key", 0))
     var oled by mutableStateOf(sp.getBoolean("oled", false))     // 深色时背景纯黑
     var topbar by mutableStateOf(sp.getBoolean("topbar", true))   // 模糊顶栏 + 玻璃返回按钮（默认开）
@@ -212,6 +215,9 @@ private class UiPrefs(ctx: Context) {
     var rail by mutableStateOf(sp.getBoolean("rail", true))       // 宽屏侧栏（默认开）
     var squircle by mutableStateOf(sp.getBoolean("squircle", true))   // 连续曲率圆角（默认开）
     var saveBlur by mutableStateOf(sp.getBoolean("psblur", true))     // 省电模式时关闭模糊 / 玻璃（默认开）
+    var advanced by mutableStateOf(sp.getBoolean("uimode_adv", false))  // false=Normal (imágenes 1-4) true=Avanzada (5-8)
+    val uiMode: UiMode get() = UiModeLogic.fromStored(advanced)
+    fun toggleUiMode() { advanced = UiModeLogic.toStored(UiModeLogic.toggle(uiMode)); sp.edit().putBoolean("uimode_adv", advanced).apply() }
     fun save() = sp.edit().putInt("mode", mode).putBoolean("monet", monet).putInt("key", key).putBoolean("oled", oled)
         .putBoolean("topbar", topbar).putInt("navstyle", nav).putBoolean("rail", rail)
         .putBoolean("squircle", squircle).putBoolean("psblur", saveBlur).apply()
@@ -516,8 +522,8 @@ private val tabSpring = spring<Float>(dampingRatio = 0.86f, stiffness = 260f)
 
 private data class Tab(val title: String, val icon: ImageVector)
 // 2.1.1-alpha.11：原第 2 栏「效果」（虚拟声卡页）并入「变声」页第 3 段，空出的第 2 栏改为「传音」
-private val Tabs get() = listOf(Tab(tr("变声"), MiuixIcons.Mic), Tab(tr("传音"), MiuixIcons.Link), Tab(tr("语音"), MiuixIcons.Music), Tab(tr("设置"), MiuixIcons.Settings))
-private val TabTitles get() = listOf(tr("变声"), tr("传音"), tr("语音"), tr("设置"))
+private val Tabs get() = listOf(Tab(tr("界面：Cambiar voz"), MiuixIcons.Mic), Tab(tr("界面：Transmitir"), MiuixIcons.Link), Tab(tr("界面：Voz"), MiuixIcons.Music), Tab(tr("界面：Ajustes"), MiuixIcons.Settings))
+private val TabTitles get() = listOf(tr("界面：Cambiar voz"), tr("界面：Transmitir"), tr("界面：Voz"), tr("界面：Ajustes"))
 
 /** 请求主页切到某一页（[page]：0 变声 1 传音 2 语音（音效包）3 设置），请求号递增 */
 /**
@@ -617,13 +623,9 @@ private fun MainTabs(vm: MainViewModel, st: UiState, ui: UiPrefs, page0: Int, on
                         alpha = 1f - off * 0.35f
                         val sc = 1f - off * 0.06f
                         scaleX = sc; scaleY = sc
-                    }, topBar = {
-                        if (chrome.topBar) ChromeTopBar(title = TabTitles[page], hazeState = if (blur) pageHaze else null, scrollBehavior = sb, large = true,
-                            contentScrolled = { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 })
-                        else TopAppBar(title = TabTitles[page], scrollBehavior = sb)
-                    },
+                    }, topBar = { },
                     contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0)) { pad ->
-                    val bottom = if (wide) 24.dp else 100.dp
+                    val bottom = if (wide) 32.dp else 150.dp
                     val req = topReq[page]
                     val done = remember { intArrayOf(req) }
                     LaunchedEffect(req) {
@@ -670,10 +672,27 @@ private fun MainTabs(vm: MainViewModel, st: UiState, ui: UiPrefs, page0: Int, on
                     LazyColumn(
                         Modifier.fillMaxSize()
                             .then(if (chrome.topBar && blur) Modifier.hazeSource(pageHaze) else Modifier)
-                            .overScrollVertical().nestedScroll(sb.nestedScrollConnection),
+                            .overScrollVertical(),
                         state = listState,
-                        contentPadding = PaddingValues(top = pad.calculateTopPadding(), bottom = bottom),
+                        contentPadding = PaddingValues(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 12.dp, bottom = bottom),
                     ) {
+                        item(key = "design_header") {
+                            DesignHeader(page, ui.uiMode, { ui.toggleUiMode() },
+                                status = when (page) {
+                                    1 -> if (st.liveOn) tr("界面：Transmitiendo") else tr("界面：Sin conectar")
+                                    else -> if (st.liveOn) tr("界面：Motor en vivo") else tr("界面：Motor listo")
+                                },
+                                statusSub = if (st.liveOn) tr("界面：Cambio de voz activo") else tr("界面：Listo para usar"))
+                        }
+                        item(key = "design_page") {
+                            val goTab: (Int) -> Unit = { i -> scope.launch { pager.animateScrollToPage(i, animationSpec = tabSpring) } }
+                            when (page) {
+                                0 -> DesignVoicePage(vm, st, ui.uiMode, open, goTab)
+                                1 -> DesignLinkPage(vm, st, ui.uiMode, open)
+                                2 -> DesignVoiceLibPage(vm, st, ui.uiMode, open, goTab)
+                                else -> DesignSettingsPage(vm, st, ui.uiMode, open, goTab)
+                            }
+                        }
                         when (page) {
                             0 -> voicePage(vm, st, open)
                             1 -> linkPage(vm, st)
@@ -693,37 +712,10 @@ private fun MainTabs(vm: MainViewModel, st: UiState, ui: UiPrefs, page0: Int, on
                     hazeState = if (blur) navHaze else null,
                     modifier = Modifier.align(Alignment.CenterStart).padding(start = ChromeNavDefaults.RailMargin),
                 )
-            } else if (soft) {
-                SoftGlassBottomBar(
-                    items = navItems,
-                    selectedIndex = { pager.targetPage },
-                    onClick = { i -> tabTap(i) },
-                    hazeState = if (blur) navHaze else null,
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp)
-                        .padding(horizontal = 24.dp),
-                )
             } else {
-                FloatingBottomBar(
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp)
-                        .clickable(remember { MutableInteractionSource() }, null) {},
-                    // 用 targetPage：跨两页切换时 currentPage 会经过中间页，玻璃条拿到中间页会回调 onSelected 把翻页截停在中间
-                    selectedIndex = { pager.targetPage },
-                    onSelected = { i -> if (i != pager.targetPage) scope.launch { pager.animateScrollToPage(i, animationSpec = tabSpring) } },
-                    backdrop = backdrop,
-                    onReselect = { tabTap(pager.targetPage) },
-                    tabsCount = Tabs.size,
-                    // uiround2：去掉「高斯模糊」选项，液态玻璃固定用透镜折射
-                    isBlurEnabled = true,
-                    isGaussianBlurEnabled = false,
-                ) {
-                    Tabs.forEachIndexed { i, t ->
-                        FloatingBottomBarItem(onClick = { tabTap(i) },
-                            modifier = Modifier.defaultMinSize(minWidth = 72.dp)) {
-                            Icon(t.icon, t.title, tint = MiuixTheme.colorScheme.onSurface)
-                            Text(t.title, fontSize = 11.sp, lineHeight = 14.sp, color = MiuixTheme.colorScheme.onSurface,
-                                maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
-                        }
-                    }
+                Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                    .background(DesignBg.copy(alpha = 0.92f))) {
+                    DesignBottomBar(pager.targetPage) { i -> tabTap(i) }
                 }
             }
         }
@@ -770,7 +762,7 @@ private fun SubPage(title: String, onBack: () -> Unit, underScroll: Boolean = fa
     }
 }
 
-private val PagePad = PaddingValues(horizontal = 12.dp)
+private val PagePad = PaddingValues(horizontal = 20.dp)
 private val Summary @Composable get() = MiuixTheme.colorScheme.onSurfaceVariantSummary
 
 // ------------------------------------------------------------------ 主控卡（三栏共用）

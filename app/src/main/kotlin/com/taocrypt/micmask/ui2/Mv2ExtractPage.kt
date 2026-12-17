@@ -76,9 +76,9 @@ internal fun Mv2ExtractPage(vm: MainViewModel, st: UiState) {
     /** 编码器手动导入：先走同一个许可 / 本人同意弹窗 */
     var importAsk by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(top = 12.dp, bottom = 24.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(top = 16.dp, bottom = 32.dp)) {
         com.taocrypt.micmask.ui2.chrome.ChromeTopSpacer()
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text(tr("提取音色（MeanVC2，实验）"), fontWeight = FontWeight.Medium)
                 Spacer(Modifier.height(4.dp))
@@ -124,7 +124,7 @@ internal fun Mv2ExtractPage(vm: MainViewModel, st: UiState) {
         }
         result?.let { r ->
             var name by remember(r) { mutableStateOf(tr("声纹 {0}", java.text.SimpleDateFormat("MMdd HHmm", java.util.Locale.ROOT).format(java.util.Date()))) }
-            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 12.dp)) {
+            Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp)) {
                 Column(Modifier.padding(16.dp)) {
                     Text(tr("已提取音色"), fontWeight = FontWeight.Medium)
                     Text(tr("来源：{0} · 有效语音 {1} 秒 · 送入编码器 {2} 秒", r.src, "%.1f".format(r.voicedMs / 1000f), "%.1f".format(r.usedMs / 1000f)),
@@ -147,7 +147,7 @@ internal fun Mv2ExtractPage(vm: MainViewModel, st: UiState) {
                 }
             }
         }
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 12.dp)) {
+        Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text(tr("说话人编码器"), fontWeight = FontWeight.Medium)
                 Text(if (encReady) tr("已下载（{0} MB），只在提取时加载，提取完立即释放", vm.mvxEncoderMb()) else tr("未下载：提取音色前需从已添加的模型仓库下载"),
@@ -169,7 +169,7 @@ internal fun Mv2ExtractPage(vm: MainViewModel, st: UiState) {
         val prevNow by vm.mvxPreview.collectAsStateWithLifecycle()
         val mdlReady = remember(stage, msg, prevNow, mdlTick) { vm.mv2ModelReady() }
         val mdlSize = remember(stage, msg, prevNow, mdlTick) { com.taocrypt.micmask.SizeFmt.of(vm.mv2ModelBytes()) }
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 12.dp)) {
+        Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text(tr("MeanVC2 模型"), fontWeight = FontWeight.Medium)
                 Text(if (mdlReady) tr("已下载（{0}），MeanVC2 音色实时变声和试听都用它", mdlSize) else tr("未下载：用 MeanVC2 音色实时变声或试听前需要从已添加的模型仓库下载"),

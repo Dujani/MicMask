@@ -2072,12 +2072,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             L.w("$what：没有启用的模型仓库，不下载，提示去模型仓库设置 / 官网资源下载页")
             com.taocrypt.micmask.repo.DownloadNetHint.noRepo(kind, topic)
         } else {
-            L.w("$what：已启用 ${mvxRepos().size} 个仓库但都不是官方仓库（地址不含 Taocrypt/MicMask），可能缺基础模型 / MeanVC2 文件，先提示")
-            com.taocrypt.micmask.repo.DownloadNetHint.noOfficial(kind, topic) {
-                noOfficialAck = true
-                L.i("$what：用户在「没有官方仓库」提示上选择仍然下载（本次运行不再提示）")
-                retry()
-            }
+            // Corrección Dujani 2026-12-16: tocar «Descargar» ya es la orden; descarga automática
+            // sin diálogo de opciones ni «Entendido» que no descarga nada.
+            noOfficialAck = true
+            L.i("$what：仓库 no oficial; el toque en Descargar autoriza y la descarga empieza automáticamente")
+            return false
         }
         return true
     }
