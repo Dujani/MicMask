@@ -753,7 +753,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     for (u in uris) {
                         val disp = queryName(u) ?: u.lastPathSegment.orEmpty()
                         val base = canon(disp.substringAfterLast('/'))
-                        if (base.lowercase().endsWith(".zip")) {
+                        // Fase 6: detección por cabecera, nunca solo por extensión.
+                        val detHead = runCatching { ctx.contentResolver.openInputStream(u)!!.use { it.readNBytesCompat(65536) } }.getOrNull() ?: ByteArray(0)
+                        val det = UniversalImport.detect(base, detHead, -1)
+                        if (base !in known && Mv2Import.identify(disp) == null &&
+                            (det.verdict == UniversalImport.Verdict.INCOMPATIBLE || det.verdict == UniversalImport.Verdict.UNKNOWN)) {
+                            // Rechazo honesto en español; el original se preserva intacto.
+                            compatErr = listOfNotNull(compatErr, "$base：${tr(det.reasonKey)}").joinToString("；")
+                            L.w("导入拒绝 $base：${det.format} ${det.architecture}")
+                        } else if (det.verdict == UniversalImport.Verdict.ZIP_PACKAGE) {
                             // 1) Validar antes de guardar nada: firma ZIP, rutas seguras, límites y que haya modelo
                             val head = runCatching { ctx.contentResolver.openInputStream(u)!!.use { it.readNBytesCompat(4) } }.getOrNull()
                             val inspection = if (head == null || !ZipImport.looksLikeZip(head)) null else
@@ -851,15 +859,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         } else if (Mv2Import.identify(disp) != null) {
                             ctx.contentResolver.openInputStream(u)!!.use { mv2ImportEntry(disp, it, mv2b, mv2Tick) }
                             n++; _state.value = _state.value.copy(importDone = n)
-                        } else if (base.lowercase().endsWith(".onnx")) {
+                        } else if (det.verdict == UniversalImport.Verdict.CHECK_ONNX) {
                             // 兼容模式：w-okada voice-changer 导出的 RVC ONNX，先落盘检查再改名成 <音色>_stream_compat.onnx
                             val tmp = File(dir, "compat_import.part")
                             ctx.contentResolver.openInputStream(u)!!.use { i -> tmp.outputStream().use { i.copyTo(it, 1 shl 20) } }
                             processCompat(tmp, base)
-                        } else if (base.lowercase().endsWith(".pth")) {
+                        } else if (det.verdict == UniversalImport.Verdict.CONVERT_PTH) {
                             // 手机直接导入 RVC .pth：模板 + 权重配方 + 校准量化（PthConvert），生成标准档/省电档两个流式模型
                             processPth(u, base)
-                        } else if (base.lowercase().endsWith(".index")) {
+                        } else if (det.verdict == UniversalImport.Verdict.CONVERT_INDEX) {
                             indexUris += u to base   // 等 .pth 都转完再配对音色
                         } else {
                             L.w("跳过不认识的文件：$base")
