@@ -319,6 +319,7 @@ fun V2App(vm: MainViewModel) {
                     "whitelist" -> SubPage(tr("目标应用"), { goBack(page) }, underScroll = true) { WhitelistPage(vm) }
                     "zygtargets" -> SubPage(tr("进程内供音目标应用"), { goBack(page) }, underScroll = true) { WhitelistPage(vm, zyg = true, restart = st.zygRestart) }
                     "theme" -> SubPage(tr("外观"), { goBack(page) }, underScroll = true) { ThemePage(ui) }
+                    "resources" -> SubPage(tr("界面：Recursos y modelos"), { goBack(page) }, underScroll = true) { ResourcesPage(vm, st) { openSub(it) } }
                     "about" -> SubPage(tr("关于"), { goBack(page) }, underScroll = true) { AboutPage(vm, { openSub("logs") }, { openSub("mirrors") }, { openSub("disclaimer") }, { openSub("refs") }, { openSub("privacy") }, { openSub("feedback") }) }
                     "disclaimer" -> SubPage(tr("免责声明"), { goBack(page) }, underScroll = true) { DisclaimerPage() }
                     "refs" -> SubPage(tr("参考项目"), { goBack(page) }, underScroll = true) { RefsPage() }
@@ -3044,8 +3045,8 @@ private fun ThemePage(ui: UiPrefs) {
                 onSelectedIndexChange = { ui.key = it; ui.save() })
         }
         // Fase 22: Temas → Diseño, 21 diseños con vista previa, descripción y Aplicar
-        SmallTitle(tr("界面：Temas"))
-        Text(tr("界面：Diseño"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+        SmallTitle(tr("界面：Apariencia"))
+        Text(tr("界面：Diseños"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
         DesignPalettes.forEachIndexed { i, pal ->
             Card(Modifier.fillMaxWidth().padding(PagePad)) {

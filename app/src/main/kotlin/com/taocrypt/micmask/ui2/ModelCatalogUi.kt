@@ -89,3 +89,40 @@ internal fun ModelCatalogSection(vm: MainViewModel, st: UiState) {
         }
     }
 }
+
+/** Fase 22: Recursos y modelos — entornos implementados con estado real y
+ *  catálogo descargable dentro de la app. */
+@Composable
+internal fun ResourcesPage(vm: MainViewModel, st: UiState, open: (String) -> Unit) {
+    val on by vm.online.collectAsStateWithLifecycle()
+    val cl by vm.cloud.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.onRefresh(); vm.clRefresh() }
+    Column(Modifier.fillMaxWidth()) {
+        com.taocrypt.micmask.ui2.chrome.ChromeTopSpacer()
+        SmallTitle(tr("界面：Entornos"))
+        Card(Modifier.fillMaxWidth().padding(Pad2)) {
+            Column(Modifier.padding(vertical = 8.dp)) {
+                @Composable fun env(name: String, state: String, page: String?) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(name, fontSize = 17.sp)
+                            Text(state, fontSize = 14.sp, color = Dim)
+                        }
+                        if (page != null) TextButton(tr("界面：Abrir"), onClick = { open(page) })
+                    }
+                }
+                env("LOCAL", tr("界面：Implementado en el dispositivo"), null)
+                env("ONLINE", if (on.hasKey) tr("界面：Con clave") else tr("界面：Sin clave"), "online")
+                env(tr("界面：NUBE"), when {
+                    cl.mode == "sin-servidor" -> tr("界面：Sin servidor")
+                    cl.connected -> tr("界面：Conectado")
+                    cl.host.isBlank() -> tr("界面：Sin servidor")
+                    else -> tr("界面：Configurado, sin conectar")
+                }, "cloud")
+                env(tr("界面：AUTOMÁTICO"), tr("界面：En preparación"), null)
+            }
+        }
+        ModelCatalogSection(vm, st)
+    }
+}

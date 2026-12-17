@@ -3127,5 +3127,13 @@
   "组": "grupos",
   "完成人声回放": "reproducción de voz completada",
   "端到端延迟待外部录音测量": "latencia extremo a extremo pendiente de medición externa",
-  "本次没有配置同时通过连续出声和积压测量，保留原配置": "Ninguna configuración pasó a la vez la salida continua y la acumulación; se conserva la original"
+  "本次没有配置同时通过连续出声和积压测量，保留原配置": "Ninguna configuración pasó a la vez la salida continua y la acumulación; se conserva la original",
+  "界面：Entornos": "Entornos",
+  "界面：Abrir": "Abrir",
+  "界面：Sin clave": "Sin clave",
+  "界面：Con clave": "Con clave",
+  "界面：Implementado en el dispositivo": "Implementado en el dispositivo",
+  "界面：Sin servidor": "Sin servidor",
+  "界面：Configurado, sin conectar": "Configurado, sin conectar",
+  "界面：Diseños": "Diseños"
 }

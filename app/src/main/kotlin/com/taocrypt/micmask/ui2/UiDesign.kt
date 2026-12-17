@@ -673,9 +673,9 @@ internal fun DesignSettingsPage(vm: MainViewModel, st: UiState, mode: UiMode, op
         if (mode == UiMode.ADVANCED) voiceItems += Triple(Icons.Outlined.GraphicEq, tr("界面：Panel profesional")) { goTab(0) }
         group(tr("界面：Voz"), voiceItems)
         val appItems = mutableListOf(
-            Triple(Icons.Outlined.Language, tr("界面：Idioma")) { goTab(3) },
+            Triple(Icons.Outlined.Language, tr("界面：Idioma")) { open("theme") },
             Triple(Icons.Outlined.Palette, tr("界面：Apariencia")) { open("theme") },
-            Triple(Icons.Outlined.Storage, tr("界面：Recursos y modelos")) { goTab(3) },
+            Triple(Icons.Outlined.Storage, tr("界面：Recursos y modelos")) { open("resources") },
             Triple(Icons.Outlined.CloudUpload, tr("界面：Copia de seguridad")) { goTab(3) },
             Triple(Icons.Outlined.Refresh, tr("界面：Actualizaciones")) { open("about") })
         if (mode == UiMode.ADVANCED) appItems += Triple(Icons.Outlined.Speed, tr("界面：Rendimiento")) { open("localstudio") }

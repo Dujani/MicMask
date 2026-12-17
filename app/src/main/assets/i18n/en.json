@@ -3127,5 +3127,13 @@
   "组": "groups",
   "完成人声回放": "voice playback completed",
   "端到端延迟待外部录音测量": "end-to-end latency pending external measurement",
-  "本次没有配置同时通过连续出声和积压测量，保留原配置": "No configuration passed continuous output and backlog tests together; keeping the original"
+  "本次没有配置同时通过连续出声和积压测量，保留原配置": "No configuration passed continuous output and backlog tests together; keeping the original",
+  "界面：Entornos": "Environments",
+  "界面：Abrir": "Open",
+  "界面：Sin clave": "No key",
+  "界面：Con clave": "Key set",
+  "界面：Implementado en el dispositivo": "Implemented on device",
+  "界面：Sin servidor": "No server",
+  "界面：Configurado, sin conectar": "Configured, not connected",
+  "界面：Diseños": "Designs"
 }
