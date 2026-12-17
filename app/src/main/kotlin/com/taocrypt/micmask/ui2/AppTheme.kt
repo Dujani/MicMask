@@ -72,6 +72,8 @@ internal fun OledTheme(controller: ThemeController, oled: Boolean, content: @Com
             title2 = androidx.compose.ui.text.TextStyle(fontSize = 24.sp),
             title1 = androidx.compose.ui.text.TextStyle(fontSize = 32.sp))
         androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalLayoutDirection provides
+                if (com.taocrypt.micmask.I18n.rtl) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr,
             androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
                 density = density.density * 0.768f, fontScale = density.fontScale * 1.302f)) {
             MiuixTheme(colors = colors, textStyles = styles, content = content)

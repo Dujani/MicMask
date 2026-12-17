@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sc_export_logs">Protokolle exportieren</string>
+    <string name="sc_export_logs_long">Protokolle exportieren</string>
+    <string name="sc_safe_mode">Sicherer Modus</string>
+    <string name="sc_safe_mode_long">Sicherer Modus</string>
+</resources>

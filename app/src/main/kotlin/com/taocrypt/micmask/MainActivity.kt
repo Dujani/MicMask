@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
                 .withEndAction { p.remove() }.start()
         }
         enableEdgeToEdge()
+        Immersive.apply(this)
         L.init(applicationContext)
         I18n.init(applicationContext)
         if (savedInstanceState == null) handleIntent(intent)
@@ -60,6 +61,9 @@ class MainActivity : ComponentActivity() {
         if (CrashGuard.safeMode) android.widget.Toast.makeText(this,
             tr("安全模式：本次未加载插件与实验功能、未自动连接。下次正常打开即恢复。"), android.widget.Toast.LENGTH_LONG).show()
     }
+
+    override fun onResume() { super.onResume(); Immersive.apply(this) }
+    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) Immersive.apply(this) }
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)

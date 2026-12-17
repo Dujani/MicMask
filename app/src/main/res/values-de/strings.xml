@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MicMask</string>
+    <string name="share_label">In MicMask importieren</string>
+    <string name="qq_watch_desc">Beim Gedrückthalten von „Sprechen“ in QQ wird die umgewandelte Stimme automatisch abgespielt, damit das QQ-Mikrofon sie aufnimmt und sendet. Nur auf dem QQ-Aufnahmebildschirm aktiv; Chats werden nicht gelesen.</string>
+</resources>

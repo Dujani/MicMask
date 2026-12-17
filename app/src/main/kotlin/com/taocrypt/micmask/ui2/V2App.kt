@@ -55,6 +55,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -527,6 +528,21 @@ fun V2App(vm: MainViewModel) {
         BeaconConsentDialog(show = consentNeed && settled && !otherDialog && !blockShown) { consentNeed = false }
         // dialog 公告：同意之后、变声中不弹
         BeaconNoticeDialogs(blocked = !settled || consentNeed || otherDialog || st.liveOn || blockShown)
+        var whatsNew by remember { mutableStateOf(com.taocrypt.micmask.update.WhatsNew.pending(ctx)) }
+        if (whatsNew && settled && !consentNeed && !otherDialog && !blockShown) {
+            WindowDialog(show = true, title = tr("本版本新功能"),
+                onDismissRequest = { com.taocrypt.micmask.update.WhatsNew.accept(ctx); whatsNew = false }) {
+                Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+                    com.taocrypt.micmask.update.WhatsNew.notes().forEachIndexed { i, n ->
+                        Text("${i + 1}. $n", fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))
+                    }
+                }
+                top.yukonga.miuix.kmp.basic.TextButton(tr("接受"),
+                    onClick = { com.taocrypt.micmask.update.WhatsNew.accept(ctx); whatsNew = false },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
+            }
+        }
     }
     }
 }
@@ -2978,14 +2994,17 @@ private fun ThemePage(ui: UiPrefs) {
         com.taocrypt.micmask.ui2.chrome.ChromeTopSpacer()
         SmallTitle(tr("语言"))
         Card(Modifier.fillMaxWidth().padding(PagePad)) {
-            GlassDropdownPreference(items = listOf(tr("跟随系统"), "简体中文", "English", "Español"),
-                selectedIndex = com.taocrypt.micmask.I18n.lang.coerceIn(0, 3), title = tr("界面语言"),
-                summary = tr("日志始终为中文"),
-                onSelectedIndexChange = { v ->
+            val langOptions = listOf(0 to tr("跟随系统"), 3 to "Español", 2 to "English", 4 to "Português",
+                5 to "Français", 6 to "Deutsch", 7 to "Italiano", 8 to "日本語", 9 to "한국어",
+                10 to "Русский", 11 to "العربية", 1 to "简体中文")
+            GlassDropdownPreference(items = langOptions.map { it.second },
+                selectedIndex = langOptions.indexOfFirst { it.first == com.taocrypt.micmask.I18n.lang }.coerceAtLeast(0),
+                title = tr("界面语言"), summary = tr("日志始终为中文"),
+                onSelectedIndexChange = { idx ->
+                    val v = langOptions[idx].first
                     if (v != com.taocrypt.micmask.I18n.lang) {
                         com.taocrypt.micmask.I18n.set(ctx, v)
                         com.taocrypt.micmask.LiveService.refresh(ctx)
-                        (ctx as? android.app.Activity)?.recreate()
                     }
                 })
         }

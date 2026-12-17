@@ -27,9 +27,18 @@ object I18n {
     var english by mutableStateOf(false); private set
     /** 当前是否西班牙文（已结合系统语言算好） */
     var spanish by mutableStateOf(false); private set
+    /** Código efectivo: es/en/pt/fr/de/it/ja/ko/ru/ar/zh */
+    var code by mutableStateOf("en"); private set
+    var rtl by mutableStateOf(false); private set
+
+    val supported = listOf("es", "en", "pt", "fr", "de", "it", "ja", "ko", "ru", "ar", "zh")
+    // Valores persistidos históricos: 0 auto, 1 zh, 2 en, 3 es; nuevos desde 4.
+    private val byValue = mapOf(1 to "zh", 2 to "en", 3 to "es", 4 to "pt", 5 to "fr", 6 to "de", 7 to "it", 8 to "ja", 9 to "ko", 10 to "ru", 11 to "ar")
+    fun valueFor(code: String): Int = byValue.entries.firstOrNull { it.value == code }?.key ?: 0
 
     @Volatile private var en: Map<String, String> = emptyMap()
-    @Volatile private var es: Map<String, String> = emptyMap()
+    @Volatile private var current: Map<String, String> = emptyMap()
+    @Volatile private var appCtx: Context? = null
     @Volatile private var loaded = false
 
     private fun load(app: Context, name: String): Map<String, String> = runCatching {
@@ -41,10 +50,10 @@ object I18n {
 
     fun init(ctx: Context) {
         val app = ctx.applicationContext ?: ctx
+        appCtx = app
         if (!loaded) synchronized(this) {
             if (!loaded) {
                 en = load(app, "en.json")
-                es = load(app, "es.json")
                 loaded = true
             }
         }
@@ -59,24 +68,22 @@ object I18n {
 
     private fun apply(v: Int) {
         lang = v
-        val sys = Locale.getDefault().language
-        spanish = when (v) {
-            3 -> true
-            1, 2 -> false
-            else -> sys == "es"
-        }
-        english = when (v) {
-            2 -> true
-            1, 3 -> false
-            else -> sys != "zh" && sys != "es"
+        val sys = Locale.getDefault().language.lowercase(Locale.ROOT)
+        code = byValue[v] ?: sys.takeIf { it in supported } ?: "en"
+        spanish = code == "es"
+        english = code == "en"
+        rtl = code == "ar"
+        current = when (code) {
+            "en", "zh" -> emptyMap()
+            else -> appCtx?.let { load(it, "$code.json") } ?: emptyMap()
         }
     }
 
     fun tr(zh: String, vararg a: Any?): String {
-        var s = when {
-            spanish -> es[zh]?.takeIf { it.isNotEmpty() } ?: en[zh]?.takeIf { it.isNotEmpty() } ?: zh
-            english -> en[zh]?.takeIf { it.isNotEmpty() } ?: zh
-            else -> zh
+        var s = when (code) {
+            "zh" -> zh
+            "en" -> en[zh]?.takeIf { it.isNotEmpty() } ?: zh
+            else -> current[zh]?.takeIf { it.isNotEmpty() } ?: en[zh]?.takeIf { it.isNotEmpty() } ?: zh
         }
         if (a.isNotEmpty()) for (i in a.indices) s = s.replace("{$i}", a[i].toString())
         return s

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MicMask</string>
+    <string name="share_label">MicMaskにインポート</string>
+    <string name="qq_watch_desc">QQで「話す」を長押しすると、変換済み音声が自動再生され、QQのマイクで録音・送信されます。QQ録音画面でのみ有効で、チャット内容は読みません。</string>
+</resources>

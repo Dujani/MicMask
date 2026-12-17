@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sc_export_logs">Esporta registri</string>
+    <string name="sc_export_logs_long">Esporta registri</string>
+    <string name="sc_safe_mode">Modalità sicura</string>
+    <string name="sc_safe_mode_long">Modalità sicura</string>
+</resources>

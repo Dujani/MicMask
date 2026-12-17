@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sc_export_logs">تصدير السجلات</string>
+    <string name="sc_export_logs_long">تصدير السجلات</string>
+    <string name="sc_safe_mode">الوضع الآمن</string>
+    <string name="sc_safe_mode_long">الوضع الآمن</string>
+</resources>

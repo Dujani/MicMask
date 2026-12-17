@@ -1,0 +1,56 @@
+package com.taocrypt.micmask.update
+
+import android.content.Context
+import com.taocrypt.micmask.BuildConfig
+import com.taocrypt.micmask.I18n
+
+/** Novedades una sola vez por versionCode, también en instalación desde cero. */
+object WhatsNew {
+    private const val KEY = "whats_new_seen_version_code"
+    fun shouldShow(seen: Int, current: Int = BuildConfig.VERSION_CODE): Boolean = seen < current
+    fun pending(ctx: Context): Boolean =
+        shouldShow(ctx.getSharedPreferences(I18n.PREFS, 0).getInt(KEY, 0))
+    fun accept(ctx: Context) {
+        ctx.getSharedPreferences(I18n.PREFS, 0).edit()
+            .putInt(KEY, BuildConfig.VERSION_CODE).apply()
+    }
+    fun notes(): List<String> = if (I18n.code == "es") ES else EN
+    private val ES = listOf(
+        "Español completo en interfaz, guías, manual, sonidos y mensajes.",
+        "Diseño Normal/Avanzada grafito, carmesí y verde neón.",
+        "Texto con voz clonada: Piper, Pocket y Chatterbox.",
+        "Clonación local con grabadora guiada, perfiles, A/B y presets.",
+        "Importador universal validado con progreso real.",
+        "Descargar voces y añadir fuentes, con importación automática.",
+        "Extraer timbre desde audio o vídeo, con pista y mejor tramo limpio.",
+        "Análisis con Whisper, CAM++, ECAPA-TDNN, WeSpeaker y pyannote; acento probable.",
+        "Agregar IA localmente con compatibilidad, RAM y aviso de calor/lentitud.",
+        "Traducción local con ML Kit u Opus-MT.",
+        "ONLINE con Deepgram u OpenAI y claves cifradas.",
+        "NUBE Casa, Rentado o Sin servidor.",
+        "Descargas dentro de la aplicación, reanudables y con progreso 0–100.",
+        "Avisos de actualización del proyecto original y de este fork.",
+        "Icono No. 19 sin fondo ni contornos blancos.",
+        "Publicación de versiones en el repositorio de este fork.",
+        "Multidioma No. 20: automático según el idioma del teléfono, selector manual y README en español.",
+    )
+    private val EN = listOf(
+        "Complete Spanish interface, guides, manual, sounds and messages.",
+        "Normal/Advanced graphite, crimson and neon-green design.",
+        "Cloned-voice text with Piper, Pocket and Chatterbox.",
+        "Local cloning with guided recorder, profiles, A/B and presets.",
+        "Validated universal importer with real progress.",
+        "Voice downloads and addable sources with automatic import.",
+        "Timbre extraction from audio or video, track choice and best clean segment.",
+        "Analysis with Whisper, CAM++, ECAPA-TDNN, WeSpeaker and pyannote; probable accent.",
+        "Add local AI with compatibility, RAM and heat/slowdown warnings.",
+        "Local translation with ML Kit or Opus-MT.",
+        "ONLINE Deepgram or OpenAI with encrypted keys.",
+        "CLOUD Home, Rented or No server.",
+        "In-app resumable downloads with 0–100 progress.",
+        "Update notices for the original project and this fork.",
+        "No. 19 icon with no background or white outlines.",
+        "Releases published in this fork repository.",
+        "No. 20 multilingual UI: automatic phone language, manual selector and Spanish README.",
+    )
+}

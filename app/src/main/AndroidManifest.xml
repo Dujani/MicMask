@@ -65,7 +65,8 @@
         android:largeHeap="true"
         android:requestLegacyExternalStorage="true"
         android:supportsRtl="true"
-        android:theme="@style/Theme.MicMask">
+        android:theme="@style/Theme.MicMask"
+        android:localeConfig="@xml/locales_config">
         <uses-native-library android:name="libcdsprpc.so" android:required="false" />
         <!-- 传音扫码配对：zxing-android-embedded 的扫码界面默认锁横屏，改成跟随传感器（竖屏也能扫） -->
         <activity
@@ -77,7 +78,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"
-            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode|locale|layoutDirection"
             android:theme="@style/Theme.MicMask.Starting">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

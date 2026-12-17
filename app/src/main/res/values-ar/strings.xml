@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MicMask</string>
+    <string name="share_label">استيراد إلى MicMask</string>
+    <string name="qq_watch_desc">عند الضغط مطولًا على «تحدث» في QQ، يُشغَّل الصوت المحوَّل تلقائيًا ليلتقطه ميكروفون QQ ويرسله. يعمل فقط في شاشة تسجيل QQ ولا يقرأ المحادثات.</string>
+</resources>

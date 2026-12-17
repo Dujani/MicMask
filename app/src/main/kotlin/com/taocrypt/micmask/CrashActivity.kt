@@ -46,8 +46,11 @@ class CrashActivity : Activity() {
     private lateinit var status: TextView
     private var busy = false
 
+    override fun onResume() { super.onResume(); Immersive.apply(this) }
+    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) Immersive.apply(this) }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Immersive.apply(this)
         runCatching { I18n.init(applicationContext) }
         val mode = intent?.getStringExtra(EXTRA_MODE) ?: "menu"
         if (mode == "safe") { startSafe(); return }

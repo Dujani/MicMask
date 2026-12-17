@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MicMask</string>
+    <string name="share_label">Importa in MicMask</string>
+    <string name="qq_watch_desc">Tenendo premuto “Parla” in QQ, la voce convertita viene riprodotta automaticamente affinché il microfono di QQ la registri e la invii. Si attiva solo nella schermata di registrazione QQ; non legge le chat.</string>
+</resources>

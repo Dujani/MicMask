@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MicMask</string>
+    <string name="share_label">Импорт в MicMask</string>
+    <string name="qq_watch_desc">При удержании «Говорить» в QQ преобразованный голос автоматически воспроизводится, чтобы микрофон QQ записал и отправил его. Работает только на экране записи QQ и не читает чаты.</string>
+</resources>
