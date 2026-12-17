@@ -1,5 +1,5 @@
 #!/bin/bash
-# No. 30: captura en el emulador efímero de CI (nunca un teléfono real).
+# No. 31: captura diseños 1-30; en el emulador efímero de CI (nunca un teléfono real).
 # Uso: visual_capture.sh <apk> <salida_dir>
 set -u
 APK="$1"; OUT="$2"; PKG=com.taocrypt.micmask
@@ -27,9 +27,9 @@ shot() { # nombre diseño pantalla
   adb shell screencap -p /sdcard/$1.png && adb pull /sdcard/$1.png "$OUT/$1.png" >/dev/null
   ls -l "$OUT/$1.png"
 }
-shot "calentamiento" 21 ""
-for n in 21 22 23 24 25 26 27 28 29 30; do shot "diseno-$n" "$n" ""; done
-shot "lista-disenos" 21 theme
+shot "calentamiento" 1 ""
+for n in $(seq 1 30); do shot "$(printf 'diseno-%02d' "$n")" "$n" ""; done
+shot "lista-disenos" 1 theme
 shot "principal" 0 ""
 adb shell wm size reset; adb shell wm density reset
 ls -l "$OUT"

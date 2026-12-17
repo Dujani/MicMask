@@ -1,0 +1,487 @@
+[
+  {
+    "number": 1,
+    "original": "01-Cian Violeta Neón.webp",
+    "original_size": [
+      1008,
+      2240
+    ],
+    "sha256": "d805a25d65a584a65e4c15a547aa5cf1c9f791b96992a197ae523adf9a3121cb",
+    "inner_crop_px": null,
+    "reduced_size": [
+      504,
+      1120
+    ]
+  },
+  {
+    "number": 2,
+    "original": "02-Esmeralda Lima OLED.webp",
+    "original_size": [
+      1008,
+      2240
+    ],
+    "sha256": "e41638de3b42e32489f94071147b2d7d87c7b58fb04c62612de821a9a0be1309",
+    "inner_crop_px": null,
+    "reduced_size": [
+      504,
+      1120
+    ]
+  },
+  {
+    "number": 3,
+    "original": "03-Ámbar Cobre Grafito.webp",
+    "original_size": [
+      1008,
+      2240
+    ],
+    "sha256": "74cabca2b4912f090ba9c414b649e6a33aef5125504bf4528163d21b8a6e9c16",
+    "inner_crop_px": null,
+    "reduced_size": [
+      504,
+      1120
+    ]
+  },
+  {
+    "number": 4,
+    "original": "04-Holográfico Plata Azul Hielo.webp",
+    "original_size": [
+      1008,
+      2240
+    ],
+    "sha256": "3ce3ece859ed5b62766717c64cad6721594dbbe59aef794d6d2ba54120352aec",
+    "inner_crop_px": null,
+    "reduced_size": [
+      504,
+      1120
+    ]
+  },
+  {
+    "number": 5,
+    "original": "05-Rojo Magenta Gaming.webp",
+    "original_size": [
+      2288,
+      1088
+    ],
+    "sha256": "16f98a1daae3ac69e71ce1ea33f95b8423659d72832cf2b28cabb73ec647a2af",
+    "inner_crop_px": [
+      54,
+      84,
+      464,
+      984
+    ],
+    "reduced_size": [
+      504,
+      1106
+    ]
+  },
+  {
+    "number": 6,
+    "original": "06-Blanco Perla Claro.webp",
+    "original_size": [
+      1008,
+      2240
+    ],
+    "sha256": "2f61194e58ca69e5dcc33bd40b446a3d9a5fb7c0f1aa4a1b4fa9c59d9706b50b",
+    "inner_crop_px": [
+      100,
+      78,
+      907,
+      2184
+    ],
+    "reduced_size": [
+      504,
+      1315
+    ]
+  },
+  {
+    "number": 7,
+    "original": "07-Carbono Dorado Negro.webp",
+    "original_size": [
+      1008,
+      2240
+    ],
+    "sha256": "5d265f4dfa8994b56af5aecbf84d2be7633ba3a42382feedcb34a8ee6ccc652d",
+    "inner_crop_px": [
+      131,
+      112,
+      876,
+      2150
+    ],
+    "reduced_size": [
+      504,
+      1379
+    ]
+  },
+  {
+    "number": 8,
+    "original": "08-Océano Profundo Turquesa Coral.webp",
+    "original_size": [
+      1008,
+      2240
+    ],
+    "sha256": "69f834222976cf8c40352d445fb2bf8fac58ffeebfce1cb151c2070823d6febf",
+    "inner_crop_px": [
+      171,
+      89,
+      836,
+      2172
+    ],
+    "reduced_size": [
+      504,
+      1579
+    ]
+  },
+  {
+    "number": 9,
+    "original": "09-Violeta Ultravioleta Rosa Neón.webp",
+    "original_size": [
+      1008,
+      2128
+    ],
+    "sha256": "dd111fe6e0eeea96dd6bfbbc5ddb76a167d93c33ca4f1efe64f1150129cea41c",
+    "inner_crop_px": null,
+    "reduced_size": [
+      504,
+      1064
+    ]
+  },
+  {
+    "number": 10,
+    "original": "10-Verde Militar Arena Táctico.webp",
+    "original_size": [
+      1008,
+      2240
+    ],
+    "sha256": "08a3991dabaf3151631340fc1f56092061e677be885642c94be4b00ef1952429",
+    "inner_crop_px": null,
+    "reduced_size": [
+      504,
+      1120
+    ]
+  },
+  {
+    "number": 11,
+    "original": "11-Azul Eléctrico Deportivo.webp",
+    "original_size": [
+      1008,
+      2240
+    ],
+    "sha256": "d00b010d90b8f9708c3a69a358a59ba4d0c0d0628ce1b93d3b61e4f4dc0f6b3b",
+    "inner_crop_px": null,
+    "reduced_size": [
+      504,
+      1120
+    ]
+  },
+  {
+    "number": 12,
+    "original": "12-Atardecer Naranja Fucsia Morado.webp",
+    "original_size": [
+      1152,
+      2048
+    ],
+    "sha256": "3d8b2957329dbbf031283ef2f59441a069197f1c88964f73ad69951eefa2c775",
+    "inner_crop_px": [
+      23,
+      20,
+      1128,
+      2027
+    ],
+    "reduced_size": [
+      504,
+      915
+    ]
+  },
+  {
+    "number": 13,
+    "original": "13-Menta Pastel Rosa Claro.webp",
+    "original_size": [
+      1152,
+      2048
+    ],
+    "sha256": "f92a37d8ab18d86ed748a7dadf0258dfb697b946ddb0d29a342fcddb165217d1",
+    "inner_crop_px": [
+      115,
+      81,
+      1036,
+      1966
+    ],
+    "reduced_size": [
+      504,
+      1032
+    ]
+  },
+  {
+    "number": 14,
+    "original": "14-Negro Rojo Samurái.webp",
+    "original_size": [
+      1152,
+      2048
+    ],
+    "sha256": "9ad5da54f0eab0a54b0929ca2ecc36a597e388c9787c0ebde4d8e99f0874d56a",
+    "inner_crop_px": [
+      218,
+      122,
+      933,
+      1925
+    ],
+    "reduced_size": [
+      504,
+      1271
+    ]
+  },
+  {
+    "number": 15,
+    "original": "15-Cobre Rosa Oro Champagne.webp",
+    "original_size": [
+      1152,
+      2048
+    ],
+    "sha256": "5410c3ec785e1e1072ba366874edd2b104b9a05cba80b6a9e2e39544a4932367",
+    "inner_crop_px": [
+      195,
+      102,
+      956,
+      1945
+    ],
+    "reduced_size": [
+      504,
+      1221
+    ]
+  },
+  {
+    "number": 16,
+    "original": "16-Verde Menta Blanco Clínico.webp",
+    "original_size": [
+      1152,
+      2048
+    ],
+    "sha256": "f7b1e81f85648469fd1abf654279270ecbaa45cccea847e974b354a82045dfa7",
+    "inner_crop_px": [
+      149,
+      81,
+      1002,
+      1966
+    ],
+    "reduced_size": [
+      504,
+      1114
+    ]
+  },
+  {
+    "number": 17,
+    "original": "17-Azul Marino Plata Ejecutivo.webp",
+    "original_size": [
+      1008,
+      2240
+    ],
+    "sha256": "5df24aee9dad93d327ebf357f4602b01339c7edc00eb04b75beb11a53860dcf4",
+    "inner_crop_px": [
+      161,
+      89,
+      846,
+      2172
+    ],
+    "reduced_size": [
+      504,
+      1533
+    ]
+  },
+  {
+    "number": 18,
+    "original": "18-Lavanda Blanco Lila Claro.webp",
+    "original_size": [
+      1152,
+      2048
+    ],
+    "sha256": "4435779c94df697fcfba6add67c5f0bf7ea38f1054865a8a5bc1628853f649b1",
+    "inner_crop_px": [
+      92,
+      143,
+      599,
+      1904
+    ],
+    "reduced_size": [
+      504,
+      1751
+    ]
+  },
+  {
+    "number": 19,
+    "original": "19-Verde Bosque Madera Cobre.webp",
+    "original_size": [
+      1008,
+      2240
+    ],
+    "sha256": "351013329bfcdca43d9c1fff1149e2510a8351ca59d1ff5ac3603411450f5f7f",
+    "inner_crop_px": [
+      80,
+      134,
+      927,
+      2128
+    ],
+    "reduced_size": [
+      504,
+      1187
+    ]
+  },
+  {
+    "number": 20,
+    "original": "20-Gris Titanio Amarillo Seguridad.webp",
+    "original_size": [
+      1008,
+      2240
+    ],
+    "sha256": "320554f702589608ac7151d46e65ebabeb1b4269afaafc8c7481e72d27cac316",
+    "inner_crop_px": [
+      191,
+      246,
+      816,
+      2016
+    ],
+    "reduced_size": [
+      504,
+      1427
+    ]
+  },
+  {
+    "number": 21,
+    "original": "media-generation-dise-o-21-para-micmask-pantall-0-1281de15-4855-4c2e-8314-6611d9c1287d.webp",
+    "original_size": [
+      1008,
+      2128
+    ],
+    "sha256": "d88e1b25b781aaed3fac3bc52e7671146f118400a90f57c63ae8e6f15aae09e6",
+    "inner_crop_px": null,
+    "reduced_size": [
+      504,
+      1064
+    ]
+  },
+  {
+    "number": 22,
+    "original": "media-generation-dise-o-22-para-micmask-pantall-0-647347d2-24a7-4cad-a0cd-ed44411289e2.webp",
+    "original_size": [
+      1008,
+      2240
+    ],
+    "sha256": "7706e878073179f9296a38ed28c6085afe2c9b5cdbb83acdf1707905612099ef",
+    "inner_crop_px": null,
+    "reduced_size": [
+      504,
+      1120
+    ]
+  },
+  {
+    "number": 23,
+    "original": "media-generation-dise-o-23-para-micmask-pantall-0-9d0d49a8-0a3d-4992-812b-98db0da9a21e.webp",
+    "original_size": [
+      1008,
+      2240
+    ],
+    "sha256": "81e16695845e832358dc97b295385f4001f4cdff1ff91dcdf905f2fd70a7f64a",
+    "inner_crop_px": null,
+    "reduced_size": [
+      504,
+      1120
+    ]
+  },
+  {
+    "number": 24,
+    "original": "media-generation-dise-o-24-para-micmask-pantall-0-da79c49d-c0fa-4ebf-9899-b93f667c9e97.webp",
+    "original_size": [
+      1008,
+      2240
+    ],
+    "sha256": "80bc61520851fbc70257255454d6cc3134479b398db127b5d734394f2c13a521",
+    "inner_crop_px": null,
+    "reduced_size": [
+      504,
+      1120
+    ]
+  },
+  {
+    "number": 25,
+    "original": "media-generation-dise-o-25-micmask-app-android-0-3a486aa4-d264-4cf4-a764-3b5a9c5b9258.webp",
+    "original_size": [
+      1008,
+      2240
+    ],
+    "sha256": "b53278586cbaa6545d584790d27a078548d6d7da43c10bef6934e8079f10d665",
+    "inner_crop_px": null,
+    "reduced_size": [
+      504,
+      1120
+    ]
+  },
+  {
+    "number": 26,
+    "original": "media-generation-dise-o-26-micmask-app-android-0-b3ff8c8a-03ef-4369-80d5-7d1807d992d2.webp",
+    "original_size": [
+      1008,
+      2240
+    ],
+    "sha256": "40d5973ba25e947a8d39605d0f465c60d98bf45765c6894f68cd2e6ab13f6511",
+    "inner_crop_px": null,
+    "reduced_size": [
+      504,
+      1120
+    ]
+  },
+  {
+    "number": 27,
+    "original": "media-generation-dise-o-27-micmask-app-android-0-62a07b07-8cab-4a44-9b4b-fc7c20979273.webp",
+    "original_size": [
+      1008,
+      2240
+    ],
+    "sha256": "925c69bf7a4925a9f7199309ede56af607cb71cd58118e2aa78c531a207c1add",
+    "inner_crop_px": null,
+    "reduced_size": [
+      504,
+      1120
+    ]
+  },
+  {
+    "number": 28,
+    "original": "media-generation-dise-o-28-micmask-app-android-0-124e5daf-e9df-41e0-bb84-4d30808c10b6.webp",
+    "original_size": [
+      1008,
+      2240
+    ],
+    "sha256": "060b92ab076f39c597ca1703b81ce91526b8e19d96f64f4b4f969c8d8a98acf4",
+    "inner_crop_px": null,
+    "reduced_size": [
+      504,
+      1120
+    ]
+  },
+  {
+    "number": 29,
+    "original": "media-generation-dise-o-29-micmask-app-android-0-5f91effc-b6e3-430c-bcb0-1af8374ab265.webp",
+    "original_size": [
+      1008,
+      2240
+    ],
+    "sha256": "20912d1741ccc99f88cc7cb46530c8e8073789410a8e447847f700c5dcf5eeda",
+    "inner_crop_px": null,
+    "reduced_size": [
+      504,
+      1120
+    ]
+  },
+  {
+    "number": 30,
+    "original": "media-generation-dise-o-30-micmask-app-android-0-300b24c7-4f28-41ce-a327-fd916c9354dd.webp",
+    "original_size": [
+      1008,
+      2240
+    ],
+    "sha256": "fe02eacc26edc0d4d08830a441b76e46743dcf58db35e24e0ad9614ab9927cd2",
+    "inner_crop_px": null,
+    "reduced_size": [
+      504,
+      1120
+    ]
+  }
+]

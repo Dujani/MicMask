@@ -1,13 +1,13 @@
 name: Visual CI
-# No. 30: capturas en emulador efímero de GitHub Actions (KVM), nunca en
+# No. 31: capturas diseños 1-30; en emulador efímero de GitHub Actions (KVM), nunca en
 # un teléfono real. Instala la APK de prueba x86_64 solo en el emulador,
-# captura los diseños 21-30 a 1008x2240 y los compara contra las
-# referencias (docs/referencias/disenos-negros) con SSIM/PSNR/MAE/RMSE/
+# captura los diseños 1-30 a 1008x2240 y los compara contra las
+# referencias (docs/referencias/disenos-1-30) con SSIM/PSNR/MAE/RMSE/
 # DeltaE LAB por regiones; artefacto con capturas, superposiciones 50 %,
 # mapas de diferencias e informe.
 on:
   push:
-    branches: [fase30-capturas-ci]
+    branches: [fase31-distribucion]
   workflow_dispatch:
 
 permissions:
@@ -53,10 +53,10 @@ jobs:
       - name: Compare vs references
         run: |
           pip install --quiet pillow numpy
-          python3 tools/visual_compare.py visual-out/capturas docs/referencias/disenos-negros visual-out/comparacion || true
+          python3 tools/visual_compare.py visual-out/capturas docs/referencias/disenos-1-30 visual-out/comparacion || true
           cat visual-out/comparacion/informe.md >> "$GITHUB_STEP_SUMMARY" || true
           ls -l visual-out/capturas visual-out/comparacion
-          test "$(ls visual-out/capturas/diseno-*.png | wc -l)" = "10"
+          test "$(ls visual-out/capturas/diseno-*.png | wc -l)" = "30"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

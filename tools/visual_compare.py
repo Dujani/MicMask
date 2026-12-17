@@ -4,9 +4,9 @@
 Mide SSIM, PSNR, MAE, RMSE y Delta E (CIE76 en LAB) global y por
 regiones 4x6; genera superposición 50 % y mapa de diferencias.
 Uso: visual_compare.py <capturas_dir> <referencias_dir> <salida_dir>
-Capturas: diseno-21.png ... diseno-30.png (1008x2240; el 21 se
-normaliza recortando la referencia 1008x2128 a la captura, documentado).
-Referencias: 21.webp ... 30.webp a mitad de resolución (504 px de
+Capturas: diseno-01.png ... diseno-30.png (1008x2240).
+Referencias: 01.webp ... 30.webp (pantalla interior recortada si la
+imagen traía marco de teléfono, ver manifiesto.json) a mitad de resolución (504 px de
 ancho); la captura se reduce a ese tamaño para comparar 1:1 en esa
 escala. Clasificación A-E por SSIM/DeltaE, sin afirmar 100 % salvo
 SSIM=1 y DeltaE=0 medidos.
@@ -58,9 +58,9 @@ def main():
     cap_dir, ref_dir, out_dir = sys.argv[1:4]
     os.makedirs(out_dir, exist_ok=True)
     rows = []
-    for n in range(21, 31):
-        cap_p = os.path.join(cap_dir, f"diseno-{n}.png")
-        ref_p = os.path.join(ref_dir, f"{n}.webp")
+    for n in range(1, 31):
+        cap_p = os.path.join(cap_dir, f"diseno-{n:02d}.png")
+        ref_p = os.path.join(ref_dir, f"{n:02d}.webp")
         if not os.path.exists(cap_p):
             rows.append({"number": n, "error": "sin captura"}); continue
         ref = Image.open(ref_p).convert("RGB")
@@ -94,7 +94,7 @@ def main():
               "note": "Comparación a 504 px de ancho (referencias reducidas); captura 1008x2240. "
                       "100% solo si SSIM=1 y DeltaE=0."}
     json.dump(report, open(os.path.join(out_dir, "informe.json"), "w"), indent=2, ensure_ascii=False)
-    md = ["# No. 30 — Informe visual CI (diseños 21–30)", "",
+    md = ["# No. 31 — Informe visual CI (diseños 1–30)", "",
           "| N.º | SSIM | PSNR dB | MAE | RMSE | DeltaE | Clase |", "|---|---|---|---|---|---|---|"]
     for r in rows:
         md.append(f"| {r['number']} | {r.get('ssim','—')} | {r.get('psnr_db','—')} | {r.get('mae','—')} "
@@ -104,7 +104,7 @@ def main():
            "Clases: A verificada (SSIM≥0.999, ΔE≤0.5), B alta, C parcial, D funcional con diferencias, E incompleta."]
     open(os.path.join(out_dir, "informe.md"), "w").write("\n".join(md) + "\n")
     print("\n".join(md))
-    return 0 if len(ok) == 10 else 1
+    return 0 if len(ok) == 30 else 1
 
 
 if __name__ == "__main__":
