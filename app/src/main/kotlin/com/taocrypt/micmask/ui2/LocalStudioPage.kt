@@ -79,7 +79,9 @@ internal fun LocalStudioPage(vm: MainViewModel, st: UiState, open: (String) -> U
     var presets by remember { mutableStateOf(LocalStudio.decodeAppPresets(prefs.getString("app_presets", null))) }
     var profileName by remember { mutableStateOf("") }
     var consent by remember { mutableStateOf(false) }
-    var presetApp by remember { mutableStateOf(LocalStudio.SUGGESTED_APPS[0]) }
+    var presetApp by remember { mutableStateOf(LocalStudio.SUGGESTED_PACKAGES[0].second) }
+    var presetLabel by remember { mutableStateOf(LocalStudio.SUGGESTED_PACKAGES[0].first) }
+    var pickApp by remember { mutableStateOf(false) }
     var perf by remember { mutableStateOf<LocalStudio.Perf?>(null) }
     var playing by remember { mutableStateOf<String?>(null) }
 
@@ -248,12 +250,12 @@ internal fun LocalStudioPage(vm: MainViewModel, st: UiState, open: (String) -> U
         // ---- Presets por juego/app + calibración ----
         Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 12.dp)) {
             Column(Modifier.padding(16.dp)) {
-                Text(tr("按游戏或应用的预设"), fontWeight = FontWeight.Medium)
-                Text(tr("为每个游戏或应用保存当前音高、检索与保护，说话前一键应用。"),
+                Text(tr("按包名的预设"), fontWeight = FontWeight.Medium)
+                Text(tr("预设按应用的包名保存（例如 com.whatsapp），对任何游戏、应用或社交网络都准确。选一个已安装应用，或手动填写包名；保存当前音高、检索与保护，说话前一键应用。"),
                     fontSize = 12.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
                 presets.forEach { p ->
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${p.app} · ${p.voice} · ${"%.1f".format(p.semis)} st · ${"%.2f".format(p.index)}/${"%.2f".format(p.protect)}",
+                        Text("${if (p.label.isNotBlank()) p.label + " · " else ""}${p.app} · ${p.voice} · ${"%.1f".format(p.semis)} st · ${"%.2f".format(p.index)}/${"%.2f".format(p.protect)}",
                             fontSize = 13.sp, modifier = Modifier.weight(1f))
                         Text(tr("应用预设本地"), Modifier.clip(RoundedCornerShape(6.dp)).clickable {
                             vm.setAiSemis(p.semis); vm.setIndexRate(p.index); vm.setProtect(p.protect)
@@ -265,22 +267,28 @@ internal fun LocalStudioPage(vm: MainViewModel, st: UiState, open: (String) -> U
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                TextField(value = presetApp, onValueChange = { presetApp = it.take(40) },
-                    label = tr("游戏或应用"), singleLine = true, modifier = Modifier.fillMaxWidth())
+                TextButton(tr("选择已安装应用"), onClick = { pickApp = true }, modifier = Modifier.fillMaxWidth())
+                if (presetLabel.isNotBlank()) Text(presetLabel, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+                TextField(value = presetApp, onValueChange = { presetApp = it.take(255); presetLabel = "" },
+                    label = tr("包名（例如 com.whatsapp）"), singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    LocalStudio.SUGGESTED_APPS.take(3).forEach { app ->
-                        Text(tr(app), Modifier.clip(RoundedCornerShape(6.dp)).clickable { presetApp = app }
+                    LocalStudio.SUGGESTED_PACKAGES.forEach { (label, pkg) ->
+                        Text(label, Modifier.clip(RoundedCornerShape(6.dp)).clickable { presetApp = pkg; presetLabel = label }
                             .padding(vertical = 4.dp), fontSize = 12.sp, color = MiuixTheme.colorScheme.primary)
                     }
                 }
                 TextButton(tr("用当前设置保存预设"), onClick = {
-                    if (presetApp.isBlank()) msg = tr("填写游戏或应用。")
+                    val pkg = LocalStudio.normalizePackage(presetApp)
+                    if (pkg == null) msg = tr("包名无效：要像 com.whatsapp 这样，带点的包名。")
                     else {
-                        savePresets(presets.filterNot { it.app == presetApp } + LocalStudio.AppPreset(
-                            presetApp, currentVoice ?: tr("无音色本地"), st.aiSemis, st.indexRate, st.protect))
-                        msg = tr("已保存 {0} 的预设。", presetApp)
+                        savePresets(presets.filterNot { it.app == pkg } + LocalStudio.AppPreset(
+                            pkg, currentVoice ?: tr("无音色本地"), st.aiSemis, st.indexRate, st.protect, presetLabel))
+                        msg = tr("已保存 {0} 的预设。", pkg)
                     }
                 }, modifier = Modifier.fillMaxWidth())
+                if (pickApp) InstalledAppPicker(onDismiss = { pickApp = false }) { label, pkg ->
+                    presetLabel = label; presetApp = pkg; pickApp = false
+                }
 
                 Spacer(Modifier.height(12.dp))
                 Text(tr("音高校准"), fontWeight = FontWeight.Medium)
@@ -351,4 +359,44 @@ private fun readPerf(ctx: Context, vm: MainViewModel, st: UiState, voice: String
         engine = when { voice == null -> ""; mv2 -> "MeanVC2"; else -> "RVC" },
         npu = null, shizuku = null, live = st.liveOn || inj.liveOn,
     )
+}
+
+/**
+ * Selector de aplicaciones instaladas para presets por paquete: nombre
+ * visible + paquete exacto, con buscador. Solo apps con lanzador (juegos,
+ * redes sociales, mensajería…), ordenadas por nombre.
+ */
+@Composable
+private fun InstalledAppPicker(onDismiss: () -> Unit, onPick: (String, String) -> Unit) {
+    val ctx = LocalContext.current
+    var query by remember { mutableStateOf("") }
+    val apps = remember {
+        runCatching {
+            val pm = ctx.packageManager
+            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            pm.queryIntentActivities(intent, 0)
+                .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+                .distinctBy { it.first }
+                .sortedBy { it.second.lowercase() }
+        }.getOrDefault(emptyList())
+    }
+    val shown = apps.filter { (pkg, label) ->
+        query.isBlank() || label.contains(query, true) || pkg.contains(query, true)
+    }.take(80)
+    WindowDialog(show = true, title = tr("选择已安装应用"), onDismissRequest = onDismiss) {
+        Column {
+            TextField(value = query, onValueChange = { query = it.take(60) },
+                label = tr("搜索应用或包名"), singleLine = true, modifier = Modifier.fillMaxWidth())
+            Column(Modifier.height(360.dp).verticalScroll(rememberScrollState())) {
+                if (shown.isEmpty()) Text(tr("没有找到应用。"), fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
+                shown.forEach { (pkg, label) ->
+                    Column(Modifier.fillMaxWidth().clickable { onPick(label, pkg) }.padding(vertical = 8.dp)) {
+                        Text(label, fontSize = 14.sp)
+                        Text(pkg, fontSize = 12.sp, color = Dim)
+                    }
+                }
+            }
+            TextButton(tr("取消"), onClick = onDismiss, modifier = Modifier.fillMaxWidth())
+        }
+    }
 }

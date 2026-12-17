@@ -192,28 +192,19 @@ class FloatingPlayService : Service() {
 
         val size = (BALL_DP * resources.displayMetrics.density).toInt()
 
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(0xE61B2430.toInt())
-                setStroke((2 * resources.displayMetrics.density).toInt(), 0xFF5CE1E6.toInt())
-            }
-            elevation = 8f
-        }
-
+        // Mismo icono del encabezado: micrófono verde en hexágono carmesí
+        val container = android.widget.FrameLayout(this).apply { elevation = 8f }
+        container.addView(HexMicView(this), android.widget.FrameLayout.LayoutParams(size, size))
         label = TextView(this).apply {
             text = "▶"
-            setTextColor(0xFF5CE1E6.toInt())
-            textSize = 22f
+            setTextColor(0xFF00FF9D.toInt())
+            textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
         }
-        container.addView(
-            label,
-            LinearLayout.LayoutParams(size, size, 1f)
-        )
+        container.addView(label, android.widget.FrameLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.END))
 
         val params = WindowManager.LayoutParams(
             size, size,

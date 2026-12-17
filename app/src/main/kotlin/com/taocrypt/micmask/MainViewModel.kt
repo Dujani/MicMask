@@ -32,6 +32,8 @@ data class UiState(
     val importDone: Int = 0,
     val importTotal: Int = 0,
     val importName: String = "",
+    /** Progreso real de importación 0-100 por bytes leídos (corrección 2026-12-16). */
+    val importPercent: Int = 0,
     val engineLoaded: Boolean = false,
 
     val loadingEngine: Boolean = false,
@@ -698,8 +700,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 ?.also { if (it != name) L.i("导入：$name 按 $it 识别") } ?: name
         }
         viewModelScope.launch {
-            _state.value = _state.value.copy(importing = true, importDone = 0,
-                importTotal = known.size, importName = tr("正在读取…"))
+            _state.value = _state.value.copy(importing = true, importDone = 0, importPercent = 0,
+                importTotal = uris.size.coerceAtLeast(1), importName = tr("正在读取…"))
             val result = kotlinx.coroutines.withContext(Dispatchers.IO) {
                 runCatching {
                     val dir = ModelStore.internalDir(ctx).also { it.mkdirs() }
@@ -708,6 +710,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val pthVids = ArrayList<String>(); val indexUris = ArrayList<Pair<Uri, String>>(); var pthTried = 0
                     mv2b = Mv2Batch()   // round5：MeanVC2 文件（实时套装 / 说话人编码器）也认
                     val mv2Tick = { nm: String, nb: Long -> _state.value = _state.value.copy(importName = "$nm · ${nb shr 20} MB") }
+                    // Progreso real: bytes leídos sobre trabajo total (ZIP = 2 pasadas:
+                    // validar + extraer; suelto = 1). Sin tamaño conocido, % por contador.
+                    var totalWork = uris.sumOf { val z = querySize(it); if (z > 0) z else 0L }
+                    var readWork = 0L; var shownDone = 0; var shownTotal = uris.size.coerceAtLeast(1)
+                    var lastTickMs = 0L
+                    fun tick(force: Boolean = false) {
+                        val now = System.currentTimeMillis()
+                        if (!force && now - lastTickMs < 100) return
+                        lastTickMs = now
+                        val pct = ZipImport.percent(readWork, totalWork, _state.value.importPercent)
+                        _state.value = _state.value.copy(importPercent = pct,
+                            importDone = shownDone, importTotal = maxOf(shownTotal, shownDone, 1))
+                    }
+                    val counting = ZipImport.Counting { b -> readWork += b; tick() }
                     fun save(name: String, input: java.io.InputStream) {
                         _state.value = _state.value.copy(importName = name)
                         val dst = File(dir, name)
@@ -762,10 +778,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             compatErr = listOfNotNull(compatErr, "$base：${tr(det.reasonKey)}").joinToString("；")
                             L.w("导入拒绝 $base：${det.format} ${det.architecture}")
                         } else if (det.verdict == UniversalImport.Verdict.ZIP_PACKAGE) {
+                            querySize(u).let { if (it > 0) totalWork += it }  // segunda pasada de extracción
                             // 1) Validar antes de guardar nada: firma ZIP, rutas seguras, límites y que haya modelo
                             val head = runCatching { ctx.contentResolver.openInputStream(u)!!.use { it.readNBytesCompat(4) } }.getOrNull()
                             val inspection = if (head == null || !ZipImport.looksLikeZip(head)) null else
-                                runCatching { ctx.contentResolver.openInputStream(u)!!.use { ZipImport.inspect(it) } }
+                                runCatching { ctx.contentResolver.openInputStream(u)!!.use { raw ->
+                                    ZipImport.inspect(counting.wrap(raw)) { seen, _ ->
+                                        if (seen > shownDone) shownDone = seen; tick()
+                                    } } }
                                     .onFailure { e ->
                                         compatErr = listOfNotNull(compatErr, when (e) {
                                             is ZipImport.LimitException -> tr("{0}：zip 条目太多或解压后太大，已停止导入", base)
@@ -806,14 +826,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                 compatErr = listOfNotNull(compatErr, tr("{0}：zip 里没有模型文件（要 .pth/.index、.onnx 或 MicMask 模型包）", base)).joinToString("；")
                                 continue
                             }
+                            shownTotal = maxOf(shownTotal, inspection.entries.size)
+                            shownDone = 0; tick(true)
                             // 2) Extraer solo archivos de modelo conocidos, con contador de límites
                             val counter = ZipImport.Counter()
                             try {
                                 ctx.contentResolver.openInputStream(u)!!.use { raw ->
-                                    java.util.zip.ZipInputStream(raw.buffered(1 shl 20)).use { z ->
+                                    java.util.zip.ZipInputStream(counting.wrap(raw).buffered(1 shl 20)).use { z ->
                                         while (true) {
                                             val e = z.nextEntry ?: break
                                             if (e.isDirectory) continue
+                                            shownDone++; tick(true)
                                             val safe = ZipImport.safeBaseName(e.name) ?: continue
                                             val en = canon(safe)
                                             counter.beginEntry()
@@ -855,14 +878,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                 compatErr = listOfNotNull(compatErr, tr("{0}：zip 条目太多或解压后太大，已停止导入", base)).joinToString("；")
                             }
                         } else if (base in known) {
-                            ctx.contentResolver.openInputStream(u)!!.use { save(base, it) }
+                            ctx.contentResolver.openInputStream(u)!!.use { save(base, counting.wrap(it)) }
+                            shownDone++; tick(true)
                         } else if (Mv2Import.identify(disp) != null) {
-                            ctx.contentResolver.openInputStream(u)!!.use { mv2ImportEntry(disp, it, mv2b, mv2Tick) }
+                            ctx.contentResolver.openInputStream(u)!!.use { mv2ImportEntry(disp, counting.wrap(it), mv2b, mv2Tick) }
+                            shownDone++; tick(true)
                             n++; _state.value = _state.value.copy(importDone = n)
                         } else if (det.verdict == UniversalImport.Verdict.CHECK_ONNX) {
                             // 兼容模式：w-okada voice-changer 导出的 RVC ONNX，先落盘检查再改名成 <音色>_stream_compat.onnx
                             val tmp = File(dir, "compat_import.part")
-                            ctx.contentResolver.openInputStream(u)!!.use { i -> tmp.outputStream().use { i.copyTo(it, 1 shl 20) } }
+                            ctx.contentResolver.openInputStream(u)!!.use { i -> tmp.outputStream().use { counting.wrap(i).copyTo(it, 1 shl 20) } }
+                            shownDone++; tick(true)
                             processCompat(tmp, base)
                         } else if (det.verdict == UniversalImport.Verdict.CONVERT_PTH) {
                             // 手机直接导入 RVC .pth：模板 + 权重配方 + 校准量化（PthConvert），生成标准档/省电档两个流式模型
@@ -891,7 +917,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     n
                 }
             }
-            _state.value = _state.value.copy(importing = false, importName = "")
+            _state.value = _state.value.copy(importing = false, importName = "", importPercent = 100)
             val mv2Note = kotlinx.coroutines.withContext(Dispatchers.IO) { mv2BatchMsg(mv2b) }
             for ((vid, nm) in importAliases) if (vid in ModelStore.voices(ctx) && ctx.getSharedPreferences("live", 0).getString("alias_$vid", null).isNullOrBlank()) {
                 ModelStore.setVoiceAlias(ctx, vid, nm); L.i("导入：音色 $vid 显示名 → $nm（来自导出包）")
@@ -916,6 +942,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
     }
+
+    private fun querySize(u: Uri): Long = runCatching {
+        ctx.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)
+            ?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else -1L } ?: -1L
+    }.getOrDefault(-1L)
 
     private fun queryName(u: Uri): String? = runCatching {
         ctx.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
@@ -2127,7 +2158,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val tick = { nm: String, n: Long -> mvxStage.value = tr("正在导入并校验 {0}（{1} MB）…", nm, n shr 20) }
                     if (disp.lowercase().endsWith(".zip")) {
                         ctx.contentResolver.openInputStream(u)!!.use { raw ->
-                            java.util.zip.ZipInputStream(raw.buffered(1 shl 20)).use { z ->
+                            java.util.zip.ZipInputStream(counting.wrap(raw).buffered(1 shl 20)).use { z ->
                                 while (true) { val e = z.nextEntry ?: break; if (!e.isDirectory && !mv2ImportEntry(e.name, z, b, tick)) other++ }
                             }
                         }
@@ -3645,6 +3676,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Descarga automática de modelos base HuBERT/RMVPE de un toque (corrección
+     * Dujani 2026-12-16): fuente fijada con tamaño y SHA-256, progreso real en
+     * dlProgress, sin mandar a la web ni exigir repositorio configurado.
+     */
+    fun downloadBaseModels() {
+        if (_state.value.dlId != null) return
+        _state.value = _state.value.copy(dlId = "base", dlProgress = 0f, dlName = "", baseMissDialog = false)
+        com.taocrypt.micmask.repo.DownloadService.start(ctx, tr("基础模型"), com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_RVC_BASE)
+        viewModelScope.launch {
+            val r = try { kotlinx.coroutines.withContext(Dispatchers.IO) {
+                runCatching { com.taocrypt.micmask.repo.BaseModels.download(ctx) { p, n ->
+                    _state.value = _state.value.copy(dlProgress = p, dlName = n)
+                    com.taocrypt.micmask.repo.DownloadService.progress(ctx, p, n)
+                } }
+            } } finally { com.taocrypt.micmask.repo.DownloadService.stop(ctx) }
+            _state.value = _state.value.copy(dlId = null, dlName = "",
+                toast = r.fold({ tr("基础模型已就绪") }, { L.e("基础模型下载失败", it); tr("下载失败：{0}", it.message) + dlNetNote(it) }))
+            refreshModels()
+        }
+    }
+
     /** 从模型仓库下载文件变声（句级）模型，只下缺的 */
     fun downloadFileModel() {
         if (_state.value.dlId != null) return
@@ -3708,7 +3761,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         val base = (queryName(u) ?: u.lastPathSegment.orEmpty()).substringAfterLast('/')
                         if (base.lowercase().endsWith(".zip")) {
                             ctx.contentResolver.openInputStream(u)!!.use { raw ->
-                                java.util.zip.ZipInputStream(raw.buffered(1 shl 20)).use { z ->
+                                java.util.zip.ZipInputStream(counting.wrap(raw).buffered(1 shl 20)).use { z ->
                                     while (true) { val e = z.nextEntry ?: break
                                         if (!e.isDirectory) target(e.name.substringAfterLast('/'))?.let { save(it, z) } }
                                 }

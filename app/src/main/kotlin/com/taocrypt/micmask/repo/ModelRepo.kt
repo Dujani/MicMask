@@ -386,6 +386,10 @@ object ModelRepo {
     fun downloadDirect(mirrors: List<String>, dst: File, sha256: String, size: Long, progress: (Float) -> Unit) =
         downloadMirrors(mirrors.map { listOf(it) }, dst, sha256, size, progress = progress)
 
+    /** Archivo fijado con varias fuentes (cada una: un URL o partes en orden); verifica tamaño y SHA-256. */
+    fun downloadPinned(sources: List<List<String>>, dst: File, sha256: String, size: Long, progress: (Float) -> Unit) =
+        downloadMirrors(sources, dst, sha256, size, progress = progress)
+
     /**
      * 可选音高模型（清单 pitch 段，目前只有 FCPE）：在 [man].pitch 里找名为 [name] 的条目，
      * 以第一个（优先级最高的仓库）为准，所有仓库里 sha256 相同的条目都当镜像按仓库顺序回退；

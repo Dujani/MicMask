@@ -61,7 +61,7 @@ class LiveFloatService : Service() {
     private lateinit var lp: WindowManager.LayoutParams
     private var expanded = false
     private lateinit var ball: android.widget.FrameLayout
-    private lateinit var ring: GradientDrawable
+    private lateinit var hexMic: HexMicView
     private var muteBadge: TextView? = null
     private var dockRight = false
     private var homeY = 0
@@ -143,14 +143,12 @@ class LiveFloatService : Service() {
         ps = p.getFloat("lf_panel_scale", 0.85f).coerceIn(0.7f, 1.5f); panelAlpha = p.getFloat("lf_panel_alpha", 1f).coerceIn(0.3f, 1f)
         lastSfxKey = ""; lastPresetKey = ""; 
         p.unregisterOnSharedPreferenceChangeListener(prefL); p.registerOnSharedPreferenceChangeListener(prefL)
-        // 悬浮球 = App 图标 + 状态色环（灰=未开启，蓝=变声中，橙=AI 还在输出）
-        ring = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x00000000); setStroke(dp(3), RING_OFF) }
+        // Botón flotante = mismo icono del encabezado: micrófono verde en hexágono carmesí
+        hexMic = HexMicView(this)
         ball = android.widget.FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(dp(ballDp), dp(ballDp)); alpha = ballAlpha
-            background = ring; setPadding(dp(3), dp(3), dp(3), dp(3)); elevation = dp(6).toFloat()
-            addView(android.widget.ImageView(this@LiveFloatService).apply {
-                setImageResource(R.drawable.float_logo); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-            }, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            elevation = dp(6).toFloat()
+            addView(hexMic, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             // round5：麦克风临时静音角标（收起成小球时也看得出在静音）
             val badge = TextView(this@LiveFloatService).apply {
                 text = tr("静音"); setTextColor(Color.WHITE); textSize = 8f; typeface = Typeface.DEFAULT_BOLD; includeFontPadding = false
@@ -476,7 +474,7 @@ class LiveFloatService : Service() {
     } }
     private fun paintRing(on: Boolean) {
         val muted = on && MicInjector.liveOn && MicInjector.micMuted
-        ring.setStroke(dp(3), when { muted -> MUTE_RED; outVoiced -> RING_BUSY; on -> ACCENT; else -> RING_OFF })
+        if (::hexMic.isInitialized) { hexMic.live = on; hexMic.busy = outVoiced; hexMic.muted = muted }
         muteBadge?.visibility = if (muted) View.VISIBLE else View.GONE
     }
 

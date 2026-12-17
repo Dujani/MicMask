@@ -26,6 +26,24 @@ object SoundBoard {
     private val ORDER = listOf("大笑", "鼓掌", "欢呼", "唏嘘", "哇哦", "叮", "失败", "冷笑话", "乌鸦")
 
     fun isFx(s: Sound) = s.pack != PACK_LOCAL
+
+    /**
+     * Nombre visible traducido de los efectos preestablecidos (corrección
+     * Dujani 2026-12-16): el archivo y el id conservan el nombre original
+     * para no romper paquetes ni estado; solo cambia lo que se muestra.
+     */
+    fun displayName(name: String): String = when (name) {
+        "大笑" -> tr("大笑声")
+        "鼓掌" -> tr("鼓掌声")
+        "欢呼" -> tr("欢呼声")
+        "唏嘘" -> tr("唏嘘声")
+        "哇哦" -> tr("哇哦声")
+        "叮" -> tr("叮声")
+        "失败" -> tr("失败声")
+        "冷笑话" -> tr("冷笑话声")
+        "乌鸦" -> tr("乌鸦声")
+        else -> name
+    }
     /** 预设音效：App 自带的 9 个，不能删除/改名（用户加进「预设音效」分组的其它音效照常可删） */
     fun isPreset(s: Sound) = s.pack == PACK_FX && s.name in ORDER
 

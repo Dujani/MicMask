@@ -128,9 +128,16 @@ object LocalStudio {
     }
 
     // ---- Presets por juego/app -------------------------------------------
+    /**
+     * Preset universal por NOMBRE DE PAQUETE exacto (corrección Dujani
+     * 2026-12-16): [app] es el paquete (ej. com.whatsapp), válido para
+     * cualquier juego, app o red social con mayor precisión que el nombre
+     * visible; [label] es el nombre visible opcional para mostrarlo.
+     */
     data class AppPreset(
         val app: String, val voice: String,
         val semis: Float, val index: Float, val protect: Float,
+        val label: String = "",
     ) {
         fun sane() = copy(
             semis = fin(semis, 0f).coerceIn(-24f, 24f),
@@ -141,7 +148,7 @@ object LocalStudio {
 
     fun encodeAppPresets(list: List<AppPreset>): String =
         list.joinToString("\n") {
-            listOf(esc(it.app), esc(it.voice), it.semis.toString(), it.index.toString(), it.protect.toString()).joinToString("\t")
+            listOf(esc(it.app), esc(it.voice), it.semis.toString(), it.index.toString(), it.protect.toString(), esc(it.label)).joinToString("\t")
         }
 
     fun decodeAppPresets(s: String?): List<AppPreset> {
@@ -149,12 +156,29 @@ object LocalStudio {
         return s.lines().mapNotNull { line ->
             val p = line.split("\t"); if (p.size < 5) return@mapNotNull null
             AppPreset(unesc(p[0]), unesc(p[1]), p[2].toFloatOrNull() ?: 0f,
-                p[3].toFloatOrNull() ?: 0.3f, p[4].toFloatOrNull() ?: 0.33f).sane()
+                p[3].toFloatOrNull() ?: 0.3f, p[4].toFloatOrNull() ?: 0.33f,
+                if (p.size > 5) unesc(p[5]) else "").sane()
         }
     }
 
-    /** Juegos/apps sugeridos (texto libre también vale). */
-    val SUGGESTED_APPS = listOf("COD Mobile", "WhatsApp", "Discord", "Telegram", "Transmisión en directo", "Llamada normal")
+    /** Atajos con su paquete real verificado (2026-12-16): rellenan el paquete exacto. */
+    val SUGGESTED_PACKAGES = listOf(
+        "COD Mobile" to "com.activision.callofduty.shooter",
+        "WhatsApp" to "com.whatsapp",
+        "Discord" to "com.discord",
+        "Telegram" to "org.telegram.messenger",
+    )
+
+    private val PACKAGE_RE = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$")
+
+    /** Nombre de paquete Android válido: segmentos con punto, ej. com.whatsapp. */
+    fun isPackageName(s: String): Boolean {
+        val t = s.trim()
+        return t.length in 3..255 && PACKAGE_RE.matches(t)
+    }
+
+    /** Normaliza un paquete escrito a mano (espacios fuera); null si no es válido. */
+    fun normalizePackage(s: String): String? = s.trim().takeIf { isPackageName(it) }
 
     // ---- Calibración de tono ---------------------------------------------
     /**

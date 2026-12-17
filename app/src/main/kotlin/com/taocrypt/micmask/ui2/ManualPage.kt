@@ -72,7 +72,12 @@ object ManualStore {
     /** round11：手册首行后的机读修订号 `<!-- manual-rev: 2026120101 -->`（每次改手册递增）；没有标记 = 0（旧手册） */
     private val revRe = Regex("<!--\\s*manual-rev:\\s*(\\d+)\\s*-->")
     fun rev(t: String): Long = revRe.find(t.take(2000))?.groupValues?.get(1)?.toLongOrNull() ?: 0L
-    private fun bundled(ctx: Context): String = runCatching { ctx.assets.open("manual.md").bufferedReader().use { it.readText() } }.getOrDefault("")
+    private fun bundled(ctx: Context): String {
+        // Con idioma español se sirve el manual en español; nunca se sustituye por el chino de red.
+        val name = if (com.taocrypt.micmask.I18n.spanish) "manual.es.md" else "manual.md"
+        return runCatching { ctx.assets.open(name).bufferedReader().use { it.readText() } }
+            .getOrElse { runCatching { ctx.assets.open("manual.md").bufferedReader().use { it.readText() } }.getOrDefault("") }
+    }
 
     /** 本地可立即显示的版本：fromCache=true 表示来自上次联网缓存（缓存修订号不低于内置才用） */
     fun local(ctx: Context): Pair<String, Boolean> {
@@ -91,6 +96,7 @@ object ManualStore {
      * 现在：URL 带时间戳防缓存；只接受修订号不低于「内置 / 当前显示」的结果，镜像之间取修订号最高的；直连拿到合格结果就直接用。
      */
     suspend fun fetch(ctx: Context, current: String? = null): String? {
+        if (com.taocrypt.micmask.I18n.spanish) return null  // el manual en español es el incluido
         val floor = maxOf(rev(bundled(ctx)), current?.let { rev(it) } ?: 0L)
         val url = URL + "?t=" + System.currentTimeMillis() / 60_000
         val t = com.taocrypt.micmask.update.Updater.fetchGhBest(ctx, url, { valid(it) }, { rev(it) }, minScore = floor, enough = floor) ?: return null
@@ -126,7 +132,17 @@ fun ManualPage(jump: String? = null) {
     // alpha.32：从说明弹窗进来时跳到对应小节（只跳一次；联网换了新版手册后不再抢用户的滚动位置）
     var jumped by remember { mutableStateOf(false) }
     LaunchedEffect(anchors, jump) {
-        if (!jumped && jump != null) anchors[jump.lowercase()]?.let { jumped = true; list.scrollToItem(it) }
+        if (!jumped && jump != null) {
+            // Anclas conocidas traducidas al manual en español
+            val esJump = when (jump.lowercase()) {
+                com.taocrypt.micmask.ui2.Md.slug(com.taocrypt.micmask.inject.ShellRouteGate.MANUAL_HEADING) ->
+                    com.taocrypt.micmask.ui2.Md.slug("Al tocar Iniciar aparece «El sistema no permite que Shizuku / adb inyecte el micrófono»")
+                com.taocrypt.micmask.ui2.Md.slug(com.taocrypt.micmask.inject.ShizukuCompatGate.MANUAL_HEADING) ->
+                    com.taocrypt.micmask.ui2.Md.slug("Aviso «La versión actual de Shizuku no es la oficial»")
+                else -> jump.lowercase()
+            }
+            (anchors[esJump] ?: anchors[jump.lowercase()])?.let { jumped = true; list.scrollToItem(it) }
+        }
     }
     val onLink: (String) -> Unit = { url ->
         if (url.startsWith("#")) {

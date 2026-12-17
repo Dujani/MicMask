@@ -52,8 +52,7 @@ internal fun qrMatrix(text: String, ec: ErrorCorrectionLevel = ErrorCorrectionLe
 @Composable
 internal fun QrImage(text: String, modifier: Modifier = Modifier) {
     val m = remember(text) { qrMatrix(text) } ?: return
-    val logo = ImageBitmap.imageResource(R.drawable.float_logo)
-    val dark = Color(0xFF1B1530)          // 接近图标底色的深紫黑，扫码对比度与纯黑相当
+    val dark = Color(0xFF0B0B0D)
     Canvas(modifier.aspectRatio(1f)) {
         val n = m.width
         val quiet = 2                      // 留白格数（含在卡片里）
@@ -79,12 +78,24 @@ internal fun QrImage(text: String, modifier: Modifier = Modifier) {
             drawRoundRect(dark, Offset(o.x + cell * 2, o.y + cell * 2), Size(cell * 3, cell * 3), CornerRadius(cell * 0.9f))
         }
         finder(0, 0); finder(n - 7, 0); finder(0, n - 7)
-        // logo：白色圆角垫底 + 图标
+        // Centro: mismo icono del encabezado, micrófono verde en hexágono carmesí
         val lx = off + l0 * cell; val lw = lg * cell
         drawRoundRect(Color.White, Offset(lx, lx), Size(lw, lw), CornerRadius(lw * 0.24f))
-        val pad = lw * 0.08f
-        drawImage(logo, srcOffset = IntOffset.Zero, srcSize = IntSize(logo.width, logo.height),
-            dstOffset = IntOffset((lx + pad).toInt(), (lx + pad).toInt()), dstSize = IntSize((lw - pad * 2).toInt(), (lw - pad * 2).toInt()))
+        val cx = lx + lw / 2f; val cy = lx + lw / 2f; val hr = lw * 0.42f
+        val hex = androidx.compose.ui.graphics.Path()
+        for (i in 0..5) {
+            val a = (Math.PI / 3 * i - Math.PI / 2).toFloat()
+            val x = cx + hr * kotlin.math.cos(a); val y = cy + hr * kotlin.math.sin(a)
+            if (i == 0) hex.moveTo(x, y) else hex.lineTo(x, y)
+        }
+        hex.close()
+        drawPath(hex, Color(0xFF0B0B0D))
+        drawPath(hex, Color(0xFFFF1F4D), style = Stroke(width = lw * 0.045f))
+        val green = Color(0xFF00FF9D)
+        drawRoundRect(green, Offset(cx - lw * 0.085f, cy - lw * 0.26f), Size(lw * 0.17f, lw * 0.34f), CornerRadius(lw * 0.085f))
+        drawArc(green, 15f, 150f, false, Offset(cx - lw * 0.20f, cy - lw * 0.11f), Size(lw * 0.40f, lw * 0.34f), style = Stroke(width = lw * 0.045f))
+        drawLine(green, Offset(cx, cy + lw * 0.20f), Offset(cx, cy + lw * 0.30f), strokeWidth = lw * 0.045f)
+        drawLine(green, Offset(cx - lw * 0.11f, cy + lw * 0.30f), Offset(cx + lw * 0.11f, cy + lw * 0.30f), strokeWidth = lw * 0.045f)
     }
 }
 

@@ -65,13 +65,14 @@ object ZipImport {
      * [Inspection.unsafe] para rechazar el ZIP entero, y también cuentan para los límites.
      */
     fun inspect(input: InputStream, maxEntries: Int = MAX_ENTRIES,
-                maxEntryBytes: Long = MAX_ENTRY_BYTES, maxTotalBytes: Long = MAX_TOTAL_BYTES): Inspection {
+                maxEntryBytes: Long = MAX_ENTRY_BYTES, maxTotalBytes: Long = MAX_TOTAL_BYTES,
+                onProgress: ((entriesSeen: Int, bytesRead: Long) -> Unit)? = null): Inspection {
         val entries = ArrayList<EntryInfo>()
         val unsafe = ArrayList<String>()
         var seen = 0
         var total = 0L
-        val buf = ByteArray(8192)
-        ZipInputStream(input.buffered()).use { z ->
+        val buf = ByteArray(1 shl 20)
+        ZipInputStream(input.buffered(1 shl 20)).use { z ->
             while (true) {
                 val e = try { z.nextEntry } catch (ex: Exception) {
                     throw CorruptException("zip corrupto: ${ex.message}")
@@ -95,6 +96,7 @@ object ZipImport {
                         throw LimitException("archivo demasiado grande en el zip: ${base ?: e.name}")
                     total += n
                     if (total > maxTotalBytes) throw LimitException("zip descomprimido demasiado grande")
+                    onProgress?.invoke(seen, total)
                 }
                 if (base != null) entries += EntryInfo(e.name, base, entryBytes)
             }
@@ -108,6 +110,21 @@ object ZipImport {
      * lanza [LimitException] en cuanto se supera el límite por entrada o el total, aunque el
      * ZIP no declare tamaños. Cerrar el envoltorio no cierra el ZIP.
      */
+    /** Envuelve un stream contando bytes reales leídos (progreso 0-100 sin inventar). */
+    class Counting(private val onBytes: (Long) -> Unit) {
+        fun wrap(input: InputStream): InputStream = object : FilterInputStream(input) {
+            override fun read(): Int { val b = super.read(); if (b >= 0) onBytes(1); return b }
+            override fun read(buf: ByteArray, off: Int, len: Int): Int {
+                val n = super.read(buf, off, len); if (n > 0) onBytes(n.toLong()); return n
+            }
+        }
+    }
+
+    /** Porcentaje real leído, monótono y acotado; sin total conocido devuelve el anterior. */
+    fun percent(read: Long, totalWork: Long, previous: Int): Int =
+        if (totalWork <= 0) previous
+        else maxOf(previous, ((read.coerceAtMost(totalWork) * 95) / totalWork).toInt()).coerceIn(0, 95)
+
     class Counter(private val maxEntryBytes: Long = MAX_ENTRY_BYTES,
                   private val maxTotalBytes: Long = MAX_TOTAL_BYTES) {
         private var entryBytes = 0L

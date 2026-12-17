@@ -475,18 +475,19 @@ fun V2App(vm: MainViewModel) {
             WindowDialog(show = true, title = tr("还缺基础模型"), onDismissRequest = { vm.dismissBaseDialog() }) {
                 // 用户 12-16 23:59：写明具体缺哪个
                 val baseMiss = remember(st.baseMissDialog, st.modelItems) { vm.baseMissingFiles() }
-                Text(redArg(tr("RVC 音色要用到基础模型 HuBERT 和 RMVPE，这台手机上还缺：{0}\n\n请先到「设置 → 模型仓库」添加官方模型仓库，然后在 AI 变声页下载任意一个音色，基础模型会一起下好。之后你导入的音色就能用了。", RED_MARK),
+                Text(redArg(tr("RVC 音色要用到基础模型 HuBERT 和 RMVPE，这台手机上还缺：{0}\n\n点「下载」就在 App 内自动下载（约 222 MB，校验完整性），不用去网页。之后你导入的音色就能用了。", RED_MARK),
                     baseMiss.joinToString("、").ifEmpty { "HuBERT、RMVPE" }), fontSize = 14.sp)
-                // round6：也可以手动下载基础模型后导入（round8：改为官网资源下载页 #rvc-base，自动滚动高亮）
-                Text(tr("也可以去官网资源下载页下载「RVC 基础模型」（HuBERT、RMVPE 等），下好后点「手动导入」选这些文件（可多选）。"), fontSize = 13.sp,
-                    modifier = Modifier.padding(top = 8.dp))
-                ResourcePageButtons(listOf(com.taocrypt.micmask.repo.ResourcePage.RVC_BASE), top = 12.dp)
+                // Corrección Dujani 2026-12-16: «Descargar» arriba sustituye a «Entendido»;
+                // un toque lleva al apartado de modelos y descarga automáticamente.
+                top.yukonga.miuix.kmp.basic.TextButton(tr("下载"), onClick = {
+                    runCatching { com.taocrypt.micmask.L.i("还缺基础模型弹窗：App 内自动下载") }
+                    vm.dismissBaseDialog(); goHome(); PageJump.go(0); VoiceJump.go(); vm.downloadBaseModels()
+                }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
                 top.yukonga.miuix.kmp.basic.TextButton(tr("手动导入"), onClick = {
                     runCatching { com.taocrypt.micmask.L.i("还缺基础模型弹窗：手动导入") }
                     vm.dismissBaseDialog(); basePicker.launch(arrayOf("*/*"))
                 }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-                top.yukonga.miuix.kmp.basic.TextButton(tr("知道了"), onClick = { vm.dismissBaseDialog() }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
             }
         }
         // 音色独立配置：导入包带的配置与本机已有的不同，问覆盖还是保留
@@ -498,9 +499,18 @@ fun V2App(vm: MainViewModel) {
                 top.yukonga.miuix.kmp.basic.TextButton(tr("保留本机"), onClick = { vm.vcfgImportAnswer(vid, false) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             }
         }
+        if (st.dlId == "base") {
+            WindowDialog(show = true, title = tr("正在下载基础模型"),
+                summary = "${(st.dlProgress * 100).toInt()}%  ${st.dlName}") {
+                LinearProgressIndicator(progress = st.dlProgress.coerceIn(0f, 1f))
+                Text(tr("HuBERT 和 RMVPE，约 222 MB；下载完自动校验，不用去网页。"), fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 8.dp))
+            }
+        }
         if (st.importing && st.importTotal > 0) {
-            WindowDialog(show = true, title = tr("正在导入模型"), summary = "${st.importDone}/${st.importTotal}  ${st.importName}") {
-                LinearProgressIndicator(progress = st.importDone.toFloat() / st.importTotal.coerceAtLeast(1))
+            WindowDialog(show = true, title = tr("正在导入模型"),
+                summary = "${st.importPercent}% · ${st.importDone}/${st.importTotal}  ${st.importName}") {
+                LinearProgressIndicator(progress = st.importPercent / 100f)
             }
         }
         // 首启同意弹窗：等导入弹窗、更新弹窗都结束再弹（启动后稍等一下，让启动时的更新检查先出结果）
@@ -1648,7 +1658,7 @@ private fun LazyListScope.aiPage(vm: MainViewModel, st: UiState, open: (String) 
         val miss = remember(st.liveVoice, st.liveVoices, st.dlId, st.importing, st.modelItems, mv2) { if (mv2) vm.mv2MissingFiles().isNotEmpty() else vm.baseMissing() }
         if (miss) Card(Modifier.fillMaxWidth().padding(PagePad).padding(bottom = 8.dp)) {
             Text(if (mv2) tr("当前声纹音色还缺 MeanVC2 实时套装，暂时用不了：到「提取音色模型」页下载或手动导入，或去官网资源下载页下载「MeanVC2 基础模型」。")
-                else tr("还缺基础模型（HuBERT / RMVPE），音色暂时用不了：先在「设置 → 模型仓库」添加官方模型仓库，再下载任意一个音色。"),
+                else tr("还缺基础模型（HuBERT / RMVPE），音色暂时用不了：在下面「基础模型」点「下载」，App 内自动下载。"),
                 Modifier.padding(16.dp), fontSize = 13.sp, color = MiuixTheme.colorScheme.error)
         }
     }
@@ -1673,6 +1683,29 @@ private fun LazyListScope.aiPage(vm: MainViewModel, st: UiState, open: (String) 
         }
     }
     item { ImportRow(vm, st) }
+    item(key = "base_models") {
+        // Apartado de descarga de modelos base dentro de la app (corrección 2026-12-16)
+        Card(Modifier.fillMaxWidth().padding(PagePad)) {
+            Column(Modifier.padding(16.dp)) {
+                Text(tr("基础模型"), fontWeight = FontWeight.Medium)
+                val missingBase = remember(st.liveVoices, st.dlId) {
+                    com.taocrypt.micmask.repo.BaseModels.missing(androidx.compose.ui.platform.LocalContext.current).map { it.name }
+                }
+                Text(if (missingBase.isEmpty()) tr("HuBERT 和 RMVPE 已就绪，导入的 RVC 音色可用。")
+                    else tr("还缺：{0}。点「下载」自动下载（约 222 MB，校验完整性），不用去网页。", missingBase.joinToString("、")),
+                    fontSize = 13.sp, color = Summary, modifier = Modifier.padding(top = 4.dp))
+                if (st.dlId == "base") {
+                    LinearProgressIndicator(progress = st.dlProgress.coerceIn(0f, 1f),
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                    Text("${(st.dlProgress * 100).toInt()}%  ${st.dlName}", fontSize = 13.sp)
+                } else if (missingBase.isNotEmpty()) {
+                    top.yukonga.miuix.kmp.basic.TextButton(tr("下载"), onClick = { vm.downloadBaseModels() },
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
+                }
+            }
+        }
+    }
     item(key = "repo_title") {
         // 「去查看」跳来时：标题行主色底闪三下 + 轻微放大（同「添加仓库」高亮）
         val hl = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -2284,7 +2317,7 @@ private fun LazyListScope.soundBoardPage(vm: MainViewModel, st: UiState, open: (
         Card(Modifier.fillMaxWidth().padding(PagePad).padding(bottom = 8.dp)) {
             Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(r.name, fontWeight = FontWeight.SemiBold)
+                    Text(com.taocrypt.micmask.SoundBoard.displayName(r.name), fontWeight = FontWeight.SemiBold)
                     Text(listOfNotNull(r.pack, if (r.size > 0) "%.1f MB".format(r.size / 1048576f) else null, if (have) tr("已下载") else null).joinToString(" · "),
                         fontSize = 12.sp, color = Summary)
                     // round6：下载进度（知道大小时显示百分比进度条，否则显示已下 MB 的不定进度）
@@ -2357,7 +2390,7 @@ private fun SfxHeader(vm: MainViewModel, st: UiState, open: (String) -> Unit) {
             val sending = st.sounds.firstOrNull { it.id == st.sfxPlaying }
             Text(when {
                 sending != null -> tr("正在送进麦克风：{0}", sending.name)
-                st.sfxPreview != null -> tr("试听中（扬声器）：{0}", st.sounds.firstOrNull { it.id == st.sfxPreview }?.name.orEmpty())
+                st.sfxPreview != null -> tr("试听中（扬声器）：{0}", com.taocrypt.micmask.SoundBoard.displayName(st.sounds.firstOrNull { it.id == st.sfxPreview }?.name.orEmpty()))
                 else -> tr("点卡片试听（扬声器），点「送麦」播给对方")
             }, fontWeight = FontWeight.SemiBold)
             Text(tr("送麦会叠加在变声之后，没在变声时自动用声卡模式打开麦克风通道。悬浮窗里点素材也是送麦。"), fontSize = 12.sp, color = Summary)
@@ -2454,9 +2487,9 @@ private fun SoundTiles(vm: MainViewModel, st: UiState, list: List<com.taocrypt.m
         val send = st.sfxPlaying == s.id
         if (sel != null) {
             val on = s.id in sel
-            Tile((if (on) "✓ " else "") + s.name, on, sub = "%d:%02d".format(d / 60, d % 60), onLong = { vm.sfxSelToggle(s.id) }) { vm.sfxSelToggle(s.id) }
+            Tile((if (on) "✓ " else "") + com.taocrypt.micmask.SoundBoard.displayName(s.name), on, sub = "%d:%02d".format(d / 60, d % 60), onLong = { vm.sfxSelToggle(s.id) }) { vm.sfxSelToggle(s.id) }
         } else
-        Tile((if (prev) "▶ " else "") + s.name, prev, sub = if (send) tr("送麦中") else "%d:%02d".format(d / 60, d % 60), onLong = { vm.sfxSelStart(s.id) },
+        Tile((if (prev) "▶ " else "") + com.taocrypt.micmask.SoundBoard.displayName(s.name), prev, sub = if (send) tr("送麦中") else "%d:%02d".format(d / 60, d % 60), onLong = { vm.sfxSelStart(s.id) },
             action = {
                 Text(if (send) tr("■ 停止") else tr("送麦"), Modifier.clip(RoundedCornerShape(10.dp))
                     .background(if (send) Color(0xFFE5484D) else primary.copy(alpha = 0.15f))
