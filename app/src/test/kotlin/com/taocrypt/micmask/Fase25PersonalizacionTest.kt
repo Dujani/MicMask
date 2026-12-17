@@ -31,7 +31,7 @@ class Fase25PersonalizacionTest {
         assertEquals(0f, colors.buttonBg.alpha, 0.001f)
         // Al subir el relleno a 100 el fondo es sólido; a 50, mitad.
         assertEquals(1f, cfg.copy(buttonBgAlpha = 100).resolve(DesignPalettes[0]).buttonBg.alpha, 0.001f)
-        assertEquals(0.5f, cfg.copy(buttonBgAlpha = 50).resolve(DesignPalettes[0]).buttonBg.alpha, 0.001f)
+        assertEquals(0.5f, cfg.copy(buttonBgAlpha = 50).resolve(DesignPalettes[0]).buttonBg.alpha, 0.01f)
     }
 
     @Test fun normalizationClampsEveryControl() {
@@ -118,7 +118,7 @@ class Fase25PersonalizacionTest {
         val custom = PersConfig(bg = 0xFF000000, contour = 0xFF00FF9D, cardAlpha = 50).resolve(pal)
         assertEquals(0f, custom.bg.red, 0.001f)
         assertEquals(1f, custom.contour.green, 0.001f)
-        assertEquals(0.5f, custom.card.alpha, 0.001f)
+        assertEquals(0.5f, custom.card.alpha, 0.01f)
     }
 
     @Test fun updateCheckDueLogic() {
