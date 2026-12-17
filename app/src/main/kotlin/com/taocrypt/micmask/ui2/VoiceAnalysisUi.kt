@@ -41,14 +41,14 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * Extraer voz (fases 16-17): tarjetas de motores viables uno por uno arriba
- * del Codificador de hablante, botón «Analizar voz extraída» y botón
- * desplegable «Acento probable». Sin título/descripción de análisis ni
- * bloque de resultado detallado. El análisis usa a la vez todos los motores
- * descargados (y los locales compatibles) y dice cuáles entraron.
+ * Extraer voz (fases 16-18): botones «Analizar voz extraída» y «Agregar IA
+ * localmente» debajo de Grabadora flotante; descripción de recomendables
+ * arriba de Whisper, separada de los botones; tarjetas de motores uno por
+ * uno arriba del Codificador de hablante. El análisis usa a la vez todos
+ * los motores descargados (y los locales compatibles).
  */
 @Composable
-internal fun VoiceAnalysisCard(vm: MainViewModel) {
+internal fun VoiceAnalysisButtonsCard(vm: MainViewModel) {
     val stage by vm.vaStage.collectAsStateWithLifecycle()
     val progress by vm.vaProgress.collectAsStateWithLifecycle()
     val result by vm.vaResult.collectAsStateWithLifecycle()
@@ -62,50 +62,6 @@ internal fun VoiceAnalysisCard(vm: MainViewModel) {
     val localPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.vaImportLocalModel(uri) }
 
-    // Tarjetas una por una, en orden: Whisper, ECAPA-TDNN, ResNet, pyannote.
-    for (m in AnalysisModels.MODELS) {
-        val installed = remember(stage, msg, tick) { vm.vaModelInstalled(m) }
-        Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp)) {
-            Column(Modifier.padding(16.dp)) {
-                Text(m.name, fontWeight = FontWeight.Medium)
-                Text(tr(m.purposeKey), fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
-                Text(
-                    if (installed) tr("Descargado ({0})", com.taocrypt.micmask.SizeFmt.of(m.sizeBytes))
-                    else tr("Sin descargar ({0}): toca Descargar y se baja dentro de la aplicación",
-                        com.taocrypt.micmask.SizeFmt.of(m.sizeBytes)),
-                    fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
-                Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    if (!installed && !busy) Text(tr("Descargar"),
-                        Modifier.clip(RoundedCornerShape(6.dp)).clickable { vm.vaDownloadModel(m) }.padding(vertical = 4.dp),
-                        fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
-                    if (installed && !busy && m.id != AnalysisModels.Id.WHISPER) Text(tr("Eliminar"),
-                        Modifier.clip(RoundedCornerShape(6.dp)).clickable { vm.vaDeleteModel(m); tick++ }.padding(vertical = 4.dp),
-                        fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
-                }
-            }
-        }
-    }
-
-    // Modelos locales compatibles agregados por el usuario.
-    Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp)) {
-        Column(Modifier.padding(16.dp)) {
-            val locals = remember(stage, msg, tick) { vm.vaLocalModels() }
-            for (local in locals) {
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(local.file.name, fontSize = 14.sp)
-                        Text(if (local.kind == LocalAnalysisModels.Kind.EMBEDDING)
-                            tr("Timbre de la voz (embedding de hablante)") else tr("Segmentos de voz y solapamiento de hablantes"),
-                            fontSize = 14.sp, color = Dim)
-                    }
-                    Text(tr("Eliminar"),
-                        Modifier.clip(RoundedCornerShape(6.dp)).clickable { vm.vaDeleteLocalModel(local); tick++ }.padding(vertical = 4.dp),
-                        fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
-                }
-            }
-        }
-    }
-
     Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp)) {
         Column(Modifier.padding(16.dp)) {
             TextButton(tr("Analizar voz extraída"), onClick = { vm.vaAnalyze() },
@@ -116,8 +72,6 @@ internal fun VoiceAnalysisCard(vm: MainViewModel) {
                 onClick = { localPicker.launch(arrayOf("*/*")) },
                 enabled = !busy, modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.textButtonColorsPrimary())
-            Text(tr("Modelos recomendables: segmentación sherpa-onnx (pyannote), HuBERT/WavLM como rasgos, SenseVoice solo para emoción (sin español) y Whisper + ECAPA-TDNN para idioma y timbre. OpenVoice V2, Seed-VC, CosyVoice y XTTS clonan con más potencia, pero son de servidor o con licencia limitada: solo entran como paquete ONNX compatible o por servidor, no como descarga directa."),
-                fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 8.dp))
             if (busy) {
                 Spacer(Modifier.height(10.dp))
                 Text(stage ?: "", fontSize = 14.sp)
@@ -217,3 +171,84 @@ internal fun VoiceAnalysisCard(vm: MainViewModel) {
     }
     LaunchedEffect(Unit) { vm.vaRefreshProfiles() }
 }
+
+@Composable
+internal fun VoiceAnalysisModelsCard(vm: MainViewModel) {
+    val stage by vm.vaStage.collectAsStateWithLifecycle()
+    val progress by vm.vaProgress.collectAsStateWithLifecycle()
+    val result by vm.vaResult.collectAsStateWithLifecycle()
+    val msg by vm.vaMsg.collectAsStateWithLifecycle()
+    val profiles by vm.vaProfiles.collectAsStateWithLifecycle()
+    val activeId by vm.vaActiveId.collectAsStateWithLifecycle()
+    val ctx = LocalContext.current
+    val busy = stage != null
+    var tick by remember { mutableStateOf(0) }
+    var whisperDelAsk by remember { mutableStateOf(false) }
+    LaunchedEffect(stage, msg) { if (stage == null) tick++ }
+
+    // Descripción de recomendables arriba de Whisper, separada de los botones.
+    Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Text(tr("Modelos recomendables: segmentación sherpa-onnx (pyannote), HuBERT/WavLM como rasgos, SenseVoice solo para emoción (sin español) y Whisper + ECAPA-TDNN para idioma y timbre. OpenVoice V2, Seed-VC, CosyVoice y XTTS clonan con más potencia, pero son de servidor o con licencia limitada: solo entran como paquete ONNX compatible o por servidor, no como descarga directa."),
+                fontSize = 14.sp, color = Dim, modifier = Modifier)
+        }
+    }
+
+    // Tarjetas una por una, en orden: Whisper, ECAPA-TDNN, ResNet, pyannote.
+    for (m in AnalysisModels.MODELS) {
+        val installed = remember(stage, msg, tick) { vm.vaModelInstalled(m) }
+        Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                Text(m.name, fontWeight = FontWeight.Medium)
+                Text(tr(m.purposeKey), fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
+                Text(
+                    if (installed) tr("Descargado ({0})", com.taocrypt.micmask.SizeFmt.of(m.sizeBytes))
+                    else tr("Sin descargar ({0}): toca Descargar y se baja dentro de la aplicación",
+                        com.taocrypt.micmask.SizeFmt.of(m.sizeBytes)),
+                    fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
+                Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (!installed && !busy) Text(tr("Descargar"),
+                        Modifier.clip(RoundedCornerShape(6.dp)).clickable { vm.vaDownloadModel(m) }.padding(vertical = 4.dp),
+                        fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
+                    if (installed && !busy) Text(tr("Eliminar"),
+                        Modifier.clip(RoundedCornerShape(6.dp)).clickable { if (m.id == AnalysisModels.Id.WHISPER) whisperDelAsk = true else { vm.vaDeleteModel(m); tick++ } }.padding(vertical = 4.dp),
+                        fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
+                }
+            }
+        }
+    }
+
+    // Modelos locales compatibles agregados por el usuario.
+    Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            val locals = remember(stage, msg, tick) { vm.vaLocalModels() }
+            for (local in locals) {
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(local.file.name, fontSize = 14.sp)
+                        Text(if (local.kind == LocalAnalysisModels.Kind.EMBEDDING)
+                            tr("Timbre de la voz (embedding de hablante)") else tr("Segmentos de voz y solapamiento de hablantes"),
+                            fontSize = 14.sp, color = Dim)
+                    }
+                    Text(tr("Eliminar"),
+                        Modifier.clip(RoundedCornerShape(6.dp)).clickable { vm.vaDeleteLocalModel(local); tick++ }.padding(vertical = 4.dp),
+                        fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
+                }
+            }
+        }
+    }
+
+    if (whisperDelAsk) {
+        top.yukonga.miuix.kmp.window.WindowDialog(show = true, title = tr("¿Eliminar Whisper?"),
+            summary = tr("Whisper es el mismo modelo que usa Traducción local: al eliminarlo también dejará de estar descargado ahí y habrá que descargarlo otra vez para analizar o traducir. No se borra ninguna voz ni perfil."),
+            onDismissRequest = { whisperDelAsk = false }) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(tr("取消"), onClick = { whisperDelAsk = false }, modifier = Modifier.weight(1f))
+                TextButton(tr("Eliminar"), onClick = { whisperDelAsk = false; vm.vaDeleteModel(AnalysisModels.model(AnalysisModels.Id.WHISPER)); tick++ },
+                    modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
+            }
+        }
+    }
+    LaunchedEffect(Unit) { vm.vaRefreshProfiles() }
+}
+

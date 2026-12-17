@@ -122,6 +122,8 @@ internal fun Mv2ExtractPage(vm: MainViewModel, st: UiState) {
                 msg?.let { Text(it, fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 8.dp)) }
             }
         }
+        // Fase 18: Analizar/Agregar IA debajo de Grabadora flotante.
+        VoiceAnalysisButtonsCard(vm)
         result?.let { r ->
             var name by remember(r) { mutableStateOf(tr("声纹 {0}", java.text.SimpleDateFormat("MMdd HHmm", java.util.Locale.ROOT).format(java.util.Date()))) }
             Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp)) {
@@ -147,7 +149,8 @@ internal fun Mv2ExtractPage(vm: MainViewModel, st: UiState) {
                 }
             }
         }
-        VoiceAnalysisCard(vm)
+        // Fase 18: recomendables + tarjetas arriba del Codificador de hablante.
+        VoiceAnalysisModelsCard(vm)
         Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text(tr("说话人编码器"), fontWeight = FontWeight.Medium)

@@ -98,9 +98,10 @@ object AnalysisModels {
         check(installed(ctx, m)) { "descarga incompleta de ${m.name}" }
     }
 
-    /** Elimina la copia propia; lo enlazado de otra parte no se toca. */
+    /** Elimina la copia propia; Whisper es compartido con traducción y la
+     *  interfaz pide confirmación clara antes de borrarlo (fase 18). */
     fun delete(ctx: Context, m: Model): Boolean {
-        if (m.id == Id.WHISPER) return false // compartido con traducción
+        if (m.id == Id.WHISPER) return TranslateEngine.deleteWhisper(ctx)
         val own = ownFile(ctx, m)
         return own.isFile && own.delete()
     }

@@ -2511,7 +2511,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun vaDeleteModel(m: com.taocrypt.micmask.analysis.AnalysisModels.Model) {
         val ok = com.taocrypt.micmask.analysis.AnalysisModels.delete(ctx, m)
         vaMsg.value = if (ok) tr("{0} eliminado", m.name)
-            else tr("{0} está descargado por otra parte de la app y se enlaza sin duplicar; no se borra desde aquí", m.name)
+            else tr("No se pudo eliminar {0}", m.name)
     }
     fun vaPackBytes() = com.taocrypt.micmask.analysis.AnalysisPack.totalBytes
     fun vaPackMissingBytes() = com.taocrypt.micmask.analysis.AnalysisPack.missingBytes(ctx)

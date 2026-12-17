@@ -154,6 +154,13 @@ object TranslateEngine {
         }
     }
 
+    /** Elimina Whisper (compartido análisis/traducción; se puede re-descargar). */
+    fun deleteWhisper(ctx: Context): Boolean {
+        var ok = true
+        for (f in WHISPER_FILES) { val file = File(dir(ctx), f.name); if (file.exists() && !file.delete()) ok = false }
+        return ok && !whisperInstalled(ctx)
+    }
+
     fun downloadWhisper(ctx: Context, onProgress: (Float) -> Unit, isCancelled: () -> Boolean) {
         downloadPack(ctx, WHISPER_FILES, onProgress, isCancelled)
         if (!whisperInstalled(ctx)) throw java.io.IOException(tr("El paquete de reconocimiento quedó incompleto; inténtalo otra vez."))

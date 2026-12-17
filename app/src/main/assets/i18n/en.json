@@ -2934,5 +2934,7 @@
   "Modelo RVC posible vía importador de voces": "Possible RVC model via the voice importer",
   "Sin motor en la app para este formato": "No engine in the app for this format",
   "Comprimido no descomprimible en la app": "Archive the app cannot extract",
-  "Formato no reconocido": "Unrecognized format"
+  "Formato no reconocido": "Unrecognized format",
+  "¿Eliminar Whisper?": "Delete Whisper?",
+  "Whisper es el mismo modelo que usa Traducción local: al eliminarlo también dejará de estar descargado ahí y habrá que descargarlo otra vez para analizar o traducir. No se borra ninguna voz ni perfil.": "Whisper is the same model used by Local translation: deleting it also removes it there and it will need to be downloaded again to analyze or translate. No voice or profile is deleted."
 }
