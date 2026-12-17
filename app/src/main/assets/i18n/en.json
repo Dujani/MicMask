@@ -2888,5 +2888,16 @@
   "{0} MB": "{0} MB",
   "GPT-SoVITS（文字转语音）": "GPT-SoVITS (text to speech)",
   "HuBERT + RMVPE（基础模型）": "HuBERT + RMVPE (base models)",
-  "MeanVC2（提取音色）": "MeanVC2 (extract timbre)"
+  "MeanVC2（提取音色）": "MeanVC2 (extract timbre)",
+  "Acento probable: {0} · {1}%": "Probable accent: {0} · {1}%",
+  "Acentos probables ordenados por cercanía a tu voz (heurística, no es una certeza). Toca uno para corregirlo; tu corrección es la que se guarda.": "Probable accents ordered by closeness to your voice (heuristic, not a certainty). Tap one to correct it; your correction is what gets saved.",
+  "Fuente agregada no respondió: {0}": "Added source did not respond: {0}",
+  "Fuentes agregadas": "Added sources",
+  "Quitar": "Remove",
+  "Agregar fuente de voces": "Add voice source",
+  "Pega un enlace de un repositorio de Hugging Face, de voice-models.com o un ZIP directo de una voz. Sus voces se anexarán a la lista. Solo se descarga lo que toques y aceptes.": "Paste a link to a Hugging Face repository, voice-models.com, or a direct voice ZIP. Its voices will be added to the list. Only what you tap and accept gets downloaded.",
+  "Enlace de la fuente": "Source link",
+  "Agregar": "Add",
+  "Ese enlace no es válido: debe ser HTTPS de Hugging Face, voice-models.com o un archivo .zip/.pth/.index directo.": "That link is not valid: it must be HTTPS from Hugging Face, voice-models.com, or a direct .zip/.pth/.index file.",
+  "Esa fuente ya está agregada.": "That source is already added."
 }

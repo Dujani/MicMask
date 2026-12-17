@@ -37,8 +37,10 @@ object VoiceDownload {
         "https://huggingface.co/api/models/$HF_REPO/tree/$HF_REVISION?recursive=true"
 
     /** URL de descarga de un archivo del repo con la revisión fijada. */
-    fun hfResolveUrl(path: String): String =
-        "https://huggingface.co/$HF_REPO/resolve/$HF_REVISION/" +
+    fun hfResolveUrl(path: String): String = hfResolveUrl(HF_REPO, HF_REVISION, path)
+
+    fun hfResolveUrl(repo: String, revision: String, path: String): String =
+        "https://huggingface.co/$repo/resolve/$revision/" +
             path.split('/').joinToString("/") { encodeSegment(it) }
 
     fun vmSearchUrl(query: String): String =
@@ -50,7 +52,7 @@ object VoiceDownload {
         URLEncoder.encode(s, "UTF-8").replace("+", "%20").replace("%7E", "~")
 }
 
-enum class VoiceSource { HUGGINGFACE, VOICE_MODELS }
+enum class VoiceSource { HUGGINGFACE, VOICE_MODELS, CUSTOM }
 
 /** Un archivo descargable de una voz. Tamaño/SHA solo si la fuente los publica. */
 data class RemoteVoiceFile(
@@ -84,7 +86,11 @@ data class RemoteVoice(
     val detail: String = "",
 ) {
     val sourceLabel: String
-        get() = if (source == VoiceSource.HUGGINGFACE) "Hugging Face" else "voice-models.com"
+        get() = when (source) {
+            VoiceSource.HUGGINGFACE -> "Hugging Face"
+            VoiceSource.VOICE_MODELS -> "voice-models.com"
+            VoiceSource.CUSTOM -> detail.substringBefore(" · ").ifBlank { "Enlace agregado" }
+        }
 }
 
 // ------------------------------------------------------------------ HF
@@ -97,7 +103,7 @@ data class HfEntry(val path: String, val size: Long?, val sha256: String?)
  * voz y se empareja con el `.index` de su misma carpeta (prefiriendo el que
  * comparte nombre). Un `.index` suelto sin `.pth` no es una voz descargable.
  */
-fun groupHfVoices(entries: List<HfEntry>): List<RemoteVoice> {
+fun groupHfVoices(entries: List<HfEntry>, repo: String = VoiceDownload.HF_REPO, revision: String = VoiceDownload.HF_REVISION, source: VoiceSource = VoiceSource.HUGGINGFACE): List<RemoteVoice> {
     val files = entries.filter { it.path.isNotBlank() }
     val indexes = files.filter { it.path.endsWith(".index", true) }
     val out = ArrayList<RemoteVoice>()
@@ -106,13 +112,13 @@ fun groupHfVoices(entries: List<HfEntry>): List<RemoteVoice> {
         val folder = e.path.substringBeforeLast('/', "")
         when {
             base.endsWith(".zip", true) -> out += RemoteVoice(
-                id = "hf:" + e.path,
+                id = "hf:$repo:" + e.path,
                 name = base.dropLast(4),
-                source = VoiceSource.HUGGINGFACE,
+                source = source,
                 format = "ZIP",
                 sizeBytes = e.size,
                 sizeExact = e.size != null,
-                files = listOf(RemoteVoiceFile(VoiceDownload.hfResolveUrl(e.path), base, e.size, e.sha256)),
+                files = listOf(RemoteVoiceFile(VoiceDownload.hfResolveUrl(repo, revision, e.path), base, e.size, e.sha256)),
                 detail = folder,
             )
             base.endsWith(".pth", true) -> {
@@ -124,15 +130,15 @@ fun groupHfVoices(entries: List<HfEntry>): List<RemoteVoice> {
                 } ?: sameFolder.singleOrNull()
                 val parts = listOfNotNull(e, idx)
                 out += RemoteVoice(
-                    id = "hf:" + e.path,
+                    id = "hf:$repo:" + e.path,
                     name = stem,
-                    source = VoiceSource.HUGGINGFACE,
+                    source = source,
                     format = if (idx != null) "PTH + INDEX" else "PTH",
                     sizeBytes = parts.mapNotNull { it.size }.takeIf { it.size == parts.size }?.sum(),
                     sizeExact = parts.all { it.size != null },
                     files = parts.map {
                         RemoteVoiceFile(
-                            VoiceDownload.hfResolveUrl(it.path),
+                            VoiceDownload.hfResolveUrl(repo, revision, it.path),
                             it.path.substringAfterLast('/'), it.size, it.sha256,
                         )
                     },
@@ -145,7 +151,7 @@ fun groupHfVoices(entries: List<HfEntry>): List<RemoteVoice> {
 }
 
 /** Parsea la respuesta JSON de la API de árbol de HF. Lanza si no es JSON válido. */
-fun parseHfTree(json: String): List<RemoteVoice> {
+fun parseHfTree(json: String, repo: String = VoiceDownload.HF_REPO, revision: String = VoiceDownload.HF_REVISION, source: VoiceSource = VoiceSource.HUGGINGFACE): List<RemoteVoice> {
     val root = MiniJson.parse(json) as? List<*>
         ?: throw IllegalArgumentException("La API de Hugging Face no devolvió una lista")
     val entries = root.mapNotNull { item ->
@@ -158,7 +164,7 @@ fun parseHfTree(json: String): List<RemoteVoice> {
             ?.takeIf { it.length == 64 && it.all { c -> c in '0'..'9' || c in 'a'..'f' } }
         HfEntry(path, size, oid)
     }
-    return groupHfVoices(entries)
+    return groupHfVoices(entries, repo, revision, source)
 }
 
 // ------------------------------------------------------- voice-models.com
@@ -348,6 +354,73 @@ fun formatVoiceSize(bytes: Long?, exact: Boolean): String? {
     val mb = bytes / 1_000_000.0
     val txt = if (mb >= 1000) "%.2f GB".format(mb / 1000) else "%.1f MB".format(mb)
     return if (exact) txt else "≈ $txt"
+}
+
+
+// ------------------------------------------------- fuentes agregadas (+)
+/** Fuente agregada por la persona con el botón + de Descargar voces. */
+sealed class CustomSource {
+    abstract val url: String
+    abstract val label: String
+    data class HfRepo(override val url: String, val repo: String, val revision: String) : CustomSource() {
+        override val label get() = "Hugging Face · $repo"
+        fun treeUrl() = "https://huggingface.co/api/models/$repo/tree/$revision?recursive=true"
+    }
+    data class VoiceModels(override val url: String, val modelId: String?) : CustomSource() {
+        override val label get() = "voice-models.com"
+    }
+    data class DirectFile(override val url: String) : CustomSource() {
+        override val label get() = "Enlace agregado"
+    }
+}
+
+/**
+ * Valida un enlace agregado: repo HF (con /tree/<rev> opcional), ficha o
+ * lista de voice-models.com, o archivo directo .zip/.pth/.index por HTTPS.
+ * Devuelve null si no es ninguno (la UI lo dice en español, no se guarda).
+ */
+fun parseCustomSource(raw: String): CustomSource? {
+    val url = raw.trim()
+    if (!url.startsWith("https://", true)) return null
+    val noQuery = url.substringBefore('?').trimEnd('/')
+    val lower = noQuery.lowercase()
+    if ("huggingface.co/" in lower) {
+        val path = noQuery.substringAfter("huggingface.co/", "").trim('/')
+        val parts = path.split('/').filter { it.isNotBlank() }
+        if (parts.size >= 2 && parts[0] !in setOf("api", "datasets", "spaces", "collections")) {
+            val repo = parts[0] + "/" + parts[1]
+            val revision = if (parts.size >= 4 && parts[2] == "tree") parts[3] else "main"
+            // Enlace a un archivo concreto dentro del repo: descarga directa.
+            if (parts.size >= 5 && parts[2] in setOf("blob", "resolve")) {
+                val filePath = parts.drop(4).joinToString("/")
+                if (formatOfUrl(filePath).isNotEmpty())
+                    return CustomSource.DirectFile(VoiceDownload.hfResolveUrl(repo, parts[3], filePath))
+            }
+            if (parts.size == 2 || (parts.size >= 4 && parts[2] == "tree"))
+                return CustomSource.HfRepo(url, repo, revision)
+        }
+        return null
+    }
+    if ("voice-models.com" in lower) {
+        val id = Regex("""/model/([A-Za-z0-9_-]+)""").find(noQuery)?.groupValues?.get(1)
+        return CustomSource.VoiceModels(url, id)
+    }
+    if (formatOfUrl(noQuery).isNotEmpty() && !isMegaUrl(url)) return CustomSource.DirectFile(url)
+    return null
+}
+
+/** Voz única de un enlace directo o ficha agregada, sin inventar tamaño. */
+fun customDirectVoice(src: CustomSource): RemoteVoice? = when (src) {
+    is CustomSource.DirectFile -> RemoteVoice(
+        id = "custom:" + src.url, name = fileNameOfUrl(src.url, "voz").substringBeforeLast('.'),
+        source = VoiceSource.CUSTOM, format = formatOfUrl(src.url),
+        files = listOf(RemoteVoiceFile(src.url, fileNameOfUrl(src.url, "voz"))),
+        detail = src.label)
+    is CustomSource.VoiceModels -> src.modelId?.let { id ->
+        RemoteVoice(id = "vm:$id", name = "Modelo $id", source = VoiceSource.CUSTOM,
+            format = "", pageUrl = VoiceDownload.vmModelUrl(id), detail = src.label)
+    }
+    is CustomSource.HfRepo -> null
 }
 
 // ------------------------------------------------------------------ MiniJson

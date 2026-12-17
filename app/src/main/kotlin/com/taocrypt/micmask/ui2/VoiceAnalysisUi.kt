@@ -118,18 +118,35 @@ internal fun VoiceAnalysisCard(vm: MainViewModel) {
                 if (r.transcript.isNotBlank())
                     Text(tr("Transcripción: {0}", r.transcript), fontSize = 14.sp, color = Dim,
                         modifier = Modifier.padding(top = 2.dp))
-                Text(tr("Acento probable (heurística, no es una certeza; no hay modelo de acento fiable en el paquete):"),
-                    fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
-                r.accentTop3.forEach { g ->
-                    val sel = corrected == g.code || (corrected.isEmpty() && g == r.accentTop3.first())
-                    Text("${if (sel) "●" else "○"} ${g.code} · ${(g.confidence * 100).toInt()}%",
-                        fontSize = 14.sp,
-                        color = if (sel) MiuixTheme.colorScheme.primary else Dim,
-                        modifier = Modifier.clip(RoundedCornerShape(6.dp))
-                            .clickable { corrected = g.code }.padding(vertical = 3.dp, horizontal = 4.dp))
+                // Fase 17: botón a todo ancho, mismo tamaño que «Analizar voz
+                // extraída»; muestra solo el acento más cercano y despliega
+                // todos los probables ordenados por cercanía al tocarlo.
+                val ranked = remember(r) {
+                    com.taocrypt.micmask.analysis.VoiceAnalysis.accentRanked(
+                        r.language, r.transcript, r.rhythm, r.pitch)
                 }
-                Text(tr("Toca otra variante para corregir el acento; tu corrección es la que se guarda."),
-                    fontSize = 11.sp, color = Dim)
+                var accentOpen by remember(r) { mutableStateOf(false) }
+                val closest = ranked.firstOrNull { it.code == corrected } ?: ranked.firstOrNull()
+                Spacer(Modifier.height(10.dp))
+                TextButton(
+                    tr("Acento probable: {0} · {1}%",
+                        closest?.let { com.taocrypt.micmask.analysis.VoiceAnalysis.accentName(it.code) } ?: "—",
+                        ((closest?.confidence ?: 0f) * 100).toInt()),
+                    onClick = { accentOpen = !accentOpen },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.textButtonColorsPrimary())
+                if (accentOpen) {
+                    Text(tr("Acentos probables ordenados por cercanía a tu voz (heurística, no es una certeza). Toca uno para corregirlo; tu corrección es la que se guarda."),
+                        fontSize = 11.sp, color = Dim, modifier = Modifier.padding(top = 6.dp))
+                    ranked.forEach { g ->
+                        val sel = g.code == (closest?.code ?: "")
+                        Text("${if (sel) "●" else "○"} ${com.taocrypt.micmask.analysis.VoiceAnalysis.accentName(g.code)} · ${(g.confidence * 100).toInt()}%",
+                            fontSize = 14.sp,
+                            color = if (sel) MiuixTheme.colorScheme.primary else Dim,
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                                .clickable { corrected = g.code }.padding(vertical = 3.dp, horizontal = 4.dp))
+                    }
+                }
                 r.pitch?.let { p ->
                     Text(tr("Tono: mediana {0} Hz (rango habitual {1}–{2} Hz)",
                         "%.0f".format(p.medianHz), "%.0f".format(p.p10Hz), "%.0f".format(p.p90Hz)),
@@ -183,7 +200,7 @@ internal fun VoiceAnalysisCard(vm: MainViewModel) {
                     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(p.name + if (p.id == activeId) " · " + tr("activo") else "", fontSize = 14.sp)
-                            Text("${p.language.ifBlank { "?" }} · ${p.accent}", fontSize = 11.sp, color = Dim)
+                            Text("${p.language.ifBlank { "?" }} · ${com.taocrypt.micmask.analysis.VoiceAnalysis.accentName(p.accent)}", fontSize = 11.sp, color = Dim)
                         }
                         if (p.id != activeId) TextButton(tr("Activar"), onClick = { vm.vaActivateProfile(p.id) })
                         TextButton(tr("ZIP"), onClick = {

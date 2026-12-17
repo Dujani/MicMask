@@ -41,6 +41,7 @@ import com.taocrypt.micmask.tr
 import com.taocrypt.micmask.voicedl.RemoteVoice
 import com.taocrypt.micmask.voicedl.VoiceDownloadNet
 import com.taocrypt.micmask.voicedl.formatVoiceSize
+import com.taocrypt.micmask.voicedl.parseCustomSource
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -76,13 +77,25 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
     var status by remember { mutableStateOf<String?>(null) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var errorPageUrl by remember { mutableStateOf<String?>(null) }
+    // Fuentes agregadas con + (fase 17), guardadas en el teléfono.
+    val prefs = remember { ctx.getSharedPreferences("voice_sources", 0) }
+    var customSources by remember {
+        mutableStateOf(prefs.getString("urls", "").orEmpty().split("\n").filter { it.isNotBlank() })
+    }
+    var showAddSource by remember { mutableStateOf(false) }
+    var newSourceUrl by remember { mutableStateOf("") }
+    var addSourceError by remember { mutableStateOf<String?>(null) }
+    fun saveSources(list: List<String>) {
+        customSources = list
+        prefs.edit().putString("urls", list.joinToString("\n")).apply()
+    }
 
     fun load(q: String, force: Boolean = false) {
         loading = true
         searched = q
         scope.launch {
             val result = withContext(Dispatchers.IO) {
-                runCatching { VoiceDownloadNet.fetchCatalog(q, force) }
+                runCatching { VoiceDownloadNet.fetchCatalog(q, force, customSources) }
             }
             catalog = result.getOrElse {
                 VoiceDownloadNet.Catalog(emptyList(), hfError = it.message, vmError = it.message)
@@ -171,6 +184,16 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
                         Modifier.clip(RoundedCornerShape(12.dp))
                             .background(DesignGreen.copy(alpha = 0.22f))
                             .border(1.5.dp, DesignGreen, RoundedCornerShape(12.dp))
+                            .clickable { showAddSource = true }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                    ) {
+                        Text("+", fontSize = 17.sp, color = DesignText)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Box(
+                        Modifier.clip(RoundedCornerShape(12.dp))
+                            .background(DesignGreen.copy(alpha = 0.22f))
+                            .border(1.5.dp, DesignGreen, RoundedCornerShape(12.dp))
                             .clickable { if (!loading) load(query.trim()) }
                             .padding(horizontal = 18.dp, vertical = 14.dp),
                     ) {
@@ -228,6 +251,30 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
                 )
             }
         }
+        catalog?.customErrors?.forEach { err ->
+            item {
+                Text(tr("Fuente agregada no respondió: {0}", err),
+                    fontSize = 14.sp, color = DesignRed,
+                    modifier = Modifier.padding(horizontal = 20.dp))
+            }
+        }
+        if (customSources.isNotEmpty()) {
+            item {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                    Text(tr("Fuentes agregadas"), fontSize = 14.sp, color = DesignMuted)
+                    customSources.forEach { src ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(parseCustomSource(src)?.label ?: src, fontSize = 14.sp,
+                                color = DesignText, modifier = Modifier.weight(1f),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            TextButton(tr("Quitar"), onClick = {
+                                saveSources(customSources - src); load(searched, force = true)
+                            })
+                        }
+                    }
+                }
+            }
+        }
         if (!loading && voices.isNotEmpty()) {
             item {
                 Text(
@@ -278,6 +325,36 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
             }
         }
         item { Spacer(Modifier.height(14.dp)) }
+    }
+
+    if (showAddSource) {
+        WindowDialog(show = true, title = tr("Agregar fuente de voces"),
+            onDismissRequest = { showAddSource = false }) {
+            Text(tr("Pega un enlace de un repositorio de Hugging Face, de voice-models.com o un ZIP directo de una voz. Sus voces se anexarán a la lista. Solo se descarga lo que toques y aceptes."),
+                fontSize = 14.sp)
+            Spacer(Modifier.height(10.dp))
+            TextField(value = newSourceUrl, onValueChange = { newSourceUrl = it; addSourceError = null },
+                label = tr("Enlace de la fuente"), singleLine = true, modifier = Modifier.fillMaxWidth())
+            addSourceError?.let { Text(it, fontSize = 14.sp, color = DesignRed,
+                modifier = Modifier.padding(top = 6.dp)) }
+            TextButton(tr("Agregar"), onClick = {
+                val parsed = parseCustomSource(newSourceUrl)
+                when {
+                    parsed == null -> addSourceError =
+                        tr("Ese enlace no es válido: debe ser HTTPS de Hugging Face, voice-models.com o un archivo .zip/.pth/.index directo.")
+                    newSourceUrl.trim() in customSources ->
+                        addSourceError = tr("Esa fuente ya está agregada.")
+                    else -> {
+                        saveSources(customSources + newSourceUrl.trim())
+                        newSourceUrl = ""; showAddSource = false
+                        load(searched, force = true)
+                    }
+                }
+            }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                colors = ButtonDefaults.textButtonColorsPrimary())
+            TextButton(tr("取消"), onClick = { showAddSource = false },
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+        }
     }
 
     consent?.let { voice ->

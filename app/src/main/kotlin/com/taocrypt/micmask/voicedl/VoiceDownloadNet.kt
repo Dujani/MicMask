@@ -27,6 +27,7 @@ object VoiceDownloadNet {
         val voices: List<RemoteVoice>,
         val hfError: String? = null,
         val vmError: String? = null,
+        val customErrors: List<String> = emptyList(),
     )
 
     // El árbol de HF se cachea 10 min: buscar no debe repetir la petición
@@ -39,7 +40,7 @@ object VoiceDownloadNet {
      * todo el repo HF fijado. Con búsqueda: buscador v2 de voice-models.com
      * + filtro local sobre el repo HF ya descargado.
      */
-    fun fetchCatalog(query: String, forceRefresh: Boolean = false): Catalog {
+    fun fetchCatalog(query: String, forceRefresh: Boolean = false, customSources: List<String> = emptyList()): Catalog {
         var hfError: String? = null
         var vmError: String? = null
         val hf = runCatching { hfVoices(forceRefresh) }
@@ -54,8 +55,32 @@ object VoiceDownloadNet {
         }
         // Con búsqueda, primero los resultados del buscador; sin búsqueda,
         // primero el repo fijado y luego los recientes.
-        val voices = if (q.isBlank()) hfFiltered + vm else vm + hfFiltered
-        return Catalog(voices, hfError, vmError)
+        // Fuentes agregadas con +: cada una falla por separado y sus voces
+        // se anexan a la lista (filtradas por la búsqueda si la hay).
+        val customErrors = ArrayList<String>()
+        val custom = ArrayList<RemoteVoice>()
+        for (raw in customSources) {
+            val src = parseCustomSource(raw) ?: continue
+            runCatching { fetchCustom(src) }
+                .onSuccess { custom += it }
+                .onFailure { customErrors += src.label + ": " + describe(it) }
+        }
+        val customFiltered = if (q.isBlank()) custom else custom.filter {
+            it.name.contains(q, true) || it.detail.contains(q, true)
+        }
+        val voices = (if (q.isBlank()) hfFiltered + vm else vm + hfFiltered) + customFiltered
+        return Catalog(voices.distinctBy { it.id }, hfError, vmError, customErrors)
+    }
+
+    private fun fetchCustom(src: CustomSource): List<RemoteVoice> = when (src) {
+        is CustomSource.HfRepo ->
+            parseHfTree(fetchText(src.treeUrl()), src.repo, src.revision, VoiceSource.CUSTOM)
+                .map { it.copy(detail = listOf(src.label, it.detail).filter { d -> d.isNotBlank() }.joinToString(" · ")) }
+        is CustomSource.VoiceModels ->
+            if (src.modelId != null) listOfNotNull(customDirectVoice(src))
+            else parseVoiceModelsList(fetchText(src.url))
+                .map { it.copy(source = VoiceSource.CUSTOM, detail = src.label) }
+        is CustomSource.DirectFile -> listOfNotNull(customDirectVoice(src))
     }
 
     private fun hfVoices(forceRefresh: Boolean): List<RemoteVoice> {

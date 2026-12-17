@@ -902,9 +902,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             L.w("跳过不认识的文件：$base")
                         }
                     }
+                    // Fase 17: lectura = 0-80 %; conversión/instalación = 80-99 %
+                    // avanzando por tarea, para que la barra no se quede clavada.
+                    val installTasks = pthQueue.size + compatQueue.size + indexUris.size
+                    var installDone = 0
+                    fun installTick() {
+                        installDone++
+                        val pct = if (installTasks > 0) 80 + (19 * installDone / installTasks) else 99
+                        _state.value = _state.value.copy(
+                            importPercent = maxOf(_state.value.importPercent, pct.coerceAtMost(99)))
+                    }
+                    if (installTasks > 0) _state.value = _state.value.copy(
+                        importPercent = maxOf(_state.value.importPercent, 80))
                     // ZIP 里的 .pth / 兼容 .onnx 在全部文件读完后再处理，.index 最后配对
-                    for ((u, base) in pthQueue) processPth(u, base)
-                    for ((tmp, base) in compatQueue) processCompat(tmp, base)
+                    for ((u, base) in pthQueue) { processPth(u, base); installTick() }
+                    for ((tmp, base) in compatQueue) { processCompat(tmp, base); installTick() }
                     for ((u, base) in indexUris) {
                         if (pthTried > 0 && pthVids.isEmpty()) continue   // 同批的 .pth 失败了，索引不要挂到别的音色上；错误已由 .pth 报出
                         val v = IndexConvert.pickVoice(ctx, base, pthVids)
@@ -916,6 +928,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                     else tr("{0} 保留 {1} / {2} 条", base, inf.kept, inf.ntotal) }
                             .onFailure { L.e("index 导入 $base 失败", it); compatErr = listOfNotNull(compatErr, "$base：${it.message}").joinToString("；") }
                     }
+                    if (indexUris.isNotEmpty()) installTick()
                     zipTmp.deleteRecursively()
                     n
                 }
@@ -956,15 +969,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun querySize(u: Uri): Long = runCatching {
+    private fun querySize(u: Uri): Long {
+        // Fase 17: las voces descargadas llegan como file:// y el
+        // ContentResolver no da su tamaño: total 0 dejaba el % en 0.
+        if (u.scheme == "file") return runCatching { File(u.path!!).length() }.getOrDefault(-1L)
+        return runCatching {
         ctx.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)
             ?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else -1L } ?: -1L
-    }.getOrDefault(-1L)
+        }.getOrDefault(-1L)
+    }
 
-    private fun queryName(u: Uri): String? = runCatching {
+    private fun queryName(u: Uri): String? {
+        if (u.scheme == "file") return u.lastPathSegment
+        return runCatching {
         ctx.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
-    }.getOrNull()
+        }.getOrNull()
+    }
 
     /** 设置页「重新导入模型」入口：清掉半截文件后再跑一次 */
     fun reimportModels() {

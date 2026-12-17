@@ -176,7 +176,7 @@ object VoiceAnalysis {
     // ---------------------------------------------------------------- acento
     /** Variantes ofrecidas para corregir a mano, por idioma detectado. */
     fun accentOptions(language: String): List<String> = when (language.lowercase().substringBefore('-')) {
-        "es" -> listOf("es-MX", "es-ES", "es-AR", "es-CO", "es-CL", "es-PE", "es-VE", "es-419")
+        "es" -> listOf("es-MX", "es-ES", "es-AR", "es-CO", "es-CL", "es-PE", "es-VE", "es-GT", "es-DO", "es-EC", "es-BO", "es-PY", "es-UY", "es-CR", "es-PA", "es-NI", "es-HN", "es-SV", "es-CU", "es-PR", "es-419")
         "en" -> listOf("en-US", "en-GB", "en-AU", "en-CA", "en-IN")
         "pt" -> listOf("pt-BR", "pt-PT")
         else -> listOf(language.ifBlank { "und" })
@@ -191,6 +191,19 @@ object VoiceAnalysis {
         "es-CL" to listOf("po", "cachai", "weón", "hueón", "fome", "auto", "celular", "computador", "manejar"),
         "es-PE" to listOf("pe", "causa", "chévere", "carro", "celular", "computadora"),
         "es-VE" to listOf("chamo", "chama", "pana", "chévere", "carro", "celular", "computadora"),
+        "es-GT" to listOf("vos", "patojo", "chapín", "qué chilero", "carro", "celular", "computadora", "manejar"),
+        "es-DO" to listOf("klk", "qué lo que", "tigueraje", "vaina", "carro", "celular", "computadora"),
+        "es-EC" to listOf("chuta", "bacán", "carro", "celular", "computadora", "manejar"),
+        "es-BO" to listOf("vos", "yapa", "carro", "celular", "computadora", "manejar"),
+        "es-PY" to listOf("vos", "tenés", "querés", "nde", "auto", "celular", "computadora"),
+        "es-UY" to listOf("vos", "tenés", "querés", "bo", "auto", "celular", "computadora", "manejar"),
+        "es-CR" to listOf("pura vida", "mae", "tuanis", "carro", "celular", "computadora", "manejar"),
+        "es-PA" to listOf("qué xopá", "xopá", "carro", "celular", "computadora", "manejar"),
+        "es-NI" to listOf("vos", "tuani", "carro", "celular", "computadora", "manejar"),
+        "es-HN" to listOf("vos", "catracho", "carro", "celular", "computadora", "manejar"),
+        "es-SV" to listOf("vos", "chivo", "carro", "celular", "computadora", "manejar"),
+        "es-CU" to listOf("asere", "qué bolá", "yuma", "carro", "celular", "computadora"),
+        "es-PR" to listOf("wepa", "boricua", "carro", "celular", "computadora", "manejar"),
         "en-US" to listOf("gonna", "wanna", "y'all", "dude", "awesome", "cell phone", "truck", "apartment"),
         "en-GB" to listOf("mate", "cheers", "brilliant", "mobile", "lorry", "flat", "queue", "rubbish"),
         "en-AU" to listOf("mate", "arvo", "brekkie", "servo", "reckon"),
@@ -201,46 +214,93 @@ object VoiceAnalysis {
     // Priores suaves por variante (sin rasgos, manda el orden más frecuente).
     private val PRIOR: Map<String, Float> = mapOf(
         "es-MX" to 3.0f, "es-419" to 2.2f, "es-CO" to 1.6f, "es-AR" to 1.5f, "es-ES" to 1.5f,
-        "es-PE" to 1.2f, "es-VE" to 1.0f, "es-CL" to 1.0f,
+        "es-PE" to 1.2f, "es-VE" to 1.0f, "es-CL" to 1.0f, "es-GT" to 0.9f, "es-DO" to 0.8f,
+        "es-EC" to 0.8f, "es-BO" to 0.6f, "es-PY" to 0.6f, "es-UY" to 0.7f, "es-CR" to 0.6f,
+        "es-PA" to 0.5f, "es-NI" to 0.5f, "es-HN" to 0.6f, "es-SV" to 0.6f, "es-CU" to 0.7f, "es-PR" to 0.6f,
+        "es-GT" to listOf("vos", "patojo", "chapín", "qué chilero", "carro", "celular", "computadora", "manejar"),
+        "es-DO" to listOf("klk", "qué lo que", "tigueraje", "vaina", "carro", "celular", "computadora"),
+        "es-EC" to listOf("chuta", "bacán", "carro", "celular", "computadora", "manejar"),
+        "es-BO" to listOf("vos", "yapa", "carro", "celular", "computadora", "manejar"),
+        "es-PY" to listOf("vos", "tenés", "querés", "nde", "auto", "celular", "computadora"),
+        "es-UY" to listOf("vos", "tenés", "querés", "bo", "auto", "celular", "computadora", "manejar"),
+        "es-CR" to listOf("pura vida", "mae", "tuanis", "carro", "celular", "computadora", "manejar"),
+        "es-PA" to listOf("qué xopá", "xopá", "carro", "celular", "computadora", "manejar"),
+        "es-NI" to listOf("vos", "tuani", "carro", "celular", "computadora", "manejar"),
+        "es-HN" to listOf("vos", "catracho", "carro", "celular", "computadora", "manejar"),
+        "es-SV" to listOf("vos", "chivo", "carro", "celular", "computadora", "manejar"),
+        "es-CU" to listOf("asere", "qué bolá", "yuma", "carro", "celular", "computadora"),
+        "es-PR" to listOf("wepa", "boricua", "carro", "celular", "computadora", "manejar"),
         "en-US" to 3.0f, "en-GB" to 1.8f, "en-AU" to 1.0f, "en-CA" to 1.0f, "en-IN" to 1.2f,
         "pt-BR" to 3.0f, "pt-PT" to 1.2f,
     )
 
+    /** Nombre legible de la variante (país), nunca solo el código en la UI. */
+    fun accentName(code: String): String = when (code) {
+        "es-MX" -> "México"; "es-ES" -> "España"; "es-AR" -> "Argentina"; "es-CO" -> "Colombia"
+        "es-CL" -> "Chile"; "es-PE" -> "Perú"; "es-VE" -> "Venezuela"; "es-GT" -> "Guatemala"
+        "es-DO" -> "República Dominicana"; "es-EC" -> "Ecuador"; "es-BO" -> "Bolivia"
+        "es-PY" -> "Paraguay"; "es-UY" -> "Uruguay"; "es-CR" -> "Costa Rica"; "es-PA" -> "Panamá"
+        "es-NI" -> "Nicaragua"; "es-HN" -> "Honduras"; "es-SV" -> "El Salvador"; "es-CU" -> "Cuba"
+        "es-PR" -> "Puerto Rico"; "es-419" -> "Latinoamérica (general)"
+        "en-US" -> "Estados Unidos"; "en-GB" -> "Reino Unido"; "en-AU" -> "Australia"
+        "en-CA" -> "Canadá"; "en-IN" -> "India"; "pt-BR" -> "Brasil"; "pt-PT" -> "Portugal"
+        else -> code
+    }
+
     /**
-     * Acento probable top-3 (heurística honesta, ver cabecera). [language] es
-     * el idioma de Whisper; [transcript] aporta rasgos léxicos; [rhythm] y
-     * [pitch] solo desempatan muy suavemente. Confianzas normalizadas a 1 y
-     * nunca 1.0: sin modelo de acento no hay certeza que valga.
+     * Acentos ordenados por cercanía real al análisis (fase 17): idioma de
+     * Whisper + rasgos léxicos contados por ocurrencia + gramática regional
+     * (voseo/vosotros/diminutivos) + prosodia medida (ritmo, pausas, rango
+     * tonal). Heurística honesta: sin modelo de acento no hay certeza; las
+     * confianzas suman 1 sobre TODAS las variantes y nunca llegan a 1.
      */
-    fun accentTop3(language: String, transcript: String, rhythm: Rhythm? = null, pitch: Pitch? = null): List<AccentGuess> {
+    fun accentRanked(language: String, transcript: String, rhythm: Rhythm? = null, pitch: Pitch? = null): List<AccentGuess> {
         val options = accentOptions(language)
         if (options.size == 1) return listOf(AccentGuess(options[0], 0.5f))
         val text = " " + transcript.lowercase() + " "
+        val words = Regex("[a-záéíóúñü]+").findAll(text).map { it.value }.toList()
         val scores = HashMap<String, Float>()
         for (code in options) {
-            var s = ln((PRIOR[code] ?: 1.0f).toDouble()).toFloat()
+            var sc = ln((PRIOR[code] ?: 1.0f).toDouble()).toFloat() * 0.7f
             for (w in LEXICON[code].orEmpty()) {
-                if (text.contains(w)) s += if (w.contains(' ')) 1.6f else 1.1f
+                var idx = 0; var hits = 0
+                while (true) { val j = text.indexOf(w, idx); if (j < 0) break; hits++; idx = j + w.length }
+                if (hits > 0) sc += (if (w.contains(' ')) 1.8f else 1.2f) * minOf(hits, 3)
             }
-            scores[code] = s
+            scores[code] = sc
         }
-        // Ritmo/entonación: solo un empujón mínimo y documentado como tal.
-        if (language.startsWith("es") && rhythm != null && rhythm.syllablesPerSec > 5.5f) {
-            scores["es-ES"] = (scores["es-ES"] ?: 0f) + 0.15f
-        }
-        if (language.startsWith("es") && pitch != null && pitch.p90Hz - pitch.p10Hz > 90f) {
-            scores["es-MX"] = (scores["es-MX"] ?: 0f) + 0.1f
+        fun add(code: String, v: Float) { if (code in scores) scores[code] = scores[code]!! + v }
+        if (language.startsWith("es")) {
+            // Gramática: voseo rioplatense/centroamericano, vosotros peninsular.
+            val voseo = words.count { it in setOf("vos", "tenés", "querés", "podés", "sabés", "mirá", "vení") }
+            if (voseo > 0) { add("es-AR", 1.4f); add("es-UY", 1.2f); add("es-PY", 1.0f)
+                add("es-GT", 0.7f); add("es-NI", 0.7f); add("es-HN", 0.7f); add("es-SV", 0.7f); add("es-ES", -1.2f); add("es-MX", -0.8f) }
+            val vosotros = words.count { it in setOf("vosotros", "os", "tenéis", "queréis", "podéis") }
+            if (vosotros > 0) { add("es-ES", 2.2f); add("es-MX", -1.0f); add("es-419", -0.8f) }
+            // Diminutivos frecuentes: rasgo andino/mexicano suave.
+            val dim = words.count { it.endsWith("ito") || it.endsWith("ita") || it.endsWith("itos") || it.endsWith("itas") }
+            if (dim >= 2) { add("es-MX", 0.4f); add("es-PE", 0.4f); add("es-BO", 0.4f); add("es-EC", 0.3f) }
+            // Prosodia medida: solo empujones pequeños y documentados.
+            if (rhythm != null) {
+                if (rhythm.syllablesPerSec > 5.8f) { add("es-ES", 0.25f); add("es-CL", 0.2f) }
+                if (rhythm.syllablesPerSec in 3.5f..5.0f) { add("es-MX", 0.15f); add("es-CO", 0.15f) }
+                if (rhythm.pauseRatio > 0.35f) add("es-PE", 0.1f)
+            }
+            if (pitch != null && pitch.p90Hz - pitch.p10Hz > 90f) { add("es-MX", 0.15f); add("es-CO", 0.1f) }
         }
         val max = scores.values.maxOrNull() ?: 0f
         val exps = options.map { it to kotlin.math.exp((scores[it]!! - max).toDouble()).toFloat() }
         val sum = exps.sumOf { it.second.toDouble() }.toFloat().coerceAtLeast(1e-6f)
         return exps.map { AccentGuess(it.first, (it.second / sum).coerceAtMost(0.9f)) }
             .sortedByDescending { it.confidence }
-            .take(3)
-            .let { top ->
-                val t = top.sumOf { it.confidence.toDouble() }.toFloat()
-                if (t > 0) top.map { it.copy(confidence = it.confidence / t) } else top
-            }
+    }
+
+    /** Top-3 para el perfil guardado; la UI usa [accentRanked] completo. */
+    fun accentTop3(language: String, transcript: String, rhythm: Rhythm? = null, pitch: Pitch? = null): List<AccentGuess> {
+        val ranked = accentRanked(language, transcript, rhythm, pitch)
+        val top = ranked.take(3)
+        val t = top.sumOf { it.confidence.toDouble() }.toFloat()
+        return if (t > 0 && top.size > 1) top.map { it.copy(confidence = it.confidence / t) } else top
     }
 
     // ---------------------------------------------------------------- perfil

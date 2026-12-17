@@ -6,7 +6,10 @@ import com.taocrypt.micmask.voicedl.driveConfirmUrl
 import com.taocrypt.micmask.voicedl.driveDirectUrl
 import com.taocrypt.micmask.voicedl.driveFileId
 import com.taocrypt.micmask.voicedl.fileNameOfUrl
+import com.taocrypt.micmask.voicedl.CustomSource
+import com.taocrypt.micmask.voicedl.customDirectVoice
 import com.taocrypt.micmask.voicedl.formatOfUrl
+import com.taocrypt.micmask.voicedl.parseCustomSource
 import com.taocrypt.micmask.voicedl.formatVoiceSize
 import com.taocrypt.micmask.voicedl.isMegaUrl
 import com.taocrypt.micmask.voicedl.looksLikeHtml
@@ -164,5 +167,22 @@ class VoiceDownloadTest {
             "https://example.com/blob/voz.zip",
             VoiceDownloadNet.hfBlobToResolve("https://example.com/blob/voz.zip"),
         )
+    }
+
+    @Test fun customSourcesParsedAndValidated() {
+        val hf = parseCustomSource("https://huggingface.co/usuario/RepoVoces/tree/abc123")
+        assertTrue(hf is CustomSource.HfRepo)
+        hf as CustomSource.HfRepo
+        assertEquals("usuario/RepoVoces", hf.repo); assertEquals("abc123", hf.revision)
+        assertTrue(hf.treeUrl().contains("/api/models/usuario/RepoVoces/tree/abc123"))
+        val vm = parseCustomSource("https://voice-models.com/model/xyz9")
+        assertTrue(vm is CustomSource.VoiceModels)
+        assertEquals("xyz9", (vm as CustomSource.VoiceModels).modelId)
+        val direct = parseCustomSource("https://ejemplo.com/voces/voz.zip")
+        assertTrue(direct is CustomSource.DirectFile)
+        assertEquals("voz", customDirectVoice(direct!!)?.name)
+        assertNull(parseCustomSource("http://ejemplo.com/voz.zip"))
+        assertNull(parseCustomSource("https://ejemplo.com/pagina"))
+        assertNull(parseCustomSource("no es un enlace"))
     }
 }

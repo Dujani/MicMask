@@ -104,4 +104,17 @@ class VoiceAnalysisTest {
             "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/"))
         assertEquals(160_609_290L + 29_596_979L, com.taocrypt.micmask.analysis.AnalysisPack.totalBytes)
     }
+
+    @Test fun accentRankedAllOrderedWithNames() {
+        val ranked = VoiceAnalysis.accentRanked("es", "órale güey, qué onda, ahorita platicamos, no manches")
+        assertTrue(ranked.size > 10)
+        assertEquals("es-MX", ranked[0].code)
+        assertEquals("México", VoiceAnalysis.accentName(ranked[0].code))
+        assertTrue(ranked.zipWithNext().all { (a, b) -> a.confidence >= b.confidence })
+        assertTrue(ranked.all { it.confidence < 1f })
+        val ar = VoiceAnalysis.accentRanked("es", "che, vos tenés que venir, mirá el laburo")
+        assertEquals("es-AR", ar[0].code)
+        val es = VoiceAnalysis.accentRanked("es", "vale tío, vosotros tenéis el coche y el móvil")
+        assertEquals("es-ES", es[0].code)
+    }
 }

@@ -64,9 +64,9 @@ class Fase11CorrectionsTest {
 
     @Test fun importPercentRealAndMonotonic() {
         assertEquals(0, ZipImport.percent(0, 1000, 0))
-        assertEquals(47, ZipImport.percent(500, 1000, 0))
-        assertEquals(95, ZipImport.percent(1000, 1000, 0))
-        assertEquals(95, ZipImport.percent(2000, 1000, 0))
+        assertEquals(40, ZipImport.percent(500, 1000, 0))
+        assertEquals(80, ZipImport.percent(1000, 1000, 0))
+        assertEquals(80, ZipImport.percent(2000, 1000, 0))
         assertEquals(60, ZipImport.percent(100, 1000, 60))  // nunca retrocede
         assertEquals(33, ZipImport.percent(100, 0, 33))      // sin total, conserva
     }
