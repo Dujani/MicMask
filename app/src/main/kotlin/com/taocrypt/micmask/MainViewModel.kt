@@ -684,8 +684,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 本次导入每个 .index 实际保留的条数，拼进导入完成提示 */
     private val idxNotes = mutableListOf<String>()
     private var mv2b = Mv2Batch()
-    fun importModelFiles(uris: List<Uri>) {
+    fun importModelFiles(uris: List<Uri>, activateNewVoice: Boolean = false) {
         if (uris.isEmpty() || _state.value.importing) return
+        // Fase 14 (descargar voces): foto de voces antes de importar para
+        // activar la nueva si aparece tras refreshModels.
+        val voicesBefore = if (activateNewVoice) ModelStore.voices(ctx).toSet() else emptySet()
         val known0 = (ModelStore.required + ModelStore.optional + ModelStore.FCPE).toSet()
         // phone15：音色的检索索引（<音色>_stream_index.bin）也认，导出包里带着它（以前只能经 .index 转换得到）
         val known = object : AbstractSet<String>() { override val size get() = known0.size; override fun iterator() = known0.iterator(); override fun contains(element: String) = element in known0 || ModelStore.VOICE_RE.matches(element) || ModelStore.INDEX_RE.matches(element) || ModelStore.MV2_RE.matches(element) }
@@ -925,6 +928,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             vcfgImportDone()
 
             refreshModels()
+            var activatedVoice: String? = null
+            if (activateNewVoice && result.isSuccess) {
+                val newVoice = ModelStore.voices(ctx).firstOrNull { it !in voicesBefore }
+                if (newVoice != null) {
+                    L.i("descargar voces: voz nueva $newVoice, se activa")
+                    setLiveVoice(newVoice)
+                    activatedVoice = voiceLabel(newVoice)
+                }
+            }
             if (result.isSuccess && baseMissing()) { L.w("导入后仍缺基础模型（HuBERT/RMVPE），提示添加官方仓库"); _state.value = _state.value.copy(baseMissDialog = true) }
             _state.value = _state.value.copy(
                 toast = result.fold(
@@ -939,6 +951,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     { L.e("模型导入失败", it); tr("模型导入失败：{0}", it.message) },
                 ).let { t -> if (mv2Note == null) t else if (result.getOrNull() == mv2b.ok.size + mv2b.errs.size + (if (mv2b.spkNoConsent) 1 else 0)) mv2Note else "$t；$mv2Note" }
                     .let { t -> if (zipNotes.isEmpty()) t else t + "；" + zipNotes.joinToString("；") }
+                    .let { t -> activatedVoice?.let { t + "；" + tr("Voz nueva activa: {0}", it) } ?: t }
             )
         }
     }

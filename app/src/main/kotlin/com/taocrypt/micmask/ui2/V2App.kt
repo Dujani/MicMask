@@ -310,6 +310,7 @@ fun V2App(vm: MainViewModel) {
                     "mv2extract" -> SubPage(tr("提取音色"), { goBack(page) }, underScroll = true) { Mv2ExtractPage(vm, st) }
                     "localstudio" -> SubPage(tr("本地加强"), { goBack(page) }, underScroll = true) { LocalStudioPage(vm, st) { openSub(it) } }
                     "importer" -> SubPage(tr("通用导入器"), { goBack(page) }, underScroll = true) { ImporterPage(vm, st) { openSub(it) } }
+                    "voicedownload" -> SubPage(tr("界面：Descargar voces"), { goBack(page) }, underScroll = true) { VoiceDownloadPage(vm, st) }
                     "translate" -> SubPage(tr("Traducción local"), { goBack(page) }, underScroll = true) { TranslatePage(vm, st) }
                     "online" -> SubPage(tr("ONLINE (Deepgram u OpenAI)"), { goBack(page) }, underScroll = true) { OnlinePage(vm, st) }
                     "cloud" -> SubPage(tr("NUBE propia (casa, rentado o sin servidor)"), { goBack(page) }, underScroll = true) { CloudPage(vm, st) }

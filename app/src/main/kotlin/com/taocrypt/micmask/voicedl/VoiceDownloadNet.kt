@@ -1,0 +1,268 @@
+package com.taocrypt.micmask.voicedl
+
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+
+/**
+ * Red de «Descargar voces» (fase 14). Bloqueante: llamar desde IO.
+ * Cada fuente falla por separado: el error de Hugging Face no tumba
+ * voice-models.com ni al revés. Nada se descarga hasta que la interfaz
+ * llama a [download] tras el consentimiento del usuario.
+ */
+object VoiceDownloadNet {
+
+    enum class ErrorKind { MEGA, HTML_PAGE, SIZE_MISMATCH, SHA_MISMATCH, NO_LINK, HTTP, NETWORK }
+
+    class VoiceDownloadException(
+        val kind: ErrorKind,
+        message: String,
+        val expected: Long = -1,
+        val actual: Long = -1,
+    ) : IOException(message)
+
+    data class Catalog(
+        val voices: List<RemoteVoice>,
+        val hfError: String? = null,
+        val vmError: String? = null,
+    )
+
+    // El árbol de HF se cachea 10 min: buscar no debe repetir la petición
+    // (la verificación en vivo ya devolvió un 429; no hay que insistir).
+    @Volatile private var hfCache: List<RemoteVoice>? = null
+    @Volatile private var hfCacheMs: Long = 0
+
+    /**
+     * Catálogo combinado. Sin búsqueda: recientes de voice-models.com +
+     * todo el repo HF fijado. Con búsqueda: buscador v2 de voice-models.com
+     * + filtro local sobre el repo HF ya descargado.
+     */
+    fun fetchCatalog(query: String, forceRefresh: Boolean = false): Catalog {
+        var hfError: String? = null
+        var vmError: String? = null
+        val hf = runCatching { hfVoices(forceRefresh) }
+            .onFailure { hfError = describe(it) }.getOrDefault(emptyList())
+        val vm = runCatching {
+            val url = if (query.isBlank()) VoiceDownload.VM_HOME else VoiceDownload.vmSearchUrl(query)
+            parseVoiceModelsList(fetchText(url))
+        }.onFailure { vmError = describe(it) }.getOrDefault(emptyList())
+        val q = query.trim()
+        val hfFiltered = if (q.isBlank()) hf else hf.filter {
+            it.name.contains(q, true) || it.detail.contains(q, true)
+        }
+        // Con búsqueda, primero los resultados del buscador; sin búsqueda,
+        // primero el repo fijado y luego los recientes.
+        val voices = if (q.isBlank()) hfFiltered + vm else vm + hfFiltered
+        return Catalog(voices, hfError, vmError)
+    }
+
+    private fun hfVoices(forceRefresh: Boolean): List<RemoteVoice> {
+        val cached = hfCache
+        if (!forceRefresh && cached != null &&
+            System.currentTimeMillis() - hfCacheMs < 10 * 60 * 1000
+        ) return cached
+        val voices = parseHfTree(fetchText(VoiceDownload.hfTreeUrl()))
+        hfCache = voices
+        hfCacheMs = System.currentTimeMillis()
+        return voices
+    }
+
+    private fun describe(e: Throwable): String = when (e) {
+        is VoiceDownloadException -> e.message ?: e.kind.name
+        is IOException -> e.message ?: "Error de red"
+        else -> e.message ?: e.javaClass.simpleName
+    }
+
+    /** GET de texto siguiendo redirecciones; error HTTP honesto con su código. */
+    fun fetchText(url: String): String {
+        val conn = openFollowing(url)
+        try {
+            return conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun openFollowing(url: String): HttpURLConnection {
+        var current = url
+        repeat(8) {
+            val conn = (URL(current).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 20_000
+                readTimeout = 60_000
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", "MicMask (Android; descargar voces)")
+                setRequestProperty("Accept", "*/*")
+            }
+            val code = try {
+                conn.responseCode
+            } catch (e: IOException) {
+                conn.disconnect()
+                throw VoiceDownloadException(ErrorKind.NETWORK, e.message ?: "Error de red")
+            }
+            when {
+                code in 300..399 -> {
+                    val loc = conn.getHeaderField("Location")
+                    conn.disconnect()
+                    if (loc.isNullOrBlank()) {
+                        throw VoiceDownloadException(ErrorKind.HTTP, "HTTP $code sin destino")
+                    }
+                    current = URL(URL(current), loc).toString()
+                }
+                code == 200 -> return conn
+                else -> {
+                    conn.disconnect()
+                    throw VoiceDownloadException(
+                        ErrorKind.HTTP,
+                        if (code == 429) "HTTP 429 (la fuente limita las peticiones; espera un poco y reintenta)"
+                        else "HTTP $code",
+                    )
+                }
+            }
+        }
+        throw VoiceDownloadException(ErrorKind.HTTP, "Demasiadas redirecciones")
+    }
+
+    /**
+     * Archivos reales de una voz: los de HF ya vienen resueltos; en
+     * voice-models.com se abre la ficha y se elige el primer enlace
+     * descargable (directo/HF/Drive). Si solo hay MEGA, error honesto.
+     */
+    fun resolveFiles(voice: RemoteVoice): List<RemoteVoiceFile> {
+        if (voice.files.isNotEmpty()) return voice.files
+        val candidates = ArrayList<String>()
+        voice.directUrl?.let { candidates += it }
+        voice.pageUrl?.let { page ->
+            val links = parseVoiceModelDetail(fetchText(page))
+            for (l in links) if (l !in candidates) candidates += l
+        }
+        if (candidates.isEmpty()) {
+            throw VoiceDownloadException(ErrorKind.NO_LINK, "Sin enlace de descarga en la ficha")
+        }
+        val usable = candidates.firstOrNull { !isMegaUrl(it) }
+            ?: throw VoiceDownloadException(ErrorKind.MEGA, "Solo hay enlace de MEGA")
+        val url = hfBlobToResolve(driveDirectUrl(usable) ?: usable)
+        return listOf(RemoteVoiceFile(url, fileNameOfUrl(usable, voice.name)))
+    }
+
+    /** Enlace HF de vista (blob) → enlace de descarga (resolve). */
+    fun hfBlobToResolve(url: String): String =
+        if ("huggingface.co" in url.lowercase()) url.replace("/blob/", "/resolve/") else url
+
+    /**
+     * Descarga los archivos a [dir] con progreso real por bytes
+     * ([onProgress] recibe bytes bajados y total si se conoce). Verifica
+     * tamaño exacto y SHA-256 cuando la fuente los publicó; si no coinciden,
+     * borra lo bajado y lanza el error sin importar nada.
+     */
+    fun download(
+        files: List<RemoteVoiceFile>,
+        dir: File,
+        onProgress: (doneBytes: Long, totalBytes: Long?) -> Unit,
+    ): List<File> {
+        dir.mkdirs()
+        val knownTotal = files.mapNotNull { it.sizeBytes }
+            .takeIf { it.size == files.size }?.sum()
+        var doneBefore = 0L
+        val out = ArrayList<File>()
+        for (file in files) {
+            val dst = File(dir, file.fileName)
+            downloadOne(file, dst) { done, len ->
+                val total = knownTotal ?: len?.let { doneBefore + it }
+                onProgress(doneBefore + done, total)
+            }
+            doneBefore += dst.length()
+            out += dst
+        }
+        onProgress(doneBefore, knownTotal ?: doneBefore)
+        return out
+    }
+
+    private fun downloadOne(
+        file: RemoteVoiceFile,
+        dst: File,
+        onProgress: (doneBytes: Long, contentLength: Long?) -> Unit,
+    ) {
+        if (isMegaUrl(file.url)) {
+            throw VoiceDownloadException(ErrorKind.MEGA, "Enlace de MEGA")
+        }
+        var url = hfBlobToResolve(driveDirectUrl(file.url) ?: file.url)
+        var driveRetried = false
+        while (true) {
+            val conn = openFollowing(url)
+            try {
+                val contentLength = conn.contentLengthLong.takeIf { it > 0 }
+                val input = conn.inputStream.buffered(1 shl 16)
+                // Primera lectura: detectar página HTML (confirmación de
+                // Drive, error del sitio…) antes de guardar nada como voz.
+                val head = ByteArray(8192)
+                var headLen = 0
+                while (headLen < head.size) {
+                    val n = input.read(head, headLen, head.size - headLen)
+                    if (n < 0) break
+                    headLen += n
+                    if (headLen >= 512) break
+                }
+                if (looksLikeHtml(conn.contentType, head.copyOf(headLen))) {
+                    val rest = input.readBytes()
+                    val html = String(head, 0, headLen, Charsets.UTF_8) +
+                        String(rest, Charsets.UTF_8)
+                    val confirm = if (!driveRetried) driveConfirmUrl(html) else null
+                    if (confirm != null && (driveFileId(url) != null || "drive.google.com" in url)) {
+                        driveRetried = true
+                        url = confirm
+                        continue
+                    }
+                    throw VoiceDownloadException(
+                        ErrorKind.HTML_PAGE,
+                        "La fuente devolvió una página web en vez del archivo",
+                    )
+                }
+                val part = File(dst.parentFile, dst.name + ".part")
+                val digest = MessageDigest.getInstance("SHA-256")
+                var done = 0L
+                part.outputStream().buffered(1 shl 16).use { os ->
+                    if (headLen > 0) {
+                        os.write(head, 0, headLen)
+                        digest.update(head, 0, headLen)
+                        done += headLen
+                        onProgress(done, contentLength)
+                    }
+                    val buf = ByteArray(1 shl 16)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        os.write(buf, 0, n)
+                        digest.update(buf, 0, n)
+                        done += n
+                        onProgress(done, contentLength)
+                    }
+                }
+                if (file.sizeBytes != null && done != file.sizeBytes) {
+                    part.delete()
+                    throw VoiceDownloadException(
+                        ErrorKind.SIZE_MISMATCH,
+                        "Tamaño no coincide",
+                        expected = file.sizeBytes, actual = done,
+                    )
+                }
+                if (file.sha256 != null) {
+                    val got = digest.digest().joinToString("") { "%02x".format(it) }
+                    if (!got.equals(file.sha256, true)) {
+                        part.delete()
+                        throw VoiceDownloadException(ErrorKind.SHA_MISMATCH, "SHA-256 no coincide")
+                    }
+                }
+                dst.delete()
+                if (!part.renameTo(dst)) {
+                    part.copyTo(dst, overwrite = true)
+                    part.delete()
+                }
+                return
+            } finally {
+                conn.disconnect()
+            }
+        }
+    }
+}

@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Folder
@@ -86,7 +87,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -509,7 +509,7 @@ internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: 
 /** Imagen 3 (Normal) y 7 (Avanzada): Voz. */
 @Composable
 internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, open: (String) -> Unit, goTab: (Int) -> Unit) {
-    var query by remember { mutableStateOf("") }
+    val query = "" // fase 14: sin buscador local; los filtros siguen
     var filter by remember { mutableIntStateOf(0) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) vm.importModelFiles(uris)
@@ -527,8 +527,19 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
             }
         }
         Spacer(Modifier.height(12.dp))
-        TextField(value = query, onValueChange = { query = it }, label = tr("界面：Buscar voces"), singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp))
+        // Fase 14: el buscador local se sustituye por «Descargar voces», mismo
+        // formato que Importar ZIP; el buscador vive dentro de esa página.
+        DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp), onClick = { open("voicedownload") }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HexIcon(Icons.Outlined.CloudDownload, null, 52.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(tr("界面：Descargar voces"), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = DesignText)
+                    Text(tr("界面：Desde Hugging Face y voice-models.com"), fontSize = 14.sp, color = DesignMuted)
+                }
+                Text("›", fontSize = 28.sp, color = DesignGreen)
+            }
+        }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(tr("界面：Todos"), tr("界面：Español"), tr("界面：Masculina"), tr("界面：Femenina")).forEachIndexed { i, label ->
