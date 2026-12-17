@@ -54,6 +54,14 @@ class Fase11CorrectionsTest {
         assertEquals(1, legacy.size); assertEquals("", legacy[0].label)
     }
 
+    @Test fun deviceBrandDetected() {
+        assertEquals("RedMagic", DeviceBrand.brand("nubia", "nubia", "NX769J"))
+        assertEquals("Samsung", DeviceBrand.brand("samsung", "samsung", "SM-S928B"))
+        assertEquals("Xiaomi", DeviceBrand.brand("Xiaomi", "Redmi", "2312DRA50G"))
+        assertEquals("Huawei", DeviceBrand.brand("HUAWEI", "HUAWEI", "ALN-AL00"))
+        assertEquals("Android", DeviceBrand.brand("", "", ""))
+    }
+
     @Test fun importPercentRealAndMonotonic() {
         assertEquals(0, ZipImport.percent(0, 1000, 0))
         assertEquals(47, ZipImport.percent(500, 1000, 0))

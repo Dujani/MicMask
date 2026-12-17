@@ -3400,10 +3400,10 @@ private fun PermModeCard(vm: MainViewModel, st: UiState, open: (String) -> Unit)
                     val fg = if (sel) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(bg)
                         .clickable(enabled = !st.liveOn) { if (!sel || (!isNormal && !permitted)) vm.setPermMode(mode) }
-                        .padding(vertical = 14.dp, horizontal = 6.dp),
+                        .padding(vertical = 9.dp, horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(name, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = fg, maxLines = 1)
-                        Text(if (isNormal) tr("无需授权") else if (selMode && permitted) tr("已授权") else if (selMode) tr("未授权") else tr("点击切换"), fontSize = 12.sp, color = fg.copy(alpha = 0.75f))
+                        Text(name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = fg, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                        Text(if (isNormal) tr("无需授权") else if (selMode && permitted) tr("已授权") else if (selMode) tr("未授权") else tr("点击切换"), fontSize = 11.sp, color = fg.copy(alpha = 0.75f), textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     }
                 }
             }

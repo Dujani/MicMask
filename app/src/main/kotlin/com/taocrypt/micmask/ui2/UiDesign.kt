@@ -193,7 +193,7 @@ private fun EnvSelector(vm: MainViewModel, open: (String) -> Unit) {
                 .background(if (enabled) DesignGreen.copy(alpha = 0.22f) else Color.Transparent)
                 .border(if (enabled) 1.5.dp else 0.dp, if (enabled) DesignGreen else Color.Transparent, cutShape())
                 .clickable { if (i == 1) open("online") else if (i == 2) open("cloud") else if (!enabled) vm.toast(tr("界面：En preparación: este entorno aún no está implementado")) }
-                .padding(vertical = 9.dp), horizontalArrangement = Arrangement.Center,
+                .padding(vertical = 6.dp), horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(icons[i], null, tint = DesignGreen, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
@@ -208,12 +208,12 @@ private fun EnvSelector(vm: MainViewModel, open: (String) -> Unit) {
 private fun AccessTile(icon: ImageVector, label: String, sub: String = "", on: Boolean = false,
                        modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(modifier.clip(cutShape()).border(1.dp, DesignRed.copy(alpha = 0.55f), cutShape())
-        .background(DesignCard).clickable { onClick() }.padding(vertical = 12.dp, horizontal = 4.dp),
+        .background(DesignCard).clickable { onClick() }.padding(vertical = 8.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        HexIcon(icon, label, 52.dp)
-        Spacer(Modifier.height(6.dp))
-        Text(label, fontSize = 13.sp, color = DesignText, textAlign = TextAlign.Center, maxLines = 2)
-        if (sub.isNotEmpty()) Text(sub, fontSize = 11.sp, color = DesignMuted, textAlign = TextAlign.Center, maxLines = 2)
+        HexIcon(icon, label, 44.dp)
+        Spacer(Modifier.height(4.dp))
+        Text(label, fontSize = 11.sp, color = DesignText, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+        if (sub.isNotEmpty()) Text(sub, fontSize = 10.sp, color = DesignMuted, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
         if (on) Box(Modifier.padding(top = 4.dp).size(7.dp).clip(CircleShape).background(DesignGreen))
     }
 }
@@ -277,7 +277,7 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Outlined.PowerSettingsNew, null, tint = if (mine) DesignGreen else DesignText, modifier = Modifier.size(34.dp))
-                        Text(if (mine) tr("界面：Detener") else tr("界面：Iniciar"), fontSize = 30.sp,
+                        Text(if (mine) tr("界面：Detener") else tr("界面：Iniciar"), fontSize = 24.sp,
                             fontWeight = FontWeight.Bold, color = DesignText)
                         Text(if (mine) tr("界面：Cambio de voz activo") else tr("界面：Activar cambio de voz"),
                             fontSize = 12.sp, color = DesignMuted)
@@ -287,7 +287,7 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                     Modifier.weight(1f)) { vm.setProtect(it) }
             }
             Text(tr("界面：Pulsa para empezar a transformar tu voz"), fontSize = 13.sp, color = DesignMuted,
-                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp))
+                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AccessTile(Icons.Outlined.WaterDrop, "Shizuku", on = !st.speakerMode, modifier = Modifier.weight(1f)) {
                     vm.toast(if (st.speakerMode) tr("界面：Shizuku no autorizado: modo normal") else tr("界面：Shizuku activo"))
@@ -295,7 +295,7 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                 AccessTile(Icons.Outlined.Headphones, tr("界面：Monitorización"), on = st.liveMonitor, modifier = Modifier.weight(1f)) {
                     vm.requestLiveMonitor(!st.liveMonitor)
                 }
-                AccessTile(Icons.Outlined.PhoneAndroid, tr("界面：Preset RedMagic"), modifier = Modifier.weight(1f)) { vm.applyRedMagicPreset() }
+                AccessTile(Icons.Outlined.PhoneAndroid, tr("界面：Preset {0}", com.taocrypt.micmask.DeviceBrand.currentBrand()), sub = com.taocrypt.micmask.DeviceBrand.currentModel(), modifier = Modifier.weight(1f)) { vm.applyRedMagicPreset() }
                 AccessTile(Icons.Outlined.AutoAwesome, tr("界面：Efectos"), modifier = Modifier.weight(1f)) { vm.setVoiceTab(1) }
                 AccessTile(Icons.Outlined.GraphicEq, "SoundBoard", modifier = Modifier.weight(1f)) { goTab(2) }
             }
@@ -379,12 +379,12 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.weight(1.4f).clip(cutShape()).background(DesignGreen)
-                    .clickable { if (!mine) { if (st.liveVoice.isEmpty()) { vm.toast(tr("界面：Primero descarga o importa una voz en la pestaña Voz")); goTab(2) } else vm.startMode(0) } }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
-                    Text("⏻ " + tr("界面：Iniciar"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF06281A))
+                    .clickable { if (!mine) { if (st.liveVoice.isEmpty()) { vm.toast(tr("界面：Primero descarga o importa una voz en la pestaña Voz")); goTab(2) } else vm.startMode(0) } }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+                    Text("⏻ " + tr("界面：Iniciar"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF06281A))
                 }
                 Box(Modifier.weight(1f).clip(cutShape()).border(1.dp, DesignRed, cutShape()).background(DesignCard)
-                    .clickable { if (mine) vm.startMode(0) }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
-                    Text("■ " + tr("界面：Detener"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
+                    .clickable { if (mine) vm.startMode(0) }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+                    Text("■ " + tr("界面：Detener"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
                 }
             }
         }

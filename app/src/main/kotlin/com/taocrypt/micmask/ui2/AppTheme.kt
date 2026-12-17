@@ -47,7 +47,14 @@ internal fun OledTheme(controller: ThemeController, oled: Boolean, content: @Com
             secondaryContainer = Color(0xFF06301F), onSecondaryContainer = Color(0xFFD8F5E8),
             onSurface = Color(0xFFF2EDEA), onBackground = Color(0xFFF2EDEA),
             onSurfaceVariantSummary = Color(0xFFB9A8A4), dividerLine = Color(0xFF8A1230)) else base
-        MiuixTheme(colors = colors, content = content)
+        // Botones y textos más compactos y uniformes (corrección Dujani 2026-12-16):
+        // densidad y fuente ligeramente menores en toda la interfaz, sin perder legibilidad.
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+                density = density.density * 0.96f, fontScale = density.fontScale * 0.94f)) {
+            MiuixTheme(colors = colors, content = content)
+        }
     }
 }
 
