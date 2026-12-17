@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.taocrypt.micmask.MainViewModel
@@ -268,7 +269,9 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
     val primary = MiuixTheme.colorScheme.primary
     Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 8.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(tr("界面：Samples de la voz"), fontSize = persFontSize(19f), fontWeight = persFontWeight(FontWeight.SemiBold))
+            Text(tr("界面：Samples de la voz"), fontSize = persFontSize(19f),
+                fontWeight = persFontWeight(FontWeight.SemiBold),
+                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             Text(
                 if (voice.isBlank()) tr("界面：Sin voz activa")
                 else tr("界面：Voz activa: {0}", vm.voiceLabel(voice)),
@@ -277,6 +280,7 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
             Text(
                 tr("界面：Referencia hablada/cantada generada localmente (no es una grabación) y convertida con tu modelo RVC en cada tono. Calidad medida de la señal convertida (nivel, recorte, silencios y envolvente), sobre 5; ★ es el mejor de su grupo."),
                 fontSize = persFontSize(14f), color = Dim,
+                textAlign = TextAlign.Justify, modifier = Modifier.fillMaxWidth(),
             )
 
             val av = availability
@@ -320,6 +324,11 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                         LinearProgressIndicator(progress = st.dlProgress.coerceIn(0f, 1f))
                         Text("${(st.dlProgress.coerceIn(0f, 1f) * 100).toInt()}%  ${st.dlName}",
                             fontSize = persFontSize(14f), color = Dim)
+                        dlInfoText(st.dlDoneBytes, st.dlTotalBytes, st.dlBytesPerSec)
+                            .takeIf { it.isNotEmpty() }?.let {
+                                Text(it, fontSize = persFontSize(14f), color = Dim,
+                                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                            }
                     } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(tr("界面：Corregir"), onClick = {
                             vm.repairBaseModels(reinstall = false) { ok, _ -> afterBase(ok, false) }
@@ -420,9 +429,11 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
             // ---- grupos de tonos
             for (kind in VoiceSamples.Kind.entries) {
                 Text(kindLabel(kind), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold),
-                    modifier = Modifier.padding(top = 6.dp))
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
                 for (sex in VoiceSamples.Sex.entries) {
-                    Text(sexLabel(sex), fontSize = persFontSize(14f), color = Dim)
+                    Text(sexLabel(sex), fontSize = persFontSize(14f), color = Dim,
+                        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     val best = VoiceSamples.bestInGroup(samples, kind, sex)
                     VoiceSamples.PITCHES.chunked(3).forEach { rowPitches ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -445,7 +456,8 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                                         }
                                         .padding(horizontal = 8.dp, vertical = 6.dp),
                                 ) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier.fillMaxWidth()) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             if (multiSelect) Checkbox(
                                                 state = ToggleableState(key in checked),
@@ -455,7 +467,9 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                                                 },
                                             )
                                             Text(pitchLabel(pitch) + if (key == best) " ★" else "",
-                                                fontWeight = persFontWeight(FontWeight.SemiBold), fontSize = persFontSize(16f, PERS_CAT_BUTTON))
+                                                fontWeight = persFontWeight(FontWeight.SemiBold),
+                                                fontSize = persFontSize(16f, PERS_CAT_BUTTON),
+                                                textAlign = TextAlign.Center)
                                         }
                                         Text(
                                             when {
@@ -466,6 +480,8 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                                                 else -> tr("界面：Pendiente")
                                             },
                                             fontSize = persFontSize(12f), color = Dim,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.fillMaxWidth(),
                                         )
                                     }
                                 }

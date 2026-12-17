@@ -3522,5 +3522,10 @@
   "界面：Verificando instalación…": "설치 검증 중…",
   "界面：Verificando modelos base…": "기본 모델 검증 중…",
   "界面：Vista previa en vivo": "실시간 미리보기",
-  "界面：Ya hay una descarga en curso.": "이미 다운로드가 진행 중입니다."
+  "界面：Ya hay una descarga en curso.": "이미 다운로드가 진행 중입니다.",
+  "界面：{0} MB de {1} MB · {2} MB/s · quedan unos {3}": "{1} MB 중 {0} MB · {2} MB/s · 약 {3} 남음",
+  "界面：Ejemplo: {0}% · interruptor {1} · botón {2} seleccionado": "예시: {0}% · 스위치 {1} · 버튼 {2} 선택됨",
+  "界面：activado": "켜짐",
+  "界面：desactivado": "꺼짐",
+  "界面：Ejemplo": "예시"
 }

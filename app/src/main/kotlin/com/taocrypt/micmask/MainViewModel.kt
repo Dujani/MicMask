@@ -227,6 +227,10 @@ data class UiState(
     val dlId: String? = null,
     val dlProgress: Float = 0f,
     val dlName: String = "",
+    /** No. 26: peso/velocidad reales de la descarga (0 = aún sin medir). */
+    val dlDoneBytes: Long = 0L,
+    val dlTotalBytes: Long = 0L,
+    val dlBytesPerSec: Long = 0L,
     /** 外放模式：没有 Shizuku 授权时，变声与语音包改为扬声器外放，声卡禁用 */
     val speakerMode: Boolean = false,
     /** 用户选了普通模式（不走 Shizuku） */
@@ -4185,16 +4189,41 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Dujani 2026-12-16): fuente fijada con tamaño y SHA-256, progreso real en
      * dlProgress, sin mandar a la web ni exigir repositorio configurado.
      */
+    // No. 26: medidor de velocidad real de descarga (muestras bytes/tiempo).
+    private var dlSpeedBps = 0L
+    private var dlSpeedBytes = 0L
+    private var dlSpeedMs = 0L
+    private fun dlTick(p: Float, n: String, done: Long, total: Long) {
+        val now = System.currentTimeMillis()
+        if (total > 0 && done in 0..total) {
+            if (dlSpeedMs == 0L || done < dlSpeedBytes) {
+                dlSpeedBps = 0L; dlSpeedBytes = done; dlSpeedMs = now
+            } else {
+                val smoothed = com.taocrypt.micmask.repo.ResumableDownload
+                    .smoothSpeed(dlSpeedBps, dlSpeedBytes, dlSpeedMs, done, now)
+                if (smoothed != dlSpeedBps || now - dlSpeedMs >= 1000L) {
+                    dlSpeedBps = smoothed; dlSpeedBytes = done; dlSpeedMs = now
+                }
+            }
+        }
+        _state.value = _state.value.copy(
+            dlProgress = p, dlName = n,
+            dlDoneBytes = done, dlTotalBytes = total, dlBytesPerSec = dlSpeedBps)
+        com.taocrypt.micmask.repo.DownloadService.progress(ctx, p, n)
+    }
+    private fun dlResetSpeed() { dlSpeedBps = 0L; dlSpeedBytes = 0L; dlSpeedMs = 0L }
+
     fun downloadBaseModels() {
         if (_state.value.dlId != null) return
-        _state.value = _state.value.copy(dlId = "base", dlProgress = 0f, dlName = "", baseMissDialog = false)
+        dlResetSpeed()
+        _state.value = _state.value.copy(dlId = "base", dlProgress = 0f, dlName = "", baseMissDialog = false,
+            dlDoneBytes = 0L, dlTotalBytes = 0L, dlBytesPerSec = 0L)
         com.taocrypt.micmask.repo.DownloadService.start(ctx, tr("基础模型"), com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_RVC_BASE)
         com.taocrypt.micmask.repo.DownloadNetHint.setResume { downloadBaseModels() }
         viewModelScope.launch {
             val r = try { kotlinx.coroutines.withContext(Dispatchers.IO) {
-                runCatching { com.taocrypt.micmask.repo.BaseModels.download(ctx) { p, n ->
-                    _state.value = _state.value.copy(dlProgress = p, dlName = n)
-                    com.taocrypt.micmask.repo.DownloadService.progress(ctx, p, n)
+                runCatching { com.taocrypt.micmask.repo.BaseModels.download(ctx) { p, n, done, total ->
+                    dlTick(p, n, done, total)
                 } }
             } } finally { com.taocrypt.micmask.repo.DownloadService.stop(ctx) }
             _state.value = _state.value.copy(dlId = null, dlName = "",
@@ -4212,9 +4241,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun repairBaseModels(reinstall: Boolean, onDone: (Boolean, String) -> Unit) {
         if (_state.value.dlId != null) { onDone(false, tr("界面：Ya hay una descarga en curso.")); return }
+        dlResetSpeed()
         _state.value = _state.value.copy(
             dlId = if (reinstall) "base-reinstall" else "base-repair",
-            dlProgress = 0f, dlName = "", baseMissDialog = false)
+            dlProgress = 0f, dlName = "", baseMissDialog = false,
+            dlDoneBytes = 0L, dlTotalBytes = 0L, dlBytesPerSec = 0L)
         com.taocrypt.micmask.repo.DownloadService.start(ctx, tr("基础模型"),
             com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_RVC_BASE)
         viewModelScope.launch {
@@ -4229,9 +4260,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     repoManifest = man
                     val netG = man.file.firstOrNull { it.name == ModelStore.NET_G }
-                    com.taocrypt.micmask.repo.BaseModels.repair(ctx, netG, reinstall) { p, n ->
-                        _state.value = _state.value.copy(dlProgress = p, dlName = n)
-                        com.taocrypt.micmask.repo.DownloadService.progress(ctx, p, n)
+                    com.taocrypt.micmask.repo.BaseModels.repair(ctx, netG, reinstall) { p, n, done, total ->
+                        dlTick(p, n, done, total)
                     }
                 }
             } } finally { com.taocrypt.micmask.repo.DownloadService.stop(ctx) }

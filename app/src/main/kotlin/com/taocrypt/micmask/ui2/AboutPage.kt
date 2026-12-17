@@ -217,7 +217,7 @@ fun AboutPage(vm: MainViewModel, openLogs: () -> Unit, openMirrors: () -> Unit =
             if (icon != null) Image(icon, null, Modifier.size(88.dp).clip(persShape())
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { boom++ })
             Spacer(Modifier.height(12.dp))
-            Text("MicMask", fontSize = persFontSize(24f), fontWeight = persFontWeight(FontWeight.Bold))
+            Text("MICMASK", fontSize = persFontSize(24f), fontWeight = persFontWeight(FontWeight.Bold))
             Text(tr("安卓实时变声 · 直通游戏与通话麦克风"), fontSize = persFontSize(14f), color = summary, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -3522,5 +3522,10 @@
   "界面：Verificando instalación…": "Verificando instalación…",
   "界面：Verificando modelos base…": "Verificando modelos base…",
   "界面：Vista previa en vivo": "Vista previa en vivo",
-  "界面：Ya hay una descarga en curso.": "Ya hay una descarga en curso."
+  "界面：Ya hay una descarga en curso.": "Ya hay una descarga en curso.",
+  "界面：{0} MB de {1} MB · {2} MB/s · quedan unos {3}": "{0} MB de {1} MB · {2} MB/s · quedan unos {3}",
+  "界面：Ejemplo: {0}% · interruptor {1} · botón {2} seleccionado": "Ejemplo: {0}% · interruptor {1} · botón {2} seleccionado",
+  "界面：activado": "activado",
+  "界面：desactivado": "desactivado",
+  "界面：Ejemplo": "Ejemplo"
 }

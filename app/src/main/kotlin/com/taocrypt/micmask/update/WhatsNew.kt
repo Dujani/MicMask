@@ -14,7 +14,7 @@ object WhatsNew {
         ctx.getSharedPreferences(I18n.PREFS, 0).edit()
             .putInt(KEY, BuildConfig.VERSION_CODE).apply()
     }
-    fun notes(): List<String> = if (I18n.code == "es") ES else EN
+    fun notes(): List<String> = (if (I18n.code == "es") ES else EN).map { I18n.uppercaseUi(it) }
     private val ES = listOf(
         "Español completo en interfaz, guías, manual, sonidos y mensajes.",
         "Diseño Normal/Avanzada grafito, carmesí y verde neón.",
@@ -52,6 +52,10 @@ object WhatsNew {
         "No. 25: botones sin fondo por defecto, solo contorno; fondo opcional con color y transparencia 0–100 y redondez 0–100.",
         "No. 25: una actualización subida se detecta aunque la app ya esté abierta, con diálogo automático y progreso 0–100.",
         "No. 25: Samples de la voz encima de Paquete de sonidos | Audio local; si faltan modelos base, Corregir (recomendado) o Descargar para reinstalar limpio.",
+        "No. 26: todas las opciones se adaptan al diseño aplicado sin letras cortadas, desplazadas ni encimadas; márgenes seguros por forma.",
+        "No. 26: toda la interfaz en mayúsculas, descripciones justificadas y títulos, botones y tonos centrados.",
+        "No. 26: la descarga de modelos muestra porcentaje, MB descargados y totales, velocidad y tiempo restante, con partes en paralelo.",
+        "No. 26: la vista previa de Personalización funciona de verdad: barra, interruptor y botones responden con su estado visible.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -90,5 +94,9 @@ object WhatsNew {
         "No. 25: buttons have no background by default, outline only; optional background color and 0–100 transparency, 0–100 roundness.",
         "No. 25: an uploaded update is detected even while the app is already open, with automatic dialog and 0–100 progress.",
         "No. 25: voice Samples above Sound pack | Local audio; if base models are missing, Repair (recommended) or Download for a clean reinstall.",
+        "No. 26: every option adapts to the applied design with no cut, shifted or overlapping text; safe margins per shape.",
+        "No. 26: the whole interface in uppercase, justified descriptions and centered titles, buttons and pitches.",
+        "No. 26: model downloads show percent, downloaded and total MB, speed and remaining time, with parallel parts.",
+        "No. 26: the Personalization preview really works: slider, switch and buttons respond with visible state.",
     )
 }

@@ -99,7 +99,34 @@ object I18n {
         if (code == "zh" || text.isEmpty()) return text
         var s = text
         for (frag in dynamicFragments) if (s.contains(frag)) s = s.replace(frag, tr(frag))
-        return s.replace("：", ": ").replace("（", " (").replace("）", ")").replace("；", "; ")
+        return uppercaseUi(s.replace("：", ": ").replace("（", " (").replace("）", ")").replace("；", "; "))
+    }
+
+    // No. 26 (Dujani): TODA la interfaz en mayúsculas. Se protege lo técnico
+    // exacto —URL, rutas, nombres de archivo con extensión, paquetes,
+    // hexadecimales y marcadores {0}— para no romper funciones ni falsear
+    // datos; los argumentos se sustituyen después y quedan tal cual.
+    private val technicalToken = Regex(
+        """\{\d+}""" +
+        """|https?://\S+""" +
+        """|(?:[\w.-]+/)+[\w.-]*""" +
+        """|[\w-]+\.(?:onnx|pth|index|apk|zip|json|wav|mp3|m4a|aac|flac|ogg|opus|gguf|bin|pt|ckpt|safetensors|tflite|txt|md|so|jar|dex|xml|properties|jks|mmbk|refbin|part|meta)\b""" +
+        """|(?:[a-z][\w-]*\.){2,}[a-z][\w-]*""" +
+        """|0x[0-9a-fA-F]+"""
+    )
+
+    fun uppercaseUi(s: String): String {
+        if (s.isEmpty()) return s
+        val locale = Locale.forLanguageTag(code)
+        val out = StringBuilder(s.length)
+        var last = 0
+        for (m in technicalToken.findAll(s)) {
+            out.append(s.substring(last, m.range.first).uppercase(locale))
+            out.append(m.value)
+            last = m.range.last + 1
+        }
+        out.append(s.substring(last).uppercase(locale))
+        return out.toString()
     }
 
     fun tr(zh: String, vararg a: Any?): String {
@@ -108,6 +135,7 @@ object I18n {
             "en" -> en[zh]?.takeIf { it.isNotEmpty() } ?: zh
             else -> current[zh]?.takeIf { it.isNotEmpty() } ?: en[zh]?.takeIf { it.isNotEmpty() } ?: zh
         }
+        s = uppercaseUi(s)
         if (a.isNotEmpty()) for (i in a.indices) s = s.replace("{$i}", a[i].toString())
         return s
     }

@@ -3522,5 +3522,10 @@
   "界面：Verificando instalación…": "インストールを検証中…",
   "界面：Verificando modelos base…": "ベースモデルを検証中…",
   "界面：Vista previa en vivo": "ライブプレビュー",
-  "界面：Ya hay una descarga en curso.": "すでにダウンロードが進行中です。"
+  "界面：Ya hay una descarga en curso.": "すでにダウンロードが進行中です。",
+  "界面：{0} MB de {1} MB · {2} MB/s · quedan unos {3}": "{1} MB 中 {0} MB · {2} MB/s · 残り約 {3}",
+  "界面：Ejemplo: {0}% · interruptor {1} · botón {2} seleccionado": "例：{0}% · スイッチ {1} · ボタン {2} 選択中",
+  "界面：activado": "オン",
+  "界面：desactivado": "オフ",
+  "界面：Ejemplo": "例"
 }

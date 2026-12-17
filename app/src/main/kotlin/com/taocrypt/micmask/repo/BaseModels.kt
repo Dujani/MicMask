@@ -75,23 +75,24 @@ object BaseModels {
      * (lo ya presente cuenta como hecho). Verificación tamaño + SHA-256 por
      * archivo vía [ModelRepo.downloadPinned]; si un espejo falla prueba el otro.
      */
-    fun download(ctx: Context, progress: (Float, String) -> Unit) {
+    fun download(ctx: Context, progress: (Float, String, Long, Long) -> Unit) {
         val dir = ModelStore.internalDir(ctx).also { it.mkdirs() }
         var done = 0L
         for (f in FILES) {
             val dst = File(dir, f.name)
             val cur = ModelStore.locate(ctx, f.name)
             if (cur != null && cur.length() == f.size) {
-                done += f.size; progress(done.toFloat() / totalSize, f.name); continue
+                done += f.size; progress(done.toFloat() / totalSize, f.name, done, totalSize); continue
             }
             ModelRepo.downloadPinned(f.sources, dst, f.sha256, f.size) { frac ->
-                progress(((done + (frac * f.size).toLong()).toFloat() / totalSize).coerceAtMost(1f), f.name)
+                val bytes = done + (frac * f.size).toLong()
+                progress((bytes.toFloat() / totalSize).coerceAtMost(1f), f.name, bytes, totalSize)
             }
             done += dst.length()
             ModelStore.dropExternal(ctx, f.name, "modelos base")
             L.i("Modelos base: ${f.name} ${dst.length()} bytes verificado")
         }
-        progress(1f, "")
+        progress(1f, "", totalSize, totalSize)
     }
 
     // -------------------------------------------------- corregir / reinstalar (No. 25)
@@ -136,7 +137,8 @@ object BaseModels {
 
     private fun deleteCopies(ctx: Context, name: String) {
         for (dir in listOf(ModelStore.internalDir(ctx), ModelStore.externalDir(ctx))) {
-            for (suffix in listOf("", ".part", ".part.meta")) {
+            for (suffix in listOf("", ".part", ".part.meta") +
+                (0..15).map { ".part.seg$it" }) {
                 val f = File(dir, name + suffix)
                 if (f.exists()) {
                     runCatching { com.taocrypt.micmask.OrtLoad.dropCache(f) }
@@ -159,17 +161,17 @@ object BaseModels {
         ctx: Context,
         netG: ModelRepo.RFile?,
         reinstall: Boolean,
-        progress: (Float, String) -> Unit,
+        progress: (Float, String, Long, Long) -> Unit,
     ): List<FileStatus> {
         val dir = ModelStore.internalDir(ctx).also { it.mkdirs() }
-        progress(0.02f, tr("界面：Verificando modelos base…"))
+        progress(0.02f, tr("界面：Verificando modelos base…"), 0L, 0L)
         val before = verify(ctx, netG)
         val plan = planRepair(before, reinstall)
-        if (plan.isEmpty()) { progress(1f, ""); return before }
+        if (plan.isEmpty()) { progress(1f, "", 0L, 0L); return before }
         if (ModelStore.NET_G in plan && netG == null)
             throw java.io.IOException(tr("界面：Falta el modelo de conversión y no se pudo obtener su manifiesto de descarga."))
         if (reinstall) {
-            progress(0.04f, tr("界面：Borrando copias anteriores…"))
+            progress(0.04f, tr("界面：Borrando copias anteriores…"), 0L, 0L)
             plan.forEach { deleteCopies(ctx, it) }
         }
         val sizes = FILES.associate { it.name to it.size } +
@@ -177,8 +179,10 @@ object BaseModels {
         val total = plan.sumOf { sizes[it] ?: 0L }.coerceAtLeast(1L)
         var done = 0L
         fun emit(fracOfFile: Float, name: String, size: Long) {
-            val p = 0.05f + 0.85f * ((done + (fracOfFile * size).toLong()).toFloat() / total)
-            progress(p.coerceIn(0.05f, 0.90f), tr("界面：Descargando, descomprimiendo e instalando {0}", name))
+            val bytes = done + (fracOfFile * size).toLong()
+            val p = 0.05f + 0.85f * (bytes.toFloat() / total)
+            progress(p.coerceIn(0.05f, 0.90f),
+                tr("界面：Descargando, descomprimiendo e instalando {0}", name), bytes, total)
         }
         for (name in plan) {
             val dst = File(dir, name)
@@ -193,9 +197,9 @@ object BaseModels {
             ModelStore.dropExternal(ctx, name, "modelos base")
             L.i("Modelos base ${if (reinstall) "reinstalado" else "corregido"}: $name ${dst.length()} bytes")
         }
-        progress(0.93f, tr("界面：Verificando instalación…"))
+        progress(0.93f, tr("界面：Verificando instalación…"), total, total)
         val after = verify(ctx, netG)
-        progress(1f, "")
+        progress(1f, "", total, total)
         return after
     }
 }

@@ -85,4 +85,37 @@ object ResumableDownload {
         }
         return false
     }
+
+    // -------------------------------------------------- No. 26: peso/velocidad/ETA
+
+    /** MB con un decimal (base 10^6, como se anuncia el peso de los modelos). */
+    fun mb(bytes: Long): String = "%.1f".format(java.util.Locale.US, bytes.coerceAtLeast(0L) / 1_000_000.0)
+
+    /** Segundos restantes a la velocidad medida; -1 si aún no se puede saber. */
+    fun etaSec(done: Long, total: Long, bytesPerSec: Long): Long = when {
+        total <= 0L || bytesPerSec <= 0L -> -1L
+        done >= total -> 0L
+        else -> (total - done + bytesPerSec - 1) / bytesPerSec
+    }
+
+    /** Duración corta «45 s» / «3 min 20 s» / «1 h 05 min». */
+    fun etaText(sec: Long): String = when {
+        sec < 0L -> "—"
+        sec < 60L -> "$sec s"
+        sec < 3600L -> "${sec / 60} min %02d s".format(sec % 60)
+        else -> "${sec / 3600} h %02d min".format((sec % 3600) / 60)
+    }
+
+    /**
+     * Velocidad medida entre dos muestras (bytes, ms) con suavizado: mezcla
+     * la instantánea con la anterior para que no salte en cada tick. Si no
+     * avanzó el reloj o no bajó nada, conserva la anterior.
+     */
+    fun smoothSpeed(prevBps: Long, prevBytes: Long, prevMs: Long, bytes: Long, nowMs: Long): Long {
+        val dt = nowMs - prevMs
+        val db = bytes - prevBytes
+        if (dt < 250L || db <= 0L) return prevBps
+        val inst = db * 1000L / dt
+        return if (prevBps <= 0L) inst else (prevBps * 2 + inst) / 3
+    }
 }

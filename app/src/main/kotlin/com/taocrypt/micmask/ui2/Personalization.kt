@@ -375,6 +375,14 @@ internal fun PersConfig.textStyle(sizeSp: Float, category: Int, baseWeight: Int 
         fontWeight = FontWeight(effectiveWeight(baseWeight)),
         fontStyle = fontStyleValue(),
         letterSpacing = (letterSpacing / 100f).em,
+        // No. 26: interlineado fijo para que ningún diseño encime líneas, y
+        // alineación automática: descripciones justificadas, títulos y
+        // botones centrados.
+        lineHeight = 1.28.em,
+        textAlign = when (category) {
+            PERS_CAT_TITLE, PERS_CAT_BUTTON -> androidx.compose.ui.text.style.TextAlign.Center
+            else -> androidx.compose.ui.text.style.TextAlign.Justify
+        },
     )
 
 internal val LocalPersConfig = compositionLocalOf { PersConfig() }
@@ -406,21 +414,28 @@ internal fun persFontStyle(): FontStyle = persConfig().fontStyleValue()
 internal fun persBorderWidth(scale: Float = 1f): Dp =
     (CurrentDesign.palette.structure.borderDp * scale * persConfig().borderScale / 100f).dp
 
-private fun bevelShape(percent: Float) = GenericShape { size, _ ->
-    val c = minOf(size.width, size.height) * percent / 100f
+/** Recorte de esquina en px: [cutDp] convertido con la densidad real y con
+ *  tope del 22 % del lado menor. No. 26: antes el recorte era un % del ancho,
+ *  así que en tarjetas altas el bisel crecía hasta ~60 dp y cortaba títulos. */
+internal fun shapeCutPx(cutDp: Float, density: Float, widthPx: Float, heightPx: Float): Float =
+    minOf(cutDp.coerceAtLeast(0f) * density.coerceAtLeast(0.1f), minOf(widthPx, heightPx) * 0.22f)
+
+private fun bevelShape(cutDp: Float, density: Float) = GenericShape { size, _ ->
+    val c = shapeCutPx(cutDp, density, size.width, size.height)
     moveTo(c, 0f); lineTo(size.width - c, 0f); lineTo(size.width, c)
     lineTo(size.width, size.height - c); lineTo(size.width - c, size.height)
     lineTo(c, size.height); lineTo(0f, size.height - c); lineTo(0f, c); close()
 }
 
-private fun notchShape(percent: Float) = GenericShape { size, _ ->
-    val c = minOf(size.width, size.height) * percent / 100f
+private fun notchShape(cutDp: Float, density: Float) = GenericShape { size, _ ->
+    val c = shapeCutPx(cutDp, density, size.width, size.height)
     moveTo(0f, 0f); lineTo(size.width - c, 0f); lineTo(size.width, c)
     lineTo(size.width, size.height); lineTo(0f, size.height); close()
 }
 
-private fun hexagonShape(roundness: Int) = GenericShape { size, _ ->
-    val inset = minOf(size.width, size.height) * 0.18f
+private fun hexagonShape(roundness: Int, density: Float) = GenericShape { size, _ ->
+    // Tope en dp: en tarjetas anchas/altas el hexágono no debe comerse el texto.
+    val inset = minOf(minOf(size.width, size.height) * 0.18f, 30f * density)
     val pts = listOf(
         inset to 0f, size.width - inset to 0f, size.width to size.height / 2f,
         size.width - inset to size.height, inset to size.height, 0f to size.height / 2f,
@@ -446,7 +461,7 @@ private fun hexagonShape(roundness: Int) = GenericShape { size, _ ->
 }
 
 /** Forma del diseño elegido, con la redondez de Personalización (50 = intacta). */
-internal fun designShapeFor(pal: DesignPalette, roundness: Int = 50): Shape {
+internal fun designShapeFor(pal: DesignPalette, roundness: Int = 50, density: Float = 2.625f): Shape {
     val st = pal.structure
     val factor = 0.25f + roundness.coerceIn(0, 100) / 100f * 1.5f
     val c = st.cornerDp * factor
@@ -460,21 +475,42 @@ internal fun designShapeFor(pal: DesignPalette, roundness: Int = 50): Shape {
             topStart = c.dp, topEnd = c.dp, bottomEnd = (c * 0.35f).dp, bottomStart = (c * 0.35f).dp)
         DesignCardShape.ASYM -> RoundedCornerShape(
             topStart = c.dp, topEnd = (c * 0.3f).dp, bottomEnd = c.dp, bottomStart = (c * 0.3f).dp)
-        DesignCardShape.BEVEL -> bevelShape(c)
-        DesignCardShape.NOTCH -> notchShape(c / 75f * 100f)
+        DesignCardShape.BEVEL -> bevelShape(c, density)
+        DesignCardShape.NOTCH -> notchShape(c, density)
     }
 }
 
 @Composable
 internal fun persShape(): Shape {
     val cfg = persConfig()
+    val density = LocalDensity.current.density
     return when (cfg.shape) {
         1 -> RoundedCornerShape((cfg.roundness / 100f * 8f).dp)
         2 -> RoundedCornerShape(percent = (cfg.roundness / 2f).roundToInt().coerceIn(0, 50))
         3 -> RoundedCornerShape((4f + cfg.roundness / 100f * 28f).dp)
-        4 -> hexagonShape(cfg.roundness)
-        else -> designShapeFor(CurrentDesign.palette, cfg.roundness)
+        4 -> hexagonShape(cfg.roundness, density)
+        else -> designShapeFor(CurrentDesign.palette, cfg.roundness, density)
     }
+}
+
+/** Margen interior seguro según la forma aplicada (No. 26): las formas con
+ *  recorte (bisel, muesca, hexágono, corte asimétrico, arco, píldora) apartan
+ *  el contenido de las esquinas para que ningún texto quede cortado. */
+@Composable
+internal fun persSafeInset(): androidx.compose.foundation.layout.PaddingValues {
+    val cfg = persConfig()
+    val cut = when (cfg.shape) {
+        4 -> true
+        2, 3 -> cfg.roundness >= 60
+        0 -> CurrentDesign.palette.structure.cardShape in setOf(
+            DesignCardShape.BEVEL, DesignCardShape.NOTCH, DesignCardShape.CUT,
+            DesignCardShape.ARCH, DesignCardShape.ASYM, DesignCardShape.PILL,
+            DesignCardShape.ROUND,
+        )
+        else -> false
+    }
+    return if (cut) androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+    else androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 2.dp)
 }
 
 /** Icono/contorno según forma elegida; «diseño» conserva el icono del diseño 1–21. */

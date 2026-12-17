@@ -3522,5 +3522,10 @@
   "界面：Verificando instalación…": "Проверка установки…",
   "界面：Verificando modelos base…": "Проверка базовых моделей…",
   "界面：Vista previa en vivo": "Живой предпросмотр",
-  "界面：Ya hay una descarga en curso.": "Загрузка уже идёт."
+  "界面：Ya hay una descarga en curso.": "Загрузка уже идёт.",
+  "界面：{0} MB de {1} MB · {2} MB/s · quedan unos {3}": "{0} МБ из {1} МБ · {2} МБ/с · осталось около {3}",
+  "界面：Ejemplo: {0}% · interruptor {1} · botón {2} seleccionado": "Пример: {0}% · переключатель {1} · кнопка {2} выбрана",
+  "界面：activado": "включено",
+  "界面：desactivado": "выключено",
+  "界面：Ejemplo": "Пример"
 }

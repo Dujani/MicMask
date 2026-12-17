@@ -238,7 +238,7 @@ internal fun DesignHeader(page: Int, mode: UiMode, onToggleMode: () -> Unit, sta
             Spacer(Modifier.widthMod(10.dp))
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("MicMask ", fontSize = persFontSize(24f), fontWeight = persFontWeight(FontWeight(designStruct.titleWeight)), color = DesignText)
+                    Text("MICMASK ", fontSize = persFontSize(24f), fontWeight = persFontWeight(FontWeight(designStruct.titleWeight)), color = DesignText)
                     Text("AI", fontSize = persFontSize(24f), fontWeight = persFontWeight(FontWeight(designStruct.titleWeight)), color = DesignGreen)
                     Spacer(Modifier.widthMod(10.dp))
                     // UN SOLO botón junto a «AI», centrado arriba: muestra el modo actual
@@ -466,7 +466,7 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                 DesignCardBox(Modifier.weight(1f)) { Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Alkove Focus", fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold), color = DesignText)
+                            Text("ALKOVE FOCUS", fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold), color = DesignText)
                             Text(tr("界面：ENFOQUE DE VOZ"), fontSize = persFontSize(11f), color = DesignMuted)
                         }
                         Switch(checked = vm.vpMode() == 2, onCheckedChange = { vm.setVpMode(if (it) 2 else 0) {} })

@@ -123,6 +123,7 @@ internal fun PersonalizationPage() {
     var pendingExport by remember { mutableStateOf<String?>(null) }
     var previewSlider by remember { mutableFloatStateOf(0.6f) }
     var previewSwitch by remember { mutableStateOf(true) }
+    var previewButton by remember { mutableStateOf(1) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -172,11 +173,15 @@ internal fun PersonalizationPage() {
                 Text(
                     tr("界面：Se aplica en vivo a toda la interfaz: pantallas, menús, diálogos, navegación y flotante."),
                     fontSize = persFontSize(14f, PERS_CAT_DESC), color = persColors().muted,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Justify,
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
                     tr("界面：Los botones no tienen fondo por defecto: solo contorno. Baja la transparencia si quieres relleno."),
                     fontSize = persFontSize(14f, PERS_CAT_DESC), color = persColors().muted,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Justify,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
@@ -229,17 +234,46 @@ internal fun PersonalizationPage() {
                             Text(tr("界面：Ejemplo de título"), fontSize = persFontSize(20f, PERS_CAT_TITLE),
                                 fontWeight = persFontWeight(FontWeight.Bold), color = c.text)
                             Text(tr("界面：Ejemplo de descripción de la interfaz."),
-                                fontSize = persFontSize(14f, PERS_CAT_DESC), color = c.muted)
+                                fontSize = persFontSize(14f, PERS_CAT_DESC), color = c.muted,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Justify,
+                                modifier = Modifier.fillMaxWidth())
                         }
                         Switch(previewSwitch, { previewSwitch = it })
                     }
                     Spacer(Modifier.height(10.dp))
-                    Slider(previewSlider, { previewSlider = it }, valueRange = 0f..1f)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(tr("界面：Botón"), onClick = {}, modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.textButtonColorsPrimary())
-                        TextButton(tr("界面：Botón"), onClick = {}, modifier = Modifier.weight(1f))
+                    // No. 26: vista previa funcional de verdad — la barra mueve
+                    // el valor y su relleno, el interruptor cambia de estado y
+                    // los botones se seleccionan; el estado se lee debajo.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(tr("界面：Ejemplo"), Modifier.weight(1f),
+                            fontSize = persFontSize(15f), color = c.text)
+                        Text("${(previewSlider * 100).roundToInt()}%",
+                            fontSize = persFontSize(14f, PERS_CAT_DESC),
+                            fontWeight = persFontWeight(FontWeight.Bold), color = c.accent)
                     }
+                    Slider(previewSlider, { previewSlider = it }, valueRange = 0f..1f)
+                    LinearProgressIndicator(progress = previewSlider)
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(
+                            tr("界面：Botón") + " 1" + if (previewButton == 1) " ✓" else "",
+                            onClick = { previewButton = 1 }, modifier = Modifier.weight(1f),
+                            colors = if (previewButton == 1) ButtonDefaults.textButtonColorsPrimary() else null)
+                        TextButton(
+                            tr("界面：Botón") + " 2" + if (previewButton == 2) " ✓" else "",
+                            onClick = { previewButton = 2 }, modifier = Modifier.weight(1f),
+                            colors = if (previewButton == 2) ButtonDefaults.textButtonColorsPrimary() else null)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        tr("界面：Ejemplo: {0}% · interruptor {1} · botón {2} seleccionado",
+                            (previewSlider * 100).roundToInt(),
+                            tr(if (previewSwitch) "界面：activado" else "界面：desactivado"),
+                            previewButton),
+                        fontSize = persFontSize(14f, PERS_CAT_DESC), color = c.muted,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }

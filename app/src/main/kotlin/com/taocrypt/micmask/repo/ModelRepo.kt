@@ -478,7 +478,12 @@ object ModelRepo {
             }
         }.getOrDefault(false)
         when (ResumableDownload.plan(if (part.isFile) part.length() else 0L, size, metaOk)) {
-            ResumableDownload.ResumePlan.DISCARD -> { part.delete(); meta.delete(); segs = ArrayList() }
+            ResumableDownload.ResumePlan.DISCARD -> {
+                part.delete(); meta.delete(); segs = ArrayList()
+                // Segmentos paralelos de otra fuente: fuera, no se mezclan.
+                part.parentFile?.listFiles { f -> f.name.startsWith(part.name + ".seg") }
+                    ?.forEach { it.delete() }
+            }
             ResumableDownload.ResumePlan.FRESH -> { segs = ArrayList() }
             ResumableDownload.ResumePlan.RESUME, ResumableDownload.ResumePlan.COMPLETE -> {
                 if (part.length() < segs.sum()) { part.delete(); meta.delete(); segs = ArrayList() }
@@ -494,8 +499,17 @@ object ModelRepo {
 
         // Parcial ya completo (cierre justo antes de renombrar): no pedir Range imposible.
         val alreadyComplete = size > 0 && part.length() == size && urls.size == 1
-        java.io.RandomAccessFile(part, "rw").use { out ->
-            val buf = ByteArray(1 shl 16)
+        // No. 26: con varias partes (CNB LFS) y sin parcial secuencial previo,
+        // las partes bajan EN PARALELO (4 a la vez), cada una reanudable por
+        // Range en su propio .segN; al final se concatenan en orden y se
+        // verifica tamaño+SHA como siempre. Si había un parcial secuencial
+        // de una versión anterior, se sigue por la vía secuencial para no
+        // perder lo ya bajado.
+        val parallel = urls.size > 1 && segs.isEmpty() && part.length() == 0L
+        if (parallel) {
+            receiveParallel(urls, dst, part, hint, progress)
+        } else java.io.RandomAccessFile(part, "rw").use { out ->
+            val buf = ByteArray(1 shl 18)
             for ((idx, url) in urls.withIndex()) {
                 if (alreadyComplete) break
                 if (idx < segs.size) continue   // segmento ya completo de un intento anterior
@@ -584,6 +598,104 @@ object ModelRepo {
         }
         meta.delete()
         progress(dst.length())
+    }
+
+    /**
+     * No. 26: descarga las partes en paralelo (máx. 4 conexiones), cada una a
+     * `<dst>.part.segN` con reanudación por Range si ya existía de un intento
+     * anterior; al completar todas se concatenan en orden en `<dst>.part`.
+     * La verificación de tamaño/SHA y el renombrado los hace el llamador.
+     */
+    private fun receiveParallel(
+        urls: List<String>, dst: File, part: File, hint: Boolean, progress: (Long) -> Unit,
+    ) {
+        val segFiles = urls.indices.map { File(part.parentFile, part.name + ".seg$it") }
+        val done = java.util.concurrent.atomic.AtomicLong(segFiles.sumOf { if (it.isFile) it.length() else 0L })
+        val lastTick = java.util.concurrent.atomic.AtomicLong(0L)
+        progress(done.get())
+        fun tick() {
+            val now = System.nanoTime()
+            val prev = lastTick.get()
+            if (now - prev >= 200_000_000L && lastTick.compareAndSet(prev, now)) progress(done.get())
+        }
+        fun segment(idx: Int, url: String) {
+            val seg = segFiles[idx]
+            if (!seg.isFile) seg.createNewFile()
+            var attempt = 0
+            while (true) {
+                if (Thread.currentThread().isInterrupted) throw InterruptedException(tr("已取消"))
+                var offset = seg.length()
+                try {
+                    val c = open(url, offset)
+                    try {
+                        if (c.responseCode == 206) {
+                            if (!ResumableDownload.contentRangeOk(c.getHeaderField("Content-Range"), offset, 0L))
+                                throw java.io.IOException("Content-Range no válido al reanudar ${dst.name} parte $idx")
+                        } else if (offset > 0) {
+                            // 200: el servidor ignoró el Range; segmento desde cero.
+                            done.addAndGet(-offset); seg.writeBytes(ByteArray(0)); offset = 0L
+                        }
+                        val length = c.contentLengthLong
+                        java.io.RandomAccessFile(seg, "rw").use { out ->
+                            out.seek(offset)
+                            val buf = ByteArray(1 shl 18)
+                            c.inputStream.buffered(1 shl 18).use { input ->
+                                while (true) {
+                                    if (Thread.currentThread().isInterrupted)
+                                        throw InterruptedException(tr("已取消"))
+                                    val n = input.read(buf)
+                                    if (n < 0) break
+                                    out.write(buf, 0, n)
+                                    done.addAndGet(n.toLong())
+                                    if (hint) DownloadNetHint.bytes(n.toLong())
+                                    tick()
+                                }
+                            }
+                        }
+                        val got = seg.length() - offset
+                        if (c.contentEncoding == null && length >= 0 && got != length)
+                            throw java.io.EOFException("模型分片提前结束")
+                    } finally { c.disconnect() }
+                    return
+                } catch (e: InterruptedException) { throw e
+                } catch (e: java.io.IOException) {
+                    // 416 con offset>0: el segmento ya estaba completo.
+                    if (offset > 0 && e.message?.contains("HTTP 416") == true) return
+                    if (attempt >= ResumableDownload.MAX_RETRIES || !ResumableDownload.retryable(e) ||
+                        Thread.currentThread().isInterrupted) throw e
+                    attempt++
+                    if (hint) DownloadNetHint.retry(e)
+                    Thread.sleep(ResumableDownload.backoffMs(attempt))
+                }
+            }
+        }
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(minOf(4, urls.size))
+        try {
+            val futures = urls.mapIndexed { idx, url ->
+                pool.submit<Unit> { segment(idx, url) }
+            }
+            var failure: Throwable? = null
+            for (fu in futures) {
+                try { fu.get() } catch (e: java.util.concurrent.ExecutionException) {
+                    if (failure == null) failure = e.cause ?: e
+                } catch (e: InterruptedException) {
+                    futures.forEach { it.cancel(true) }; throw e
+                }
+            }
+            if (failure != null) throw failure
+        } finally { pool.shutdownNow() }
+        // Concatenar en orden en el .part y limpiar segmentos.
+        java.io.FileOutputStream(part).use { out ->
+            val buf = ByteArray(1 shl 18)
+            for (seg in segFiles) {
+                seg.inputStream().buffered(1 shl 18).use { input ->
+                    while (true) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n) }
+                }
+            }
+        }
+        segFiles.forEach { it.delete() }
+        progress(part.length())
+        L.i("Descarga paralela ${dst.name}: ${urls.size} partes, ${part.length()} bytes")
     }
 
     private fun sha256(f: File): String {

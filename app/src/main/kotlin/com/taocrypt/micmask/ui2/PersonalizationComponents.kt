@@ -143,7 +143,8 @@ fun Card(
     } else m.background(c.card)
     m = m.border(persBorderWidth(), c.contour.copy(alpha = 0.55f), shape)
     if (onClick != null) m = m.clickable(role = Role.Button, onClick = onClick)
-    Box(m.padding(insideMargin)) { content() }
+    // No. 26: margen seguro por forma + margen pedido; nada pegado al recorte.
+    Box(m.padding(persSafeInset()).padding(insideMargin)) { content() }
 }
 
 @Composable
@@ -205,7 +206,7 @@ fun WindowDialog(
             Box(
                 Modifier.clip(shape).background(c.surface)
                     .border(persBorderWidth(), c.contour.copy(alpha = 0.7f), shape)
-                    .padding(8.dp)
+                    .padding(12.dp)
             ) { Column { content() } }
         }
     }
@@ -244,9 +245,9 @@ fun SmallTitle(text: String, modifier: Modifier = Modifier) {
     val cfg = persConfig(); val c = persColors()
     Text(
         text,
-        modifier = modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp),
+        modifier = modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp),
         style = cfg.textStyle(14f, PERS_CAT_TITLE, 600, c.muted),
-        color = c.muted,
+        color = c.muted, textAlign = TextAlign.Center,
     )
 }
 
@@ -395,13 +396,15 @@ fun ArrowPreference(
     Row(
         modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.45f)
             .clickable(enabled = enabled && onClick != null, role = Role.Button) { onClick?.invoke() }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = cfg.textStyle(17f, PERS_CAT_GENERAL, 500, c.text), color = c.text)
+            Text(title, style = cfg.textStyle(17f, PERS_CAT_GENERAL, 500, c.text), color = c.text,
+                textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth())
             if (!summary.isNullOrBlank()) Text(
                 summary, style = cfg.textStyle(14f, PERS_CAT_DESC, 400, c.muted), color = c.muted,
+                textAlign = TextAlign.Justify, modifier = Modifier.fillMaxWidth(),
             )
         }
         Text("›", style = cfg.textStyle(24f, PERS_CAT_TITLE, 600, c.icon), color = c.icon)
@@ -423,15 +426,29 @@ fun SwitchPreference(
             .clickable(enabled = enabled && onCheckedChange != null, role = Role.Switch) {
                 onCheckedChange?.invoke(!checked)
             }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, style = cfg.textStyle(17f, PERS_CAT_GENERAL, 500, c.text), color = c.text)
+            Text(title, style = cfg.textStyle(17f, PERS_CAT_GENERAL, 500, c.text), color = c.text,
+                textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth())
             if (!summary.isNullOrBlank()) Text(
                 summary, style = cfg.textStyle(14f, PERS_CAT_DESC, 400, c.muted), color = c.muted,
+                textAlign = TextAlign.Justify, modifier = Modifier.fillMaxWidth(),
             )
         }
         Switch(checked, onCheckedChange, enabled = enabled)
     }
+}
+
+/** No. 26: línea de peso/velocidad/ETA de una descarga; vacía si aún no hay
+ *  bytes medidos (nunca inventa cifras). */
+internal fun dlInfoText(done: Long, total: Long, bytesPerSec: Long): String {
+    if (total <= 0L) return ""
+    val r = com.taocrypt.micmask.repo.ResumableDownload
+    return com.taocrypt.micmask.tr(
+        "界面：{0} MB de {1} MB · {2} MB/s · quedan unos {3}",
+        r.mb(done), r.mb(total), r.mb(bytesPerSec),
+        r.etaText(r.etaSec(done, total, bytesPerSec)),
+    )
 }
