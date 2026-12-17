@@ -13,10 +13,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.height as heightMod
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.width as widthMod
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -256,12 +256,12 @@ internal fun DesignHeader(page: Int, mode: UiMode, onToggleMode: () -> Unit, sta
     Column(Modifier.fillMaxWidth().background(DesignBg).padding(horizontal = 16.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(R.drawable.float_logo), null, Modifier.size(52.dp))
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.widthMod(10.dp))
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("MicMask ", fontSize = 24.sp, fontWeight = FontWeight(designStruct.titleWeight), color = DesignText)
                     Text("AI", fontSize = 24.sp, fontWeight = FontWeight(designStruct.titleWeight), color = DesignGreen)
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.widthMod(10.dp))
                     // UN SOLO botón junto a «AI», centrado arriba: muestra el modo actual
                     // (NORMAL/AVANZADA); al presionarlo cambia al otro y otra vez vuelve.
                     Box(Modifier.clip(CircleShape).clickable { onToggleMode() }) {
@@ -273,10 +273,10 @@ internal fun DesignHeader(page: Int, mode: UiMode, onToggleMode: () -> Unit, sta
             }
             Spacer(Modifier.weight(1f))
             HexIcon(Icons.Outlined.Notifications, null, 52.dp)
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.widthMod(8.dp))
             HexIcon(Icons.Outlined.Bolt, null, 52.dp)
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.heightMod(14.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
                 Text(kickers[page], fontSize = 11.sp, color = DesignMuted)
@@ -289,7 +289,7 @@ internal fun DesignHeader(page: Int, mode: UiMode, onToggleMode: () -> Unit, sta
                 Row(Modifier.clip(designShape()).border(designBorder(), DesignGreen.copy(alpha = 0.7f), designShape())
                     .padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(DesignGreen))
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.widthMod(6.dp))
                     Text(status, fontSize = 14.sp, color = DesignGreen)
                 }
                 Text(statusSub, fontSize = 14.sp, color = DesignMuted, modifier = Modifier.padding(top = 4.dp))
@@ -313,7 +313,7 @@ private fun EnvSelector(vm: MainViewModel, open: (String) -> Unit) {
                 .padding(vertical = 6.dp), horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(icons[i], null, tint = DesignGreen, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.widthMod(4.dp))
                 Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                     color = if (enabled) DesignText else DesignMuted, maxLines = 1)
             }
@@ -334,7 +334,7 @@ private fun AccessTileContent(label: String, sub: String = "", on: Boolean = fal
         .designCardBackground().clickable { onClick() }.padding(vertical = designPad(8f, 0.5f), horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         iconContent()
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.heightMod(4.dp))
         Text(label, fontSize = 11.sp, color = DesignText, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
         if (sub.isNotEmpty()) Text(sub, fontSize = 10.sp, color = DesignMuted, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
         if (on) Box(Modifier.padding(top = 4.dp).size(7.dp).clip(CircleShape).background(DesignGreen))
@@ -372,7 +372,7 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
     }
     Column(Modifier.fillMaxWidth().background(DesignBg).padding(bottom = 14.dp)) {
         EnvSelector(vm, open)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.heightMod(16.dp))
         if (mode == UiMode.NORMAL) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -440,12 +440,12 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                     Text(if (st.livePerf.isNotEmpty()) st.livePerf else tr("界面：sin medir"), fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold, color = DesignRed, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.heightMod(10.dp))
             DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         HexIcon(Icons.Outlined.GraphicEq, null, 52.dp)
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.widthMod(8.dp))
                         Column(Modifier.weight(1f)) {
                             Text(tr("界面：FORMA DE ONDA EN VIVO"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
                             Text(tr("界面：ENTRADA → PROCESADA"), fontSize = 11.sp, color = DesignMuted)
@@ -454,7 +454,7 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                     }
                     // Onda solo con nivel real de grabación; sin datos, estado vacío honesto
                     if (st.recLevel > 0f) {
-                        Canvas(Modifier.fillMaxWidth().height(90.dp).padding(top = 8.dp)) {
+                        Canvas(Modifier.fillMaxWidth().heightMod(90.dp).padding(top = 8.dp)) {
                             val n = 48; val w = size.width / n
                             for (i in 0 until n) {
                                 val h = (st.recLevel * (0.35f + 0.65f * kotlin.math.abs(sin(i * 0.7f)))) * size.height
@@ -466,14 +466,14 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                         fontSize = 14.sp, color = DesignMuted, modifier = Modifier.padding(top = 10.dp))
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.heightMod(10.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 BigSlider(tr("界面：Índice"), tr("界面：CONVERSIÓN DE VOZ"), st.indexRate, Icons.Outlined.GraphicEq,
                     Modifier.weight(1f)) { vm.setIndexRate(it) }
                 BigSlider(tr("界面：Protección"), tr("界面：ESTABILIDAD"), st.protect, Icons.Outlined.Shield,
                     Modifier.weight(1f)) { vm.setProtect(it) }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.heightMod(10.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 DesignCardBox(Modifier.weight(1f)) { Column {
                     Text(tr("界面：Tono"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
@@ -495,14 +495,14 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                     Text(tr("界面：Reduce ruido y realza voz."), fontSize = 14.sp, color = DesignMuted)
                 } }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.heightMod(10.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AccessTile(Icons.Outlined.AutoAwesome, tr("界面：Efectos"), tr("界面：CADENA FX"), modifier = Modifier.weight(1f)) { vm.setVoiceTab(1) }
                 AccessTile(Icons.Outlined.GraphicEq, "SoundBoard", tr("界面：ATAJOS RÁPIDOS"), modifier = Modifier.weight(1f)) { goTab(2) }
                 AccessTile(Icons.Outlined.Headphones, tr("界面：Monitorización"), on = st.liveMonitor, modifier = Modifier.weight(1f)) {
                     vm.requestLiveMonitor(!st.liveMonitor) }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.heightMod(12.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.weight(1.4f).clip(designShape()).background(DesignGreen)
                     .clickable { if (!mine) { if (st.liveVoice.isEmpty()) { vm.toast(tr("界面：Primero descarga o importa una voz en la pestaña Voz")); goTab(2) } else vm.startMode(0) } }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
@@ -514,11 +514,11 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                 }
             }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.heightMod(14.dp))
         DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 HexIcon(Icons.Outlined.Mic, null, 52.dp)
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.widthMod(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(tr("界面：Voz activa") + " · " + (if (st.liveVoice.isEmpty()) tr("界面：Sin voz") else vm.voiceLabel(st.liveVoice)) + " · RVC · RMVPE",
                         fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText, maxLines = 1,
@@ -540,7 +540,7 @@ internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: 
     val connected = ls.rxPeer != null || ls.txOn
     Column(Modifier.fillMaxWidth().background(DesignBg).padding(bottom = 14.dp)) {
         EnvSelector(vm, open)
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.heightMod(14.dp))
         DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text((if (connected) "● " + tr("界面：Conectado") else "● " + tr("界面：Sin conectar")) + " · " + tr("界面：Red local"),
@@ -549,7 +549,7 @@ internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: 
                     modifier = Modifier.padding(top = 8.dp))
                 Text(tr("界面：Muestra este código para conectar y transmitir tu voz en tiempo real"),
                     fontSize = 14.sp, color = DesignMuted, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.heightMod(12.dp))
                 val qr = remember(ls.addrs, ls.code, ls.name) { runCatching { LinkHub.pairUri() }.getOrDefault("") }
                 if (qr.isNotEmpty()) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { QrImage(qr, Modifier.size(210.dp)) }
                 else Text(tr("界面：Activa «Este teléfono recibe» para generar tu código real."), fontSize = 14.sp, color = DesignMuted)
@@ -560,7 +560,7 @@ internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: 
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.heightMod(12.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             DesignCardBox(Modifier.weight(1f), onClick = { if (ls.txOn) LinkHub.stopSend() else vm.toast(tr("界面：Elige un dispositivo abajo para enviar")) }) {
                 Column { HexIcon(Icons.Outlined.Upload, null, 52.dp)
@@ -572,7 +572,7 @@ internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: 
                     Text(tr("界面：Recibe la voz de otro dispositivo"), fontSize = 14.sp, color = DesignMuted)
                     if (ls.rxWant) Box(Modifier.padding(top = 4.dp).size(7.dp).clip(CircleShape).background(DesignGreen)) } }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.heightMod(12.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AccessTile(Icons.Outlined.QrCodeScanner, tr("界面：Escanear código"), tr("界面：Vincular como receptor"), modifier = Modifier.weight(1f)) {
                 vm.toast(tr("界面：Usa «Escanear» en la tarjeta de envío de abajo")) }
@@ -583,7 +583,7 @@ internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: 
                 vm.setLiveFloat(!st.liveFloat) }
         }
         if (mode == UiMode.ADVANCED) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.heightMod(12.dp))
             DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                 Column {
                     Text(tr("界面：Calidad de audio"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
@@ -602,7 +602,7 @@ internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: 
                     }
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.heightMod(10.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 DesignCardBox(Modifier.weight(1f)) { Column {
                     Text(tr("界面：Latencia de red"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
@@ -615,11 +615,11 @@ internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: 
                 } }
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.heightMod(12.dp))
         DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 HexIcon(Icons.Outlined.Mic, null, 52.dp)
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.widthMod(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(tr("界面：Red local") + " · Wi-Fi", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
                     Text("⚡ " + tr("界面：Latencia") + ": " + if (connected) tr("界面：conectado") else tr("界面：sin conectar"),
@@ -644,7 +644,7 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
         DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp), onClick = { picker.launch(arrayOf("*/*")) }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 HexIcon(Icons.Outlined.Folder, null, 52.dp)
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.widthMod(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(tr("界面：Importar ZIP"), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = DesignText)
                     Text(tr("界面：Añade paquetes de voces RVC"), fontSize = 14.sp, color = DesignMuted)
@@ -652,13 +652,13 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
                 Text("›", fontSize = 28.sp, color = DesignGreen)
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.heightMod(12.dp))
         // Fase 14: el buscador local se sustituye por «Descargar voces», mismo
         // formato que Importar ZIP; el buscador vive dentro de esa página.
         DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp), onClick = { open("voicedownload") }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 HexIcon(Icons.Outlined.CloudDownload, null, 52.dp)
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.widthMod(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(tr("界面：Descargar voces"), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = DesignText)
                     Text(tr("界面：Desde Hugging Face y voice-models.com"), fontSize = 14.sp, color = DesignMuted)
@@ -668,7 +668,7 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
         }
         // Fase 24: barras de descarga sincronizadas también en Voz
         VoiceDownloadBars(vm, Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.heightMod(10.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(tr("界面：Todos"), tr("界面：Español"), tr("界面：Masculina"), tr("界面：Femenina")).forEachIndexed { i, label ->
                 Box(Modifier.weight(1f).clip(designShape())
@@ -678,7 +678,7 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
                     Text(label, fontSize = 17.sp, color = DesignText) }
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.heightMod(12.dp))
         val tools = mutableListOf<Triple<ImageVector, String, () -> Unit>>()
         if (mode == UiMode.ADVANCED) tools += Triple(Icons.Outlined.Storage, tr("界面：Repositorio de voces")) { goTab(0) }
         tools += Triple(Icons.Outlined.GraphicEq, tr("界面：Texto a voz clonada")) { open("tts2") }
@@ -702,13 +702,13 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.heightMod(10.dp))
         }
         if (mode == UiMode.ADVANCED) {
             DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp), onClick = { open("file") }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     HexIcon(Icons.Outlined.Upload, null, 52.dp)
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.widthMod(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(tr("界面：Exportar WAV · M4A · OGG"), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = DesignText)
                         Text(tr("界面：Guarda tu audio final"), fontSize = 14.sp, color = DesignMuted)
@@ -716,7 +716,7 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
                     Text("›", fontSize = 26.sp, color = DesignGreen)
                 }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.heightMod(12.dp))
         }
         val voices = st.liveVoices.filter { v ->
             val name = vm.voiceLabel(v)
@@ -733,7 +733,7 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
             DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     HexIcon(Icons.Outlined.GraphicEq, null, 52.dp)
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.widthMod(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(vm.voiceLabel(v), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -742,7 +742,7 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
                     Box(Modifier.clip(designShape()).background(if (v == st.liveVoice) DesignGreen.copy(alpha = 0.25f) else DesignRedDark).border(designBorder(1.5f), if (v == st.liveVoice) DesignGreen else DesignRed, designShape())
                         .clickable { vm.setLiveVoice(v) }.padding(horizontal = 14.dp, vertical = 9.dp)) {
                         Text(if (v == st.liveVoice) tr("界面：Activa") else tr("界面：Usar"), fontSize = 17.sp, color = DesignText) }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.widthMod(8.dp))
                     // Fase 24: Eliminar junto a Usar/Activa, borrado definitivo
                     Box(Modifier.clip(designShape()).background(DesignBg).border(designBorder(1.5f), DesignRed, designShape())
                         .clickable { deleteAsk = v }.padding(horizontal = 14.dp, vertical = 9.dp)) {
@@ -775,7 +775,7 @@ internal fun DesignSettingsPage(vm: MainViewModel, st: UiState, mode: UiMode, op
         DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 HexIcon(Icons.Outlined.Lock, null, 52.dp)
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.widthMod(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(tr("界面：Entorno") + ": LOCAL · " + if (on.blocked) tr("界面：Servicios externos bloqueados")
                         else tr("Desbloqueado: ONLINE puede conectar con el proveedor elegido."),
@@ -797,7 +797,7 @@ internal fun DesignSettingsPage(vm: MainViewModel, st: UiState, mode: UiMode, op
                     }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.heightMod(10.dp))
             }
         }
         val voiceItems = mutableListOf(
@@ -861,8 +861,8 @@ internal fun DesignBottomBar(page: Int, onClick: (Int) -> Unit) {
             }
             Text(label, fontSize = 14.sp, color = if (sel) DesignRed else DesignMuted, maxLines = 1)
             if (nav == DesignNavShape.MINIMAL_LINE) {
-                Spacer(Modifier.height(4.dp))
-                Box(Modifier.width(28.dp).height(3.dp).clip(CircleShape)
+                Spacer(Modifier.heightMod(4.dp))
+                Box(Modifier.widthMod(28.dp).heightMod(3.dp).clip(CircleShape)
                     .background(if (sel) DesignRed else Color.Transparent))
             }
         }
@@ -888,9 +888,9 @@ internal fun DesignBottomBar(page: Int, onClick: (Int) -> Unit) {
         }
         DesignNavShape.MINIMAL_LINE -> Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
-            Box(Modifier.fillMaxWidth().height(designBorder())
+            Box(Modifier.fillMaxWidth().heightMod(designBorder())
                 .background(DesignRed.copy(alpha = 0.55f)))
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.heightMod(6.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 items.indices.forEach { item(it) }
             }
