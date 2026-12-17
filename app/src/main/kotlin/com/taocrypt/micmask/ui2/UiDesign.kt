@@ -3,6 +3,7 @@ package com.taocrypt.micmask.ui2
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -72,6 +73,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import com.taocrypt.micmask.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -139,7 +142,7 @@ internal fun DesignHeader(page: Int, mode: UiMode, onToggleMode: () -> Unit, sta
     val kickers = listOf(tr("界面：VOZ EN TIEMPO REAL"), tr("界面：VOZ EN TIEMPO REAL"), tr("界面：BIBLIOTECA Y HERRAMIENTAS"), tr("界面：CONFIGURACIÓN"))
     Column(Modifier.fillMaxWidth().background(DesignBg).padding(horizontal = 16.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            HexIcon(Icons.Outlined.Mic, null, 52.dp)
+            Image(painterResource(R.drawable.float_logo), null, Modifier.size(52.dp))
             Spacer(Modifier.width(10.dp))
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
