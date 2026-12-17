@@ -90,7 +90,7 @@ data class RemoteVoice(
 // ------------------------------------------------------------------ HF
 
 /** Entrada del árbol de HF ya reducida a lo que necesitamos. */
-internal data class HfEntry(val path: String, val size: Long?, val sha256: String?)
+data class HfEntry(val path: String, val size: Long?, val sha256: String?)
 
 /**
  * Agrupa el árbol de HF en voces: cada `.zip` es una voz; cada `.pth` es una
