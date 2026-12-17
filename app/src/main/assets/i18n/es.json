@@ -2819,5 +2819,14 @@
   "Error de la fuente o de red: {0}": "Error de la fuente o de red: {0}",
   "Abrir ficha": "Abrir ficha",
   "Cerrar": "Cerrar",
-  "Voz nueva activa: {0}": "Voz nueva activa: {0}"
+  "Voz nueva activa: {0}": "Voz nueva activa: {0}",
+  "Elegir audio o vídeo": "Elegir audio o vídeo",
+  "Elige la pista de audio": "Elige la pista de audio",
+  "Pista {0} · {1} · {2} canales · {3} Hz": "Pista {0} · {1} · {2} canales · {3} Hz",
+  "El archivo no tiene pista de audio": "El archivo no tiene pista de audio",
+  "Android no reconoce este archivo o su códec. Prueba con WAV, MP3, M4A, FLAC, OGG/Opus, AMR o un vídeo MP4/MKV/WebM/MOV/3GP con pista de audio compatible.": "Android no reconoce este archivo o su códec. Prueba con WAV, MP3, M4A, FLAC, OGG/Opus, AMR o un vídeo MP4/MKV/WebM/MOV/3GP con pista de audio compatible.",
+  "Códec no soportado por Android en este teléfono: {0}. Convierte el archivo a MP3, M4A, WAV u OGG e inténtalo de nuevo.": "Códec no soportado por Android en este teléfono: {0}. Convierte el archivo a MP3, M4A, WAV u OGG e inténtalo de nuevo.",
+  "No se pudo extraer audio de este archivo; puede que su códec no esté soportado en este teléfono.": "No se pudo extraer audio de este archivo; puede que su códec no esté soportado en este teléfono.",
+  "Audio o vídeo local: WAV, MP3, M4A, AAC, FLAC, OGG/Opus, AMR/AWB y vídeo MP4, MKV, WebM, MOV o 3GP si Android puede decodificar su códec. Se extrae la pista de audio y el mejor tramo limpio de 5 a 30 segundos, sin subir nada. Voz efectiva mínima: 3 segundos.": "Audio o vídeo local: WAV, MP3, M4A, AAC, FLAC, OGG/Opus, AMR/AWB y vídeo MP4, MKV, WebM, MOV o 3GP si Android puede decodificar su códec. Se extrae la pista de audio y el mejor tramo limpio de 5 a 30 segundos, sin subir nada. Voz efectiva mínima: 3 segundos.",
+  "Audio o vídeo local (WAV, MP3, M4A, AAC, FLAC, OGG/Opus, AMR/AWB, MP4, MKV, WebM, MOV, 3GP) si Android decodifica su códec; máximo {0} minutos, o graba un tramo": "Audio o vídeo local (WAV, MP3, M4A, AAC, FLAC, OGG/Opus, AMR/AWB, MP4, MKV, WebM, MOV, 3GP) si Android decodifica su códec; máximo {0} minutos, o graba un tramo"
 }

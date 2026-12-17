@@ -82,7 +82,7 @@ internal fun Mv2ExtractPage(vm: MainViewModel, st: UiState) {
             Column(Modifier.padding(16.dp)) {
                 Text(tr("提取音色（MeanVC2，实验）"), fontWeight = FontWeight.Medium)
                 Spacer(Modifier.height(4.dp))
-                Text(tr("录 5–10 秒想要的声音，或选一段音频（wav / m4a / mp3 等）。自动转成 16 kHz 单声道、裁掉首尾静音，有效语音至少 3 秒。提取出的声纹存成一个音色，在变声页选它即可用 MeanVC2 实时变声，不需要训练。"),
+                Text(tr("Audio o vídeo local: WAV, MP3, M4A, AAC, FLAC, OGG/Opus, AMR/AWB y vídeo MP4, MKV, WebM, MOV o 3GP si Android puede decodificar su códec. Se extrae la pista de audio y el mejor tramo limpio de 5 a 30 segundos, sin subir nada. Voz efectiva mínima: 3 segundos."),
                     fontSize = 14.sp, color = Dim)
                 Text(tr("只提取你本人或已取得本人同意的声音，不得用于冒充、诈骗或侵犯他人权益。"), fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
                 if (live) Text(tr("El cambio de voz en tiempo real está activado; al tocar Descargar se detendrá para descargar y extraer"), fontSize = 14.sp, color = MiuixTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
@@ -97,7 +97,7 @@ internal fun Mv2ExtractPage(vm: MainViewModel, st: UiState) {
                         modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.textButtonColorsPrimary())
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(tr("选择音频"), onClick = { if (!encReady || !vm.mvxConsented()) ask = true else picker.launch(arrayOf("audio/*")) },
+                        TextButton(tr("Elegir audio o vídeo"), onClick = { if (!encReady || !vm.mvxConsented()) ask = true else picker.launch(com.taocrypt.micmask.UniversalAudio.PICKER_MIME_TYPES) },
                             enabled = !busy && !live, modifier = Modifier.weight(1f))
                         TextButton(tr("录音"), onClick = {
                             when {
@@ -185,6 +185,7 @@ internal fun Mv2ExtractPage(vm: MainViewModel, st: UiState) {
             }
         }
     }
+    TrackChoiceDialog(vm)
     if (ask && !busy) Mv2EncoderDialog(vm, encReady, onDismiss = { ask = false })
     if (importAsk && !busy) Mv2EncoderDialog(vm, encReady, onDismiss = { importAsk = false }, onImport = { importPicker.launch(arrayOf("*/*")) })
     // P3：删除编码器二次确认（再提取要重新下载约 369 MB）
@@ -243,6 +244,22 @@ internal fun Mv2EncoderDialog(vm: MainViewModel, have: Boolean, onDismiss: () ->
                     onClick = { if (onImport != null) { vm.mvxConsent(); onDismiss(); onImport() } else { vm.mvxAcceptAndDownload(); onDismiss() } }, enabled = agree,
                     modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
             }
+        }
+    }
+}
+
+/** Varias pistas de audio (p. ej. un vídeo con dos idiomas): el usuario elige cuál clonar/convertir. */
+@Composable
+internal fun TrackChoiceDialog(vm: MainViewModel) {
+    val choice by vm.trackChoice.collectAsStateWithLifecycle()
+    val c = choice ?: return
+    WindowDialog(show = true, title = tr("Elige la pista de audio"), onDismissRequest = { vm.dismissTrackChoice() }) {
+        Column {
+            c.tracks.forEachIndexed { i, t ->
+                TextButton(tr("Pista {0} · {1} · {2} canales · {3} Hz", i + 1, t.label + (t.language?.let { " · $it" } ?: ""), t.channels, t.sampleRate),
+                    onClick = { vm.chooseTrack(t) }, modifier = Modifier.fillMaxWidth())
+            }
+            TextButton(tr("取消"), onClick = { vm.dismissTrackChoice() }, modifier = Modifier.fillMaxWidth())
         }
     }
 }

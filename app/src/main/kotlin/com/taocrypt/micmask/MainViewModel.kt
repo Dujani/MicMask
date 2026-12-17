@@ -2010,6 +2010,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val mvxResult = kotlinx.coroutines.flow.MutableStateFlow<Mv2Extracted?>(null)
     /** 给用户看的提示（失败原因 / 太短请重录 / 已保存） */
     val mvxMsg = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    /** Archivo con varias pistas de audio esperando elección (fase 15). */
+    class TrackChoice(val uri: Uri, val tracks: List<AudioIo.TrackInfo>, val forMvx: Boolean)
+    val trackChoice = kotlinx.coroutines.flow.MutableStateFlow<TrackChoice?>(null)
+    fun chooseTrack(t: AudioIo.TrackInfo) { val c = trackChoice.value ?: return; trackChoice.value = null
+        if (c.forMvx) mvxPickFile(c.uri, null, t.index) else pickAudio(c.uri, t.index) }
+    fun dismissTrackChoice() { trackChoice.value = null }
     @Volatile private var mvxJob: kotlinx.coroutines.Job? = null
     @Volatile private var mvxStopRec = false
     @Volatile private var mvxCancel = false
@@ -2207,14 +2213,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 用户最少录满 [MeanVc2Speaker.REC_MIN_S] 秒后可以停 */
     fun mvxStopRecord() { if (mvxRecMs.value >= MeanVc2Speaker.REC_MIN_S * 1000) mvxStopRec = true }
     /** 选音频文件（SAF）：wav 自己解，m4a / mp3 等走 MediaExtractor + MediaCodec，转 16 kHz 单声道后提取 */
-    fun mvxPickFile(uri: Uri, srcName: String? = null) {
+    fun mvxPickFile(uri: Uri, srcName: String? = null, trackIndex: Int = -1) {
         mvxBlocked()?.let { mvxMsg.value = it; return }
         mvxStopRec = false; mvxCancel = false; mvxMsg.value = null; mvxResult.value = null
         mvxJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 mvxStage.value = tr("正在读取并解码…")
-                // 声纹最多用 20 s 有效语音，长音频只解前 60 s，避免整首歌解进内存
-                val d = AudioIo.decodeTo16k(ctx, uri, maxSec = 60)
+                if (trackIndex < 0) { val tracks = AudioIo.probeAudioTracks(ctx, uri)
+                    if (tracks.size > 1) { trackChoice.value = TrackChoice(uri, tracks, true); return@launch } }
+                // Se escanean hasta 180 s y se recorta el mejor tramo limpio de 5-30 s (vídeo incluido)
+                val d = AudioIo.decodeTo16k(ctx, uri, maxSec = 180, trackIndex = trackIndex)
                 L.i("提取声纹：解码 ${d.sourceName} 原采样率 ${d.originRate} → 16k ${d.samples.size * 1000L / MeanVc2Speaker.SR}ms")
                 if (mvxCancel) throw java.util.concurrent.CancellationException()
                 mvxProcess(d.samples, srcName ?: d.sourceName)
@@ -2227,7 +2235,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         mvxMsg.value = tr("失败：{0}", t.message ?: t.javaClass.simpleName)
     }
     /** 16 kHz 单声道 → 裁首尾静音 → 有效语音够 3 s → 加载编码器跑一次 → 立即释放 */
-    private fun mvxProcess(x16: FloatArray, src: String) {
+    private fun mvxProcess(x16in: FloatArray, src: String) {
+        val seg = UniversalAudio.bestSegment(x16in, MeanVc2Speaker.SR, 30)
+        val x16 = x16in.copyOfRange(seg.start, seg.end)
+        L.i("提取声纹： mejor tramo ${seg.start * 1000L / MeanVc2Speaker.SR}ms-${seg.end * 1000L / MeanVc2Speaker.SR}ms voz ${seg.voicedMs}ms")
         val tr0 = MeanVc2Speaker.trim(x16)
         L.i("提取声纹：裁静音 头 ${tr0.headMs}ms 尾 ${tr0.tailMs}ms，剩 ${tr0.wav.size * 1000L / MeanVc2Speaker.SR}ms，有效语音 ${tr0.voicedMs}ms")
         if (tr0.voicedMs < MeanVc2Speaker.MIN_VOICED_MS) {
@@ -6040,7 +6051,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } ?: false
     }.getOrDefault(false)
 
-    fun pickAudio(uri: Uri) {
+    fun pickAudio(uri: Uri, trackIndex: Int = -1) {
         val nm = runCatching { AudioIo.displayName(ctx, uri) }.getOrNull() ?: uri.lastPathSegment ?: ""
         if (isSilk(uri)) {
             L.w("选中的是 SILK 语音（QQ/微信），系统无法解码：$nm")
@@ -6058,7 +6069,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         return@launch
                     }
                 }
-                val d = AudioIo.decodeTo16k(ctx, uri)
+                if (trackIndex < 0) { val tracks = AudioIo.probeAudioTracks(ctx, uri)
+                    if (tracks.size > 1) { _state.value = _state.value.copy(busy = false, srcLoading = null)
+                        trackChoice.value = TrackChoice(uri, tracks, false); return@launch } }
+                val d = AudioIo.decodeTo16k(ctx, uri, trackIndex = trackIndex)
                 pendingSrc = uri
                 pending16k = d.samples
                 val sec = d.samples.size / 16000f

@@ -2819,5 +2819,14 @@
   "Error de la fuente o de red: {0}": "Source or network error: {0}",
   "Abrir ficha": "Open model page",
   "Cerrar": "Close",
-  "Voz nueva activa: {0}": "New voice active: {0}"
+  "Voz nueva activa: {0}": "New voice active: {0}",
+  "Elegir audio o vídeo": "Choose audio or video",
+  "Elige la pista de audio": "Choose the audio track",
+  "Pista {0} · {1} · {2} canales · {3} Hz": "Track {0} · {1} · {2} channels · {3} Hz",
+  "El archivo no tiene pista de audio": "The file has no audio track",
+  "Android no reconoce este archivo o su códec. Prueba con WAV, MP3, M4A, FLAC, OGG/Opus, AMR o un vídeo MP4/MKV/WebM/MOV/3GP con pista de audio compatible.": "Android does not recognise this file or its codec. Try WAV, MP3, M4A, FLAC, OGG/Opus, AMR or an MP4/MKV/WebM/MOV/3GP video with a compatible audio track.",
+  "Códec no soportado por Android en este teléfono: {0}. Convierte el archivo a MP3, M4A, WAV u OGG e inténtalo de nuevo.": "Codec not supported by Android on this phone: {0}. Convert the file to MP3, M4A, WAV or OGG and try again.",
+  "No se pudo extraer audio de este archivo; puede que su códec no esté soportado en este teléfono.": "No audio could be extracted from this file; its codec may not be supported on this phone.",
+  "Audio o vídeo local: WAV, MP3, M4A, AAC, FLAC, OGG/Opus, AMR/AWB y vídeo MP4, MKV, WebM, MOV o 3GP si Android puede decodificar su códec. Se extrae la pista de audio y el mejor tramo limpio de 5 a 30 segundos, sin subir nada. Voz efectiva mínima: 3 segundos.": "Local audio or video: WAV, MP3, M4A, AAC, FLAC, OGG/Opus, AMR/AWB and MP4, MKV, WebM, MOV or 3GP video if Android can decode its codec. The audio track and cleanest 5-30 second segment are extracted, nothing is uploaded. Minimum effective voice: 3 seconds.",
+  "Audio o vídeo local (WAV, MP3, M4A, AAC, FLAC, OGG/Opus, AMR/AWB, MP4, MKV, WebM, MOV, 3GP) si Android decodifica su códec; máximo {0} minutos, o graba un tramo": "Local audio or video (WAV, MP3, M4A, AAC, FLAC, OGG/Opus, AMR/AWB, MP4, MKV, WebM, MOV, 3GP) if Android decodes its codec; maximum {0} minutes, or record a segment"
 }

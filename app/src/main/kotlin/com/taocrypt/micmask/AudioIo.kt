@@ -14,7 +14,6 @@ import micmask.core.Wav
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.nio.ShortBuffer
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -42,50 +41,60 @@ object AudioIo {
         return uri.lastPathSegment ?: "audio"
     }
 
-    /** 解码任意可被系统解出的音频，返回 16k 单声道浮点 */
-    fun decodeTo16k(ctx: Context, uri: Uri, maxSec: Int = 0): Decoded {
-        val name = displayName(ctx, uri)
-        val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: throw IllegalStateException(tr("无法读取所选文件"))
+    /** Pista de audio de un archivo local (audio o vídeo), para elegir si hay varias. */
+    class TrackInfo(val index: Int, val mime: String, val language: String?, val channels: Int, val sampleRate: Int) {
+        val label: String get() = UniversalAudio.codecLabel(mime)
+    }
 
-        // 1) WAV 自己解，采样率原样保留
-        val isWav = bytes.size > 12 &&
-            String(bytes, 0, 4, Charsets.US_ASCII) == "RIFF" &&
-            String(bytes, 8, 4, Charsets.US_ASCII) == "WAVE"
-
-        val raw: FloatArray
-        val sr: Int
-        if (isWav) {
-            val d = Wav.read(bytes)
-            val lim = if (maxSec > 0) maxSec.toLong() * d.sampleRate else Long.MAX_VALUE
-            raw = if (d.samples.size > lim) d.samples.copyOf(lim.toInt()) else d.samples
-            sr = d.sampleRate
-        } else {
-            val tmp = File(ctx.cacheDir, "in_${System.currentTimeMillis()}")
-            tmp.writeBytes(bytes)
-            try {
-                val d = decodeWithCodec(tmp, maxSec)
-                raw = d.first
-                sr = d.second
-            } finally {
-                tmp.delete()
+    /** Lista las pistas de audio sin decodificar; vacío si Android no reconoce el contenedor. */
+    fun probeAudioTracks(ctx: Context, uri: Uri): List<TrackInfo> = runCatching {
+        val ex = MediaExtractor()
+        try {
+            openExtractor(ctx, uri, ex)
+            (0 until ex.trackCount).mapNotNull { i ->
+                val f = ex.getTrackFormat(i); val mime = f.getString(MediaFormat.KEY_MIME) ?: return@mapNotNull null
+                if (!mime.startsWith("audio/")) null else TrackInfo(i, mime,
+                    runCatching { f.getString(MediaFormat.KEY_LANGUAGE) }.getOrNull()?.takeIf { it.isNotBlank() && it != "und" },
+                    runCatching { f.getInteger(MediaFormat.KEY_CHANNEL_COUNT) }.getOrDefault(1),
+                    runCatching { f.getInteger(MediaFormat.KEY_SAMPLE_RATE) }.getOrDefault(0))
             }
-        }
+        } finally { ex.release() }
+    }.getOrDefault(emptyList())
 
-        val mono16k = if (sr == TARGET_SR) raw else Resampler.convert(raw, sr, TARGET_SR)
-        return Decoded(preprocess16k(mono16k), TARGET_SR, sr, name)
+    private fun openExtractor(ctx: Context, uri: Uri, ex: MediaExtractor) {
+        // Por descriptor: un vídeo grande no se carga entero en memoria.
+        val pfd = ctx.contentResolver.openFileDescriptor(uri, "r")
+        if (pfd != null) { pfd.use { ex.setDataSource(it.fileDescriptor) }; return }
+        ex.setDataSource(ctx, uri)
     }
 
     /**
-     * 管线前端统一预处理：去直流 + 峰值归一化到 0.95。
-     *
-     * 录音和文件解码必须走同一套处理，否则同一个人「录进来」和「选文件进来」
-     * 会得到不同幅度的特征，变声结果对不上。
-     *
-     * @param inPlace true 时直接改写传入数组（音频来自本地变量时省一次拷贝）
-     * @param maxGain 增益上限。归一化本身是无脑放大到 0.95，遇到「几乎全是底噪」的
-     *   录音（用户没出声、麦克风被静音）会把噪声拉满，再喂给 RVC 就是一段纯噪声。
-     *   录音路径传一个上限（约 +30dB）把这种情况压住；文件路径不限制。
+     * Decodifica cualquier audio/vídeo local que Android sepa decodificar a mono 16 kHz:
+     * WAV, MP3, M4A/AAC, FLAC, OGG/Opus, AMR/AWB y la pista de audio de MP4/MKV/WebM/MOV/3GP
+     * (WMA/AC-3/ALAC solo si el dispositivo trae ese códec). Nada se sube a ningún servidor.
+     * @param trackIndex pista elegida; -1 = primera pista de audio.
+     */
+    fun decodeTo16k(ctx: Context, uri: Uri, maxSec: Int = 0, trackIndex: Int = -1): Decoded {
+        val name = displayName(ctx, uri)
+        val d = try {
+            decodeWithCodec(ctx, uri, maxSec, trackIndex)
+        } catch (t: Throwable) {
+            // WAV que el extractor no acepte: parser propio, solo si no es enorme.
+            val bytes = runCatching { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+            val isWav = bytes != null && bytes.size > 12 && bytes.size < 256 * 1024 * 1024 &&
+                String(bytes, 0, 4, Charsets.US_ASCII) == "RIFF" && String(bytes, 8, 4, Charsets.US_ASCII) == "WAVE"
+            if (!isWav) throw t
+            val w = Wav.read(bytes!!)
+            val lim = if (maxSec > 0) maxSec.toLong() * w.sampleRate else Long.MAX_VALUE
+            (if (w.samples.size > lim) w.samples.copyOf(lim.toInt()) else w.samples) to w.sampleRate
+        }
+        val mono16k = if (d.second == TARGET_SR) d.first else Resampler.convert(d.first, d.second, TARGET_SR)
+        return Decoded(preprocess16k(mono16k), TARGET_SR, d.second, name)
+    }
+
+    /**
+     * 预处理：去直流 + 峰值归一化到 0.95。录音和文件解码必须走同一套处理。
+     * @param maxGain 增益上限，录音路径传约 +30dB，避免把底噪拉满；文件路径不限制。
      */
     fun preprocess16k(
         samples: FloatArray,
@@ -107,89 +116,77 @@ object AudioIo {
         return out
     }
 
-    /**
-     * MediaExtractor + MediaCodec 解出 PCM16 后转单声道 float。
-     * PCM 存在可增长的 ShortArray 里（旧版用 ArrayList<Short> 装箱，几分钟的 mp3 就能撑爆 512 MB 堆）。
-     * @param maxSec >0 时只解前 maxSec 秒（按输出采样率与声道数折算），够用就停
-     */
-    private fun decodeWithCodec(file: File, maxSec: Int = 0): Pair<FloatArray, Int> {
+    /** MediaExtractor + MediaCodec → mono float. PCM16, float y 8 bits según salida del códec. */
+    private fun decodeWithCodec(ctx: Context, uri: Uri, maxSec: Int = 0, trackIndex: Int = -1): Pair<FloatArray, Int> {
         val extractor = MediaExtractor()
-        extractor.setDataSource(file.absolutePath)
-        var trackIndex = -1
-        var format: MediaFormat? = null
-        for (i in 0 until extractor.trackCount) {
-            val f = extractor.getTrackFormat(i)
-            val mime = f.getString(MediaFormat.KEY_MIME) ?: continue
-            if (mime.startsWith("audio/")) {
-                trackIndex = i; format = f; break
+        try {
+            try { openExtractor(ctx, uri, extractor) } catch (t: Throwable) {
+                throw IllegalStateException(tr("Android no reconoce este archivo o su códec. Prueba con WAV, MP3, M4A, FLAC, OGG/Opus, AMR o un vídeo MP4/MKV/WebM/MOV/3GP con pista de audio compatible."), t)
             }
-        }
-        require(trackIndex >= 0 && format != null) { tr("文件里没有音频轨道") }
-        extractor.selectTrack(trackIndex)
-
-        val mime = format.getString(MediaFormat.KEY_MIME)!!
-        val codec = MediaCodec.createDecoderByType(mime)
-        codec.configure(format, null, null, 0)
-        codec.start()
-
-        var sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-        var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-        var out = ShortArray(1 shl 18)
-        var n = 0
-        val info = MediaCodec.BufferInfo()
-        var sawInputEos = false
-        var sawOutputEos = false
-        var srcBuf: ByteBuffer? = null
-
-        while (!sawOutputEos) {
-            if (!sawInputEos) {
-                val inIdx = codec.dequeueInputBuffer(10_000)
-                if (inIdx >= 0) {
-                    val inBuf = codec.getInputBuffer(inIdx)!!
-                    val sz = extractor.readSampleData(inBuf, 0)
-                    if (sz < 0) {
-                        codec.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                        sawInputEos = true
-                    } else {
-                        codec.queueInputBuffer(inIdx, 0, sz, extractor.sampleTime, 0)
-                        extractor.advance()
+            var chosen = -1; var format: MediaFormat? = null
+            for (i in 0 until extractor.trackCount) {
+                val f = extractor.getTrackFormat(i); val mime = f.getString(MediaFormat.KEY_MIME) ?: continue
+                if (!mime.startsWith("audio/")) continue
+                if (trackIndex < 0 || i == trackIndex) { chosen = i; format = f; break }
+            }
+            if (chosen < 0 || format == null) throw IllegalStateException(tr("El archivo no tiene pista de audio"))
+            extractor.selectTrack(chosen)
+            val mime = format.getString(MediaFormat.KEY_MIME)!!
+            val codec = try { MediaCodec.createDecoderByType(mime) } catch (t: Throwable) {
+                throw IllegalStateException(tr("Códec no soportado por Android en este teléfono: {0}. Convierte el archivo a MP3, M4A, WAV u OGG e inténtalo de nuevo.", UniversalAudio.codecLabel(mime)), t)
+            }
+            try {
+                codec.configure(format, null, null, 0); codec.start()
+                var sampleRate = runCatching { format.getInteger(MediaFormat.KEY_SAMPLE_RATE) }.getOrDefault(TARGET_SR)
+                var channels = max(1, runCatching { format.getInteger(MediaFormat.KEY_CHANNEL_COUNT) }.getOrDefault(1))
+                var pcmEncoding = android.media.AudioFormat.ENCODING_PCM_16BIT
+                var out = FloatArray(1 shl 18); var n = 0
+                val info = MediaCodec.BufferInfo(); var sawInEos = false; var sawOutEos = false
+                while (!sawOutEos) {
+                    if (!sawInEos) {
+                        val inIdx = codec.dequeueInputBuffer(10_000)
+                        if (inIdx >= 0) {
+                            val inBuf = codec.getInputBuffer(inIdx)!!
+                            val sz = extractor.readSampleData(inBuf, 0)
+                            if (sz < 0) { codec.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); sawInEos = true }
+                            else { codec.queueInputBuffer(inIdx, 0, sz, extractor.sampleTime, 0); extractor.advance() }
+                        }
+                    }
+                    val outIdx = codec.dequeueOutputBuffer(info, 10_000)
+                    if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        val nf = codec.outputFormat
+                        sampleRate = runCatching { nf.getInteger(MediaFormat.KEY_SAMPLE_RATE) }.getOrDefault(sampleRate)
+                        channels = max(1, runCatching { nf.getInteger(MediaFormat.KEY_CHANNEL_COUNT) }.getOrDefault(channels))
+                        pcmEncoding = runCatching { nf.getInteger(MediaFormat.KEY_PCM_ENCODING) }.getOrDefault(pcmEncoding)
+                    } else if (outIdx >= 0) {
+                        if (info.size > 0) {
+                            val buf = codec.getOutputBuffer(outIdx)!!
+                            buf.position(info.offset); buf.limit(info.offset + info.size)
+                            val bb = buf.order(ByteOrder.nativeOrder())
+                            val count = when (pcmEncoding) {
+                                android.media.AudioFormat.ENCODING_PCM_FLOAT -> bb.remaining() / 4
+                                android.media.AudioFormat.ENCODING_PCM_8BIT -> bb.remaining()
+                                else -> bb.remaining() / 2
+                            }
+                            if (n + count > out.size) out = out.copyOf(maxOf(out.size * 2, n + count))
+                            when (pcmEncoding) {
+                                android.media.AudioFormat.ENCODING_PCM_FLOAT -> bb.asFloatBuffer().get(out, n, count)
+                                android.media.AudioFormat.ENCODING_PCM_8BIT -> for (k in 0 until count) out[n + k] = ((bb.get().toInt() and 0xFF) - 128) / 128f
+                                else -> { val sb = bb.asShortBuffer(); for (k in 0 until count) out[n + k] = sb.get() / 32768f }
+                            }
+                            n += count
+                            if (maxSec > 0 && n.toLong() >= maxSec.toLong() * sampleRate * channels) sawOutEos = true
+                        }
+                        codec.releaseOutputBuffer(outIdx, false)
+                        if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) sawOutEos = true
                     }
                 }
-            }
-            val outIdx = codec.dequeueOutputBuffer(info, 10_000)
-            if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                val nf = codec.outputFormat
-                sampleRate = nf.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-                channels = nf.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-            } else if (outIdx >= 0) {
-                if (info.size > 0) {
-                    val buf = codec.getOutputBuffer(outIdx)!!
-                    buf.position(info.offset)
-                    buf.limit(info.offset + info.size)
-                    srcBuf = buf
-                    val sb: ShortBuffer = buf.order(ByteOrder.nativeOrder()).asShortBuffer()
-                    val cnt = sb.remaining()
-                    if (n + cnt > out.size) out = out.copyOf(maxOf(out.size * 2, n + cnt))
-                    sb.get(out, n, cnt)
-                    n += cnt
-                    if (maxSec > 0 && n.toLong() >= maxSec.toLong() * sampleRate * max(1, channels)) sawOutputEos = true
-                }
-                codec.releaseOutputBuffer(outIdx, false)
-                if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) sawOutputEos = true
-            }
-        }
-        srcBuf?.clear()
-        codec.stop(); codec.release(); extractor.release()
-
-        val ch = max(1, channels)
-        val frames = n / ch
-        val mono = FloatArray(frames)
-        for (f in 0 until frames) {
-            var acc = 0f
-            for (c in 0 until ch) acc += out[f * ch + c] / 32768f
-            mono[f] = acc / ch
-        }
-        return mono to sampleRate
+                if (n == 0) throw IllegalStateException(tr("No se pudo extraer audio de este archivo; puede que su códec no esté soportado en este teléfono."))
+                val frames = n / channels; val mono = FloatArray(frames)
+                for (f in 0 until frames) { var acc = 0f; for (c in 0 until channels) acc += out[f * channels + c]; mono[f] = acc / channels }
+                return mono to sampleRate
+            } finally { runCatching { codec.stop() }; codec.release() }
+        } finally { extractor.release() }
     }
 
     /** 录音落盘目录：外部私有目录/recordings（外部不可用时退回内部） */

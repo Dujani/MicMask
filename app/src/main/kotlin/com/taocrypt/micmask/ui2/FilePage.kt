@@ -79,6 +79,7 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
             vm.pickAudio(uri)
         }
     }
+    TrackChoiceDialog(vm)
     var modelNoPick by remember { mutableStateOf(false) }
     val modelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) vm.importModelFiles(it) else modelNoPick = true }
     if (modelNoPick) NoPickDialog(tr("没有想导入的模型？"), com.taocrypt.micmask.repo.ResourcePage.RVC_VOICE) { modelNoPick = false }
@@ -138,12 +139,12 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                     if (st.stage == tr("导入音频")) LinearProgressIndicator(progress = st.progress) else LinearProgressIndicator()
                 } else {
                 Text(st.srcName ?: tr("未选择"), fontWeight = FontWeight.Medium)
-                Text(st.srcInfo ?: tr("支持 wav / mp3 / m4a / flac / ogg，最长 {0} 分钟，或直接录一段", MainViewModel.MAX_FILE_SEC / 60), fontSize = 14.sp, color = Dim)
+                Text(st.srcInfo ?: tr("Audio o vídeo local (WAV, MP3, M4A, AAC, FLAC, OGG/Opus, AMR/AWB, MP4, MKV, WebM, MOV, 3GP) si Android decodifica su códec; máximo {0} minutos, o graba un tramo", MainViewModel.MAX_FILE_SEC / 60), fontSize = 14.sp, color = Dim)
                 wave?.takeIf { it.isNotEmpty() && st.srcName != null }?.let { WaveThumb(it) }
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(if (st.srcName == null) tr("选择音频") else tr("换一个"), onClick = { picker.launch(arrayOf("audio/*")) },
+                    TextButton(if (st.srcName == null) tr("选择音频") else tr("换一个"), onClick = { picker.launch(com.taocrypt.micmask.UniversalAudio.PICKER_MIME_TYPES) },
                         enabled = !st.busy && !st.recording, modifier = Modifier.weight(1f))
                     TextButton(if (st.recording) tr("停止录音") else tr("录音"), onClick = {
                         when { st.recording -> vm.stopRecording(); vm.hasMicPermission() -> vm.startRecording()
@@ -167,7 +168,7 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                 }
             }
             if (st.recCount > 0) ArrowPreference(title = tr("历史录音"), summary = tr("{0} 条", st.recCount), onClick = { recList = vm.listRecordings() })
-            ArrowPreference(title = tr("导入到历史录音"), summary = tr("用文件选择器选音频，可多选"), onClick = { impPicker.launch(arrayOf("audio/*")) })
+            ArrowPreference(title = tr("导入到历史录音"), summary = tr("用文件选择器选音频，可多选"), onClick = { impPicker.launch(com.taocrypt.micmask.UniversalAudio.PICKER_MIME_TYPES) })
         }
 
         // ---- 参数 ----
