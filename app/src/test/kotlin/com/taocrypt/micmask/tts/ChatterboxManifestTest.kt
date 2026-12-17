@@ -55,8 +55,8 @@ class ChatterboxManifestTest {
         assertEquals(1L, ChatterboxProvider.nextToken(logits, listOf(6561L)))
         // El token 1 ya generado se penaliza: 10/1.2 = 8.33 < 9.
         assertEquals(2L, ChatterboxProvider.nextToken(logits, listOf(6561L, 1L)))
-        // Logits negativos se multiplican por la penalización.
-        assertEquals(2L, ChatterboxProvider.nextToken(floatArrayOf(0f, -1f, -2f), listOf(2L)))
+        // Logits negativos se multiplican por la penalización: -1.1*1.2 = -1.32 < -1.2.
+        assertEquals(2L, ChatterboxProvider.nextToken(floatArrayOf(-5f, -1.1f, -1.2f), listOf(1L)))
     }
 
     @Test fun bpeMergesAndAddedTokens() {
