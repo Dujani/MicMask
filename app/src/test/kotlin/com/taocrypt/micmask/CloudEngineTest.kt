@@ -89,7 +89,7 @@ class CloudEngineTest {
 
     @Test
     fun erroresHttpEnEspanol() {
-        assertTrue(CloudEngine.httpError(401, null).contains("Token"))
+        assertTrue(CloudEngine.httpError(401, null).contains("TOKEN"))
         assertTrue(CloudEngine.httpError(429, null).contains("429"))
         assertEquals("detalle del servidor", CloudEngine.httpError(503, "detalle del servidor"))
     }
