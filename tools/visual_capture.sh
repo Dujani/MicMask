@@ -17,10 +17,17 @@ shot() { # nombre diseño pantalla
   else
     adb shell am start -n $PKG/.MainActivity --ez visual_ci true --ei visual_design "$2" >/dev/null
   fi
-  sleep 7
+  # Esperar a que la interfaz real sustituya al splash (emulador lento):
+  for i in $(seq 1 20); do
+    sleep 2
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    if adb shell cat /sdcard/ui.xml 2>/dev/null | grep -qi "MICMASK\|CAMBIAR\|APARIENCIA"; then break; fi
+  done
+  sleep 2
   adb shell screencap -p /sdcard/$1.png && adb pull /sdcard/$1.png "$OUT/$1.png" >/dev/null
   ls -l "$OUT/$1.png"
 }
+shot "calentamiento" 21 ""
 for n in 21 22 23 24 25 26 27 28 29 30; do shot "diseno-$n" "$n" ""; done
 shot "lista-disenos" 21 theme
 shot "principal" 0 ""
