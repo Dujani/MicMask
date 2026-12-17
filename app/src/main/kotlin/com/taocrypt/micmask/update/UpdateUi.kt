@@ -121,7 +121,7 @@ fun UpdateDialog(liveOn: Boolean = false) {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (!forced) TextButton(tr("稍后"), onClick = { close() }, modifier = Modifier.weight(1f))
-                        TextButton(if (st is Updater.State.Fail) tr("重试") else tr("更新"), onClick = { startDl(r) }, modifier = Modifier.weight(1f),
+                        TextButton(if (st is Updater.State.Fail) tr("重试") else tr("下载"), onClick = { startDl(r) }, modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.textButtonColorsPrimary())
                     }
                 }
@@ -194,6 +194,45 @@ fun MirrorPage() {
                 }
             }
             if (results.isNotEmpty()) Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+/**
+ * Aviso informativo de nueva versión del original Taocrypt/MicMask (fase 16):
+ * versión, fecha y cambios; «Ver cambios» abre su página y «Más tarde» cierra
+ * por esta sesión. No descarga ni instala la versión original.
+ */
+@Composable
+fun UpstreamNoticeDialog() {
+    val ctx = LocalContext.current
+    val n by UpstreamNotice.notice.collectAsState()
+    val notice = n ?: return
+    WindowDialog(show = true,
+        title = tr("Nueva versión del proyecto original"),
+        summary = tr("Taocrypt/MicMask {0} · {1}", notice.tag, notice.publishedAt),
+        onDismissRequest = { UpstreamNotice.later() }) {
+        Column {
+            Text(tr("Es solo un aviso: esta app no instala la versión original, porque perderías el español y tus ajustes. Tus actualizaciones siguen llegando desde Dujani/MicMask."),
+                fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            if (notice.notes.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
+                    Notes(notice.notes)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(tr("Más tarde"), onClick = { UpstreamNotice.later() }, modifier = Modifier.weight(1f))
+                TextButton(tr("Ver cambios"), onClick = {
+                    UpstreamNotice.markSeen(ctx)?.let { url ->
+                        runCatching {
+                            ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
+                    }
+                }, modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
+            }
         }
     }
 }

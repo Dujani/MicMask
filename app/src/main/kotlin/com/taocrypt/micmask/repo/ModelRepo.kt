@@ -1,6 +1,5 @@
 package com.taocrypt.micmask.repo
 
-import com.taocrypt.micmask.writeAtomic
 import com.taocrypt.micmask.tr
 
 import android.content.Context
@@ -141,20 +140,27 @@ object ModelRepo {
             throw java.io.IOException(tr("{0} 在仓库里是 LFS 指针，raw 地址拿不到本体；请把这个文件放到 Release 附件，清单里写绝对地址", f.name))
     }
 
-    private fun open(url: String): HttpURLConnection {
+    /**
+     * Abre [url] siguiendo redirecciones a mano. Con [rangeFrom] > 0 pide
+     * `Range: bytes=<rangeFrom>-` (reanudación, fase 16) en cada salto y
+     * acepta 200 (el servidor ignoró el Range: el llamador reinicia el
+     * segmento) o 206 (validar Content-Range antes de escribir).
+     */
+    private fun open(url: String, rangeFrom: Long = 0L): HttpURLConnection {
         var u = ascii(url)
         repeat(6) {
             val c = (u.openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15000; readTimeout = 30000
                 instanceFollowRedirects = false
                 setRequestProperty("User-Agent", "MicMask")
+                if (rangeFrom > 0) setRequestProperty("Range", "bytes=$rangeFrom-")
             }
             val code = try { c.responseCode } catch (e: java.io.IOException) { c.disconnect(); throw e }
             if (code in 300..399) {
                 val loc = c.getHeaderField("Location") ?: throw java.io.IOException(tr("重定向无地址"))
                 c.disconnect(); u = URL(u, loc); return@repeat
             }
-            if (code != 200) { c.disconnect(); throw java.io.IOException("HTTP $code：$u") }
+            if (code != 200 && code != 206) { c.disconnect(); throw java.io.IOException("HTTP $code：$u") }
             return c
         }
         throw java.io.IOException(tr("重定向次数过多"))
@@ -356,24 +362,14 @@ object ModelRepo {
      * 失败由调用方交给 DownloadNetHint.failed（网络问题弹「下载慢或中断？」音效包版）。
      */
     fun downloadSound(ctx: Context, s: RSound, progress: (Long) -> Unit = {}): com.taocrypt.micmask.SoundBoard.Sound {
-        val tmp = File(ctx.cacheDir, "sfx_${System.currentTimeMillis()}.${s.url.substringAfterLast('.').take(5)}")
-        val md = MessageDigest.getInstance("SHA-256")
-        val c = open(s.url)
-        try { c.inputStream.use { ins -> tmp.outputStream().use { out ->
-            val b = ByteArray(1 shl 16); var tot = 0L; var lastTick = 0L
-            while (true) { val n = ins.read(b); if (n < 0) break; out.write(b, 0, n); md.update(b, 0, n); tot += n
-                DownloadNetHint.bytes(n.toLong())
-                val now = System.nanoTime()
-                if (now - lastTick >= 200_000_000L) { progress(tot); lastTick = now }
-                if (tot > 200L shl 20) throw java.io.IOException(tr("素材过大")) }
-            progress(tot)
-            val length = c.contentLengthLong
-            if (c.contentEncoding == null && length >= 0 && tot != length) throw java.io.EOFException(tr("{0} 下载不完整（连接中断），请重试", s.name))
-        } } } finally { c.disconnect() }
+        // Nombre estable por素材: el `.part` persiste y la descarga se reanuda (fase 16).
+        val tag = MessageDigest.getInstance("SHA-256").digest(s.id.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }.take(16)
+        val ext = s.url.substringAfterLast('.').take(5).ifBlank { "bin" }
+        val tmp = File(ctx.cacheDir, "sfx_$tag.$ext")
+        receive(listOf(s.url), tmp, s.size, s.sha256) { bytes -> progress(bytes) }
         try {
             checkLfs(tmp)
-            val hex = md.digest().joinToString("") { "%02x".format(it) }
-            if (s.sha256.isNotEmpty() && hex != s.sha256.lowercase()) throw java.io.IOException(tr("{0} 校验失败", s.name))
             return if (tmp.name.endsWith(".mim3", true)) com.taocrypt.micmask.SoundBoard.importMim3(ctx, tmp, s.name).first()
                    else com.taocrypt.micmask.SoundBoard.importFile(ctx, tmp, s.pack, s.name)
         } finally { tmp.delete() }
@@ -430,60 +426,152 @@ object ModelRepo {
         throw java.io.IOException(errs.joinToString("；"))
     }
 
+    /** Candados por destino: dos descargas del mismo archivo no pisan el mismo `.part`. */
+    private val receiveLocks = java.util.concurrent.ConcurrentHashMap<String, Any>()
+
+    /**
+     * Descarga reanudable (fase 16): escribe en `<dst>.part` persistente con
+     * su `<dst>.part.meta` (clave de fuente + longitudes de segmentos ya
+     * completos). Al reintentar —también tras cerrar la app— pide
+     * `Range: bytes=<ya bajado>-`, valida `Content-Range` y sigue desde ahí;
+     * si el servidor devuelve 200 ignorando el Range, reinicia ese segmento
+     * sin concatenar encima. Errores de red: hasta [ResumableDownload.MAX_RETRIES]
+     * reintentos con backoff exponencial conservando el parcial. Solo al
+     * cuadrar tamaño + SHA-256 se renombra a [dst]; si la verificación final
+     * falla, el parcial se descarta (está corrupto, reanudarlo no sirve).
+     * [progress] recibe bytes totales ya en disco, incluido lo reanudado.
+     */
     @JvmName("receive")
     internal fun receive(urls: List<String>, dst: File, size: Long, expectedSha: String, hint: Boolean = true, progress: (Long) -> Unit) {
         require(urls.isNotEmpty())
-        writeAtomic(dst.absoluteFile) { tmp ->
-            java.io.RandomAccessFile(tmp, "rw").use { out ->
-                val buf = ByteArray(1 shl 16)
-                var lastTick = 0L
-                for (url in urls) {
-                    val start = out.filePointer
-                    var retried = false
-                    while (true) {
+        dst.parentFile?.mkdirs()
+        synchronized(receiveLocks.computeIfAbsent(dst.absolutePath) { Any() }) {
+            receiveLocked(urls, dst, size, expectedSha, hint, progress)
+        }
+    }
+
+    private fun receiveLocked(urls: List<String>, dst: File, size: Long, expectedSha: String, hint: Boolean, progress: (Long) -> Unit) {
+        val part = File(dst.parentFile, dst.name + ".part")
+        val meta = File(dst.parentFile, dst.name + ".part.meta")
+        val key = MessageDigest.getInstance("SHA-256")
+            .digest((urls.joinToString("\n") + "|" + size + "|" + expectedSha.lowercase()).toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        // Segmentos (partes) ya completos según el meta de esta misma fuente.
+        var segs: MutableList<Long> = ArrayList()
+        val metaOk = part.isFile && meta.isFile && runCatching {
+            val lines = meta.readLines()
+            if (lines.firstOrNull() != key) false else {
+                segs = lines.drop(1).mapNotNull { it.trim().toLongOrNull() }.toMutableList()
+                true
+            }
+        }.getOrDefault(false)
+        when (ResumableDownload.plan(if (part.isFile) part.length() else 0L, size, metaOk)) {
+            ResumableDownload.ResumePlan.DISCARD -> { part.delete(); meta.delete(); segs = ArrayList() }
+            ResumableDownload.ResumePlan.FRESH -> { segs = ArrayList() }
+            ResumableDownload.ResumePlan.RESUME, ResumableDownload.ResumePlan.COMPLETE -> {
+                if (part.length() < segs.sum()) { part.delete(); meta.delete(); segs = ArrayList() }
+                else if (segs.isNotEmpty() || part.length() > 0)
+                    L.i("Descarga reanudable: ${dst.name} sigue desde ${part.length()} bytes" +
+                        if (size > 0) " (${ResumableDownload.percent(part.length(), size)}%)" else "")
+            }
+        }
+        fun writeMeta() { runCatching { meta.writeText(key + "\n" + segs.joinToString("\n")) } }
+        if (!part.isFile) part.createNewFile()
+        writeMeta()
+        progress(part.length())
+
+        // Parcial ya completo (cierre justo antes de renombrar): no pedir Range imposible.
+        val alreadyComplete = size > 0 && part.length() == size && urls.size == 1
+        java.io.RandomAccessFile(part, "rw").use { out ->
+            val buf = ByteArray(1 shl 16)
+            for ((idx, url) in urls.withIndex()) {
+                if (alreadyComplete) break
+                if (idx < segs.size) continue   // segmento ya completo de un intento anterior
+                val segStart = segs.sum()
+                var attempt = 0
+                while (true) {
+                    if (Thread.currentThread().isInterrupted) throw InterruptedException(tr("已取消"))
+                    var offset = (out.length() - segStart).coerceAtLeast(0L)
+                    try {
+                        val c = open(url, offset)
                         try {
-                            val c = open(url)
-                            try {
-                                c.inputStream.buffered().use { input ->
+                            val code = c.responseCode
+                            if (code == 206) {
+                                val wantTotal = if (urls.size == 1) size else 0L
+                                if (!ResumableDownload.contentRangeOk(c.getHeaderField("Content-Range"), offset, wantTotal))
+                                    throw java.io.IOException("Content-Range no válido al reanudar ${dst.name}: ${c.getHeaderField("Content-Range")} (pedido desde $offset)")
+                            } else if (offset > 0) {
+                                // 200: el servidor ignoró el Range; reiniciar el segmento, nunca concatenar.
+                                L.w("Descarga reanudable: ${dst.name} el servidor ignoró Range, segmento desde cero")
+                                out.setLength(segStart); offset = 0L; progress(segStart)
+                            }
+                            val length = c.contentLengthLong
+                            if (urls.size == 1 && size > 0 && c.contentEncoding == null && length >= 0 && offset + length != size)
+                                throw java.io.IOException(tr("{0} 下载不完整（文件长度不符），请重新下载", dst.name) + " ($length+$offset!=$size)")
+                            out.seek(segStart + offset)
+                            c.inputStream.buffered().use { input ->
+                                if (offset == 0L && segStart == 0L) {
                                     val prefix = "version https://git-lfs".toByteArray()
                                     input.mark(prefix.size)
-                                    val peek = java.io.DataInputStream(input)
                                     val head = ByteArray(prefix.size)
-                                    try { peek.readFully(head) } catch (_: java.io.EOFException) { }
+                                    try { java.io.DataInputStream(input).readFully(head) } catch (_: java.io.EOFException) { }
                                     input.reset()
-                                    if (head.contentEquals(prefix)) throw java.io.IOException(tr("{0} 下到的是 LFS 指针，仓库里这个对象还没上传", dst.name))
-                                    while (true) {
-                                        val n = input.read(buf)
-                                        if (n < 0) break
-                                        out.write(buf, 0, n)
-                                        if (hint) DownloadNetHint.bytes(n.toLong())
-                                        val now = System.nanoTime()
-                                        if (now - lastTick >= 200_000_000L) { progress(out.filePointer); lastTick = now }
+                                    if (head.contentEquals(prefix)) {
+                                        out.close(); part.delete(); meta.delete()
+                                        throw java.io.IOException(tr("{0} 下到的是 LFS 指针，仓库里这个对象还没上传", dst.name))
                                     }
-                                    val length = c.contentLengthLong
-                                    if (c.contentEncoding == null && length >= 0 && out.filePointer - start != length)
-                                        throw java.io.EOFException("模型分片提前结束")
                                 }
-                            } finally { c.disconnect() }
-                            break
-                        } catch (e: java.io.IOException) {
-                            val interruptedTransfer = e is java.net.SocketException || e is java.net.SocketTimeoutException ||
-                                e is java.io.EOFException || (e is java.net.ProtocolException && e.message.orEmpty().contains("end of stream", true))
-                            if (retried || !interruptedTransfer || Thread.currentThread().isInterrupted) throw e
-                            retried = true
-                            if (hint) DownloadNetHint.retry(e)
-                            out.setLength(start); out.seek(start)
-                            progress(start)
-                            L.w("模型下载分片重试：${dst.name} 已保留 ${start} 字节，${e.javaClass.simpleName}")
-                        }
+                                var lastTick = 0L
+                                while (true) {
+                                    if (Thread.currentThread().isInterrupted) throw InterruptedException(tr("已取消"))
+                                    val n = input.read(buf)
+                                    if (n < 0) break
+                                    out.write(buf, 0, n)
+                                    if (hint) DownloadNetHint.bytes(n.toLong())
+                                    val now = System.nanoTime()
+                                    if (now - lastTick >= 200_000_000L) { progress(out.length()); lastTick = now }
+                                }
+                            }
+                            val got = out.length() - segStart
+                            if (c.contentEncoding == null && length >= 0 && got != offset + length)
+                                throw java.io.EOFException("模型分片提前结束")
+                        } finally { c.disconnect() }
+                        break
+                    } catch (e: InterruptedException) { throw e
+                    } catch (e: java.io.IOException) {
+                        if (attempt >= ResumableDownload.MAX_RETRIES || !ResumableDownload.retryable(e) ||
+                            Thread.currentThread().isInterrupted) throw e
+                        attempt++
+                        if (hint) DownloadNetHint.retry(e)
+                        val wait = ResumableDownload.backoffMs(attempt)
+                        L.w("Descarga reanudable: ${dst.name} reintento $attempt en ${wait}ms desde ${out.length()} bytes (${e.javaClass.simpleName}: ${e.message})")
+                        progress(out.length())
+                        Thread.sleep(wait)
                     }
                 }
+                segs += out.length() - segStart
+                writeMeta()
+                progress(out.length())
             }
-            if (tmp.length() == 0L || (size > 0 && tmp.length() != size))
-                throw java.io.IOException(tr("{0} 下载不完整（文件长度不符），请重新下载", dst.name))
-            if (expectedSha.isNotEmpty() && !sha256(tmp).equals(expectedSha, ignoreCase = true))
-                throw java.io.IOException(tr("{0} 校验失败（sha256 不符）", dst.name))
         }
+        if (part.length() == 0L || (size > 0 && part.length() != size)) {
+            // Incompleto pero reanudable: conservar el parcial salvo que sobre.
+            if (size > 0 && part.length() > size) { part.delete(); meta.delete() }
+            throw java.io.IOException(tr("{0} 下载不完整（文件长度不符），请重新下载", dst.name))
+        }
+        if (expectedSha.isNotEmpty() && !sha256(part).equals(expectedSha, ignoreCase = true)) {
+            part.delete(); meta.delete()
+            throw java.io.IOException(tr("{0} 校验失败（sha256 不符）", dst.name))
+        }
+        runCatching {
+            java.nio.file.Files.move(part.toPath(), dst.toPath(),
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        }.getOrElse {
+            dst.delete()
+            if (!part.renameTo(dst)) throw java.io.IOException(tr("改名失败：{0}", dst.name))
+        }
+        meta.delete()
+        progress(dst.length())
     }
 
     private fun sha256(f: File): String {

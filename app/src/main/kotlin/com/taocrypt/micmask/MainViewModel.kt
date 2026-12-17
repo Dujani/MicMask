@@ -2001,7 +2001,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun fcpeReady(): Boolean = FcpeStore.ready(ctx)
     // ---- MeanVC2 P2 提取声纹（feat/meanvc2）：变声页「更多 → 提取声纹」。全在 App 进程跑，不碰注入进程
     /** 提取得到、还没保存的声纹 */
-    class Mv2Extracted(val emb: FloatArray, val voicedMs: Int, val usedMs: Int, val src: String)
+    class Mv2Extracted(val emb: FloatArray, val voicedMs: Int, val usedMs: Int, val src: String, val samples16k: FloatArray = FloatArray(0))
     /** 进行中的步骤说明（录音中 / 解码中 / 下载中 / 提取中），null = 空闲 */
     val mvxStage = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     /** 录音中：已录毫秒数（-1 = 没在录）与电平 */
@@ -2044,6 +2044,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         mvxCancel = false; mvxMsg.value = null
         mvxJob = viewModelScope.launch(Dispatchers.IO) {
             com.taocrypt.micmask.repo.DownloadService.start(ctx, tr("MeanVC2"), com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_MV2)
+            com.taocrypt.micmask.repo.DownloadNetHint.setResume { mv2DownloadAll() }
             try {
                 mvxStage.value = tr("Preparando descarga…")
                 MeanVc2Store.downloadAll(ctx) { p, file ->
@@ -2258,7 +2259,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             enc.embed(wav).also { L.i("提取声纹：编码 ${wav.size * 1000L / MeanVc2Speaker.SR}ms 音频用时 ${(System.nanoTime() - t0) / 1_000_000}ms，模长 ${"%.3f".format(kotlin.math.sqrt(it.sumOf { v -> v.toDouble() * v }))}") }
         }
         L.i("提取声纹：编码器已释放")
-        mvxResult.value = Mv2Extracted(emb, tr0.voicedMs, wav.size * 1000 / MeanVc2Speaker.SR, src)
+        mvxResult.value = Mv2Extracted(emb, tr0.voicedMs, wav.size * 1000 / MeanVc2Speaker.SR, src, wav)
     }
     /** 快捷录音（悬浮窗）交回：提取音色 / 音效包添加到「快捷录音」分组 / 导入本地音频 / 文件变声的待转换文件（round5） */
     private fun onQuickRec(r: QuickRec.Result) {
@@ -2361,6 +2362,282 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         mvxMsg.value = tr("已保存为音色「{0}」，在变声页的音色列表里选它即可用 MeanVC2 实时变声", nm)
         return true
     }
+    // ---- Fase 16: análisis de voz (paquete Whisper reutilizado + CAM++) y catálogo de modelos
+    /** Perfil de análisis guardado (resumen para la lista y similitud A/B). */
+    class VaProfile(
+        val id: String, val name: String, val language: String, val accent: String,
+        val embedding: FloatArray, val createdMs: Long,
+    )
+    val vaStage = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val vaProgress = kotlinx.coroutines.flow.MutableStateFlow(-1f)
+    val vaResult = kotlinx.coroutines.flow.MutableStateFlow<com.taocrypt.micmask.analysis.AnalysisPack.Result?>(null)
+    val vaMsg = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val vaProfiles = kotlinx.coroutines.flow.MutableStateFlow<List<VaProfile>>(emptyList())
+    val vaActiveId = kotlinx.coroutines.flow.MutableStateFlow(prefs.getString("va_active_profile", "") ?: "")
+    @Volatile private var vaJob: kotlinx.coroutines.Job? = null
+    @Volatile private var vaCancel = false
+
+    fun vaPackReady() = com.taocrypt.micmask.analysis.AnalysisPack.installed(ctx)
+    fun vaPackBytes() = com.taocrypt.micmask.analysis.AnalysisPack.totalBytes
+    fun vaPackMissingBytes() = com.taocrypt.micmask.analysis.AnalysisPack.missingBytes(ctx)
+
+    /** Descarga el paquete de análisis (solo lo que falta; Whisper no se duplica). */
+    fun vaDownloadPack() {
+        if (vaJob?.isActive == true) return
+        if (vaPackReady()) { vaMsg.value = tr("Paquete de análisis descargado: ya puedes analizar la voz extraída"); return }
+        vaCancel = false; vaMsg.value = null
+        com.taocrypt.micmask.repo.DownloadNetHint.setResume { vaDownloadPack() }
+        vaJob = viewModelScope.launch(Dispatchers.IO) {
+            com.taocrypt.micmask.repo.DownloadService.start(ctx, tr("Paquete de análisis"))
+            try {
+                vaStage.value = tr("Descargando paquete de análisis {0}%", 0)
+                com.taocrypt.micmask.analysis.AnalysisPack.download(ctx, { p ->
+                    vaProgress.value = p
+                    vaStage.value = tr("Descargando paquete de análisis {0}%", (p * 100).toInt())
+                    com.taocrypt.micmask.repo.DownloadService.progress(ctx, p, com.taocrypt.micmask.analysis.AnalysisPack.CAM_NAME)
+                }, { vaCancel })
+                vaMsg.value = tr("Paquete de análisis descargado: ya puedes analizar la voz extraída")
+            } catch (t: Throwable) {
+                if (t is java.util.concurrent.CancellationException) vaMsg.value = tr("已取消下载，下次会接着下")
+                else { L.e("Análisis de voz: descarga del paquete falló", t); vaMsg.value = tr("失败：{0}", t.message ?: t.javaClass.simpleName) + dlNetNote(t) }
+            } finally {
+                com.taocrypt.micmask.repo.DownloadService.stop(ctx)
+                vaStage.value = null; vaProgress.value = -1f
+            }
+        }
+    }
+
+    /** Analiza el audio recién extraído: idioma, acento probable, timbre CAM++, tono y ritmo. */
+    fun vaAnalyze() {
+        val r = mvxResult.value ?: run { vaMsg.value = tr("Primero extrae una voz (audio, vídeo o grabación)"); return }
+        if (vaJob?.isActive == true) return
+        if (!vaPackReady()) { vaDownloadPack(); return }
+        if (r.samples16k.isEmpty()) { vaMsg.value = tr("Primero extrae una voz (audio, vídeo o grabación)"); return }
+        vaCancel = false; vaMsg.value = null; vaResult.value = null
+        vaJob = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                vaStage.value = tr("Analizando voz en el teléfono…")
+                val res = com.taocrypt.micmask.analysis.AnalysisPack.analyze(ctx, r.samples16k)
+                vaResult.value = res
+                vaRefreshProfiles()
+                L.i("Análisis de voz: idioma=${res.language.ifBlank { "?" }} acento probable=${res.accentTop3.firstOrNull()?.code} " +
+                    "F0=${res.pitch?.medianHz} ritmo=${res.rhythm?.syllablesPerSec} síl/s")
+            } catch (t: Throwable) {
+                L.e("Análisis de voz falló", t)
+                vaMsg.value = tr("失败：{0}", t.message ?: t.javaClass.simpleName)
+            } finally { vaStage.value = null }
+        }
+    }
+
+    fun vaCancelJob() { vaCancel = true }
+
+    private fun vaProfilesDir() = java.io.File(com.taocrypt.micmask.analysis.AnalysisPack.dir(ctx), "profiles").apply { mkdirs() }
+
+    /** Recarga perfiles guardados (perfil.json + embedding.txt por perfil). */
+    fun vaRefreshProfiles() {
+        val list = ArrayList<VaProfile>()
+        vaProfilesDir().listFiles()?.filter { it.isDirectory }?.sortedByDescending { it.lastModified() }?.forEach { d ->
+            runCatching {
+                val j = org.json.JSONObject(java.io.File(d, "perfil.json").readText())
+                val emb = com.taocrypt.micmask.analysis.VoiceAnalysis.parseEmbedding(
+                    java.io.File(d, "embedding.txt").readText())
+                if (emb.isNotEmpty()) list += VaProfile(
+                    d.name, j.optString("name", d.name), j.optString("language"),
+                    j.optString("accent"), emb, j.optLong("createdMs"))
+            }.onFailure { L.w("Análisis de voz: perfil ilegible ${d.name}: ${it.message}") }
+        }
+        vaProfiles.value = list
+    }
+
+    /**
+     * Guarda el perfil analizado. Nombre y consentimiento obligatorios; el
+     * acento corregido por la persona manda sobre el probable.
+     */
+    fun vaSaveProfile(name: String, consent: Boolean, accentCorrected: String): Boolean {
+        val res = vaResult.value ?: return false
+        val nm = name.trim().take(40)
+        if (!com.taocrypt.micmask.analysis.VoiceAnalysis.canSave(nm, consent, res.embedding)) {
+            vaMsg.value = tr("Para guardar el perfil hacen falta nombre y el consentimiento de la persona")
+            return false
+        }
+        val profile = com.taocrypt.micmask.analysis.VoiceAnalysis.Profile(
+            name = nm, consent = consent, language = res.language, transcript = res.transcript,
+            accentTop3 = res.accentTop3, accentCorrected = accentCorrected.trim(),
+            pitch = res.pitch, rhythm = res.rhythm, embedding = res.embedding,
+            voicedMs = mvxResult.value?.voicedMs ?: 0, createdMs = System.currentTimeMillis(),
+        )
+        val id = "va" + java.text.SimpleDateFormat("yyyyMMddHHmmss", java.util.Locale.ROOT).format(java.util.Date())
+        val dir = java.io.File(vaProfilesDir(), id).apply { mkdirs() }
+        val ok = runCatching {
+            java.io.File(dir, "perfil.json").writeText(com.taocrypt.micmask.analysis.VoiceAnalysis.profileJson(profile))
+            java.io.File(dir, "embedding.txt").writeText(com.taocrypt.micmask.analysis.VoiceAnalysis.embeddingText(profile.embedding))
+        }.onFailure { L.e("Análisis de voz: guardar perfil falló", it) }.isSuccess
+        if (!ok) { vaMsg.value = tr("保存失败：{0}", dir.name); return false }
+        vaRefreshProfiles()
+        vaMsg.value = tr("Perfil de voz guardado: {0}", nm)
+        L.i("Análisis de voz: perfil guardado $id ($nm, acento ${profile.accent})")
+        return true
+    }
+
+    /** Activa un perfil como referencia de similitud A/B (no es una voz MeanVC2). */
+    fun vaActivateProfile(id: String) {
+        prefs.edit().putString("va_active_profile", id).apply()
+        vaActiveId.value = id
+        vaProfiles.value.firstOrNull { it.id == id }?.let {
+            vaMsg.value = tr("Perfil activo como referencia: {0}", it.name)
+        }
+    }
+
+    /** Similitud coseno del análisis actual contra un perfil guardado (A/B). */
+    fun vaSimilarity(profile: VaProfile): Float? =
+        vaResult.value?.let { com.taocrypt.micmask.analysis.VoiceAnalysis.cosine(it.embedding, profile.embedding) }
+
+    /** ZIP del perfil (guardado o el análisis actual) para exportar vía SAF. */
+    fun vaExportZip(profileId: String?): Pair<String, ByteArray>? {
+        val res = vaResult.value
+        if (profileId == null && res != null) {
+            val p = com.taocrypt.micmask.analysis.VoiceAnalysis.Profile(
+                name = tr("声纹 {0}", java.text.SimpleDateFormat("MMdd HHmm", java.util.Locale.ROOT).format(java.util.Date())),
+                consent = mvxConsented(), language = res.language, transcript = res.transcript,
+                accentTop3 = res.accentTop3, accentCorrected = "", pitch = res.pitch, rhythm = res.rhythm,
+                embedding = res.embedding, voicedMs = mvxResult.value?.voicedMs ?: 0,
+                createdMs = System.currentTimeMillis())
+            return com.taocrypt.micmask.analysis.VoiceAnalysis.zipFileName(p.name) to
+                com.taocrypt.micmask.analysis.VoiceAnalysis.profileZip(p)
+        }
+        val dir = java.io.File(vaProfilesDir(), profileId ?: return null)
+        val j = runCatching { org.json.JSONObject(java.io.File(dir, "perfil.json").readText()) }.getOrNull() ?: return null
+        val emb = com.taocrypt.micmask.analysis.VoiceAnalysis.parseEmbedding(
+            runCatching { java.io.File(dir, "embedding.txt").readText() }.getOrDefault(""))
+        val top = ArrayList<com.taocrypt.micmask.analysis.VoiceAnalysis.AccentGuess>()
+        j.optJSONArray("accentTop3")?.let { a ->
+            for (i in 0 until a.length()) a.optJSONObject(i)?.let {
+                top += com.taocrypt.micmask.analysis.VoiceAnalysis.AccentGuess(
+                    it.optString("code"), it.optDouble("confidence").toFloat())
+            }
+        }
+        val p = com.taocrypt.micmask.analysis.VoiceAnalysis.Profile(
+            name = j.optString("name", dir.name), consent = j.optBoolean("consent"),
+            language = j.optString("language"), transcript = j.optString("transcript"),
+            accentTop3 = top, accentCorrected = j.optString("accentCorrected"),
+            pitch = null, rhythm = null, embedding = emb,
+            voicedMs = j.optInt("voicedMs"), createdMs = j.optLong("createdMs"))
+        return com.taocrypt.micmask.analysis.VoiceAnalysis.zipFileName(p.name) to
+            com.taocrypt.micmask.analysis.VoiceAnalysis.profileZip(p)
+    }
+
+    // ---- Fase 16: catálogo de modelos (pantalla GPT-SoVITS)
+    val catalogDlId = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val catalogProgress = kotlinx.coroutines.flow.MutableStateFlow(0f)
+    val catalogTick = kotlinx.coroutines.flow.MutableStateFlow(0)
+    @Volatile private var catalogCancel = false
+
+    /** Entradas del catálogo con estado real de cada almacén. */
+    fun catalogEntries(): List<com.taocrypt.micmask.models.CatalogEntry> {
+        val E = com.taocrypt.micmask.models.ModelCatalog
+        val list = ArrayList<com.taocrypt.micmask.models.CatalogEntry>()
+        list += com.taocrypt.micmask.models.CatalogEntry(
+            E.GPT_SOVITS, "GPT-SoVITS（文字转语音）",
+            _state.value.repoTtsSize.takeIf { it > 0 } ?: ttsModelBytes(),
+            _state.value.ttsReady)
+        list += com.taocrypt.micmask.models.CatalogEntry(
+            E.WHISPER, "Whisper（reconocimiento e idioma)",
+            com.taocrypt.micmask.translate.TranslateEngine.whisperBytes,
+            com.taocrypt.micmask.translate.TranslateEngine.whisperInstalled(ctx))
+        list += com.taocrypt.micmask.models.CatalogEntry(
+            E.ANALYSIS, "Paquete de análisis de voz (Whisper + CAM++)",
+            com.taocrypt.micmask.analysis.AnalysisPack.totalBytes, vaPackReady())
+        list += com.taocrypt.micmask.models.CatalogEntry(
+            E.BASE, "HuBERT + RMVPE（基础模型）",
+            com.taocrypt.micmask.repo.BaseModels.totalSize,
+            com.taocrypt.micmask.repo.BaseModels.missing(ctx).isEmpty())
+        list += com.taocrypt.micmask.models.CatalogEntry(
+            E.MEANVC2, "MeanVC2（提取音色）",
+            MeanVc2Store.pinnedTotal,
+            MeanVc2Store.ready(ctx) && MeanVc2Store.speakerReady(ctx))
+        val piper = com.taocrypt.micmask.tts.PiperProvider
+        // Sharvard masculino/femenino comparten archivos: una entrada por paquete distinto.
+        piper.voices(ctx).distinctBy { v -> v.files.map { it.name }.sorted().joinToString() }.forEach { v ->
+            list += com.taocrypt.micmask.models.CatalogEntry(
+                E.piper(v.id), v.labelKey, v.downloadBytes, piper.isInstalled(ctx, v), "Piper")
+        }
+        val pocket = com.taocrypt.micmask.tts.PocketProvider
+        pocket.voices(ctx).firstOrNull()?.let { v ->
+            list += com.taocrypt.micmask.models.CatalogEntry(
+                E.POCKET, pocket.labelKey, v.downloadBytes, pocket.isInstalled(ctx, v))
+        }
+        val chatter = com.taocrypt.micmask.tts.ChatterboxProvider
+        chatter.voices(ctx).firstOrNull()?.let { v ->
+            list += com.taocrypt.micmask.models.CatalogEntry(
+                E.CHATTERBOX, chatter.labelKey, com.taocrypt.micmask.tts.ChatterboxProvider.PACK_BYTES,
+                chatter.isInstalled(ctx, v))
+        }
+        for ((src, dst) in listOf("es" to "en", "en" to "es")) {
+            list += com.taocrypt.micmask.models.CatalogEntry(
+                E.opus(src, dst), "Opus-MT $src→$dst",
+                com.taocrypt.micmask.translate.TranslateEngine.opusBytes(src, dst),
+                com.taocrypt.micmask.translate.TranslateEngine.opusInstalled(ctx, src, dst))
+        }
+        return E.sort(list)
+    }
+
+    /** Descarga una entrada del catálogo dentro de la app (solo si falta). */
+    fun catalogDownload(id: String) {
+        if (catalogDlId.value != null || _state.value.dlId != null || vaJob?.isActive == true) return
+        val entry = catalogEntries().firstOrNull { it.id == id } ?: return
+        if (!entry.canDownload) { catalogTick.value++; return }
+        when (id) {
+            com.taocrypt.micmask.models.ModelCatalog.GPT_SOVITS -> { downloadTts(); return }
+            com.taocrypt.micmask.models.ModelCatalog.BASE -> { downloadBaseModels(); return }
+            com.taocrypt.micmask.models.ModelCatalog.MEANVC2 -> { mv2DownloadAll(); return }
+            com.taocrypt.micmask.models.ModelCatalog.ANALYSIS -> { vaDownloadPack(); return }
+        }
+        catalogCancel = false
+        catalogDlId.value = id; catalogProgress.value = 0f
+        com.taocrypt.micmask.repo.DownloadNetHint.setResume { catalogDownload(id) }
+        viewModelScope.launch(Dispatchers.IO) {
+            com.taocrypt.micmask.repo.DownloadService.start(ctx, tr(entry.labelKey))
+            try {
+                val onP: (Float) -> Unit = { p ->
+                    catalogProgress.value = p
+                    com.taocrypt.micmask.repo.DownloadService.progress(ctx, p, id)
+                }
+                when {
+                    id == com.taocrypt.micmask.models.ModelCatalog.WHISPER ->
+                        com.taocrypt.micmask.translate.TranslateEngine.downloadWhisper(ctx, onP) { catalogCancel }
+                    id.startsWith("opus:") -> {
+                        val (src, dst) = id.removePrefix("opus:").split("-")
+                        com.taocrypt.micmask.translate.TranslateEngine.downloadOpus(ctx, src, dst, onP) { catalogCancel }
+                    }
+                    id.startsWith("piper:") -> {
+                        val piper = com.taocrypt.micmask.tts.PiperProvider
+                        val voice = piper.voices(ctx).first { it.id == id.removePrefix("piper:") }
+                        piper.download(ctx, voice, onP) { catalogCancel }
+                    }
+                    id == com.taocrypt.micmask.models.ModelCatalog.POCKET -> {
+                        val pocket = com.taocrypt.micmask.tts.PocketProvider
+                        pocket.download(ctx, pocket.voices(ctx).first(), onP) { catalogCancel }
+                    }
+                    id == com.taocrypt.micmask.models.ModelCatalog.CHATTERBOX -> {
+                        val chatter = com.taocrypt.micmask.tts.ChatterboxProvider
+                        chatter.download(ctx, chatter.voices(ctx).first(), onP) { catalogCancel }
+                    }
+                    else -> throw IllegalStateException(tr("未知错误"))
+                }
+                toast(tr("Paquete descargado y verificado."))
+            } catch (t: Throwable) {
+                if (t !is java.util.concurrent.CancellationException) {
+                    L.e("Catálogo: descarga $id falló", t)
+                    toast(tr("下载失败：{0}", t.message ?: t.javaClass.simpleName) + dlNetNote(t))
+                }
+            } finally {
+                com.taocrypt.micmask.repo.DownloadService.stop(ctx)
+                catalogDlId.value = null; catalogProgress.value = 0f; catalogTick.value++
+                trRefresh(); tts2Refresh()
+            }
+        }
+    }
+
     val fcpeProgress = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     /** 仓库里拿不到 FCPE 时弹提示：true = 没添加/没启用模型仓库，false = 仓库里没有 FCPE；null = 不弹 */
     val fcpeMiss = kotlinx.coroutines.flow.MutableStateFlow<Boolean?>(null)
@@ -2392,6 +2669,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (noRepoBlock("FCPE 音高模型", topic = com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_FCPE) { fcpeDownload(onDone) }) { onDone(false); return }
         fcpeJob = viewModelScope.launch(Dispatchers.IO) {
             com.taocrypt.micmask.repo.DownloadService.start(ctx, tr("FCPE 音高模型"), com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_FCPE)
+            com.taocrypt.micmask.repo.DownloadNetHint.setResume { fcpeDownload(onDone) }
             val ok = try {
                 fcpeProgress.value = tr("准备下载…")
                 val urls = _state.value.repos.filter { it.on }.map { it.url }
@@ -2471,6 +2749,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun npuDownload(onDone: (Boolean) -> Unit) {
         val arch = npuArch() ?: return onDone(false)
         if (npuJob?.isActive == true) return
+        com.taocrypt.micmask.repo.DownloadNetHint.setResume { npuDownload(onDone) }
         npuJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val primary = QnnPack.appDir(ctx, arch)
             val fallback = if (com.taocrypt.micmask.inject.MicInjector.privMode) QnnPack.fallbackDir(ctx.filesDir, arch) else null
@@ -3669,6 +3948,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.dlId != null || com.taocrypt.micmask.inject.MicInjector.liveOn) return
         _state.value = _state.value.copy(dlId = m.id, dlProgress = 0f, dlName = "")
         com.taocrypt.micmask.repo.DownloadService.start(ctx, m.name.ifBlank { m.id }, com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_MODEL)
+        com.taocrypt.micmask.repo.DownloadNetHint.setResume { downloadRepoModel(m, onlyMissing) }
         viewModelScope.launch {
             val r = try { kotlinx.coroutines.withContext(Dispatchers.IO) {
                 runCatching { com.taocrypt.micmask.repo.ModelRepo.download(ctx, man, m, onlyMissing) { p, n -> _state.value = _state.value.copy(dlProgress = p, dlName = n); com.taocrypt.micmask.repo.DownloadService.progress(ctx, p, n) } }
@@ -3689,6 +3969,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.dlId != null) return
         _state.value = _state.value.copy(dlId = "base", dlProgress = 0f, dlName = "", baseMissDialog = false)
         com.taocrypt.micmask.repo.DownloadService.start(ctx, tr("基础模型"), com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_RVC_BASE)
+        com.taocrypt.micmask.repo.DownloadNetHint.setResume { downloadBaseModels() }
         viewModelScope.launch {
             val r = try { kotlinx.coroutines.withContext(Dispatchers.IO) {
                 runCatching { com.taocrypt.micmask.repo.BaseModels.download(ctx) { p, n ->
@@ -3710,6 +3991,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (man == null) { refreshRepo(); _state.value = _state.value.copy(toast = tr("正在获取仓库清单，稍后再点一次")); return }
         _state.value = _state.value.copy(dlId = "file", dlProgress = 0f, dlName = "")
         com.taocrypt.micmask.repo.DownloadService.start(ctx, tr("句级模型"), com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_FILE)
+        com.taocrypt.micmask.repo.DownloadNetHint.setResume { downloadFileModel() }
         viewModelScope.launch {
             val r = try { kotlinx.coroutines.withContext(Dispatchers.IO) {
                 runCatching { com.taocrypt.micmask.repo.ModelRepo.downloadFileModel(ctx, man) { p, n -> _state.value = _state.value.copy(dlProgress = p, dlName = n); com.taocrypt.micmask.repo.DownloadService.progress(ctx, p, n) } }
@@ -3728,6 +4010,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (man == null) { refreshRepo(); _state.value = _state.value.copy(toast = tr("正在获取仓库清单，稍后再点一次")); return }
         _state.value = _state.value.copy(dlId = "tts", dlProgress = 0f, dlName = "")
         com.taocrypt.micmask.repo.DownloadService.start(ctx, tr("TTS 模型"), com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_TTS)
+        com.taocrypt.micmask.repo.DownloadNetHint.setResume { downloadTts() }
         viewModelScope.launch {
             val r = try { kotlinx.coroutines.withContext(Dispatchers.IO) {
                 runCatching { com.taocrypt.micmask.repo.ModelRepo.downloadTts(man, TtsAssetStore.dir(ctx)) { p, n -> _state.value = _state.value.copy(dlProgress = p, dlName = n); com.taocrypt.micmask.repo.DownloadService.progress(ctx, p, n) } }
@@ -3908,6 +4191,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         tts2Job = viewModelScope.launch(Dispatchers.IO) {
             try {
                 com.taocrypt.micmask.repo.DownloadService.start(ctx, tr(voice.labelKey), com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_TTS)
+                    com.taocrypt.micmask.repo.DownloadNetHint.setResume { tts2Download() }
                 try {
                     provider.download(ctx, voice, { p ->
                         _tts2.value = _tts2.value.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Downloading(voice.id, p))
@@ -4130,15 +4414,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val src = if (st.srcLang == "auto") "es" else st.srcLang
         trCancel = false
         _translate.value = st.copy(busy = "download", downloadProgress = 0f, error = "")
+        com.taocrypt.micmask.repo.DownloadNetHint.setResume { trDownload(kind) }
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val eng = com.taocrypt.micmask.translate.TranslateEngine
                 when (kind) {
                     "whisper" -> eng.downloadWhisper(ctx, { p ->
                         _translate.value = _translate.value.copy(downloadProgress = p)
+                        com.taocrypt.micmask.repo.DownloadNetHint.progress(p)
                     }, { trCancel })
                     "opus" -> eng.downloadOpus(ctx, src, st.dstLang, { p ->
                         _translate.value = _translate.value.copy(downloadProgress = p)
+                        com.taocrypt.micmask.repo.DownloadNetHint.progress(p)
                     }, { trCancel })
                     else -> {
                         // ML Kit no da porcentaje: progreso indeterminado honesto.

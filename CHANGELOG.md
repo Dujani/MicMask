@@ -6,6 +6,13 @@
 
 ## [未发布]
 
+## [2.1.4-alpha.13-es.16] - 2026-12-17
+
+- Análisis de voz en Extraer timbre: paquete descargable opcional (Whisper reutilizado + CAM++ oficial de sherpa-onnx fijado por tamaño y SHA-256), idioma, acento probable top-3 corregible (heurística honesta, sin modelo de acento), timbre, tono, ritmo, perfil guardable/activable/exportable en ZIP y similitud A/B. Sin verificar en el dispositivo.
+- Catálogo de modelos en la pantalla GPT-SoVITS: todos los paquetes descargables con estado real, peso y Descargar solo si falta.
+- Descargas reanudables con Range, parcial persistente, validación de Content-Range y reintentos con backoff en las descargas principales, incluido el componente NPU; diálogo de descarga lenta con «Descargar/Reanudar desde el X %».
+- Aviso al abrir si el proyecto original Taocrypt/MicMask publica una versión nueva (solo aviso, nunca se instala); el aviso de Dujani/MicMask descarga con progreso 0-100 real.
+
 ## [2.1.4-alpha.13] - 2026-12-17
 
 - 修复录播转换选 MeanVC2 声纹音色时报「缺流式合成器模型，请导入实时变声模型包」：录播转换以前只按 RVC 音色加载，声纹音色没有 RVC 合成器文件就失败；现在声纹音色改用 MeanVC2 引擎整段离线转换（不走噪声门限，音高偏移照用）。电脑联动的变声引擎同样能认出声纹音色。**未真机验证**

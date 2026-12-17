@@ -1,0 +1,285 @@
+package com.taocrypt.micmask.analysis
+
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlin.math.abs
+import kotlin.math.ln
+import kotlin.math.sqrt
+
+/**
+ * Análisis de voz local (fase 16), lógica pura sin Android (pruebas JVM en
+ * VoiceAnalysisTest): tono F0 por autocorrelación, ritmo por envolvente de
+ * energía, similitud coseno entre embeddings CAM++ y acento probable.
+ *
+ * Acento: NO hay en el paquete un modelo de acento fiable y abierto que se
+ * pueda fijar con SHA-256, así que esto es una heurística honesta y así se
+ * dice en la interfaz («acento probable», nunca certeza): combina el idioma
+ * que detecta Whisper, rasgos léxicos de la transcripción (vocabulario y
+ * muletillas regionales) y el ritmo/entonación medidos. Devuelve top-3 con
+ * confianza 0–1 que suma 1; la persona puede corregirla y su corrección es
+ * la que se guarda en el perfil.
+ */
+object VoiceAnalysis {
+
+    data class Pitch(val medianHz: Float, val p10Hz: Float, val p90Hz: Float, val voicedRatio: Float)
+
+    data class Rhythm(val syllablesPerSec: Float, val pauseRatio: Float, val meanPauseMs: Int)
+
+    data class AccentGuess(val code: String, val confidence: Float)
+
+    data class Profile(
+        val name: String,
+        val consent: Boolean,
+        val language: String,
+        val transcript: String,
+        val accentTop3: List<AccentGuess>,
+        val accentCorrected: String,
+        val pitch: Pitch?,
+        val rhythm: Rhythm?,
+        val embedding: FloatArray,
+        val voicedMs: Int,
+        val createdMs: Long,
+    ) {
+        /** Acento que vale: la corrección de la persona si la hay. */
+        val accent: String get() = accentCorrected.ifBlank { accentTop3.firstOrNull()?.code ?: "" }
+    }
+
+    // ------------------------------------------------------------------ F0
+    /**
+     * F0 por autocorrelación normalizada en ventanas de 40 ms cada 20 ms,
+     * rango 60–400 Hz. Solo cuentan ventanas con energía y periodicidad
+     * claras; si no hay suficientes, devuelve null (no inventa un tono).
+     */
+    fun pitch(samples16k: FloatArray, sampleRate: Int = 16000): Pitch? {
+        val win = sampleRate * 40 / 1000
+        val hop = sampleRate * 20 / 1000
+        if (samples16k.size < win * 4) return null
+        val minLag = sampleRate / 400
+        val maxLag = sampleRate / 60
+        val f0s = ArrayList<Float>()
+        var windows = 0
+        var start = 0
+        while (start + win <= samples16k.size) {
+            windows++
+            var energy = 0.0
+            for (i in start until start + win) energy += samples16k[i].toDouble() * samples16k[i]
+            val rms = sqrt(energy / win)
+            if (rms > 0.01) {
+                var bestLag = -1; var bestCorr = 0.0
+                // Energía de referencia para normalizar.
+                var e0 = 0.0
+                for (i in 0 until win - maxLag) { val v = samples16k[start + i].toDouble(); e0 += v * v }
+                if (e0 > 0) {
+                    for (lag in minLag..maxLag) {
+                        var num = 0.0; var e1 = 0.0
+                        for (i in 0 until win - maxLag) {
+                            val a = samples16k[start + i].toDouble()
+                            val b = samples16k[start + i + lag].toDouble()
+                            num += a * b; e1 += b * b
+                        }
+                        val corr = if (e1 > 0) num / sqrt(e0 * e1) else 0.0
+                        if (corr > bestCorr) { bestCorr = corr; bestLag = lag }
+                    }
+                    // Subarmónico: si el doble de lag correlaciona casi igual, es el periodo real.
+                    if (bestLag > 0 && bestCorr > 0.55) f0s += sampleRate.toFloat() / bestLag
+                }
+            }
+            start += hop
+        }
+        if (f0s.size < 8) return null
+        f0s.sort()
+        fun pct(p: Float) = f0s[((f0s.size - 1) * p).toInt().coerceIn(0, f0s.size - 1)]
+        return Pitch(pct(0.5f), pct(0.1f), pct(0.9f), f0s.size.toFloat() / windows.coerceAtLeast(1))
+    }
+
+    // ---------------------------------------------------------------- ritmo
+    /**
+     * Ritmo: sílabas aproximadas por picos de la envolvente de energía
+     * (ventanas de 10 ms, suavizado y picos separados ≥90 ms) sobre el tiempo
+     * con voz; pausas = tramos sin voz ≥250 ms entre voz.
+     */
+    fun rhythm(samples16k: FloatArray, sampleRate: Int = 16000): Rhythm? {
+        val win = sampleRate / 100
+        val frames = samples16k.size / win
+        if (frames < 100) return null
+        val env = FloatArray(frames)
+        for (f in 0 until frames) {
+            var e = 0.0
+            for (i in f * win until (f + 1) * win) e += samples16k[i].toDouble() * samples16k[i]
+            env[f] = sqrt(e / win).toFloat()
+        }
+        val peak = env.maxOrNull() ?: return null
+        if (peak < 0.01f) return null
+        val thresh = peak * 0.12f
+        val voiced = BooleanArray(frames) { env[it] > thresh }
+        val voicedFrames = voiced.count { it }
+        if (voicedFrames < 50) return null
+        // Suavizado (media móvil de 5) y picos locales con prominencia.
+        val sm = FloatArray(frames) { f ->
+            var s = 0f; var n = 0
+            for (k in -2..2) { val j = f + k; if (j in 0 until frames) { s += env[j]; n++ } }
+            s / n
+        }
+        var syllables = 0; var lastPeak = -100
+        for (f in 2 until frames - 2) {
+            if (!voiced[f] || f - lastPeak < 9) continue
+            if (sm[f] >= sm[f - 1] && sm[f] >= sm[f + 1] && sm[f] > sm[f - 2] && sm[f] > sm[f + 2] &&
+                sm[f] > thresh * 1.6f) { syllables++; lastPeak = f }
+        }
+        // Pausas internas ≥250 ms.
+        val first = voiced.indexOfFirst { it }; val last = voiced.indexOfLast { it }
+        var pauses = 0; var pauseFrames = 0; var run = 0
+        for (f in first..last) {
+            if (!voiced[f]) run++ else { if (run >= 25) { pauses++; pauseFrames += run }; run = 0 }
+        }
+        val spanFrames = (last - first + 1).coerceAtLeast(1)
+        val voicedSec = voicedFrames / 100f
+        return Rhythm(
+            syllablesPerSec = if (voicedSec > 0) syllables / voicedSec else 0f,
+            pauseRatio = pauseFrames.toFloat() / spanFrames,
+            meanPauseMs = if (pauses > 0) pauseFrames * 10 / pauses else 0,
+        )
+    }
+
+    // ------------------------------------------------------------- similitud
+    /** Similitud coseno entre dos embeddings (misma dimensión); 0 si no cuadra. */
+    fun cosine(a: FloatArray, b: FloatArray): Float {
+        if (a.isEmpty() || a.size != b.size) return 0f
+        var dot = 0.0; var na = 0.0; var nb = 0.0
+        for (i in a.indices) { dot += a[i].toDouble() * b[i]; na += a[i].toDouble() * a[i]; nb += b[i].toDouble() * b[i] }
+        if (na <= 0 || nb <= 0) return 0f
+        return (dot / sqrt(na * nb)).toFloat().coerceIn(-1f, 1f)
+    }
+
+    // ---------------------------------------------------------------- acento
+    /** Variantes ofrecidas para corregir a mano, por idioma detectado. */
+    fun accentOptions(language: String): List<String> = when (language.lowercase().substringBefore('-')) {
+        "es" -> listOf("es-MX", "es-ES", "es-AR", "es-CO", "es-CL", "es-PE", "es-VE", "es-419")
+        "en" -> listOf("en-US", "en-GB", "en-AU", "en-CA", "en-IN")
+        "pt" -> listOf("pt-BR", "pt-PT")
+        else -> listOf(language.ifBlank { "und" })
+    }
+
+    // Rasgos léxicos regionales (muletillas/vocabulario) sobre la transcripción.
+    private val LEXICON: Map<String, List<String>> = mapOf(
+        "es-MX" to listOf("órale", "ándale", "güey", "wey", "chido", "neta", "qué onda", "no manches", "ahorita", "platicar", "carro", "celular", "computadora", "manejar", "ahorita mismo"),
+        "es-ES" to listOf("vale", "tío", "tía", "joder", "hostia", "mola", "ordenador", "móvil", "coche", "conducir", "vosotros", "quedada", "guay"),
+        "es-AR" to listOf("che", "boludo", "laburo", "quilombo", "pibe", "mina", "auto", "computadora", "celular", "manejar", "vos", "tenés", "querés"),
+        "es-CO" to listOf("parce", "parcero", "chimba", "bacano", "qué más", "sumercé", "carro", "celular", "computador"),
+        "es-CL" to listOf("po", "cachai", "weón", "hueón", "fome", "auto", "celular", "computador", "manejar"),
+        "es-PE" to listOf("pe", "causa", "chévere", "carro", "celular", "computadora"),
+        "es-VE" to listOf("chamo", "chama", "pana", "chévere", "carro", "celular", "computadora"),
+        "en-US" to listOf("gonna", "wanna", "y'all", "dude", "awesome", "cell phone", "truck", "apartment"),
+        "en-GB" to listOf("mate", "cheers", "brilliant", "mobile", "lorry", "flat", "queue", "rubbish"),
+        "en-AU" to listOf("mate", "arvo", "brekkie", "servo", "reckon"),
+        "pt-BR" to listOf("você", "tá", "né", "celular", "carro", "ônibus"),
+        "pt-PT" to listOf("telemóvel", "autocarro", "fixe", "giro"),
+    )
+
+    // Priores suaves por variante (sin rasgos, manda el orden más frecuente).
+    private val PRIOR: Map<String, Float> = mapOf(
+        "es-MX" to 3.0f, "es-419" to 2.2f, "es-CO" to 1.6f, "es-AR" to 1.5f, "es-ES" to 1.5f,
+        "es-PE" to 1.2f, "es-VE" to 1.0f, "es-CL" to 1.0f,
+        "en-US" to 3.0f, "en-GB" to 1.8f, "en-AU" to 1.0f, "en-CA" to 1.0f, "en-IN" to 1.2f,
+        "pt-BR" to 3.0f, "pt-PT" to 1.2f,
+    )
+
+    /**
+     * Acento probable top-3 (heurística honesta, ver cabecera). [language] es
+     * el idioma de Whisper; [transcript] aporta rasgos léxicos; [rhythm] y
+     * [pitch] solo desempatan muy suavemente. Confianzas normalizadas a 1 y
+     * nunca 1.0: sin modelo de acento no hay certeza que valga.
+     */
+    fun accentTop3(language: String, transcript: String, rhythm: Rhythm? = null, pitch: Pitch? = null): List<AccentGuess> {
+        val options = accentOptions(language)
+        if (options.size == 1) return listOf(AccentGuess(options[0], 0.5f))
+        val text = " " + transcript.lowercase() + " "
+        val scores = HashMap<String, Float>()
+        for (code in options) {
+            var s = ln((PRIOR[code] ?: 1.0f).toDouble()).toFloat()
+            for (w in LEXICON[code].orEmpty()) {
+                if (text.contains(w)) s += if (w.contains(' ')) 1.6f else 1.1f
+            }
+            scores[code] = s
+        }
+        // Ritmo/entonación: solo un empujón mínimo y documentado como tal.
+        if (language.startsWith("es") && rhythm != null && rhythm.syllablesPerSec > 5.5f) {
+            scores["es-ES"] = (scores["es-ES"] ?: 0f) + 0.15f
+        }
+        if (language.startsWith("es") && pitch != null && pitch.p90Hz - pitch.p10Hz > 90f) {
+            scores["es-MX"] = (scores["es-MX"] ?: 0f) + 0.1f
+        }
+        val max = scores.values.maxOrNull() ?: 0f
+        val exps = options.map { it to kotlin.math.exp((scores[it]!! - max).toDouble()).toFloat() }
+        val sum = exps.sumOf { it.second.toDouble() }.toFloat().coerceAtLeast(1e-6f)
+        return exps.map { AccentGuess(it.first, (it.second / sum).coerceAtMost(0.9f)) }
+            .sortedByDescending { it.confidence }
+            .take(3)
+            .let { top ->
+                val t = top.sumOf { it.confidence.toDouble() }.toFloat()
+                if (t > 0) top.map { it.copy(confidence = it.confidence / t) } else top
+            }
+    }
+
+    // ---------------------------------------------------------------- perfil
+    private fun esc(s: String): String = s.replace("\\", "\\\\").replace("\"", "\\\"")
+        .replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+
+    /** JSON del perfil (sin el embedding, que va aparte en el ZIP). */
+    fun profileJson(p: Profile): String {
+        val top = p.accentTop3.joinToString(",") { "{\"code\":\"${esc(it.code)}\",\"confidence\":${"%.4f".format(java.util.Locale.ROOT, it.confidence)}}" }
+        return "{" +
+            "\"format\":\"micmask-voice-profile/1\"," +
+            "\"name\":\"${esc(p.name)}\",\"consent\":${p.consent}," +
+            "\"language\":\"${esc(p.language)}\",\"transcript\":\"${esc(p.transcript)}\"," +
+            "\"accentTop3\":[$top],\"accentCorrected\":\"${esc(p.accentCorrected)}\",\"accent\":\"${esc(p.accent)}\"," +
+            "\"accentNote\":\"probable (heuristica, sin modelo de acento); corregible\"," +
+            "\"pitchMedianHz\":${p.pitch?.medianHz ?: 0f},\"pitchP10Hz\":${p.pitch?.p10Hz ?: 0f},\"pitchP90Hz\":${p.pitch?.p90Hz ?: 0f}," +
+            "\"syllablesPerSec\":${p.rhythm?.syllablesPerSec ?: 0f},\"pauseRatio\":${p.rhythm?.pauseRatio ?: 0f},\"meanPauseMs\":${p.rhythm?.meanPauseMs ?: 0}," +
+            "\"embeddingDim\":${p.embedding.size},\"embeddingModel\":\"CAM++ 3dspeaker_speech_campplus_sv_en_voxceleb_16k (sherpa-onnx)\"," +
+            "\"voicedMs\":${p.voicedMs},\"createdMs\":${p.createdMs}}"
+    }
+
+    /** Embedding como texto (un float por línea), mismo espíritu que los .emb. */
+    fun embeddingText(emb: FloatArray): String =
+        emb.joinToString("\n") { "%.8f".format(java.util.Locale.ROOT, it) } + "\n"
+
+    fun parseEmbedding(text: String): FloatArray =
+        text.split(Regex("\\s+")).mapNotNull { it.toFloatOrNull() }.toFloatArray()
+
+    /**
+     * ZIP del perfil listo para guardar/compartir: perfil.json +
+     * embedding.txt + LEEME.txt con el aviso honesto del acento probable.
+     */
+    fun profileZip(p: Profile): ByteArray {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { z ->
+            fun entry(name: String, text: String) {
+                z.putNextEntry(ZipEntry(name)); z.write(text.toByteArray(Charsets.UTF_8)); z.closeEntry()
+            }
+            entry("perfil.json", profileJson(p))
+            entry("embedding.txt", embeddingText(p.embedding))
+            entry("LEEME.txt",
+                "Perfil de voz MicMask (fase 16)\n" +
+                "Nombre: ${p.name}\nConsentimiento de la persona: ${if (p.consent) "si" else "no"}\n" +
+                "Idioma (Whisper): ${p.language}\n" +
+                "Acento probable: ${p.accent} (heuristica corregible, no es una certeza; no hay modelo de acento en el paquete)\n" +
+                "Timbre: embedding CAM++ de ${p.embedding.size} dimensiones (embedding.txt)\n" +
+                "Todo el analisis se hizo en el telefono, sin subir el audio.\n")
+        }
+        return out.toByteArray()
+    }
+
+    /** Nombre de archivo seguro para el ZIP del perfil. */
+    fun zipFileName(name: String): String {
+        val base = name.trim().lowercase()
+            .replace(Regex("[^a-z0-9áéíóúñü]+"), "-").trim('-')
+            .ifBlank { "voz" }.take(40)
+        return "perfil-voz-$base.zip"
+    }
+
+    /** ¿El perfil se puede guardar? Nombre y consentimiento obligatorios. */
+    fun canSave(name: String, consent: Boolean, embedding: FloatArray): Boolean =
+        name.isNotBlank() && consent && embedding.isNotEmpty() && embedding.all { it.isFinite() && abs(it) < 1e6f }
+}

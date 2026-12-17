@@ -147,6 +147,7 @@ internal fun Mv2ExtractPage(vm: MainViewModel, st: UiState) {
                 }
             }
         }
+        VoiceAnalysisCard(vm)
         Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text(tr("说话人编码器"), fontWeight = FontWeight.Medium)

@@ -251,6 +251,9 @@ object QnnPack {
         val c = open(url, from, from + len - 1)
         try {
             if (c.responseCode != 206) throw IllegalStateException("不支持分段下载（HTTP ${c.responseCode}）")
+            val cr = com.taocrypt.micmask.repo.ResumableDownload.parseContentRange(c.getHeaderField("Content-Range"))
+            if (cr == null || cr.start != from || cr.end != from + len - 1)
+                throw IllegalStateException("Content-Range no válido: ${c.getHeaderField("Content-Range")} (pedido $from-${from + len - 1})")
             return c.inputStream.use { it.readBytes() }
         } finally { c.disconnect() }
     }
@@ -294,7 +297,7 @@ object QnnPack {
         return e.lho + 30 + u16(h, 26) + u16(h, 28)
     }
 
-    /** 分块（4 MB）下载 [start, start+len) 到 part，已有部分续传；每块最多重试 3 次 */
+    /** 分块（4 MB）下载 [start, start+len) 到 part，已有部分续传（Range + Content-Range validado）；每块 reintentos con backoff exponencial */
     private fun fetchTo(url: String, start: Long, len: Long, part: File, prog: (Long) -> Unit) {
         RandomAccessFile(part, "rw").use { raf ->
             if (raf.length() > len) raf.setLength(0)
@@ -305,11 +308,14 @@ object QnnPack {
                 if (cancel) throw InterruptedException("已取消")
                 val end = minOf(len, got + 4L * 1024 * 1024)
                 var ok = false; var err: Throwable? = null
-                for (attempt in 0 until 3) {
+                for (attempt in 0..com.taocrypt.micmask.repo.ResumableDownload.MAX_RETRIES) {
                     try {
                         val c = open(url, start + got, start + end - 1)
                         try {
                             if (c.responseCode != 206) throw IllegalStateException("HTTP ${c.responseCode}")
+                            val cr = com.taocrypt.micmask.repo.ResumableDownload.parseContentRange(c.getHeaderField("Content-Range"))
+                            if (cr == null || cr.start != start + got || cr.end != start + end - 1)
+                                throw IllegalStateException("Content-Range no válido: ${c.getHeaderField("Content-Range")} (pedido ${start + got}-${start + end - 1})")
                             c.inputStream.use { ins ->
                                 while (got < end) {
                                     if (cancel) throw InterruptedException("已取消")
@@ -321,7 +327,11 @@ object QnnPack {
                             }
                         } finally { c.disconnect() }
                         if (got >= end) { ok = true; break }
-                    } catch (t: InterruptedException) { throw t } catch (t: Throwable) { err = t; com.taocrypt.micmask.repo.DownloadNetHint.retry(t); Thread.sleep(500L * (attempt + 1)) }
+                    } catch (t: InterruptedException) { throw t } catch (t: Throwable) {
+                        err = t; com.taocrypt.micmask.repo.DownloadNetHint.retry(t)
+                        if (attempt < com.taocrypt.micmask.repo.ResumableDownload.MAX_RETRIES)
+                            Thread.sleep(com.taocrypt.micmask.repo.ResumableDownload.backoffMs(attempt + 1))
+                    }
                 }
                 if (!ok) throw err ?: IllegalStateException("下载中断")
             }

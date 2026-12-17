@@ -132,30 +132,29 @@ internal fun DownloadNetHintDialog(openRepo: () -> Unit, manualImport: ((Int) ->
         }
         return
     }
-    // round6（第 9 项）：文件变声 / TTS 模型下载失败（非网络）→ 说明 + 去官网资源下载页手动下载（round8）
+    // Fase 16: fallo o lentitud → botón principal «Descargar/Reanudar desde
+    // el X %» (el parcial persiste y se sigue con Range). Sin QQ, web ni
+    // descarga manual como vía principal.
     val fail = DownloadNetHint.failMsg.value
-    if (fail.isNotEmpty()) {
-        WindowDialog(show = true, title = tr("模型下载失败"), onDismissRequest = { show = false }) {
-            Text(fail, fontSize = 17.sp)
-            Text(tr("可以检查「设置 › 模型仓库」里是否启用了官方仓库；也可以：") + resourceTip(topic, baseReady), fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
-            TextButton(tr("打开模型仓库设置"), onClick = { show = false; openRepo() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
-            ResourcePageButtons(anchors)
-            TextButton(tr("知道了"), onClick = { show = false }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                colors = ButtonDefaults.textButtonColorsPrimary())
-        }
-        return
-    }
-    WindowDialog(show = true, title = tr("下载慢或中断？"), onDismissRequest = { show = false }) {
-        Text(tr("这通常是网络问题，与 App 无关。可以试试："), fontSize = 17.sp)
-        listOf(
-            if (sfx) tr("1. 换用备用仓库：在模型仓库设置里添加或切换，地址可在 QQ 群或腾讯频道获取（音效包素材也来自模型仓库）")
-            else tr("1. 换用备用仓库：在模型仓库设置里添加或切换，地址可在 QQ 群或腾讯频道获取"),
-            tr("2. 换个网络，比如改用移动数据（很多用户反馈会变快）"),
-            "3. " + resourceTip(topic, baseReady),
-        ).forEach { Text(it, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp)) }
-        TextButton(tr("打开模型仓库设置"), onClick = { show = false; openRepo() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
-        ResourcePageButtons(anchors)
-        TextButton(tr("知道了"), onClick = { show = false }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    val pct = DownloadNetHint.percent.value
+    val failed = DownloadNetHint.sessionFailed() || fail.isNotEmpty()
+    WindowDialog(show = true, title = if (fail.isNotEmpty()) tr("模型下载失败") else tr("下载慢或中断？"),
+        onDismissRequest = { show = false }) {
+        if (fail.isNotEmpty()) Text(fail, fontSize = 17.sp)
+        else Text(tr("La descarga va lenta o se cortó. Lo ya bajado se conserva en el teléfono: al reanudar se sigue desde donde iba, sin empezar de cero."), fontSize = 17.sp)
+        Text(tr("Consejos: cambia de red (por ejemplo, datos móviles) si sigue lenta. El progreso ya descargado no se pierde."),
+            fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+        TextButton(
+            when {
+                failed && pct > 0 -> tr("Reanudar desde el {0} %", pct)
+                failed -> tr("Descargar")
+                pct > 0 -> tr("Seguir descargando desde el {0} %", pct)
+                else -> tr("Seguir descargando")
+            },
+            onClick = { show = false; if (failed) DownloadNetHint.resume() },
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             colors = ButtonDefaults.textButtonColorsPrimary())
+        TextButton(tr("打开模型仓库设置"), onClick = { show = false; openRepo() },
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
     }
 }

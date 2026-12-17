@@ -331,6 +331,7 @@ fun V2App(vm: MainViewModel) {
             }
         }
         com.taocrypt.micmask.update.UpdateDialog(st.liveOn)
+        com.taocrypt.micmask.update.UpstreamNoticeDialog()
         // round10：分享 / 打开方式进来的普通音频 → 选「文件变声 / 导入本地音频 / 加入音效包」
         if (st.shareAudioAsk.isNotEmpty()) {
             fun go(r: String?) { r?.let { if (it == "@sfx") { goHome(); PageJump.go(2) } else openSub(it) } }

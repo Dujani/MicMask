@@ -85,7 +85,7 @@ object VoiceDownloadNet {
         }
     }
 
-    private fun openFollowing(url: String): HttpURLConnection {
+    private fun openFollowing(url: String, rangeFrom: Long = 0L): HttpURLConnection {
         var current = url
         repeat(8) {
             val conn = (URL(current).openConnection() as HttpURLConnection).apply {
@@ -94,6 +94,7 @@ object VoiceDownloadNet {
                 instanceFollowRedirects = false
                 setRequestProperty("User-Agent", "MicMask (Android; descargar voces)")
                 setRequestProperty("Accept", "*/*")
+                if (rangeFrom > 0) setRequestProperty("Range", "bytes=$rangeFrom-")
             }
             val code = try {
                 conn.responseCode
@@ -110,7 +111,7 @@ object VoiceDownloadNet {
                     }
                     current = URL(URL(current), loc).toString()
                 }
-                code == 200 -> return conn
+                code == 200 || code == 206 -> return conn
                 else -> {
                     conn.disconnect()
                     throw VoiceDownloadException(
@@ -179,6 +180,13 @@ object VoiceDownloadNet {
         return out
     }
 
+    /**
+     * Descarga reanudable (fase 16): el `.part` persiste; al reintentar se
+     * pide Range desde lo ya bajado y se valida Content-Range. Si el
+     * servidor ignora el Range (200) se reinicia sin concatenar. La
+     * detección de página HTML/Drive solo corre al empezar de cero.
+     * Reintentos de red con backoff exponencial conservando el parcial.
+     */
     private fun downloadOne(
         file: RemoteVoiceFile,
         dst: File,
@@ -189,80 +197,110 @@ object VoiceDownloadNet {
         }
         var url = hfBlobToResolve(driveDirectUrl(file.url) ?: file.url)
         var driveRetried = false
-        while (true) {
-            val conn = openFollowing(url)
+        val part = File(dst.parentFile, dst.name + ".part")
+        if (file.sizeBytes != null && part.length() > file.sizeBytes) part.delete()
+        var attempt = 0
+        // Parcial ya completo: verificar y renombrar sin pedir Range imposible.
+        while (!(file.sizeBytes != null && part.isFile && part.length() == file.sizeBytes)) {
+            var done = if (part.isFile) part.length() else 0L
             try {
-                val contentLength = conn.contentLengthLong.takeIf { it > 0 }
-                val input = conn.inputStream.buffered(1 shl 16)
-                // Primera lectura: detectar página HTML (confirmación de
-                // Drive, error del sitio…) antes de guardar nada como voz.
-                val head = ByteArray(8192)
-                var headLen = 0
-                while (headLen < head.size) {
-                    val n = input.read(head, headLen, head.size - headLen)
-                    if (n < 0) break
-                    headLen += n
-                    if (headLen >= 512) break
-                }
-                if (looksLikeHtml(conn.contentType, head.copyOf(headLen))) {
-                    val rest = input.readBytes()
-                    val html = String(head, 0, headLen, Charsets.UTF_8) +
-                        String(rest, Charsets.UTF_8)
-                    val confirm = if (!driveRetried) driveConfirmUrl(html) else null
-                    if (confirm != null && (driveFileId(url) != null || "drive.google.com" in url)) {
-                        driveRetried = true
-                        url = confirm
-                        continue
+                val conn = openFollowing(url, done)
+                try {
+                    val code = conn.responseCode
+                    if (code == 206 && !com.taocrypt.micmask.repo.ResumableDownload.contentRangeOk(
+                            conn.getHeaderField("Content-Range"), done, file.sizeBytes ?: 0L))
+                        throw VoiceDownloadException(ErrorKind.NETWORK,
+                            "Content-Range no válido: ${conn.getHeaderField("Content-Range")} (pedido desde $done)")
+                    if (code == 200 && done > 0) { part.delete(); done = 0L }
+                    val remaining = conn.contentLengthLong.takeIf { it > 0 }
+                    val contentLength = remaining?.let { done + it } ?: file.sizeBytes
+                    val input = conn.inputStream.buffered(1 shl 16)
+                    var head = ByteArray(0)
+                    if (done == 0L) {
+                        // Primera lectura: detectar página HTML (confirmación de
+                        // Drive, error del sitio…) antes de guardar nada como voz.
+                        val buf0 = ByteArray(8192)
+                        var headLen = 0
+                        while (headLen < buf0.size) {
+                            val n = input.read(buf0, headLen, buf0.size - headLen)
+                            if (n < 0) break
+                            headLen += n
+                            if (headLen >= 512) break
+                        }
+                        head = buf0.copyOf(headLen)
+                        if (looksLikeHtml(conn.contentType, head)) {
+                            val html = String(head, Charsets.UTF_8) +
+                                String(input.readBytes(), Charsets.UTF_8)
+                            val confirm = if (!driveRetried) driveConfirmUrl(html) else null
+                            if (confirm != null && (driveFileId(url) != null || "drive.google.com" in url)) {
+                                driveRetried = true
+                                url = confirm
+                                continue
+                            }
+                            throw VoiceDownloadException(
+                                ErrorKind.HTML_PAGE,
+                                "La fuente devolvió una página web en vez del archivo",
+                            )
+                        }
                     }
-                    throw VoiceDownloadException(
-                        ErrorKind.HTML_PAGE,
-                        "La fuente devolvió una página web en vez del archivo",
-                    )
-                }
-                val part = File(dst.parentFile, dst.name + ".part")
-                val digest = MessageDigest.getInstance("SHA-256")
-                var done = 0L
-                part.outputStream().buffered(1 shl 16).use { os ->
-                    if (headLen > 0) {
-                        os.write(head, 0, headLen)
-                        digest.update(head, 0, headLen)
-                        done += headLen
-                        onProgress(done, contentLength)
+                    onProgress(done, contentLength)
+                    java.io.FileOutputStream(part, done > 0).buffered(1 shl 16).use { os ->
+                        if (head.isNotEmpty()) {
+                            os.write(head); done += head.size
+                            onProgress(done, contentLength)
+                        }
+                        val buf = ByteArray(1 shl 16)
+                        while (true) {
+                            if (Thread.currentThread().isInterrupted) throw InterruptedException()
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            os.write(buf, 0, n)
+                            done += n
+                            onProgress(done, contentLength)
+                        }
                     }
-                    val buf = ByteArray(1 shl 16)
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        os.write(buf, 0, n)
-                        digest.update(buf, 0, n)
-                        done += n
-                        onProgress(done, contentLength)
-                    }
+                    if (contentLength != null && done != contentLength)
+                        throw java.io.EOFException("descarga cortada: $done de $contentLength")
+                } finally {
+                    conn.disconnect()
                 }
-                if (file.sizeBytes != null && done != file.sizeBytes) {
-                    part.delete()
-                    throw VoiceDownloadException(
-                        ErrorKind.SIZE_MISMATCH,
-                        "Tamaño no coincide",
-                        expected = file.sizeBytes, actual = done,
-                    )
-                }
-                if (file.sha256 != null) {
-                    val got = digest.digest().joinToString("") { "%02x".format(it) }
-                    if (!got.equals(file.sha256, true)) {
-                        part.delete()
-                        throw VoiceDownloadException(ErrorKind.SHA_MISMATCH, "SHA-256 no coincide")
-                    }
-                }
-                dst.delete()
-                if (!part.renameTo(dst)) {
-                    part.copyTo(dst, overwrite = true)
-                    part.delete()
-                }
-                return
-            } finally {
-                conn.disconnect()
+                break
+            } catch (e: InterruptedException) { throw e
+            } catch (e: VoiceDownloadException) {
+                if (e.kind != ErrorKind.NETWORK || attempt >= com.taocrypt.micmask.repo.ResumableDownload.MAX_RETRIES) throw e
+                attempt++; Thread.sleep(com.taocrypt.micmask.repo.ResumableDownload.backoffMs(attempt))
+            } catch (e: IOException) {
+                if (attempt >= com.taocrypt.micmask.repo.ResumableDownload.MAX_RETRIES ||
+                    !com.taocrypt.micmask.repo.ResumableDownload.retryable(e))
+                    throw VoiceDownloadException(ErrorKind.NETWORK, e.message ?: "Error de red")
+                attempt++; Thread.sleep(com.taocrypt.micmask.repo.ResumableDownload.backoffMs(attempt))
             }
+        }
+        val done = part.length()
+        if (file.sizeBytes != null && done != file.sizeBytes) {
+            part.delete()
+            throw VoiceDownloadException(
+                ErrorKind.SIZE_MISMATCH,
+                "Tamaño no coincide",
+                expected = file.sizeBytes, actual = done,
+            )
+        }
+        if (file.sha256 != null) {
+            val digest = MessageDigest.getInstance("SHA-256")
+            part.inputStream().buffered(1 shl 16).use { ins ->
+                val buf = ByteArray(1 shl 16)
+                while (true) { val n = ins.read(buf); if (n < 0) break; digest.update(buf, 0, n) }
+            }
+            val got = digest.digest().joinToString("") { "%02x".format(it) }
+            if (!got.equals(file.sha256, true)) {
+                part.delete()
+                throw VoiceDownloadException(ErrorKind.SHA_MISMATCH, "SHA-256 no coincide")
+            }
+        }
+        dst.delete()
+        if (!part.renameTo(dst)) {
+            part.copyTo(dst, overwrite = true)
+            part.delete()
         }
     }
 }

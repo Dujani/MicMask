@@ -143,6 +143,9 @@ internal fun TtsPage(vm: MainViewModel, st: UiState) {
             if (dl) BeaconSlotCard("model_download", st.liveOn, Modifier.fillMaxWidth().padding(Pad2).padding(top = 12.dp))
         }
 
+        // ---- Catálogo de modelos (fase 16) ----
+        ModelCatalogSection(vm, st)
+
         // ---- 文字 ----
         SmallTitle(tr("要读的文字"))
         Card(Modifier.fillMaxWidth().padding(Pad2)) {

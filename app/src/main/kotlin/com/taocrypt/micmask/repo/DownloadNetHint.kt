@@ -9,12 +9,27 @@ object DownloadNetHint {
     /** 弹窗开关（V2App 根部渲染）；反馈分流选「下载慢 / 中断」也用它 */
     val show = androidx.compose.runtime.mutableStateOf(false)
 
-    private class Session { val det = SlowDownloadDetector(); @Volatile var shown = false; @Volatile var item = "" }
+    private class Session { val det = SlowDownloadDetector(); @Volatile var shown = false; @Volatile var item = ""; @Volatile var failed = false }
     @Volatile private var cur: Session? = null
     private fun session(): Session = cur ?: Session().also { cur = it }
 
-    /** 新的一次下载开始；[t] = 本次下载的入口（决定弹窗打开资源下载页的哪个锚点，见 ResourcePage.anchors），见 TOPIC_*；正在下的文件由 [item] 记录 */
-    fun begin(t: Int = TOPIC_GENERIC) { cur = Session(); pendTopic = t }
+    /** 新的一次下载开始；[t] = 本次下载的入口，见 TOPIC_*；正在下的文件由 [item] 记录 */
+    fun begin(t: Int = TOPIC_GENERIC) { cur = Session(); pendTopic = t; percent.value = 0 }
+
+    /**
+     * Fase 16: porcentaje real ya bajado de la descarga en curso (0–100) y
+     * acción para reanudarla. Cada arranque de descarga registra su
+     * [setResume] (volver a llamar a su propio Descargar, que sigue desde el
+     * `.part` persistente); el diálogo de descarga lenta ofrece
+     * «Descargar/Reanudar desde el X %» como botón principal.
+     */
+    val percent = androidx.compose.runtime.mutableStateOf(0)
+    @Volatile private var resumeAction: (() -> Unit)? = null
+    fun setResume(action: () -> Unit) { resumeAction = action }
+    fun progress(p: Float) { percent.value = (p.coerceIn(0f, 1f) * 100).toInt() }
+    /** ¿La descarga ya falló (hay que reanudar) o sigue en curso (solo cerrar)? */
+    fun sessionFailed(): Boolean = cur?.failed == true
+    fun resume() { val a = resumeAction; resumeAction = null; a?.invoke() }
 
     /**
      * round8：弹窗按下载入口打开官网资源下载页对应锚点（ResourcePage.anchors），不再去腾讯频道搜 tag；下面是 round6 / 7 的分类（锚点沿用同一分类）。
@@ -53,7 +68,12 @@ object DownloadNetHint {
 
     /** 下载失败：是网络问题就弹（本次下载还没弹过的话）并返回 true，调用方在错误文案后加一句 */
     fun failed(e: Throwable?): Boolean = runCatching {
-        if (!DownloadNetRules.isNetwork(e)) false else { fire(session(), "下载失败 ${e?.javaClass?.simpleName}"); true }
+        if (!DownloadNetRules.isNetwork(e)) false else {
+            session().failed = true
+            // Si el aviso de lentitud ya salió, reabrirlo ahora como fallo para poder reanudar.
+            if (cur?.shown == true) { cur?.shown = false }
+            fire(session(), "下载失败 ${e?.javaClass?.simpleName}"); true
+        }
     }.getOrDefault(false)
 
     /** round6（第 9 项）：文件变声句级模型 / TTS 模型下载失败但不是网络问题（如仓库里没有、校验失败）：弹「模型下载失败」并按入口 [t] 给官网资源下载页的说明（round8） */
@@ -61,7 +81,7 @@ object DownloadNetHint {
     fun modelFail(msg: String, t0: Int = TOPIC_GENERIC) = runCatching {
         val t = refine(t0, cur?.item ?: "")
         runCatching { com.taocrypt.micmask.L.i("下载网络提示：模型下载失败（非网络，tag 类别 $t），提示去官网资源下载页：$msg") }
-        cur?.shown = true
+        cur?.shown = true; cur?.failed = true
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             importKind.value = 0; noRepo.value = false; noOfficial.value = false; proceed = null; topic.value = t
             failMsg.value = msg; show.value = true

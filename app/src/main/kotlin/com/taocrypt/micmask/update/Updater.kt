@@ -384,7 +384,7 @@ object Updater {
             val file = File(dir, asset.name)
             if (asset.size > 0 && file.length() == asset.size) { done(app, r, file); return@launch }
             noteText = Triple("", 0L, asset.size); noteBps = 0.0
-            _state.value = State.Downloading(r, 0, asset.size, tr("测速中…"), 0.0)
+            _state.value = State.Downloading(r, File(dir, asset.name + ".part").length().coerceAtMost(asset.size.coerceAtLeast(0)), asset.size, tr("测速中…"), 0.0)
             UpdateService.start(app)
             var err = tr("下载失败")
             for (b in plan(app, asset.url)) {
@@ -411,30 +411,67 @@ object Updater {
         (_state.value as? State.Downloading)?.let { _state.value = State.Newer(it.r) }
     }
 
+    /**
+     * Descarga reanudable de la APK (fase 16): el `.part` persiste entre
+     * intentos, espejos y aperturas; se pide Range desde lo ya bajado, se
+     * valida Content-Range y el progreso 0–100 cuenta lo reanudado. Si el
+     * servidor ignora el Range (200) se reinicia sin concatenar. Reintentos
+     * de red con backoff exponencial; cancelar NO borra el parcial.
+     */
     private suspend fun fetchTo(url: String, file: File, size: Long, onProg: (Long, Long, Double) -> Unit) {
-        val part = File(file.path + ".part"); part.delete()
-        val c = conn(url, 30000)
-        try {
-            val code = c.responseCode
-            if (code != 200) throw Exception("HTTP $code")
-            if (c.contentType?.startsWith("text/html") == true) throw Exception(tr("返回了网页"))
-            val len = c.contentLengthLong
-            if (size > 0 && len > 0 && len != size) throw Exception(tr("大小不对 {0}", len))
-            val total = if (len > 0) len else size
-            var got = 0L; val t0 = System.nanoTime(); var lastUi = 0L
-            c.inputStream.use { ins -> part.outputStream().use { out ->
-                val buf = ByteArray(64 * 1024)
-                while (true) {
-                    coroutineContext.ensureActive()
-                    val n = ins.read(buf); if (n < 0) break
-                    out.write(buf, 0, n); got += n
-                    val now = System.nanoTime()
-                    if (now - lastUi > 500_000_000L) { lastUi = now; onProg(got, total, got / ((now - t0) / 1e9).coerceAtLeast(1e-3)) }
-                }
-            } }
-            if (total > 0 && got != total) throw Exception(tr("没下完"))
-            file.delete(); if (!part.renameTo(file)) throw Exception(tr("保存失败"))
-        } finally { c.disconnect(); part.delete() }
+        val part = File(file.path + ".part")
+        if (size > 0 && part.length() > size) part.delete()
+        var attempt = 0
+        while (true) {
+            coroutineContext.ensureActive()
+            var got = if (part.isFile) part.length() else 0L
+            if (size > 0 && got == size) break
+            try {
+                val c = conn(url, 30000)
+                if (got > 0) c.setRequestProperty("Range", "bytes=$got-")
+                try {
+                    val code = c.responseCode
+                    if (code != 200 && code != 206) throw Exception("HTTP $code")
+                    if (c.contentType?.startsWith("text/html") == true) throw Exception(tr("返回了网页"))
+                    if (code == 206 && !com.taocrypt.micmask.repo.ResumableDownload.contentRangeOk(
+                            c.getHeaderField("Content-Range"), got, size))
+                        throw Exception("Content-Range no válido: ${c.getHeaderField("Content-Range")} (pedido desde $got)")
+                    if (code == 200 && got > 0) { part.delete(); got = 0L }
+                    val len = c.contentLengthLong
+                    if (size > 0 && len > 0 && got + len != size) throw Exception(tr("大小不对 {0}", got + len))
+                    val total = if (size > 0) size else if (len > 0) got + len else 0L
+                    val t0 = System.nanoTime(); var lastUi = 0L; var session = 0L
+                    onProg(got, total, 0.0)
+                    c.inputStream.use { ins ->
+                        java.io.FileOutputStream(part, got > 0).buffered().use { out ->
+                            val buf = ByteArray(64 * 1024)
+                            while (true) {
+                                coroutineContext.ensureActive()
+                                val n = ins.read(buf); if (n < 0) break
+                                out.write(buf, 0, n); got += n; session += n
+                                val now = System.nanoTime()
+                                if (now - lastUi > 500_000_000L) {
+                                    lastUi = now
+                                    onProg(got, total, session / ((now - t0) / 1e9).coerceAtLeast(1e-3))
+                                }
+                            }
+                        }
+                    }
+                    if (total > 0 && got != total) throw java.io.EOFException(tr("没下完"))
+                    onProg(got, total, 0.0)
+                } finally { c.disconnect() }
+                break
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (e: Exception) {
+                if (attempt >= com.taocrypt.micmask.repo.ResumableDownload.MAX_RETRIES ||
+                    !com.taocrypt.micmask.repo.ResumableDownload.retryable(e)) throw e
+                attempt++
+                L.w("更新：reintento $attempt desde ${part.length()} bytes (${e.message})")
+                kotlinx.coroutines.delay(com.taocrypt.micmask.repo.ResumableDownload.backoffMs(attempt))
+            }
+        }
+        file.delete()
+        if (!part.renameTo(file)) throw Exception(tr("保存失败"))
     }
 
     private fun done(ctx: Context, r: Release, f: File) {
