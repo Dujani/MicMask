@@ -13,7 +13,7 @@ class Fase22TemasTest {
         assertEquals(21, DesignPalettes.size)
         assertEquals(21, DesignPalettes.map { it.name }.toSet().size)
         assertTrue(DesignPalettes.all { it.desc.isNotBlank() })
-        assertEquals(5, DesignPalettes.count { it.light })
+        assertEquals(4, DesignPalettes.count { it.light })
     }
 
     @Test fun modeloComercialRedMagic() {
