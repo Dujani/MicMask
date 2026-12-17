@@ -180,7 +180,7 @@ internal data class PersProfile(
             val globalRaw = Regex(""""global"\s*:\s*"([^"]+)"""").find(text)?.groupValues?.get(1) ?: return null
             val global = PersConfig.decode(globalRaw) ?: return null
             val sections = mutableMapOf<PersSection, PersConfig>()
-            val secBlock = Regex(""""sections"\s*:\s*\{([^}]*)\}""").find(text)?.groupValues?.get(1).orEmpty()
+            val secBlock = Regex(""""sections"\s*:\s*[{]([^}]*)[}]""").find(text)?.groupValues?.get(1).orEmpty()
             if (secBlock.isNotBlank()) {
                 val entries = Regex(""""(\d+)"\s*:\s*"([^"]+)"""").findAll(secBlock).toList()
                 if (entries.isEmpty()) return null

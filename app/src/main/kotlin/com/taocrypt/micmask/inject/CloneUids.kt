@@ -29,7 +29,7 @@ object CloneUids {
      * 例：「Users:\n\tUserInfo{0:机主:c13} running\n\tUserInfo{999:XSpace:801010} running」→ [0, 999]
      */
     fun parsePmUsers(text: String): List<Int> =
-        Regex("""UserInfo\{(\d+):""").findAll(text).mapNotNull { it.groupValues[1].toIntOrNull() }.distinct().toList()
+        Regex("""UserInfo[{](\d+):""").findAll(text).mapNotNull { it.groupValues[1].toIntOrNull() }.distinct().toList()
 
     /**
      * 合并：保持 [base] 原顺序，再按出现顺序追加 [extra] 里没有的 uid。
@@ -77,7 +77,7 @@ object CloneUids {
 
     /** `pm list users` 的每个用户：(id, name, flags)；flags 为十六进制，解析不了记 0 */
     fun parsePmUserInfos(text: String): List<Triple<Int, String, Int>> =
-        Regex("""UserInfo\{(\d+):([^:}]*):([0-9a-fA-F]+)\}""").findAll(text).mapNotNull { m ->
+        Regex("""UserInfo[{](\d+):([^:}]*):([0-9a-fA-F]+)[}]""").findAll(text).mapNotNull { m ->
             val id = m.groupValues[1].toIntOrNull() ?: return@mapNotNull null
             Triple(id, m.groupValues[2], m.groupValues[3].toLongOrNull(16)?.toInt() ?: 0)
         }.distinctBy { it.first }.toList()

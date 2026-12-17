@@ -106,14 +106,17 @@ object I18n {
     // exacto —URL, rutas, nombres de archivo con extensión, paquetes,
     // hexadecimales y marcadores {0}— para no romper funciones ni falsear
     // datos; los argumentos se sustituyen después y quedan tal cual.
-    private val technicalToken = Regex(
-        """\{\d+}""" +
+    // No. 27: Android usa regex ICU, que rechaza \{\d+} (PatternSyntaxException
+    // al abrir, registro real RedMagic 2026-12-17 15:09); en JVM pasaba.
+    // Llaves y dígitos van como clases de caracteres, válidas en ICU y JVM.
+    internal val technicalTokenPattern =
+        """[{][0-9]+[}]""" +
         """|https?://\S+""" +
         """|(?:[\w.-]+/)+[\w.-]*""" +
         """|[\w-]+\.(?:onnx|pth|index|apk|zip|json|wav|mp3|m4a|aac|flac|ogg|opus|gguf|bin|pt|ckpt|safetensors|tflite|txt|md|so|jar|dex|xml|properties|jks|mmbk|refbin|part|meta)\b""" +
         """|(?:[a-z][\w-]*\.){2,}[a-z][\w-]*""" +
         """|0x[0-9a-fA-F]+"""
-    )
+    private val technicalToken = Regex(technicalTokenPattern)
 
     fun uppercaseUi(s: String): String {
         if (s.isEmpty()) return s
