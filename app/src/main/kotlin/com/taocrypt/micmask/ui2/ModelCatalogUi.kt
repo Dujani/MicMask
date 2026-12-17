@@ -125,6 +125,18 @@ internal fun ResourcesPage(vm: MainViewModel, st: UiState, open: (String) -> Uni
                     cl.connected, cl.latencyMs).reasonKey), "cloud")
             }
         }
+        // Descarga sugerida (nunca automática): si faltan modelos base para LOCAL
+        val baseMissing = remember(st.dlId) { vm.catalogEntries()
+            .any { it.id == com.taocrypt.micmask.models.ModelCatalog.BASE && !it.downloaded } }
+        if (baseMissing) Card(Modifier.fillMaxWidth().padding(Pad2)) {
+            Column(Modifier.padding(16.dp)) {
+                Text(tr("界面：Descarga sugerida"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr("界面：Faltan modelos base para LOCAL"), fontSize = 14.sp, color = Dim)
+                TextButton(tr("下载"), onClick = {
+                    vm.catalogDownload(com.taocrypt.micmask.models.ModelCatalog.BASE) },
+                    colors = ButtonDefaults.textButtonColorsPrimary())
+            }
+        }
         ModelCatalogSection(vm, st)
     }
 }
