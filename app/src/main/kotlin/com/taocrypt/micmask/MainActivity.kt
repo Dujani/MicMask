@@ -62,7 +62,6 @@ class MainActivity : ComponentActivity() {
             tr("安全模式：本次未加载插件与实验功能、未自动连接。下次正常打开即恢复。"), android.widget.Toast.LENGTH_LONG).show()
     }
 
-    override fun onResume() { super.onResume(); Immersive.apply(this) }
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) Immersive.apply(this) }
 
     override fun onNewIntent(intent: android.content.Intent) {
@@ -113,7 +112,7 @@ class MainActivity : ComponentActivity() {
 
     // 从系统授权页 / 无障碍设置返回时刷新状态
     override fun onResume() {
-        super.onResume()
+        super.onResume(); Immersive.apply(this)
         vmRef?.refreshQqWatchState()
         vmRef?.refreshInjectState()
         vmRef?.refreshFloatingState()
