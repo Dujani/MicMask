@@ -2922,9 +2922,9 @@ class LiveRvc(private val open0: (String) -> Any?) {
             }
             var ref: NeonVocoder.Dec? = null
             val dec = try {
-                QnnVocoder.open(env, dir, sp, zl, samples) { a, b, c, d ->
+                QnnVocoder.open(env, dir, sp, zl, samples, { a, b, c, d ->
                     (ref ?: NeonVocoder.open(sp.blob, effS, false).also { ref = it }).run(a, b, c, d)
-                }
+                })
             } finally { runCatching { ref?.close() } }
             // alpha.31：「NPU 过载退 NEON」关时不记灰区 SNR → 下游按 alpha.27 逻辑（不进灰区判断）
             if (dec == null) { npuGrey.set(if (npuGreyNeon) QnnVocoder.lastRejectSnr() else null); pre.closeOwned(); return null }
