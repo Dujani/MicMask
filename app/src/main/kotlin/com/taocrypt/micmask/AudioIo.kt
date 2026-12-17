@@ -65,7 +65,7 @@ object AudioIo {
         // Por descriptor: un vídeo grande no se carga entero en memoria.
         val pfd = ctx.contentResolver.openFileDescriptor(uri, "r")
         if (pfd != null) { pfd.use { ex.setDataSource(it.fileDescriptor) }; return }
-        ex.setDataSource(ctx, uri)
+        ex.setDataSource(ctx, uri, null)
     }
 
     /**
