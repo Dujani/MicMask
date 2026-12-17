@@ -302,6 +302,7 @@ fun V2App(vm: MainViewModel) {
                     "tts" -> SubPage(tr("文字转语音"), { goBack(page) }, underScroll = true) { TtsPage(vm, st) }
                     "file" -> SubPage(tr("文件变声"), { goBack(page) }, underScroll = true) { FilePage(vm, st) }
                     "mv2extract" -> SubPage(tr("提取音色"), { goBack(page) }, underScroll = true) { Mv2ExtractPage(vm, st) }
+                    "localstudio" -> SubPage(tr("本地加强"), { goBack(page) }, underScroll = true) { LocalStudioPage(vm, st) { openSub(it) } }
                     "whitelist" -> SubPage(tr("目标应用"), { goBack(page) }, underScroll = true) { WhitelistPage(vm) }
                     "zygtargets" -> SubPage(tr("进程内供音目标应用"), { goBack(page) }, underScroll = true) { WhitelistPage(vm, zyg = true, restart = st.zygRestart) }
                     "theme" -> SubPage(tr("外观"), { goBack(page) }, underScroll = true) { ThemePage(ui) }
@@ -1740,6 +1741,7 @@ private fun LazyListScope.aiPage(vm: MainViewModel, st: UiState, open: (String) 
     item { SmallTitle(tr("更多")) }
     item {
         Card(Modifier.fillMaxWidth().padding(PagePad)) {
+            ArrowPreference(title = tr("本地加强"), summary = tr("引导录音、档案、A/B 对比、游戏预设与性能"), onClick = { open("localstudio") })
             ArrowPreference(title = tr("提取音色"), summary = tr("录音或选音频提取声纹，基于 MeanVC2"), onClick = { open("mv2extract") })
             ArrowPreference(title = tr("文件变声"), summary = tr("导入或录制音频整段转换，基于 RVC 合成"), onClick = { open("file") })
             ArrowPreference(title = tr("克隆语音朗读"), summary = tr("用西班牙语输入，用你的克隆语音朗读（Piper 或系统语音）"), onClick = { open("tts2") })
