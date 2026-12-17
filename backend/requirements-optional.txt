@@ -1,0 +1,7 @@
+# Motores opcionales del servidor (instalar solo los que se vayan a usar).
+# Reconocimiento de voz (CPU por frases; GPU si hay CUDA):
+faster-whisper>=1.0
+# Traducción de texto sin conexión (además hay que instalar su paquete de idioma):
+argostranslate>=1.9
+# La voz base Piper se instala como binario `piper` + un modelo .onnx de voz;
+# ver docs/nube-propia.md.

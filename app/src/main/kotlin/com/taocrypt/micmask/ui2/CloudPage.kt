@@ -1,0 +1,487 @@
+package com.taocrypt.micmask.ui2
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.taocrypt.micmask.AudioFormats
+import com.taocrypt.micmask.MainViewModel
+import com.taocrypt.micmask.Recorder
+import com.taocrypt.micmask.UiState
+import com.taocrypt.micmask.tr
+import com.taocrypt.micmask.tts.TtsFlowState
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/**
+ * Entorno NUBE propia (fase 10): tres opciones seleccionables — computadora
+ * de casa, servidor rentado y preparada sin servidor todavía. El bloqueo
+ * maestro es el mismo de ONLINE; el token se guarda cifrado en el teléfono
+ * y el audio solo se envía con consentimiento explícito de la sesión.
+ */
+@Composable
+internal fun CloudPage(vm: MainViewModel, st: UiState) {
+    val ctx = LocalContext.current
+    val cl by vm.cloud.collectAsStateWithLifecycle()
+    val on by vm.online.collectAsStateWithLifecycle()
+    val t2 by vm.tts2.collectAsStateWithLifecycle()
+    val recorder = remember { Recorder(ctx) }
+    val recState by recorder.state.collectAsStateWithLifecycle()
+    val clip = remember { ClipPlayer() }
+    var msg by remember { mutableStateOf<String?>(null) }
+    var tokenInput by remember { mutableStateOf("") }
+    var hostInput by remember(cl.mode) { mutableStateOf(cl.host) }
+    var portInput by remember(cl.mode) { mutableStateOf(cl.port.toString()) }
+    DisposableEffect(Unit) { onDispose { recorder.release(); clip.stop() } }
+    LaunchedEffect(Unit) { vm.clRefresh(); vm.tts2Refresh() }
+
+    val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) msg = recorder.start() else vm.toast(tr("没有麦克风权限，无法录音"))
+    }
+    val busy = cl.busy.isNotEmpty()
+    val noServer = cl.mode == "sin-servidor"
+
+    fun langName(code: String): String = when (code) {
+        "auto" -> tr("Automático"); "es" -> tr("Español"); "en" -> tr("Inglés")
+        "pt" -> tr("Portugués"); "fr" -> tr("Francés"); "de" -> tr("Alemán")
+        "it" -> tr("Italiano"); "ja" -> tr("Japonés"); "zh" -> tr("Chino")
+        else -> code
+    }
+
+    @Composable
+    fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
+        Box(
+            Modifier.clip(RoundedCornerShape(12.dp))
+                .background(
+                    if (selected) MiuixTheme.colorScheme.primary
+                    else MiuixTheme.colorScheme.secondaryContainer,
+                )
+                .clickable(enabled = !busy) { onClick() }
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                label, fontSize = 13.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) MiuixTheme.colorScheme.onPrimary
+                else MiuixTheme.colorScheme.onSecondaryContainer,
+            )
+        }
+    }
+
+    @Composable
+    fun Field(
+        value: String, placeholder: String, password: Boolean = false,
+        numeric: Boolean = false, onChange: (String) -> Unit,
+    ) {
+        val onSurface = MiuixTheme.colorScheme.onSurface
+        androidx.compose.foundation.text.BasicTextField(
+            value = value, onValueChange = onChange,
+            textStyle = androidx.compose.ui.text.TextStyle(
+                fontSize = 15.sp, lineHeight = 22.sp, color = onSurface,
+            ),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(MiuixTheme.colorScheme.primary),
+            visualTransformation = if (password) PasswordVisualTransformation()
+            else androidx.compose.ui.text.input.VisualTransformation.None,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text,
+            ),
+            singleLine = true, modifier = Modifier.fillMaxWidth(),
+            decorationBox = { inner ->
+                Box {
+                    if (value.isEmpty()) Text(placeholder, fontSize = 15.sp, color = Dim)
+                    inner()
+                }
+            },
+        )
+    }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .navigationBarsPadding().padding(bottom = 24.dp),
+    ) {
+        com.taocrypt.micmask.ui2.chrome.ChromeTopSpacer()
+        Text(
+            tr("Tu propio servidor reconoce y traduce la frase y se lee con tu voz clonada, sin depender de una nube comercial. Elige dónde corre: en tu casa, en un servidor rentado o déjalo preparado sin servidor todavía."),
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 13.sp, color = Dim,
+        )
+
+        // ---- Bloqueo maestro de externos (el mismo de ONLINE) ----
+        SmallTitle(tr("Servicios externos"))
+        Card(Modifier.fillMaxWidth().padding(Pad2)) {
+            Column {
+                SwitchPreference(
+                    checked = on.blocked,
+                    onCheckedChange = { vm.onSetBlocked(it) },
+                    title = tr("Bloquear servicios externos"),
+                    summary = if (on.blocked) {
+                        tr("Bloqueado: NUBE no envía nada, ni audio ni token.")
+                    } else {
+                        tr("Desbloqueado: NUBE puede conectar con tu servidor elegido.")
+                    },
+                )
+                SwitchPreference(
+                    checked = cl.consent,
+                    onCheckedChange = { vm.clSetConsent(it) },
+                    title = tr("Consiento enviar mi audio"),
+                    summary = tr("Necesario para grabar y enviar la frase a tu servidor."),
+                )
+            }
+        }
+
+        // ---- Las tres opciones, cada una seleccionable ----
+        SmallTitle(tr("Dónde corre tu servidor"))
+        Card(Modifier.fillMaxWidth().padding(Pad2)) {
+            Column(Modifier.padding(16.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f)) {
+                        Chip(tr("Casa"), cl.mode == "casa") { vm.clSetMode("casa"); tokenInput = "" }
+                    }
+                    Box(Modifier.weight(1f)) {
+                        Chip(tr("Rentado"), cl.mode == "rentado") { vm.clSetMode("rentado"); tokenInput = "" }
+                    }
+                    Box(Modifier.weight(1f)) {
+                        Chip(tr("Sin servidor"), noServer) { vm.clSetMode("sin-servidor"); tokenInput = "" }
+                    }
+                }
+                Text(
+                    when (cl.mode) {
+                        "casa" -> tr("Casa: el servidor corre en tu computadora y el teléfono llega por tu red local o Tailscale, sin abrir puertos a internet. CPU basta para frases; GPU solo si la tienes.")
+                        "rentado" -> tr("Rentado: el servidor corre en tu VPS con HTTPS y tu dominio; GPU opcional para reconocimiento y voz más rápidos. El gasto del servidor es tuyo, la aplicación no contrata nada.")
+                        else -> tr("Sin servidor todavía: todo queda preparado y no se envía nada a ningún sitio. Cuando tengas tu computadora o tu servidor listo, elige Casa o Rentado y pega su token.")
+                    },
+                    Modifier.padding(top = 10.dp), fontSize = 12.sp, color = Dim,
+                )
+            }
+        }
+
+        if (noServer) {
+            SmallTitle(tr("Preparado sin servidor"))
+            Card(Modifier.fillMaxWidth().padding(Pad2)) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        tr("El servidor viene en la carpeta backend del repositorio (FastAPI y Docker). Guía en español en docs/nube-propia.md: casa por red local o Tailscale sin abrir puertos, o rentado con HTTPS. Al arrancarlo genera su token; lo pegas aquí eligiendo Casa o Rentado."),
+                        fontSize = 13.sp, color = Dim,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        tr("Estado: no conectado · Latencia: sin medir"),
+                        fontSize = 13.sp,
+                    )
+                }
+            }
+        } else {
+            // ---- Dirección, puerto y token ----
+            SmallTitle(tr("Tu servidor"))
+            Card(Modifier.fillMaxWidth().padding(Pad2)) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        if (cl.mode == "casa") {
+                            tr("Dirección de tu computadora en tu red local o Tailscale (solo la IP o el nombre, sin https://).")
+                        } else {
+                            tr("Dominio de tu servidor rentado (solo el dominio, sin https://).")
+                        },
+                        fontSize = 12.sp, color = Dim,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Field(hostInput, if (cl.mode == "casa") "192.168.1.50" else "nube.example.com") {
+                        hostInput = it.trim(); vm.clSetHost(it)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(tr("Puerto"), fontSize = 12.sp, color = Dim)
+                    Spacer(Modifier.height(6.dp))
+                    Field(portInput, cl.port.toString(), numeric = true) {
+                        portInput = it.filter { c -> c.isDigit() }.take(5); vm.clSetPort(portInput)
+                    }
+                    SwitchPreference(
+                        checked = cl.https,
+                        onCheckedChange = { vm.clSetHttps(it) },
+                        title = tr("Usar HTTPS"),
+                        summary = if (cl.mode == "rentado") {
+                            tr("Recomendado en servidor rentado: el proxy inverso incluido pone el certificado.")
+                        } else {
+                            tr("En casa por red local o Tailscale puede ir sin HTTPS; actívalo solo si tu servidor lo ofrece.")
+                        },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    if (cl.hasToken) {
+                        Text(tr("Token guardado cifrado en el teléfono (••••)."), fontSize = 13.sp)
+                        Spacer(Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(
+                                if (cl.busy == "test") tr("Probando…") else tr("Probar conexión"),
+                                onClick = { vm.clTestConnection() },
+                                enabled = !busy && !on.blocked,
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.textButtonColorsPrimary(),
+                            )
+                            TextButton(
+                                tr("Borrar token"),
+                                onClick = { vm.clDeleteToken() },
+                                enabled = !busy,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (on.blocked) Text(
+                            tr("Desbloquea los servicios externos para probar la conexión."),
+                            Modifier.padding(top = 6.dp), fontSize = 12.sp, color = Dim,
+                        )
+                    } else {
+                        Text(
+                            tr("Pega el token que generó tu servidor (archivo data/token.txt). Se guarda cifrado con el Keystore de Android; nunca se muestra ni se registra."),
+                            fontSize = 12.sp, color = Dim,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Field(tokenInput, tr("Pega tu token aquí…"), password = true) {
+                            tokenInput = it.trim()
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        TextButton(
+                            tr("Guardar token cifrado"),
+                            onClick = { vm.clSaveToken(tokenInput); tokenInput = "" },
+                            enabled = !busy && tokenInput.isNotBlank(),
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.textButtonColorsPrimary(),
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        if (cl.connected) {
+                            tr("Estado: conectado · Servidor {0} · {1} · Modelos: {2} · Motores: {3} · Latencia: {4} ms",
+                                cl.serverVersion, cl.gpuText, cl.modelCount, cl.enginesText, cl.latencyMs)
+                        } else {
+                            tr("Estado: no conectado · Latencia: sin medir")
+                        },
+                        fontSize = 12.sp, color = Dim,
+                    )
+                }
+            }
+
+            // ---- Idiomas ----
+            SmallTitle(tr("Idiomas"))
+            Card(Modifier.fillMaxWidth().padding(Pad2)) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(tr("Desde"), fontSize = 12.sp, color = Dim)
+                    Row(
+                        Modifier.padding(top = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Chip(langName("auto"), cl.srcLang == "auto") { vm.clSetSrc("auto") }
+                        Chip(langName("es"), cl.srcLang == "es") { vm.clSetSrc("es") }
+                        Chip(langName("en"), cl.srcLang == "en") { vm.clSetSrc("en") }
+                    }
+                    Row(
+                        Modifier.padding(top = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        listOf("pt", "fr", "de", "it", "ja", "zh").forEach { code ->
+                            Chip(langName(code), cl.srcLang == code) { vm.clSetSrc(code) }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(tr("Hacia"), fontSize = 12.sp, color = Dim)
+                    Row(
+                        Modifier.padding(top = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        listOf("es", "en", "pt", "fr").forEach { code ->
+                            Chip(langName(code), cl.dstLang == code) { vm.clSetDst(code) }
+                        }
+                    }
+                    Row(
+                        Modifier.padding(top = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        listOf("de", "it", "ja", "zh").forEach { code ->
+                            Chip(langName(code), cl.dstLang == code) { vm.clSetDst(code) }
+                        }
+                    }
+                }
+            }
+
+            // ---- Frase ----
+            SmallTitle(tr("Frase"))
+            Card(Modifier.fillMaxWidth().padding(Pad2)) {
+                Column(Modifier.padding(16.dp)) {
+                    if (recState.recording) {
+                        Text(
+                            tr("录音中：{0} 秒 · 电平 {1}% · 峰值 {2}%",
+                                "%.1f".format(recState.elapsedMs / 1000f),
+                                (recState.level * 100).toInt(), (recState.peakLevel * 100).toInt()),
+                            fontSize = 13.sp,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        LinearProgressIndicator(progress = recState.level)
+                        Spacer(Modifier.height(10.dp))
+                        TextButton(
+                            tr("Detener y enviar a mi servidor"),
+                            onClick = {
+                                val r = recorder.stop()
+                                if (r == null) msg = tr("La grabación es demasiado corta.")
+                                else vm.clRun(r.samples16k)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.textButtonColorsPrimary(),
+                        )
+                    } else {
+                        TextButton(
+                            tr("Grabar frase"),
+                            onClick = {
+                                when {
+                                    on.blocked -> msg = tr("Servicios externos bloqueados. Desbloquea primero.")
+                                    !cl.consent -> msg = tr("Marca el consentimiento para enviar tu audio.")
+                                    !cl.hasToken -> msg = tr("Primero guarda el token de tu servidor.")
+                                    vm.hasMicPermission() -> msg = recorder.start()
+                                    else -> perm.launch(android.Manifest.permission.RECORD_AUDIO)
+                                }
+                            },
+                            enabled = !busy && !st.liveOn,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.textButtonColorsPrimary(),
+                        )
+                        if (st.liveOn) Text(
+                            tr("先停止实时变声再录。"),
+                            Modifier.padding(top = 6.dp), fontSize = 12.sp, color = Dim,
+                        )
+                    }
+                    msg?.let {
+                        Text(it, Modifier.padding(top = 8.dp), fontSize = 13.sp, color = Dim)
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    val onSurface = MiuixTheme.colorScheme.onSurface
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = cl.inputText, onValueChange = { vm.clSetInput(it) },
+                        textStyle = androidx.compose.ui.text.TextStyle(
+                            fontSize = 16.sp, lineHeight = 24.sp, color = onSurface,
+                        ),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(MiuixTheme.colorScheme.primary),
+                        minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth(),
+                        decorationBox = { inner ->
+                            Box {
+                                if (cl.inputText.isEmpty()) {
+                                    Text(tr("O escribe la frase aquí…"), fontSize = 16.sp, color = Dim)
+                                }
+                                inner()
+                            }
+                        },
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    TextButton(
+                        if (busy) tr("Enviando…") else tr("Enviar a mi NUBE y leer con mi voz"),
+                        onClick = { vm.clRun(null) },
+                        enabled = !busy && cl.inputText.isNotBlank() && !on.blocked && cl.hasToken,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
+                    if (cl.status.isNotEmpty()) {
+                        Text(cl.status, Modifier.padding(top = 8.dp), fontSize = 13.sp, color = Dim)
+                    }
+                    if (cl.error.isNotEmpty()) {
+                        Text(cl.error, Modifier.padding(top = 8.dp), fontSize = 13.sp, color = Color(0xFFE5484D))
+                    }
+                }
+            }
+
+            // ---- Resultado ----
+            if (cl.recognized.isNotEmpty() || cl.translated.isNotEmpty()) {
+                SmallTitle(tr("Resultado"))
+                Card(Modifier.fillMaxWidth().padding(Pad2)) {
+                    Column(Modifier.padding(16.dp)) {
+                        if (cl.recognized.isNotEmpty()) {
+                            Text(tr("Escuchado: {0}", cl.recognized), fontSize = 14.sp)
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        if (cl.translated.isNotEmpty()) {
+                            Text(cl.translated, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                            if (cl.elapsedMs >= 0) {
+                                Text(
+                                    tr("Procesado en {0} segundos en tu servidor.",
+                                        "%.1f".format(cl.elapsedMs / 1000.0)),
+                                    Modifier.padding(top = 6.dp), fontSize = 12.sp, color = Dim,
+                                )
+                            }
+                        }
+                        when (val flow = t2.flow) {
+                            is TtsFlowState.Synthesizing, is TtsFlowState.Converting -> {
+                                Spacer(Modifier.height(10.dp))
+                                Text(tr("正在转换为你的语音…"), fontSize = 13.sp, color = Dim)
+                            }
+                            is TtsFlowState.Error -> {
+                                Spacer(Modifier.height(10.dp))
+                                Text(flow.message, fontSize = 13.sp, color = Color(0xFFE5484D))
+                            }
+                            is TtsFlowState.Done -> {
+                                Spacer(Modifier.height(10.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(
+                                        if (clip.isPlaying("cloud")) tr("停止") else tr("试听"),
+                                        onClick = { clip.toggle(ctx, "cloud", flow.file) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    TextButton(
+                                        tr("送麦"),
+                                        onClick = { clip.stop(); vm.tts2SendToMic() },
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                                    )
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton("WAV", onClick = { vm.tts2Export(AudioFormats.WAV) },
+                                        modifier = Modifier.weight(1f))
+                                    TextButton("M4A", onClick = { vm.tts2Export(AudioFormats.M4A) },
+                                        modifier = Modifier.weight(1f))
+                                    TextButton("OGG", onClick = { vm.tts2Export(AudioFormats.OGG) },
+                                        modifier = Modifier.weight(1f))
+                                }
+                            }
+                            else -> Unit
+                        }
+                    }
+                }
+            }
+        }
+        if (noServer && cl.error.isNotEmpty()) {
+            Text(cl.error, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                fontSize = 13.sp, color = Color(0xFFE5484D))
+        }
+    }
+}

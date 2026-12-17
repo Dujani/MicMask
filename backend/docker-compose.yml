@@ -1,0 +1,35 @@
+# NUBE propia de MicMask. Por defecto solo escucha en 127.0.0.1 del servidor:
+# en casa se llega por red local/Tailscale fijando MICMASK_BIND a esa IP, sin
+# abrir puertos a internet. En un servidor rentado, usa el perfil https con
+# tu dominio para que Caddy ponga HTTPS delante.
+services:
+  micmask:
+    build: .
+    restart: unless-stopped
+    environment:
+      MICMASK_DATA_DIR: /srv/data
+      MICMASK_MODELS_DIR: /srv/data/models
+      MICMASK_TOKEN: "${MICMASK_TOKEN:-}"
+      MICMASK_RATE_PER_MIN: "${MICMASK_RATE_PER_MIN:-30}"
+      MICMASK_WHISPER_MODEL: "${MICMASK_WHISPER_MODEL:-}"
+      MICMASK_PIPER_VOICE: "${MICMASK_PIPER_VOICE:-}"
+    ports:
+      - "${MICMASK_BIND:-127.0.0.1}:8765:8765"
+    volumes:
+      - ./data:/srv/data
+  caddy:
+    image: caddy:2
+    profiles: ["https"]
+    restart: unless-stopped
+    environment:
+      MICMASK_DOMAIN: "${MICMASK_DOMAIN:?Fija MICMASK_DOMAIN con tu dominio}"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - micmask
+volumes:
+  caddy_data:

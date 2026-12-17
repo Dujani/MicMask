@@ -26,7 +26,7 @@ class UiModeTest {
     @Test fun onlyLocalEnvironmentEnabled() {
         assertTrue(UiModeLogic.environmentEnabled(0))
         assertTrue(UiModeLogic.environmentEnabled(1))
-        assertFalse(UiModeLogic.environmentEnabled(2))
+        assertTrue(UiModeLogic.environmentEnabled(2))
         assertFalse(UiModeLogic.environmentEnabled(3))
     }
 }

@@ -192,7 +192,7 @@ private fun EnvSelector(vm: MainViewModel, open: (String) -> Unit) {
             Row(Modifier.weight(1f).clip(cutShape())
                 .background(if (enabled) DesignGreen.copy(alpha = 0.22f) else Color.Transparent)
                 .border(if (enabled) 1.5.dp else 0.dp, if (enabled) DesignGreen else Color.Transparent, cutShape())
-                .clickable { if (i == 1) open("online") else if (!enabled) vm.toast(tr("界面：En preparación: este entorno aún no está implementado")) }
+                .clickable { if (i == 1) open("online") else if (i == 2) open("cloud") else if (!enabled) vm.toast(tr("界面：En preparación: este entorno aún no está implementado")) }
                 .padding(vertical = 9.dp), horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(icons[i], null, tint = DesignGreen, modifier = Modifier.size(16.dp))
@@ -549,6 +549,7 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
         tools += Triple(Icons.Outlined.Language, tr("Traducción local")) { open("translate") }
         tools += Triple(Icons.Outlined.Storage, tr("通用导入器")) { open("importer") }
         tools += Triple(Icons.Outlined.Public, tr("ONLINE (Deepgram u OpenAI)")) { open("online") }
+        tools += Triple(Icons.Outlined.Cloud, tr("NUBE propia (casa, rentado o sin servidor)")) { open("cloud") }
         tools += Triple(Icons.Outlined.Speed, tr("本地加强")) { open("localstudio") }
         if (mode == UiMode.ADVANCED) {
             tools += Triple(Icons.Outlined.People, tr("界面：Perfiles de voz")) { open("localstudio") }

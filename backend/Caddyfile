@@ -1,0 +1,3 @@
+{$MICMASK_DOMAIN} {
+	reverse_proxy micmask:8765
+}

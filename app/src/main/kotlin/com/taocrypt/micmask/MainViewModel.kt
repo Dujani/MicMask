@@ -4384,6 +4384,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val wav = eng.speakDeepgram(key, text, dstLang, feminine)
+                speakWavBytes(wav, text, "online", _online.value.elapsedMs)
+                _online.value = _online.value.copy(busy = "", status = "")
+            } catch (t: Throwable) {
+                L.e("ONLINE Aura falló", t)
+                _online.value = _online.value.copy(
+                    busy = "", status = "",
+                    error = t.message ?: tr("No se pudo generar la voz Aura-2."),
+                )
+            }
+        }
+    }
+
+    /**
+     * Voz base WAV (Aura-2 o Piper de tu servidor) convertida a la voz
+     * clonada elegida; sin voz activa queda la base tal cual, dicho en el
+     * estado. Deja el resultado en el flujo tts2: escuchar/exportar/enviar.
+     */
+    private fun speakWavBytes(wav: ByteArray, text: String, tag: String, elapsedMs: Long) {
+        run {
+            try {
                 val (samples, rate) = decodeWavPcm16(wav)
                 val stamp = SimpleDateFormat("MMdd_HHmmss", Locale.US).format(Date())
                 val targetVoice = ModelStore.currentVoice(ctx)
@@ -4408,35 +4428,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         e.rmsFollow = aiRms(); e.formant = aiFormant(); e.formantAlgo = aiFormantAlgo()
                         e.phaseLock = aiPhaseLock()
                         e.semis = prefs.getFloat("ai_semis", 0f)
-                        e.load({ m -> L.i("ONLINE conversión: $m") })
+                        e.load({ m -> L.i("$tag conversión: $m") })
                         val conv = e.offline(pcm) { p ->
                             _tts2.value = _tts2.value.copy(
                                 flow = com.taocrypt.micmask.tts.TtsFlowState.Converting(p))
                         }
                         val floats = FloatArray(conv.size) { conv[it] / 32768f }
-                        outFile = AudioIo.saveLocalWav(ctx, floats, SoundBoard.SR, "online", "online_$stamp", normalize = false)
+                        outFile = AudioIo.saveLocalWav(ctx, floats, SoundBoard.SR, tag, "${tag}_$stamp", normalize = false)
                         outSeconds = conv.size.toFloat() / SoundBoard.SR
                         converted = true
                     } finally {
                         runCatching { e.release() }
                     }
                 } else {
-                    outFile = AudioIo.saveLocalWav(ctx, samples, rate, "online", "online_$stamp", normalize = false)
+                    outFile = AudioIo.saveLocalWav(ctx, samples, rate, tag, "${tag}_$stamp", normalize = false)
                     outSeconds = samples.size.toFloat() / rate
                 }
                 tts2SetText(text)
                 _tts2.value = _tts2.value.copy(
                     flow = com.taocrypt.micmask.tts.TtsFlowState.Done(
-                        outFile, outSeconds, _online.value.elapsedMs.coerceAtLeast(0), converted,
+                        outFile, outSeconds, elapsedMs.coerceAtLeast(0), converted,
                     ),
                 )
-                _online.value = _online.value.copy(busy = "", status = "")
             } catch (t: Throwable) {
-                L.e("ONLINE Aura falló", t)
-                _online.value = _online.value.copy(
-                    busy = "", status = "",
-                    error = t.message ?: tr("No se pudo generar la voz Aura-2."),
-                )
+                L.e("$tag voz base falló", t)
+                throw t
             }
         }
     }
@@ -4475,6 +4491,272 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             out[i] = sum / channels / 32768f
         }
         return out to rate
+    }
+
+    // ---------------------------------------------------------------- NUBE propia (fase 10)
+    // Tres opciones seleccionables: casa, rentado y sin servidor todavía.
+    // El bloqueo maestro es el mismo de ONLINE (on_blocked); el token vive
+    // cifrado por destino y nunca se registra. Sin servidor no se envía nada.
+
+    data class CloudState(
+        val mode: String = "sin-servidor",
+        val consent: Boolean = false,
+        val hostCasa: String = "",
+        val portCasa: Int = 8765,
+        val httpsCasa: Boolean = false,
+        val hostRentado: String = "",
+        val portRentado: Int = 443,
+        val httpsRentado: Boolean = true,
+        val hasTokenCasa: Boolean = false,
+        val hasTokenRentado: Boolean = false,
+        val srcLang: String = "auto",
+        val dstLang: String = "en",
+        val inputText: String = "",
+        val recognized: String = "",
+        val translated: String = "",
+        val busy: String = "",
+        val status: String = "",
+        val error: String = "",
+        val elapsedMs: Long = -1L,
+        val connected: Boolean = false,
+        val serverVersion: String = "",
+        val gpuText: String = "",
+        val modelCount: Int = -1,
+        val enginesText: String = "",
+        val latencyMs: Long = -1L,
+    ) {
+        val host: String get() = if (mode == "rentado") hostRentado else hostCasa
+        val port: Int get() = if (mode == "rentado") portRentado else portCasa
+        val https: Boolean get() = if (mode == "rentado") httpsRentado else httpsCasa
+        val hasToken: Boolean get() = if (mode == "rentado") hasTokenRentado else hasTokenCasa
+    }
+
+    private val _cloud = MutableStateFlow(
+        CloudState(
+            mode = prefs.getString("cl_mode", "sin-servidor") ?: "sin-servidor",
+            hostCasa = prefs.getString("cl_host_casa", "") ?: "",
+            portCasa = prefs.getInt("cl_port_casa", 8765),
+            httpsCasa = prefs.getBoolean("cl_https_casa", false),
+            hostRentado = prefs.getString("cl_host_rentado", "") ?: "",
+            portRentado = prefs.getInt("cl_port_rentado", 443),
+            httpsRentado = prefs.getBoolean("cl_https_rentado", true),
+            srcLang = prefs.getString("cl_src", "auto") ?: "auto",
+            dstLang = prefs.getString("cl_dst", "en") ?: "en",
+        )
+    )
+    val cloud: StateFlow<CloudState> = _cloud.asStateFlow()
+
+    fun clRefresh() {
+        val eng = com.taocrypt.micmask.cloud.CloudEngine
+        _cloud.value = _cloud.value.copy(
+            hasTokenCasa = eng.hasToken(ctx, eng.CASA),
+            hasTokenRentado = eng.hasToken(ctx, eng.RENTADO),
+        )
+        onRefresh()
+    }
+
+    fun clSetMode(mode: String) {
+        prefs.edit().putString("cl_mode", mode).apply()
+        _cloud.value = _cloud.value.copy(
+            mode = mode, error = "", status = "", connected = false, latencyMs = -1L,
+        )
+        clRefresh()
+    }
+
+    fun clSetHost(v: String) {
+        val st = _cloud.value
+        if (st.mode == "rentado") {
+            prefs.edit().putString("cl_host_rentado", v.trim()).apply()
+            _cloud.value = st.copy(hostRentado = v.trim(), connected = false, latencyMs = -1L)
+        } else {
+            prefs.edit().putString("cl_host_casa", v.trim()).apply()
+            _cloud.value = st.copy(hostCasa = v.trim(), connected = false, latencyMs = -1L)
+        }
+    }
+
+    fun clSetPort(v: String) {
+        val port = v.trim().toIntOrNull() ?: return
+        val st = _cloud.value
+        if (st.mode == "rentado") {
+            prefs.edit().putInt("cl_port_rentado", port).apply()
+            _cloud.value = st.copy(portRentado = port, connected = false, latencyMs = -1L)
+        } else {
+            prefs.edit().putInt("cl_port_casa", port).apply()
+            _cloud.value = st.copy(portCasa = port, connected = false, latencyMs = -1L)
+        }
+    }
+
+    fun clSetHttps(v: Boolean) {
+        val st = _cloud.value
+        if (st.mode == "rentado") {
+            prefs.edit().putBoolean("cl_https_rentado", v).apply()
+            _cloud.value = st.copy(httpsRentado = v, connected = false, latencyMs = -1L)
+        } else {
+            prefs.edit().putBoolean("cl_https_casa", v).apply()
+            _cloud.value = st.copy(httpsCasa = v, connected = false, latencyMs = -1L)
+        }
+    }
+
+    fun clSetConsent(v: Boolean) { _cloud.value = _cloud.value.copy(consent = v) }
+    fun clSetSrc(code: String) {
+        prefs.edit().putString("cl_src", code).apply()
+        _cloud.value = _cloud.value.copy(srcLang = code, error = "")
+    }
+    fun clSetDst(code: String) {
+        prefs.edit().putString("cl_dst", code).apply()
+        _cloud.value = _cloud.value.copy(dstLang = code, error = "")
+    }
+    fun clSetInput(v: String) { _cloud.value = _cloud.value.copy(inputText = v.take(1000)) }
+
+    fun clSaveToken(token: String) {
+        val st = _cloud.value
+        if (st.mode == "sin-servidor") return
+        if (token.isBlank()) {
+            _cloud.value = st.copy(error = tr("Pega primero el token de tu servidor."))
+            return
+        }
+        runCatching {
+            com.taocrypt.micmask.cloud.CloudEngine.saveToken(ctx, st.mode, token)
+        }.onSuccess {
+            _cloud.value = _cloud.value.copy(
+                error = "", status = tr("Token guardado cifrado en el teléfono."),
+            )
+            clRefresh()
+        }.onFailure {
+            _cloud.value = _cloud.value.copy(error = tr("No se pudo guardar el token cifrado."))
+        }
+    }
+
+    fun clDeleteToken() {
+        val st = _cloud.value
+        if (st.mode == "sin-servidor") return
+        com.taocrypt.micmask.cloud.CloudEngine.deleteToken(ctx, st.mode)
+        _cloud.value = st.copy(
+            status = tr("Token borrado del teléfono."), error = "", connected = false,
+        )
+        clRefresh()
+    }
+
+    /** Estado real de tu servidor: conexión, GPU, modelos, motores, latencia. */
+    fun clTestConnection() {
+        val st = _cloud.value
+        if (st.busy.isNotEmpty()) return
+        val eng = com.taocrypt.micmask.cloud.CloudEngine
+        val reason = eng.sendBlockReason(
+            st.mode, _online.value.blocked, consent = true, audio = false,
+            hasToken = st.hasToken, host = st.host, port = st.port, https = st.https,
+        )
+        if (reason != null) {
+            _cloud.value = st.copy(error = reason, connected = false)
+            return
+        }
+        val base = eng.baseUrl(st.host, st.port, st.https)!!
+        val token = eng.loadToken(ctx, st.mode)
+        if (token == null) {
+            _cloud.value = st.copy(error = tr("Primero guarda el token de tu servidor."))
+            return
+        }
+        _cloud.value = st.copy(busy = "test", error = "", status = "")
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val (srv, latency) = eng.fetchStatus(base, token)
+                val engines = listOfNotNull(
+                    if (srv.asr) tr("reconocimiento") else null,
+                    if (srv.translate) tr("traducción") else null,
+                    if (srv.tts) tr("voz Piper") else null,
+                )
+                _cloud.value = _cloud.value.copy(
+                    busy = "", connected = true, latencyMs = latency,
+                    serverVersion = srv.version, modelCount = srv.modelCount,
+                    gpuText = if (srv.gpuAvailable) srv.gpuName.ifEmpty { tr("GPU detectada") }
+                    else tr("Sin GPU (CPU)"),
+                    enginesText = if (engines.isEmpty())
+                    tr("Sin motores instalados en el servidor") else engines.joinToString(" · "),
+                    status = tr("Conexión correcta con tu servidor."),
+                )
+            } catch (t: Throwable) {
+                _cloud.value = _cloud.value.copy(
+                    busy = "", connected = false, latencyMs = -1L,
+                    error = t.message ?: tr("No se pudo conectar con tu servidor."),
+                )
+            }
+        }
+    }
+
+    /**
+     * Frase a tu NUBE: [samples16k] grabada o texto escrito si es null.
+     * Tu servidor reconoce/traduce (y da voz base Piper si la tiene); el
+     * resultado se convierte a tu voz clonada o se lee en local, y queda
+     * para escuchar/exportar/enviar al micrófono.
+     */
+    fun clRun(samples16k: FloatArray?) {
+        val st = _cloud.value
+        if (st.busy.isNotEmpty()) return
+        if (samples16k == null && st.inputText.isBlank()) {
+            _cloud.value = st.copy(error = tr("Escribe una frase o graba tu voz."))
+            return
+        }
+        val eng = com.taocrypt.micmask.cloud.CloudEngine
+        val reason = eng.sendBlockReason(
+            st.mode, _online.value.blocked, st.consent, audio = samples16k != null,
+            hasToken = st.hasToken, host = st.host, port = st.port, https = st.https,
+        )
+        if (reason != null) {
+            _cloud.value = st.copy(error = reason)
+            return
+        }
+        val base = eng.baseUrl(st.host, st.port, st.https)!!
+        val token = eng.loadToken(ctx, st.mode)
+        if (token == null) {
+            _cloud.value = st.copy(error = tr("Primero guarda el token de tu servidor."))
+            return
+        }
+        _cloud.value = st.copy(busy = "run", error = "", status = "", elapsedMs = -1L)
+        viewModelScope.launch(Dispatchers.IO) {
+            val t0 = System.currentTimeMillis()
+            try {
+                _cloud.value = _cloud.value.copy(
+                    status = if (samples16k != null) tr("Enviando audio a tu servidor…")
+                    else tr("Enviando frase a tu servidor…"),
+                )
+                val src = if (st.srcLang != "auto") st.srcLang else {
+                    val text = st.inputText.trim()
+                    if (samples16k != null) "auto" else {
+                        val trEng = com.taocrypt.micmask.translate.TranslateEngine
+                        runCatching { trEng.detectLanguage(text) }.getOrDefault("")
+                            .ifEmpty { trEng.guessEsEn(text) }
+                    }
+                }
+                val result = eng.phrase(
+                    base, token, if (samples16k == null) st.inputText.trim() else "",
+                    src, st.dstLang, samples16k,
+                )
+                val ms = System.currentTimeMillis() - t0
+                L.i("NUBE ${st.mode} $src→${st.dstLang} en ${ms}ms")
+                _cloud.value = _cloud.value.copy(
+                    busy = "", recognized = result.recognized,
+                    translated = result.translated, elapsedMs = ms,
+                    connected = true,
+                    status = result.audioNote,
+                )
+                if (result.audioWav != null) {
+                    _cloud.value = _cloud.value.copy(
+                        busy = "speak", status = tr("Convirtiendo a tu voz clonada…"),
+                    )
+                    speakWavBytes(result.audioWav, result.translated, "cloud", ms)
+                    _cloud.value = _cloud.value.copy(busy = "", status = "")
+                } else {
+                    tts2SetText(result.translated)
+                    tts2Generate()
+                }
+            } catch (t: Throwable) {
+                L.e("NUBE falló", t)
+                _cloud.value = _cloud.value.copy(
+                    busy = "", status = "",
+                    error = t.message ?: tr("No se pudo completar la frase en tu NUBE."),
+                )
+            }
+        }
     }
 
     fun repoInstalled(m: com.taocrypt.micmask.repo.ModelRepo.RModel): Boolean = com.taocrypt.micmask.repo.ModelRepo.installed(ctx, m)
