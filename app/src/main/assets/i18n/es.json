@@ -3527,5 +3527,7 @@
   "界面：Ejemplo: {0}% · interruptor {1} · botón {2} seleccionado": "Ejemplo: {0}% · interruptor {1} · botón {2} seleccionado",
   "界面：activado": "activado",
   "界面：desactivado": "desactivado",
-  "界面：Ejemplo": "Ejemplo"
+  "界面：Ejemplo": "Ejemplo",
+  "界面：Motores locales por función: descarga varios a la vez dentro de la aplicación, con cola y progreso independiente de cada uno. Lo ya descargado y verificado no se vuelve a bajar; lo no viable dice su causa.": "Motores locales por función: descarga varios a la vez dentro de la aplicación, con cola y progreso independiente de cada uno. Lo ya descargado y verificado no se vuelve a bajar; lo no viable dice su causa.",
+  "界面：En cola…": "En cola…"
 }

@@ -156,9 +156,16 @@ object TranslateEngine {
 
     /** Elimina Whisper (compartido análisis/traducción; se puede re-descargar). */
     fun deleteWhisper(ctx: Context): Boolean {
-        var ok = true
-        for (f in WHISPER_FILES) { val file = File(dir(ctx), f.name); if (file.exists() && !file.delete()) ok = false }
-        return ok && !whisperInstalled(ctx)
+        for (f in WHISPER_FILES)
+            com.taocrypt.micmask.repo.ModelRepo.deleteWithPartial(File(dir(ctx), f.name))
+        return !whisperInstalled(ctx)
+    }
+
+    /** No. 28: al cancelar, fuera el paquete Opus-MT entero y su parcial. */
+    fun deleteOpus(ctx: Context, src: String, dst: String): Boolean {
+        for (f in opusFiles(src, dst))
+            com.taocrypt.micmask.repo.ModelRepo.deleteWithPartial(File(dir(ctx), f.name))
+        return !opusInstalled(ctx, src, dst)
     }
 
     fun downloadWhisper(ctx: Context, onProgress: (Float) -> Unit, isCancelled: () -> Boolean) {

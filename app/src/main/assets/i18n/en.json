@@ -3527,5 +3527,7 @@
   "界面：Ejemplo: {0}% · interruptor {1} · botón {2} seleccionado": "Example: {0}% · switch {1} · button {2} selected",
   "界面：activado": "on",
   "界面：desactivado": "off",
-  "界面：Ejemplo": "Example"
+  "界面：Ejemplo": "Example",
+  "界面：Motores locales por función: descarga varios a la vez dentro de la aplicación, con cola y progreso independiente de cada uno. Lo ya descargado y verificado no se vuelve a bajar; lo no viable dice su causa.": "Local engines by function: download several at once inside the app, with a queue and independent progress for each. Already downloaded and verified items are not fetched again; unviable ones state their reason.",
+  "界面：En cola…": "Queued…"
 }

@@ -12,7 +12,8 @@
 - Vista previa numerada de cada diseño dibujada por código con su geometría real, sin capturas de fondo; el diseño actual se conserva intacto y Personalización sigue mandando si se fijan colores o letra.
 - Corregidas las tarjetas con varias filas encimadas (Ajustes del cambio de voz, Otro y demás): la tarjeta crece en altura con su contenido sin encimar ni recortar, en toda la interfaz y los 20 diseños.
 - Corregida la detección automática de actualización: la vía principal ya no depende de la cuota de la API de GitHub ni de «latest» (404 con pre-releases); al abrir, cada 3 minutos y al volver a primer plano se detecta la versión nueva y sale el diálogo en la interfaz principal con Descargar y progreso 0–100. «Más tarde» solo silencia esa versión en la sesión.
-- Sin verificar en el dispositivo: pendiente la comprobación diseño por diseño y de la detección desde la No. 27 en el teléfono.
+- Descargas de modelos simultáneas en Catálogo y Recursos: varias a la vez con cola concurrente (3 en curso), progreso independiente por modelo (porcentaje, MB, velocidad y tiempo) y botón Cancelar en el mismo sitio que Descargar; cancelar detiene esa descarga, elimina su parcial sin residuos y el estado vuelve a No descargado. La cola de voces en segundo plano no se toca.
+- Sin verificar en el dispositivo: pendiente la comprobación diseño por diseño, de la detección desde la No. 27 y de las descargas simultáneas con cancelar en el teléfono.
 
 ## [2.1.4-alpha.13-es.16] - 2026-12-17
 

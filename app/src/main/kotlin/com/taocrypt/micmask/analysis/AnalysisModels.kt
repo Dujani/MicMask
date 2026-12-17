@@ -102,8 +102,8 @@ object AnalysisModels {
      *  interfaz pide confirmación clara antes de borrarlo (fase 18). */
     fun delete(ctx: Context, m: Model): Boolean {
         if (m.id == Id.WHISPER) return TranslateEngine.deleteWhisper(ctx)
-        val own = ownFile(ctx, m)
-        return own.isFile && own.delete()
+        com.taocrypt.micmask.repo.ModelRepo.deleteWithPartial(ownFile(ctx, m))
+        return !isOwnCopy(ctx, m)
     }
 
     fun isOwnCopy(ctx: Context, m: Model): Boolean =

@@ -133,8 +133,7 @@ object ChatterboxProvider : TtsProvider {
     override fun delete(ctx: Context, voice: TtsVoice): Long {
         var freed = 0L
         for (pack in FILES) {
-            val f = file(ctx, pack.name)
-            if (f.isFile) { freed += f.length(); f.delete() }
+            freed += com.taocrypt.micmask.repo.ModelRepo.deleteWithPartial(file(ctx, pack.name))
         }
         return freed
     }

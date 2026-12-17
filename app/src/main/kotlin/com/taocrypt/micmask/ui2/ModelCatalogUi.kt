@@ -31,17 +31,16 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  */
 @Composable
 internal fun ModelCatalogSection(vm: MainViewModel, st: UiState) {
-    val catalogDlId by vm.catalogDlId.collectAsStateWithLifecycle()
-    val catalogProgress by vm.catalogProgress.collectAsStateWithLifecycle()
+    val catalogDownloads by vm.catalogDownloads.collectAsStateWithLifecycle()
     val catalogTick by vm.catalogTick.collectAsStateWithLifecycle()
     val vaStage by vm.vaStage.collectAsStateWithLifecycle()
     val vaProgress by vm.vaProgress.collectAsStateWithLifecycle()
     val mvxStage by vm.mvxStage.collectAsStateWithLifecycle()
-    val entries = remember(catalogTick, catalogDlId, st.ttsReady, st.dlId, vaStage, mvxStage) {
+    val entries = remember(catalogTick, catalogDownloads.keys, st.ttsReady, st.dlId, vaStage, mvxStage) {
         vm.catalogEntries()
     }
     SmallTitle(tr("Catálogo de modelos"))
-    Text(tr("Motores locales por función: descarga uno por uno dentro de la aplicación, con progreso real y reanudación. Lo ya descargado y verificado no se vuelve a bajar; lo no viable dice su causa."),
+    Text(tr("界面：Motores locales por función: descarga varios a la vez dentro de la aplicación, con cola y progreso independiente de cada uno. Lo ya descargado y verificado no se vuelve a bajar; lo no viable dice su causa."),
         Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontSize = persFontSize(14f), color = Dim)
     var lastFunction = ""
     entries.forEach { e ->
@@ -51,13 +50,14 @@ internal fun ModelCatalogSection(vm: MainViewModel, st: UiState) {
         }
         Card(Modifier.fillMaxWidth().padding(Pad2)) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                val downloading = catalogDlId == e.id ||
+                val dl = catalogDownloads[e.id]
+                val downloading = dl != null ||
                     (e.id == com.taocrypt.micmask.models.ModelCatalog.GPT_SOVITS && st.dlId == "tts") ||
                     (e.id == com.taocrypt.micmask.models.ModelCatalog.BASE && st.dlId == "base") ||
                     (e.id == com.taocrypt.micmask.models.ModelCatalog.ANALYSIS && vaStage != null) ||
                     (e.id == com.taocrypt.micmask.models.ModelCatalog.MEANVC2 && mvxStage != null)
                 val progress = when {
-                    catalogDlId == e.id -> catalogProgress
+                    dl != null -> dl.progress
                     e.id == com.taocrypt.micmask.models.ModelCatalog.ANALYSIS && vaProgress >= 0f -> vaProgress
                     st.dlId != null -> st.dlProgress
                     else -> -1f
@@ -82,15 +82,25 @@ internal fun ModelCatalogSection(vm: MainViewModel, st: UiState) {
                         if (downloading && progress >= 0f) {
                             Spacer(Modifier.height(4.dp))
                             LinearProgressIndicator(progress = progress)
-                            Text("${(progress * 100).toInt()}%", fontSize = persFontSize(14f), color = Dim)
+                            val info = when {
+                                dl?.queued == true -> tr("界面：En cola…")
+                                dl != null && dl.totalBytes > 0 ->
+                                    "${(progress * 100).toInt()}% · " +
+                                        dlInfoText(dl.doneBytes, dl.totalBytes, dl.bytesPerSec)
+                                else -> "${(progress * 100).toInt()}%"
+                            }
+                            Text(info, fontSize = persFontSize(14f), color = Dim)
                         }
                     }
                     if (e.canDownload && !downloading) {
                         TextButton(tr("下载"), onClick = { vm.catalogDownload(e.id) },
                             colors = ButtonDefaults.textButtonColorsPrimary())
                     } else if (downloading) {
-                        Text(tr("下载中…"), fontSize = persFontSize(14f), color = Dim,
-                            fontWeight = persFontWeight(FontWeight.Medium), modifier = Modifier.padding(end = 8.dp))
+                        // No. 28: en el mismo sitio y con el mismo diseño que
+                        // DESCARGAR aparece CANCELAR; detiene esa descarga y
+                        // elimina su parcial sin residuos.
+                        TextButton(tr("取消"), onClick = { vm.catalogCancelDownload(e.id) },
+                            colors = ButtonDefaults.textButtonColorsPrimary())
                     }
                 }
             }

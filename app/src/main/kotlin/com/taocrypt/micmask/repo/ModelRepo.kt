@@ -438,6 +438,24 @@ object ModelRepo {
         throw java.io.IOException(errs.joinToString("；"))
     }
 
+    /**
+     * No. 28: borra un archivo descargado y todo su parcial sin residuos
+     * (`<nombre>.part`, `.part.meta` y segmentos `.part.segN`). Devuelve
+     * los bytes liberados. Lo usan al cancelar una descarga del catálogo
+     * y al eliminar paquetes, para que el estado vuelva a NO DESCARGADO.
+     */
+    fun deleteWithPartial(dst: File): Long {
+        var freed = 0L
+        val part = File(dst.parentFile, dst.name + ".part")
+        val victims = ArrayList<File>()
+        victims += dst; victims += part
+        victims += File(dst.parentFile, dst.name + ".part.meta")
+        dst.parentFile?.listFiles { f -> f.name.startsWith(part.name + ".seg") }
+            ?.let { victims += it }
+        for (f in victims) if (f.isFile) { freed += f.length(); f.delete() }
+        return freed
+    }
+
     /** Candados por destino: dos descargas del mismo archivo no pisan el mismo `.part`. */
     private val receiveLocks = java.util.concurrent.ConcurrentHashMap<String, Any>()
 

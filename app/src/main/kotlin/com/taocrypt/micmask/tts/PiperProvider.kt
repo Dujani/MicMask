@@ -200,8 +200,7 @@ object PiperProvider : TtsProvider {
         for (f in voice.files) {
             if (f.name == ESPEAK.name) continue
             // Sharvard M/F comparten modelo: borrar una borra el paquete de ambas (se avisa en la UI)
-            val file = File(dir(ctx), f.name)
-            if (file.isFile) { freed += file.length(); file.delete() }
+            freed += com.taocrypt.micmask.repo.ModelRepo.deleteWithPartial(File(dir(ctx), f.name))
         }
         tokensFile(ctx, voice).let { if (it.isFile) { freed += it.length(); it.delete() } }
         return freed

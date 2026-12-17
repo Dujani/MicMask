@@ -343,6 +343,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         @Volatile var current: MainViewModel? = null
         /** 不内置任何模型仓库：用户在设置里填自己有权使用的仓库 */
         const val DEFAULT_REPO = ""
+        /** No. 28: descargas de modelos del catálogo a la vez. */
+        const val CATALOG_MAX_CONCURRENT = 3
         /** 仓库列表：新键 repos（JSON），没有就沿用 alpha41 的 repoUrls 或更早的单个 repoUrl */
         fun loadRepos(ctx: android.content.Context): List<RepoEntry> {
             val sp = Prefs.main(ctx)
@@ -2699,10 +2701,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---- Fase 16: catálogo de modelos (pantalla GPT-SoVITS)
-    val catalogDlId = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
-    val catalogProgress = kotlinx.coroutines.flow.MutableStateFlow(0f)
+    // No. 28: descargas del catálogo simultáneas (cola concurrente de 3),
+    // cada una con su progreso %/MB/velocidad/tiempo y su CANCELAR.
+    // Cancelar detiene esa descarga, elimina su parcial sin residuos y el
+    // estado vuelve a NO DESCARGADO; las demás siguen. No toca la cola de
+    // voces en segundo plano.
+    data class CatalogDl(
+        val progress: Float = 0f, val doneBytes: Long = 0L, val totalBytes: Long = 0L,
+        val bytesPerSec: Long = 0L, val queued: Boolean = true,
+    )
+    val catalogDownloads = kotlinx.coroutines.flow.MutableStateFlow<Map<String, CatalogDl>>(emptyMap())
     val catalogTick = kotlinx.coroutines.flow.MutableStateFlow(0)
-    @Volatile private var catalogCancel = false
+    private val catalogJobs = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Job>()
+    private val catalogThreads = java.util.concurrent.ConcurrentHashMap<String, Thread>()
+    private val catalogCancelled = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val catalogSemaphore = kotlinx.coroutines.sync.Semaphore(CATALOG_MAX_CONCURRENT)
 
     /** Entradas del catálogo con estado real de cada almacén (No. 23:
      *  por función, con peso/RAM/compatibilidad/procesador/licencia y
@@ -2788,9 +2801,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             { if (it.downloadable) 0 else 1 }, { it.labelKey }))
     }
 
-    /** Descarga una entrada del catálogo dentro de la app (solo si falta). */
+    /** Descarga una entrada del catálogo dentro de la app (solo si falta).
+     *  No. 28: varias a la vez (máximo [CATALOG_MAX_CONCURRENT] en curso;
+     *  el resto espera en cola con su CANCELAR visible). */
     fun catalogDownload(id: String) {
-        if (catalogDlId.value != null || _state.value.dlId != null || vaJob?.isActive == true) return
+        if (catalogDownloads.value.containsKey(id)) return
         val entry = catalogEntries().firstOrNull { it.id == id } ?: return
         if (!entry.canDownload) { catalogTick.value++; return }
         when (id) {
@@ -2799,53 +2814,136 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             com.taocrypt.micmask.models.ModelCatalog.MEANVC2 -> { mv2DownloadAll(); return }
             com.taocrypt.micmask.models.ModelCatalog.ANALYSIS -> { vaDownloadPack(); return }
         }
-        catalogCancel = false
-        catalogDlId.value = id; catalogProgress.value = 0f
+        catalogCancelled.remove(id)
+        catalogDownloads.value = catalogDownloads.value +
+            (id to CatalogDl(totalBytes = entry.bytes, queued = true))
         com.taocrypt.micmask.repo.DownloadNetHint.setResume { catalogDownload(id) }
-        viewModelScope.launch(Dispatchers.IO) {
-            com.taocrypt.micmask.repo.DownloadService.start(ctx, tr(entry.labelKey))
+        val job = viewModelScope.launch(Dispatchers.IO) {
+            var acquired = false
             try {
+                catalogSemaphore.acquire(); acquired = true
+                catalogThreads[id] = Thread.currentThread()
+                if (id in catalogCancelled) throw java.util.concurrent.CancellationException()
+                updateCatalogDl(id) { it.copy(queued = false) }
+                com.taocrypt.micmask.repo.DownloadService.start(ctx, tr(entry.labelKey))
+                var bps = 0L; var lastBytes = 0L; var lastMs = System.currentTimeMillis()
                 val onP: (Float) -> Unit = { p ->
-                    catalogProgress.value = p
+                    val done = (p.coerceIn(0f, 1f) * entry.bytes).toLong()
+                    val now = System.currentTimeMillis()
+                    val smoothed = com.taocrypt.micmask.repo.ResumableDownload
+                        .smoothSpeed(bps, lastBytes, lastMs, done, now)
+                    if (smoothed != bps || now - lastMs >= 1000L) {
+                        bps = smoothed; lastBytes = done; lastMs = now
+                    }
+                    updateCatalogDl(id) {
+                        it.copy(progress = p.coerceIn(0f, 1f), doneBytes = done,
+                            totalBytes = entry.bytes, bytesPerSec = bps, queued = false)
+                    }
                     com.taocrypt.micmask.repo.DownloadService.progress(ctx, p, id)
                 }
+                val isCancelled = { id in catalogCancelled }
                 when {
                     id == com.taocrypt.micmask.models.ModelCatalog.WHISPER ->
-                        com.taocrypt.micmask.translate.TranslateEngine.downloadWhisper(ctx, onP) { catalogCancel }
+                        com.taocrypt.micmask.translate.TranslateEngine.downloadWhisper(ctx, onP, isCancelled)
                     id.startsWith("analysis:") -> {
                         val m = com.taocrypt.micmask.analysis.AnalysisModels.MODELS.first {
                             it.id.name.equals(id.removePrefix("analysis:"), ignoreCase = true) }
-                        com.taocrypt.micmask.analysis.AnalysisModels.download(ctx, m, onP) { catalogCancel }
+                        com.taocrypt.micmask.analysis.AnalysisModels.download(ctx, m, onP, isCancelled)
                     }
                     id.startsWith("opus:") -> {
                         val (src, dst) = id.removePrefix("opus:").split("-")
-                        com.taocrypt.micmask.translate.TranslateEngine.downloadOpus(ctx, src, dst, onP) { catalogCancel }
+                        com.taocrypt.micmask.translate.TranslateEngine.downloadOpus(ctx, src, dst, onP, isCancelled)
                     }
                     id.startsWith("piper:") -> {
                         val piper = com.taocrypt.micmask.tts.PiperProvider
                         val voice = piper.voices(ctx).first { it.id == id.removePrefix("piper:") }
-                        piper.download(ctx, voice, onP) { catalogCancel }
+                        piper.download(ctx, voice, onP, isCancelled)
                     }
                     id == com.taocrypt.micmask.models.ModelCatalog.POCKET -> {
                         val pocket = com.taocrypt.micmask.tts.PocketProvider
-                        pocket.download(ctx, pocket.voices(ctx).first(), onP) { catalogCancel }
+                        pocket.download(ctx, pocket.voices(ctx).first(), onP, isCancelled)
                     }
                     id == com.taocrypt.micmask.models.ModelCatalog.CHATTERBOX -> {
                         val chatter = com.taocrypt.micmask.tts.ChatterboxProvider
-                        chatter.download(ctx, chatter.voices(ctx).first(), onP) { catalogCancel }
+                        chatter.download(ctx, chatter.voices(ctx).first(), onP, isCancelled)
                     }
                     else -> throw IllegalStateException(tr("未知错误"))
                 }
+                if (id in catalogCancelled) throw java.util.concurrent.CancellationException()
                 toast(tr("Paquete descargado y verificado."))
             } catch (t: Throwable) {
-                if (t !is java.util.concurrent.CancellationException) {
+                if (id in catalogCancelled || t is java.util.concurrent.CancellationException ||
+                    t is InterruptedException || t.cause is InterruptedException) {
+                    // Cancelada: fuera parcial y archivos del paquete, sin
+                    // residuos; el estado vuelve a NO DESCARGADO.
+                    runCatching { catalogDeletePartial(id) }
+                    L.i("Catálogo: descarga $id cancelada y parcial eliminado")
+                } else {
                     L.e("Catálogo: descarga $id falló", t)
                     toast(tr("下载失败：{0}", t.message ?: t.javaClass.simpleName) + dlNetNote(t))
                 }
             } finally {
-                com.taocrypt.micmask.repo.DownloadService.stop(ctx)
-                catalogDlId.value = null; catalogProgress.value = 0f; catalogTick.value++
+                if (acquired) catalogSemaphore.release()
+                catalogThreads.remove(id); catalogJobs.remove(id); catalogCancelled.remove(id)
+                catalogDownloads.value = catalogDownloads.value - id
+                if (catalogDownloads.value.isEmpty())
+                    com.taocrypt.micmask.repo.DownloadService.stop(ctx)
+                catalogTick.value++
                 trRefresh(); tts2Refresh()
+            }
+        }
+        catalogJobs[id] = job
+    }
+
+    private fun updateCatalogDl(id: String, f: (CatalogDl) -> CatalogDl) {
+        val cur = catalogDownloads.value[id] ?: return
+        catalogDownloads.value = catalogDownloads.value + (id to f(cur))
+    }
+
+    /** CANCELAR de una descarga del catálogo (en curso o en cola). */
+    fun catalogCancelDownload(id: String) {
+        when (id) {
+            com.taocrypt.micmask.models.ModelCatalog.MEANVC2 -> {
+                mvxCancel = true; mvxJob?.cancel(); return
+            }
+            com.taocrypt.micmask.models.ModelCatalog.ANALYSIS -> {
+                vaCancel = true; vaJob?.cancel(); return
+            }
+            com.taocrypt.micmask.models.ModelCatalog.BASE,
+            com.taocrypt.micmask.models.ModelCatalog.GPT_SOVITS -> {
+                dlCancel = true; return
+            }
+        }
+        catalogCancelled += id
+        catalogThreads[id]?.interrupt()
+        catalogJobs[id]?.cancel()
+    }
+
+    /** Elimina el paquete/parcial de una entrada genérica del catálogo. */
+    private fun catalogDeletePartial(id: String) {
+        when {
+            id == com.taocrypt.micmask.models.ModelCatalog.WHISPER ->
+                com.taocrypt.micmask.translate.TranslateEngine.deleteWhisper(ctx)
+            id.startsWith("analysis:") -> {
+                val m = com.taocrypt.micmask.analysis.AnalysisModels.MODELS.first {
+                    it.id.name.equals(id.removePrefix("analysis:"), ignoreCase = true) }
+                com.taocrypt.micmask.analysis.AnalysisModels.delete(ctx, m)
+            }
+            id.startsWith("opus:") -> {
+                val (src, dst) = id.removePrefix("opus:").split("-")
+                com.taocrypt.micmask.translate.TranslateEngine.deleteOpus(ctx, src, dst)
+            }
+            id.startsWith("piper:") -> {
+                val piper = com.taocrypt.micmask.tts.PiperProvider
+                piper.delete(ctx, piper.voices(ctx).first { it.id == id.removePrefix("piper:") })
+            }
+            id == com.taocrypt.micmask.models.ModelCatalog.POCKET -> {
+                val pocket = com.taocrypt.micmask.tts.PocketProvider
+                pocket.delete(ctx, pocket.voices(ctx).first())
+            }
+            id == com.taocrypt.micmask.models.ModelCatalog.CHATTERBOX -> {
+                val chatter = com.taocrypt.micmask.tts.ChatterboxProvider
+                chatter.delete(ctx, chatter.voices(ctx).first())
             }
         }
     }
@@ -4190,10 +4288,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * dlProgress, sin mandar a la web ni exigir repositorio configurado.
      */
     // No. 26: medidor de velocidad real de descarga (muestras bytes/tiempo).
+    @Volatile private var dlCancel = false
     private var dlSpeedBps = 0L
     private var dlSpeedBytes = 0L
     private var dlSpeedMs = 0L
     private fun dlTick(p: Float, n: String, done: Long, total: Long) {
+        if (dlCancel) throw java.util.concurrent.CancellationException()
         val now = System.currentTimeMillis()
         if (total > 0 && done in 0..total) {
             if (dlSpeedMs == 0L || done < dlSpeedBytes) {
@@ -4211,7 +4311,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             dlDoneBytes = done, dlTotalBytes = total, dlBytesPerSec = dlSpeedBps)
         com.taocrypt.micmask.repo.DownloadService.progress(ctx, p, n)
     }
-    private fun dlResetSpeed() { dlSpeedBps = 0L; dlSpeedBytes = 0L; dlSpeedMs = 0L }
+    private fun dlResetSpeed() { dlCancel = false; dlSpeedBps = 0L; dlSpeedBytes = 0L; dlSpeedMs = 0L }
 
     fun downloadBaseModels() {
         if (_state.value.dlId != null) return

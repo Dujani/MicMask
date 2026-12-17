@@ -119,10 +119,7 @@ object PocketProvider : TtsProvider {
 
     override fun delete(ctx: Context, voice: TtsVoice): Long {
         // Lola y Alba comparten el mismo paquete: borrar una lo borra para ambas.
-        val f = packFile(ctx)
-        val freed = if (f.isFile) f.length() else 0L
-        if (f.isFile) f.delete()
-        return freed
+        return com.taocrypt.micmask.repo.ModelRepo.deleteWithPartial(packFile(ctx))
     }
 
     override fun synthesize(
