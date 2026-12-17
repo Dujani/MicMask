@@ -574,7 +574,7 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
         tools += Triple(Icons.Outlined.Language, tr("Traducción local")) { open("translate") }
         tools += Triple(Icons.Outlined.Storage, tr("通用导入器")) { open("importer") }
         tools += Triple(Icons.Outlined.Public, tr("ONLINE (Deepgram u OpenAI)")) { open("online") }
-        tools += Triple(Icons.Outlined.Cloud, tr("NUBE propia (casa, rentado o sin servidor)")) { open("cloud") }
+        tools += Triple(Icons.Outlined.Cloud, tr("界面：NUBE")) { open("cloud") }
         tools += Triple(Icons.Outlined.Speed, tr("本地加强")) { open("localstudio") }
         if (mode == UiMode.ADVANCED) {
             tools += Triple(Icons.Outlined.People, tr("界面：Perfiles de voz")) { open("localstudio") }

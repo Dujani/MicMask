@@ -315,7 +315,7 @@ fun V2App(vm: MainViewModel) {
                     "voicedownload" -> SubPage(tr("界面：Descargar voces"), { goBack(page) }, underScroll = true) { VoiceDownloadPage(vm, st) }
                     "translate" -> SubPage(tr("Traducción local"), { goBack(page) }, underScroll = true) { TranslatePage(vm, st) }
                     "online" -> SubPage(tr("ONLINE (Deepgram u OpenAI)"), { goBack(page) }, underScroll = true) { OnlinePage(vm, st) }
-                    "cloud" -> SubPage(tr("NUBE propia (casa, rentado o sin servidor)"), { goBack(page) }, underScroll = true) { CloudPage(vm, st) }
+                    "cloud" -> SubPage(tr("界面：NUBE"), { goBack(page) }, underScroll = true) { CloudPage(vm, st) }
                     "whitelist" -> SubPage(tr("目标应用"), { goBack(page) }, underScroll = true) { WhitelistPage(vm) }
                     "zygtargets" -> SubPage(tr("进程内供音目标应用"), { goBack(page) }, underScroll = true) { WhitelistPage(vm, zyg = true, restart = st.zygRestart) }
                     "theme" -> SubPage(tr("外观"), { goBack(page) }, underScroll = true) { ThemePage(ui) }
@@ -1819,7 +1819,7 @@ private fun LazyListScope.aiPage(vm: MainViewModel, st: UiState, open: (String) 
             ArrowPreference(title = tr("文件变声"), summary = tr("导入或录制音频整段转换，基于 RVC 合成"), onClick = { open("file") })
             ArrowPreference(title = tr("Traducción local"), summary = tr("Habla una frase y escúchala traducida con tu voz clonada (ML Kit u Opus-MT)"), onClick = { open("translate") })
             ArrowPreference(title = tr("ONLINE (Deepgram u OpenAI)"), summary = tr("Habla una frase y el proveedor elegido la traduce con tu voz clonada"), onClick = { open("online") })
-            ArrowPreference(title = tr("NUBE propia (casa, rentado o sin servidor)"), summary = tr("Tu servidor reconoce y traduce la frase con tu voz clonada"), onClick = { open("cloud") })
+            ArrowPreference(title = tr("界面：NUBE"), summary = tr("Tu servidor reconoce y traduce la frase con tu voz clonada"), onClick = { open("cloud") })
             ArrowPreference(title = tr("克隆语音朗读"), summary = tr("用西班牙语输入，用你的克隆语音朗读（Piper 或系统语音）"), onClick = { open("tts2") })
             ArrowPreference(title = tr("文字转语音"), summary = tr("输入文字合成语音，基于 GPT-SoVITS 合成"), onClick = { open("tts") })
         }
