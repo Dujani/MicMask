@@ -57,6 +57,12 @@ internal fun OledTheme(controller: ThemeController, oled: Boolean, content: @Com
         // descripciones 14 sp (como su descripción). fontScale compensa la densidad
         // (0,768×1,302≈1,0) para que la letra conserve ese tamaño físico.
         // Excepción pedida: las 5 tarjetas (Monitorización) quedan a 11 sp en UiDesign.
+        // Fase 24: densidad y letra según la estructura del diseño, variación leve.
+        // La densidad se multiplica por densityScale (compacidad del diseño) y el
+        // fontScale por typeScale/densityScale, de modo que el tamaño físico de la
+        // letra uniforme base (17/14 sp) solo varía por typeScale (0,97–1,02) y no
+        // se rompe al cambiar la compacidad. Diseño 0: factores 1, idéntico a antes.
+        // Los títulos Miuix siguen titleScale/titleWeight del diseño; el cuerpo no.
         val density = androidx.compose.ui.platform.LocalDensity.current
         val styles = top.yukonga.miuix.kmp.theme.defaultTextStyles(
             main = androidx.compose.ui.text.TextStyle(fontSize = 17.sp),
@@ -68,16 +74,17 @@ internal fun OledTheme(controller: ThemeController, oled: Boolean, content: @Com
             footnote2 = androidx.compose.ui.text.TextStyle(fontSize = 14.sp),
             headline1 = androidx.compose.ui.text.TextStyle(fontSize = 17.sp),
             headline2 = androidx.compose.ui.text.TextStyle(fontSize = 17.sp),
-            subtitle = androidx.compose.ui.text.TextStyle(fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+            subtitle = androidx.compose.ui.text.TextStyle(fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(pal.structure.titleWeight)),
             title4 = androidx.compose.ui.text.TextStyle(fontSize = 17.sp),
-            title3 = androidx.compose.ui.text.TextStyle(fontSize = 20.sp),
-            title2 = androidx.compose.ui.text.TextStyle(fontSize = 24.sp),
-            title1 = androidx.compose.ui.text.TextStyle(fontSize = 32.sp))
+            title3 = androidx.compose.ui.text.TextStyle(fontSize = (20f * pal.structure.titleScale).sp),
+            title2 = androidx.compose.ui.text.TextStyle(fontSize = (24f * pal.structure.titleScale).sp),
+            title1 = androidx.compose.ui.text.TextStyle(fontSize = (32f * pal.structure.titleScale).sp))
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.ui.platform.LocalLayoutDirection provides
                 if (com.taocrypt.micmask.I18n.rtl) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr,
             androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
-                density = density.density * 0.768f, fontScale = density.fontScale * 1.302f)) {
+                density = density.density * 0.768f * pal.structure.densityScale,
+                fontScale = density.fontScale * 1.302f * pal.structure.typeScale / pal.structure.densityScale)) {
             MiuixTheme(colors = colors, textStyles = styles, content = content)
         }
     }

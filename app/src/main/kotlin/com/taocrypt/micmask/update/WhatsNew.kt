@@ -44,6 +44,10 @@ object WhatsNew {
         "Catálogo de motores No. 23: Local por función con peso, RAM, compatibilidad, procesador y licencia; descarga uno por uno y causa honesta de lo no viable.",
         "Online No. 23: tarjetas de proveedores con API real, gratuito/cuota y precio, clave cifrada por proveedor, prueba de conexión y parada antes de pagar; Claude Sonnet/Opus/Haiku como análisis auxiliar.",
         "NUBE No. 23: módulos de servidor uno por uno con estado real de instalación, GPU, RAM y latencia medida; sin servidor se dice sin servidor.",
+        "No. 24: botón Eliminar junto a Usar/Activa borra la voz definitivamente, sin residuos.",
+        "No. 24: descargar voces en segundo plano, varias a la vez, con barras 0–100 sincronizadas en Descargar voces y en Voz.",
+        "No. 24: los 21 diseños cambian la interfaz completa (formas, iconos, tarjetas, navegación), no solo el color.",
+        "No. 24: Samples y modificaciones por voz activa, hablados y cantados en tonos −16 a +16 con calidad medida.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -74,5 +78,9 @@ object WhatsNew {
         "No. 23 engine catalog: Local by function with size, RAM, compatibility, processor and license; one-by-one downloads and honest reasons for non-viable engines.",
         "No. 23 Online: provider cards with real APIs, free tier/quota and price, encrypted key per provider, connection test and stop-before-paying; Claude Sonnet/Opus/Haiku as auxiliary analysis.",
         "No. 23 CLOUD: server modules one by one with real installed state, GPU, RAM and measured latency; no server says no server.",
+        "No. 24: Delete button beside Use/Active permanently deletes the voice with no leftovers.",
+        "No. 24: background voice downloads, several at once, with synced 0–100 bars in Download voices and Voice.",
+        "No. 24: the 21 designs change the whole interface (shapes, icons, cards, navigation), not just color.",
+        "No. 24: Samples and modifications per active voice, spoken and singing at pitches −16 to +16 with measured quality.",
     )
 }

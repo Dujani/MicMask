@@ -5507,14 +5507,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun fileModelBytes() = ModelStore.fileOnlyBytes(ctx)
     fun ttsModelBytes() = TtsAssetStore.modelBytes(ctx)
 
+    /** Fase 24: eliminar voz definitivamente. Si está activa y en vivo, primero se
+     *  detiene el cambio de voz; tras borrar, fallback a otra voz o ninguna. */
     fun deleteVoice(v: String) {
-        if (com.taocrypt.micmask.inject.MicInjector.liveOn) { _state.value = _state.value.copy(toast = tr("先停止实时变声再删除")); return }
+        val wasActive = _state.value.liveVoice == v
+        if (com.taocrypt.micmask.inject.MicInjector.liveOn && wasActive) {
+            runCatching { startMode(_state.value.liveMode) } // alterna: detiene el vivo
+        }
+        val label = ModelStore.voiceLabel(ctx, v)
         val n = ModelStore.deleteVoice(ctx, v)
         if (vcfgHas(v)) prefs.edit().remove(VoiceCfg.key(v)).apply()
-        L.i("UI 删除音色 $v（$n 个文件，单独配置已清除）")
+        // Orden, fijadas y preset por voz: sin registros huérfanos
+        val ord = prefs.getString("voiceOrder", "")!!.split('\n').filter { it.isNotEmpty() && it != v }
+        val pins = voicePins().filter { it != v }
+        prefs.edit().putString("voiceOrder", ord.joinToString("\n"))
+            .putString("voicePins", pins.joinToString("\n"))
+            .remove("preset_voice_$v").apply()
+        if (wasActive) {
+            val fallback = ModelStore.voices(ctx).firstOrNull() ?: ""
+            ctx.getSharedPreferences("live", 0).edit().putString("voice", fallback).apply()
+        }
+        val residues = ModelStore.voiceResidues(ctx, v)
+        L.i("UI eliminar voz $v archivos=$n activa=$wasActive residuos=$residues")
         refreshModels()
+        refreshVoices()
         vcfgEnsure()
-        _state.value = _state.value.copy(toast = tr("已删除 {0}", ModelStore.voiceLabel(v)))
+        _state.value = _state.value.copy(toast =
+            if (residues == 0) tr("界面：Voz «{0}» eliminada definitivamente", label)
+            else tr("界面：Voz «{0}» eliminada; quedan {1} residuos que no se pudieron borrar", label, residues))
     }
 
     /** 白名单：已选条目集合（存成逗号分隔，沿用注入目标字段）；round5 起条目是「包名@userId」，旧配置的纯包名 = 主空间 + 所有分身（见 TargetSpec） */

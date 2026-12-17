@@ -1,6 +1,5 @@
 package com.taocrypt.micmask.ui2
 
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,14 +39,13 @@ import com.taocrypt.micmask.UiState
 import com.taocrypt.micmask.tr
 import com.taocrypt.micmask.voicedl.RemoteVoice
 import com.taocrypt.micmask.voicedl.VoiceDownloadNet
+import com.taocrypt.micmask.voicedl.VoiceDownloads
 import com.taocrypt.micmask.voicedl.formatVoiceSize
 import com.taocrypt.micmask.voicedl.parseCustomSource
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -57,10 +55,13 @@ import top.yukonga.miuix.kmp.window.WindowDialog
  * Descargar voces (fase 14): lista larga de las dos fuentes de Dujani
  * (Hugging Face juuxn/RVCModels con revisión fijada y voice-models.com).
  * Cada fuente falla por separado sin tumbar la otra. Nada se descarga
- * hasta tocar una voz y aceptar el aviso de derechos; la descarga muestra
- * progreso real por bytes, se verifica contra tamaño/SHA-256 cuando la
- * fuente los publica y se importa con el flujo validado, activando la voz
- * nueva si aparece.
+ * hasta tocar una voz y aceptar el aviso de derechos. Fase 24: al aceptar,
+ * la voz entra en la cola de segundo plano (hasta 3 descargas a la vez,
+ * instalación secuencial, persistente al retroceder o cerrar la app) y se
+ * puede seguir tocando otras voces; el progreso real por bytes se ve en
+ * las barras de arriba y en la notificación. Se verifica contra
+ * tamaño/SHA-256 cuando la fuente los publica y se importa con el flujo
+ * validado, activando la voz nueva si aparece.
  */
 @Composable
 internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
@@ -71,12 +72,6 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
     var loading by remember { mutableStateOf(true) }
     var catalog by remember { mutableStateOf<VoiceDownloadNet.Catalog?>(null) }
     var consent by remember { mutableStateOf<RemoteVoice?>(null) }
-    var downloadingName by remember { mutableStateOf<String?>(null) }
-    var downloadPercent by remember { mutableStateOf<Int?>(null) }
-    var downloadMb by remember { mutableStateOf(0.0) }
-    var status by remember { mutableStateOf<String?>(null) }
-    var errorMsg by remember { mutableStateOf<String?>(null) }
-    var errorPageUrl by remember { mutableStateOf<String?>(null) }
     // Fuentes agregadas con + (fase 17), guardadas en el teléfono.
     val prefs = remember { ctx.getSharedPreferences("voice_sources", 0) }
     var customSources by remember {
@@ -106,58 +101,15 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
 
     LaunchedEffect(Unit) { load("") }
 
+    // Fase 24: aceptar encola en segundo plano y no bloquea la pantalla;
+    // se pueden encolar más voces seguidas y retroceder sin cancelar.
+    LaunchedEffect(vm) {
+        VoiceDownloads.setInstaller(ctx) { files -> installDownloadedVoice(vm, files) }
+    }
+
     fun startDownload(voice: RemoteVoice) {
         consent = null
-        downloadingName = voice.name
-        downloadPercent = null
-        downloadMb = 0.0
-        status = tr("Preparando la descarga de «{0}»…", voice.name)
-        scope.launch {
-            try {
-                val files = withContext(Dispatchers.IO) {
-                    val resolved = VoiceDownloadNet.resolveFiles(voice)
-                    val dir = File(
-                        ctx.cacheDir,
-                        "voice-downloads/" + voice.id.replace(Regex("[^A-Za-z0-9_-]"), "_"),
-                    )
-                    var lastShown = -1
-                    VoiceDownloadNet.download(resolved, dir) { done, total ->
-                        downloadMb = done / 1_000_000.0
-                        val pct = total?.takeIf { it > 0 }
-                            ?.let { ((done * 100) / it).toInt().coerceIn(0, 100) }
-                        if (pct != null && pct != lastShown) {
-                            lastShown = pct
-                            downloadPercent = pct
-                        }
-                    }
-                }
-                status = tr("«{0}» descargada: importando y activando si es nueva…", voice.name)
-                vm.importModelFiles(files.map { Uri.fromFile(it) }, activateNewVoice = true)
-            } catch (e: VoiceDownloadNet.VoiceDownloadException) {
-                errorMsg = when (e.kind) {
-                    VoiceDownloadNet.ErrorKind.MEGA ->
-                        tr("Esa voz está alojada en MEGA y MicMask no puede descargarla directamente. Abre la ficha, descárgala desde allí y luego impórtala con Importar ZIP.")
-                    VoiceDownloadNet.ErrorKind.HTML_PAGE ->
-                        tr("La fuente devolvió una página web en vez del archivo (puede pedir confirmación o haber cambiado). Abre la ficha para descargarla manualmente e impórtala con Importar ZIP.")
-                    VoiceDownloadNet.ErrorKind.SIZE_MISMATCH ->
-                        tr("La descarga no coincide con el tamaño publicado por la fuente ({0} bytes esperados, {1} recibidos). No se importó nada.", e.expected, e.actual)
-                    VoiceDownloadNet.ErrorKind.SHA_MISMATCH ->
-                        tr("La descarga no coincide con el SHA-256 publicado por la fuente. No se importó nada.")
-                    VoiceDownloadNet.ErrorKind.NO_LINK ->
-                        tr("No se encontró un enlace de descarga en la ficha. Abre la ficha para verla.")
-                    else -> tr("Error de la fuente o de red: {0}", e.message ?: "")
-                }
-                errorPageUrl = voice.pageUrl ?: voice.directUrl
-                status = null
-            } catch (e: Exception) {
-                errorMsg = tr("Error de la fuente o de red: {0}", e.message ?: e.javaClass.simpleName)
-                errorPageUrl = voice.pageUrl ?: voice.directUrl
-                status = null
-            } finally {
-                downloadingName = null
-                downloadPercent = null
-            }
-        }
+        VoiceDownloads.enqueue(ctx, voice)
     }
 
     val voices = catalog?.voices.orEmpty()
@@ -170,6 +122,11 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                 Text(
                     tr("Busca y descarga voces RVC de terceros. Nada se descarga hasta que toques una voz y aceptes."),
+                    fontSize = 14.sp, color = DesignMuted,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    tr("界面：Puedes encolar varias voces (hasta 3 descargas a la vez): siguen en segundo plano aunque salgas de esta pantalla, y se instalan una a una en orden de finalización."),
                     fontSize = 14.sp, color = DesignMuted,
                 )
                 Spacer(Modifier.height(10.dp))
@@ -202,27 +159,9 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
                 }
             }
         }
-        if (downloadingName != null || status != null) {
-            item {
-                VoiceCard {
-                    Column {
-                        Text(
-                            when {
-                                downloadingName != null && downloadPercent != null ->
-                                    tr("Descargando «{0}»: {1}%", downloadingName!!, downloadPercent!!)
-                                downloadingName != null ->
-                                    tr("Descargando «{0}»: {1} MB", downloadingName!!, "%.1f".format(downloadMb))
-                                else -> status ?: ""
-                            },
-                            fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText,
-                        )
-                        if (downloadingName != null) {
-                            Spacer(Modifier.height(8.dp))
-                            LinearProgressIndicator(progress = downloadPercent?.let { it / 100f })
-                        }
-                    }
-                }
-            }
+        // Barras sincronizadas de la cola, arriba bajo la descripción.
+        item {
+            VoiceDownloadBars(vm, Modifier.fillMaxWidth().padding(horizontal = 20.dp))
         }
         if (loading) {
             item {
@@ -301,7 +240,7 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
             }
         }
         items(voices, key = { it.id }) { voice ->
-            VoiceCard(onClick = { if (downloadingName == null && !st.importing) consent = voice }) {
+            VoiceCard(onClick = { consent = voice }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     HexIcon(Icons.Outlined.CloudDownload, null, 52.dp)
                     Spacer(Modifier.width(12.dp))
@@ -381,25 +320,6 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
         }
     }
 
-    errorMsg?.let { msg ->
-        WindowDialog(
-            show = true, title = tr("No se pudo descargar"),
-            onDismissRequest = { errorMsg = null; errorPageUrl = null },
-        ) {
-            Text(msg, fontSize = 17.sp)
-            errorPageUrl?.let { url ->
-                TextButton(
-                    tr("Abrir ficha"), onClick = { openUrl(ctx, url) },
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
-            }
-            TextButton(
-                tr("Cerrar"), onClick = { errorMsg = null; errorPageUrl = null },
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            )
-        }
-    }
 }
 
 /** Tarjeta con el mismo formato visual que Importar ZIP en la biblioteca. */

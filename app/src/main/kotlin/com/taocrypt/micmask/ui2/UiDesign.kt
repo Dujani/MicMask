@@ -67,10 +67,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GenericShape
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
@@ -107,33 +112,140 @@ internal val DesignGreen get() = CurrentDesign.palette.secondary
 internal val DesignText get() = CurrentDesign.palette.text
 internal val DesignMuted get() = CurrentDesign.palette.muted
 
-private fun cutShape() = RoundedCornerShape(topStart = 4.dp, topEnd = 16.dp, bottomEnd = 4.dp, bottomStart = 16.dp)
+// Fase 24: estructura del diseño elegido (formas, borde, padding, degradado).
+// El diseño 0 reproduce exactamente lo anterior: cutShape 4/16, hexágono, borde 1, padding 14.
+private val designStruct get() = CurrentDesign.palette.structure
+private fun designBorder(scale: Float = 1f) = (designStruct.borderDp * scale).dp
+private fun designPad(base: Float, factor: Float) = (base + (designStruct.cardPaddingDp - 14f) * factor).dp
+
+private fun bevelShape(percent: Float) = GenericShape { size, _ ->
+    val c = minOf(size.width, size.height) * percent / 100f
+    moveTo(c, 0f); lineTo(size.width - c, 0f); lineTo(size.width, c)
+    lineTo(size.width, size.height - c); lineTo(size.width - c, size.height)
+    lineTo(c, size.height); lineTo(0f, size.height - c); lineTo(0f, c); close()
+}
+
+private fun notchShape(percent: Float) = GenericShape { size, _ ->
+    val c = minOf(size.width, size.height) * percent / 100f
+    moveTo(0f, 0f); lineTo(size.width - c, 0f); lineTo(size.width, c)
+    lineTo(size.width, size.height); lineTo(0f, size.height); close()
+}
+
+/** Forma de tarjetas, botones y selectores según el diseño (sustituye al antiguo cutShape). */
+private fun designShape(): Shape {
+    val st = designStruct
+    val c = st.cornerDp
+    return when (st.cardShape) {
+        DesignCardShape.CUT -> RoundedCornerShape(topStart = 4.dp, topEnd = 16.dp, bottomEnd = 4.dp, bottomStart = 16.dp)
+        DesignCardShape.SHARP, DesignCardShape.SOFT, DesignCardShape.ROUND, DesignCardShape.PILL ->
+            RoundedCornerShape(c.dp)
+        DesignCardShape.ARCH -> RoundedCornerShape(
+            topStart = c.dp, topEnd = c.dp, bottomEnd = (c * 0.35f).dp, bottomStart = (c * 0.35f).dp)
+        DesignCardShape.ASYM -> RoundedCornerShape(
+            topStart = c.dp, topEnd = (c * 0.3f).dp, bottomEnd = c.dp, bottomStart = (c * 0.3f).dp)
+        DesignCardShape.BEVEL -> bevelShape(c)
+        DesignCardShape.NOTCH -> notchShape(c / 75f * 100f)
+    }
+}
+
+/** Fondo de tarjeta: degradado vertical del diseño o color plano (diseño 0). */
+private fun Modifier.designCardBackground(): Modifier =
+    if (designStruct.gradient) background(Brush.verticalGradient(listOf(
+        DesignCard, DesignRedDark.copy(alpha = if (CurrentDesign.palette.light) 0.65f else 0.55f))))
+    else background(DesignCard)
+
+/** Contorno de icono del diseño centrado en [center] con radio [r] (hexágono en el diseño 0). */
+private fun designIconPath(shape: DesignIconShape, center: Offset, r: Float): Path {
+    val p = Path()
+    fun polygon(n: Int, rotDeg: Float = 0f, radius: Float = r) {
+        for (i in 0 until n) {
+            val a = (2 * PI / n * i - PI / 2 + rotDeg * PI / 180).toFloat()
+            val x = center.x + radius * cos(a); val y = center.y + radius * sin(a)
+            if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+        }
+        p.close()
+    }
+    when (shape) {
+        DesignIconShape.HEXAGON -> polygon(6)
+        DesignIconShape.OCTAGON -> polygon(8, 22.5f)
+        DesignIconShape.PENTAGON -> polygon(5)
+        DesignIconShape.DIAMOND -> polygon(4)
+        DesignIconShape.TRIANGLE -> polygon(3)
+        DesignIconShape.CIRCLE -> p.addOval(Rect(center.x - r, center.y - r, center.x + r, center.y + r))
+        DesignIconShape.SQUARE -> {
+            val h = r * 0.88f
+            p.addRect(Rect(center.x - h, center.y - h, center.x + h, center.y + h))
+        }
+        DesignIconShape.ROUNDED_SQUARE -> {
+            val h = r * 0.88f
+            p.addRoundRect(RoundRect(Rect(center.x - h, center.y - h, center.x + h, center.y + h),
+                CornerRadius(r * 0.38f)))
+        }
+        DesignIconShape.ARCH -> {
+            p.moveTo(center.x - r, center.y + r)
+            p.lineTo(center.x - r, center.y)
+            p.arcTo(Rect(center.x - r, center.y - r, center.x + r, center.y + r), 180f, 180f, false)
+            p.lineTo(center.x + r, center.y + r)
+            p.close()
+        }
+        DesignIconShape.SHIELD -> {
+            p.moveTo(center.x - r * 0.85f, center.y - r * 0.9f)
+            p.cubicTo(center.x - r * 0.3f, center.y - r * 0.62f, center.x + r * 0.3f, center.y - r * 0.62f,
+                center.x + r * 0.85f, center.y - r * 0.9f)
+            p.cubicTo(center.x + r * 0.88f, center.y - r * 0.1f, center.x + r * 0.55f, center.y + r * 0.55f,
+                center.x, center.y + r)
+            p.cubicTo(center.x - r * 0.55f, center.y + r * 0.55f, center.x - r * 0.88f, center.y - r * 0.1f,
+                center.x - r * 0.85f, center.y - r * 0.9f)
+            p.close()
+        }
+        DesignIconShape.DROP -> {
+            p.moveTo(center.x, center.y - r)
+            p.cubicTo(center.x + r * 0.75f, center.y - r * 0.1f, center.x + r * 0.85f, center.y + r * 0.35f,
+                center.x + r * 0.55f, center.y + r * 0.72f)
+            p.cubicTo(center.x + r * 0.3f, center.y + r, center.x - r * 0.3f, center.y + r,
+                center.x - r * 0.55f, center.y + r * 0.72f)
+            p.cubicTo(center.x - r * 0.85f, center.y + r * 0.35f, center.x - r * 0.75f, center.y - r * 0.1f,
+                center.x, center.y - r)
+            p.close()
+        }
+        DesignIconShape.STAR -> {
+            for (i in 0 until 10) {
+                val rad = if (i % 2 == 0) r else r * 0.48f
+                val a = (PI / 5 * i - PI / 2).toFloat()
+                val x = center.x + rad * cos(a); val y = center.y + rad * sin(a)
+                if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+            }
+            p.close()
+        }
+    }
+    return p
+}
+
+/** Dibuja el contorno de icono del diseño con su resplandor y grosor de borde. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDesignIconOutline(
+    color: Color, glowAlpha: Float, inset: Float = 2f,
+) {
+    val r = size.minDimension / 2f - inset
+    val path = designIconPath(designStruct.iconShape, Offset(size.width / 2f, size.height / 2f), r)
+    drawPath(path, color.copy(alpha = glowAlpha), style = Stroke(width = 7f * designStruct.borderDp))
+    drawPath(path, color, style = Stroke(width = 2.4f * designStruct.borderDp))
+}
 
 @Composable
 internal fun HexIcon(icon: ImageVector, desc: String?, size: androidx.compose.ui.unit.Dp = 52.dp, tint: Color = DesignGreen) {
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(size)) {
-            val r = this.size.minDimension / 2f - 2f
-            val c = Offset(this.size.width / 2f, this.size.height / 2f)
-            val p = Path()
-            for (i in 0..5) {
-                val a = (PI / 3 * i - PI / 2).toFloat()
-                val x = c.x + r * cos(a); val y = c.y + r * sin(a)
-                if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
-            }
-            p.close()
-            drawPath(p, DesignRed.copy(alpha = 0.28f), style = Stroke(width = 7f))
-            drawPath(p, DesignRed, style = Stroke(width = 2.4f))
-        }
+        Canvas(Modifier.size(size)) { drawDesignIconOutline(DesignRed, 0.28f) }
         Icon(icon, desc, tint = tint, modifier = Modifier.size(size * 0.46f))
     }
 }
 
 @Composable
 private fun DesignCardBox(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
-    var m = modifier.clip(cutShape()).background(DesignCard).border(1.dp, DesignRed.copy(alpha = 0.55f), cutShape())
+    val shape = designShape()
+    var m = modifier.clip(shape).designCardBackground()
+        .border(designBorder(), DesignRed.copy(alpha = 0.55f), shape)
     if (onClick != null) m = m.clickable { onClick() }
-    Box(m.padding(14.dp)) { content() }
+    Box(m.padding(designStruct.cardPaddingDp.dp)) { content() }
 }
 
 /** Cabecera común: logo hexagonal, MicMask AI Español, botón Normal/Avanzada y título de pestaña. */
@@ -147,8 +259,8 @@ internal fun DesignHeader(page: Int, mode: UiMode, onToggleMode: () -> Unit, sta
             Spacer(Modifier.width(10.dp))
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("MicMask ", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = DesignText)
-                    Text("AI", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = DesignGreen)
+                    Text("MicMask ", fontSize = 24.sp, fontWeight = FontWeight(designStruct.titleWeight), color = DesignText)
+                    Text("AI", fontSize = 24.sp, fontWeight = FontWeight(designStruct.titleWeight), color = DesignGreen)
                     Spacer(Modifier.width(10.dp))
                     // UN SOLO botón junto a «AI», centrado arriba: muestra el modo actual
                     // (NORMAL/AVANZADA); al presionarlo cambia al otro y otra vez vuelve.
@@ -169,11 +281,12 @@ internal fun DesignHeader(page: Int, mode: UiMode, onToggleMode: () -> Unit, sta
             Column(Modifier.weight(1f)) {
                 Text(kickers[page], fontSize = 11.sp, color = DesignMuted)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(titles[page], fontSize = 32.sp, fontWeight = FontWeight.Bold, color = DesignText)
+                    Text(titles[page], fontSize = (32f * designStruct.titleScale).sp,
+                        fontWeight = FontWeight(designStruct.titleWeight), color = DesignText)
                 }
             }
             Column(horizontalAlignment = Alignment.End) {
-                Row(Modifier.clip(cutShape()).border(1.dp, DesignGreen.copy(alpha = 0.7f), cutShape())
+                Row(Modifier.clip(designShape()).border(designBorder(), DesignGreen.copy(alpha = 0.7f), designShape())
                     .padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(DesignGreen))
                     Spacer(Modifier.width(6.dp))
@@ -189,13 +302,13 @@ internal fun DesignHeader(page: Int, mode: UiMode, onToggleMode: () -> Unit, sta
 private fun EnvSelector(vm: MainViewModel, open: (String) -> Unit) {
     val labels = listOf("LOCAL", "ONLINE", tr("界面：NUBE"), tr("界面：AUTOMÁTICO"))
     val icons = listOf(Icons.Outlined.Memory, Icons.Outlined.Public, Icons.Outlined.Cloud, Icons.Outlined.AutoAwesome)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).clip(cutShape())
-        .border(1.dp, DesignRed.copy(alpha = 0.6f), cutShape()).background(DesignCard).padding(4.dp)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).clip(designShape())
+        .border(designBorder(), DesignRed.copy(alpha = 0.6f), designShape()).designCardBackground().padding(designPad(4f, 0.25f))) {
         labels.forEachIndexed { i, label ->
             val enabled = UiModeLogic.environmentEnabled(i)
-            Row(Modifier.weight(1f).clip(cutShape())
+            Row(Modifier.weight(1f).clip(designShape())
                 .background(if (enabled) DesignGreen.copy(alpha = 0.22f) else Color.Transparent)
-                .border(if (enabled) 1.5.dp else 0.dp, if (enabled) DesignGreen else Color.Transparent, cutShape())
+                .border(if (enabled) designBorder(1.5f) else 0.dp, if (enabled) DesignGreen else Color.Transparent, designShape())
                 .clickable { if (i == 1) open("online") else if (i == 2 || i == 3) open("cloud") else if (!enabled) vm.toast(tr("界面：En preparación: este entorno aún no está implementado")) }
                 .padding(vertical = 6.dp), horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically) {
@@ -217,8 +330,8 @@ private fun AccessTile(icon: ImageVector, label: String, sub: String = "", on: B
 private fun AccessTileContent(label: String, sub: String = "", on: Boolean = false,
                        modifier: Modifier = Modifier, onClick: () -> Unit,
                        iconContent: @Composable () -> Unit) {
-    Column(modifier.clip(cutShape()).border(1.dp, DesignRed.copy(alpha = 0.55f), cutShape())
-        .background(DesignCard).clickable { onClick() }.padding(vertical = 8.dp, horizontal = 2.dp),
+    Column(modifier.clip(designShape()).border(designBorder(), DesignRed.copy(alpha = 0.55f), designShape())
+        .designCardBackground().clickable { onClick() }.padding(vertical = designPad(8f, 0.5f), horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         iconContent()
         Spacer(Modifier.height(4.dp))
@@ -265,7 +378,8 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 BigSlider(tr("界面：Índice"), tr("界面：Afecta similitud de la voz"), st.indexRate, Icons.Outlined.Tune,
                     Modifier.weight(1f)) { vm.setIndexRate(it) }
-                // Botón HEXAGONAL central Iniciar/Detener real (corrección Dujani: no circular, debe funcionar o guiar)
+                // Botón central Iniciar/Detener real con la forma del diseño (hexagonal en el diseño 0;
+                // corrección Dujani: debe funcionar o guiar)
                 Box(Modifier.size(168.dp).clickable {
                     when {
                         mine -> vm.startMode(0)
@@ -276,14 +390,12 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                     Canvas(Modifier.size(168.dp)) {
                         val r = size.minDimension / 2f - 4f
                         val c = Offset(size.width / 2f, size.height / 2f)
-                        val path = Path()
-                        for (i in 0..5) { val a = (PI / 3 * i - PI / 2).toFloat()
-                            val x = c.x + r * cos(a); val y = c.y + r * sin(a)
-                            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
-                        path.close()
+                        val path = designIconPath(designStruct.iconShape, c, r)
                         drawPath(path, Brush.radialGradient(listOf(DesignRedDark, DesignBg)))
-                        drawPath(path, (if (mine) DesignGreen else DesignRed).copy(alpha = 0.30f), style = Stroke(width = 10f))
-                        drawPath(path, if (mine) DesignGreen else DesignRed, style = Stroke(width = 3f))
+                        drawPath(path, (if (mine) DesignGreen else DesignRed).copy(alpha = 0.30f),
+                            style = Stroke(width = 10f * designStruct.borderDp))
+                        drawPath(path, if (mine) DesignGreen else DesignRed,
+                            style = Stroke(width = 3f * designStruct.borderDp))
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Outlined.PowerSettingsNew, null, tint = if (mine) DesignGreen else DesignText, modifier = Modifier.size(34.dp))
@@ -392,11 +504,11 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
             }
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.weight(1.4f).clip(cutShape()).background(DesignGreen)
+                Box(Modifier.weight(1.4f).clip(designShape()).background(DesignGreen)
                     .clickable { if (!mine) { if (st.liveVoice.isEmpty()) { vm.toast(tr("界面：Primero descarga o importa una voz en la pestaña Voz")); goTab(2) } else vm.startMode(0) } }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
                     Text("⏻ " + tr("界面：Iniciar"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF06281A))
                 }
-                Box(Modifier.weight(1f).clip(cutShape()).border(1.dp, DesignRed, cutShape()).background(DesignCard)
+                Box(Modifier.weight(1f).clip(designShape()).border(designBorder(), DesignRed, designShape()).background(DesignCard)
                     .clickable { if (mine) vm.startMode(0) }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
                     Text("■ " + tr("界面：Detener"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignText)
                 }
@@ -480,9 +592,9 @@ internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: 
                         // Cableado real al códec existente: Alta=PCM, Equilibrada/Ahorro=Opus
                         listOf(tr("界面：Alta") to 1, tr("界面：Equilibrada") to 0, tr("界面：Ahorro") to 0).forEach { (label, codec) ->
                             val sel = LinkHub.codecPref() == codec && label != tr("界面：Ahorro")
-                            Box(Modifier.weight(1f).clip(cutShape())
+                            Box(Modifier.weight(1f).clip(designShape())
                                 .background(if (sel) DesignGreen else DesignBg)
-                                .border(1.dp, DesignRed.copy(alpha = 0.5f), cutShape())
+                                .border(designBorder(), DesignRed.copy(alpha = 0.5f), designShape())
                                 .clickable { LinkHub.setCodecPref(codec) }.padding(vertical = 8.dp),
                                 contentAlignment = Alignment.Center) {
                                 Text(label, fontSize = 14.sp, color = if (sel) Color(0xFF06281A) else DesignText) }
@@ -554,12 +666,14 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
                 Text("›", fontSize = 28.sp, color = DesignGreen)
             }
         }
+        // Fase 24: barras de descarga sincronizadas también en Voz
+        VoiceDownloadBars(vm, Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(tr("界面：Todos"), tr("界面：Español"), tr("界面：Masculina"), tr("界面：Femenina")).forEachIndexed { i, label ->
-                Box(Modifier.weight(1f).clip(cutShape())
+                Box(Modifier.weight(1f).clip(designShape())
                     .background(if (filter == i) DesignGreen.copy(alpha = 0.22f) else DesignCard)
-                    .border(1.5.dp, if (filter == i) DesignGreen else DesignRed.copy(alpha = 0.6f), cutShape())
+                    .border(designBorder(1.5f), if (filter == i) DesignGreen else DesignRed.copy(alpha = 0.6f), designShape())
                     .clickable { filter = i }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
                     Text(label, fontSize = 17.sp, color = DesignText) }
             }
@@ -614,6 +728,7 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
         }
         if (voices.isEmpty()) Text(tr("界面：Todavía no hay voces: importa un ZIP o descarga del repositorio."),
             fontSize = 14.sp, color = DesignMuted, modifier = Modifier.padding(horizontal = 20.dp))
+        var deleteAsk by remember { mutableStateOf<String?>(null) }
         voices.forEach { v ->
             DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -624,10 +739,29 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("RVC · " + tr("界面：Compatible"), fontSize = 14.sp, color = DesignGreen)
                     }
-                    Box(Modifier.clip(cutShape()).background(if (v == st.liveVoice) DesignGreen.copy(alpha = 0.25f) else DesignRedDark).border(1.5.dp, if (v == st.liveVoice) DesignGreen else DesignRed, cutShape())
-                        .clickable { vm.setLiveVoice(v) }.padding(horizontal = 18.dp, vertical = 9.dp)) {
+                    Box(Modifier.clip(designShape()).background(if (v == st.liveVoice) DesignGreen.copy(alpha = 0.25f) else DesignRedDark).border(designBorder(1.5f), if (v == st.liveVoice) DesignGreen else DesignRed, designShape())
+                        .clickable { vm.setLiveVoice(v) }.padding(horizontal = 14.dp, vertical = 9.dp)) {
                         Text(if (v == st.liveVoice) tr("界面：Activa") else tr("界面：Usar"), fontSize = 17.sp, color = DesignText) }
+                    Spacer(Modifier.width(8.dp))
+                    // Fase 24: Eliminar junto a Usar/Activa, borrado definitivo
+                    Box(Modifier.clip(designShape()).background(DesignBg).border(designBorder(1.5f), DesignRed, designShape())
+                        .clickable { deleteAsk = v }.padding(horizontal = 14.dp, vertical = 9.dp)) {
+                        Text(tr("界面：Eliminar"), fontSize = 17.sp, color = DesignRed) }
                 }
+            }
+        }
+        deleteAsk?.let { v ->
+            top.yukonga.miuix.kmp.window.WindowDialog(show = true,
+                title = tr("界面：Eliminar voz"),
+                onDismissRequest = { deleteAsk = null }) {
+                Text(tr("界面：«{0}» se eliminará definitivamente de la aplicación: modelo, índice, caché, preset y samples, sin residuos. No se puede recuperar.", vm.voiceLabel(v)), fontSize = 17.sp)
+                top.yukonga.miuix.kmp.basic.TextButton(tr("界面：Eliminar definitivamente"),
+                    onClick = { deleteAsk = null; vm.deleteVoice(v) },
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
+                top.yukonga.miuix.kmp.basic.TextButton(tr("取消"),
+                    onClick = { deleteAsk = null },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             }
         }
     }
@@ -690,34 +824,83 @@ internal fun DesignSettingsPage(vm: MainViewModel, st: UiState, mode: UiMode, op
     }
 }
 
-/** Barra inferior: cada acción con su contorno hexagonal individual uniforme, sin contorno universal.
+/** Barra inferior con la forma de navegación del diseño (fase 24).
+ *  Diseño 0 intacto: cada acción con su contorno hexagonal individual, sin contorno universal.
  *  Selección: elemento verde -> resaltado rojo carmesí; resto verde neón. */
+private fun designNavBarShape(): Shape = when (designStruct.navShape) {
+    DesignNavShape.PILL_BAR -> RoundedCornerShape(28.dp)
+    DesignNavShape.SHARP_BAR -> RoundedCornerShape(3.dp)
+    DesignNavShape.ROUND_BAR -> RoundedCornerShape(20.dp)
+    DesignNavShape.ARCH_BAR -> RoundedCornerShape(
+        topStart = 28.dp, topEnd = 28.dp, bottomEnd = 8.dp, bottomStart = 8.dp)
+    DesignNavShape.BEVEL_BAR -> bevelShape(30f)
+    DesignNavShape.ASYM_BAR -> RoundedCornerShape(
+        topStart = 24.dp, topEnd = 6.dp, bottomEnd = 24.dp, bottomStart = 6.dp)
+    else -> designShape()
+}
+
 @Composable
 internal fun DesignBottomBar(page: Int, onClick: (Int) -> Unit) {
     val items = listOf(Icons.Outlined.Mic to tr("界面：Cambiar voz"), Icons.Outlined.Link to tr("界面：Transmitir"),
         Icons.Outlined.GraphicEq to tr("界面：Voz"), Icons.Outlined.Settings to tr("界面：Ajustes"))
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween) {
-        items.forEachIndexed { i, (icon, label) ->
-            val sel = page == i
-            Column(Modifier.clickable { onClick(i) }.padding(horizontal = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-                    Canvas(Modifier.size(56.dp)) {
-                        val r = size.minDimension / 2f - 3f
-                        val c = Offset(size.width / 2f, size.height / 2f)
-                        val path = Path()
-                        for (k in 0..5) { val a = (PI / 3 * k - PI / 2).toFloat()
-                            val x = c.x + r * cos(a); val y = c.y + r * sin(a)
-                            if (k == 0) path.moveTo(x, y) else path.lineTo(x, y) }
-                        path.close()
-                        val col = if (sel) DesignRed else DesignGreen
-                        drawPath(path, col.copy(alpha = if (sel) 0.35f else 0.18f), style = Stroke(width = 7f))
-                        drawPath(path, col, style = Stroke(width = 2.4f))
-                    }
-                    Icon(icon, label, tint = DesignGreen, modifier = Modifier.size(26.dp))
+    val nav = designStruct.navShape
+
+    @Composable
+    fun item(i: Int, modifier: Modifier = Modifier) {
+        val (icon, label) = items[i]
+        val sel = page == i
+        Column(modifier.clickable { onClick(i) }
+            .padding(horizontal = 6.dp, vertical = if (nav == DesignNavShape.FLOATING) 6.dp else 0.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.size(56.dp)) {
+                    drawDesignIconOutline(if (sel) DesignRed else DesignGreen,
+                        glowAlpha = if (sel) 0.35f else 0.18f, inset = 3f)
                 }
-                Text(label, fontSize = 14.sp, color = if (sel) DesignRed else DesignMuted, maxLines = 1)
+                Icon(icon, label, tint = DesignGreen, modifier = Modifier.size(26.dp))
+            }
+            Text(label, fontSize = 14.sp, color = if (sel) DesignRed else DesignMuted, maxLines = 1)
+            if (nav == DesignNavShape.MINIMAL_LINE) {
+                Spacer(Modifier.height(4.dp))
+                Box(Modifier.width(28.dp).height(3.dp).clip(CircleShape)
+                    .background(if (sel) DesignRed else Color.Transparent))
+            }
+        }
+    }
+
+    when (nav) {
+        DesignNavShape.HEX_ITEMS -> Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            items.indices.forEach { item(it) }
+        }
+        DesignNavShape.FLOATING -> Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items.indices.forEach { i ->
+                val sel = page == i
+                val shape = designShape()
+                val chip = Modifier.weight(1f).clip(shape)
+                    .then(if (sel) Modifier.background(DesignRedDark) else Modifier.designCardBackground())
+                    .border(designBorder(), if (sel) DesignRed else DesignRed.copy(alpha = 0.55f), shape)
+                item(i, chip)
+            }
+        }
+        DesignNavShape.MINIMAL_LINE -> Column(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+            Box(Modifier.fillMaxWidth().height(designBorder())
+                .background(DesignRed.copy(alpha = 0.55f)))
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                items.indices.forEach { item(it) }
+            }
+        }
+        else -> Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+            val shape = designNavBarShape()
+            Row(Modifier.fillMaxWidth().clip(shape).designCardBackground()
+                .border(designBorder(), DesignRed.copy(alpha = 0.55f), shape)
+                .padding(horizontal = 8.dp, vertical = 6.dp)) {
+                items.indices.forEach { item(it, Modifier.weight(1f)) }
             }
         }
     }

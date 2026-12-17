@@ -755,7 +755,7 @@ private fun MainTabs(vm: MainViewModel, st: UiState, ui: UiPrefs, page0: Int, on
                         when (page) {
                             0 -> voicePage(vm, st, open)
                             1 -> linkPage(vm, st)
-                            2 -> soundBoardPage(vm, st, open)
+                            2 -> { soundBoardPage(vm, st, open); voiceSamplesSection(vm, st) }
                             else -> settingsPage(vm, st, open)
                         }
                     }

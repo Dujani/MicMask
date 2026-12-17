@@ -131,12 +131,31 @@ object ModelStore {
     }.let { fs -> staleExternal(ctx).let { st -> if (st.isEmpty()) fs else fs.filterNot { it.parentFile == externalDir(ctx) && it.name in st } } }
     fun hasIndex(ctx: Context, v: String) = locate(ctx, voiceFile(v, LIVE_INDEX)) != null
     fun voiceSize(ctx: Context, v: String): Long = voiceFiles(ctx, v).sumOf { it.length() }
-    /** 删除音色：删文件 + 测速缓存 + 别名 */
+    /** Fase 24: borrado definitivo sin residuos: modelo, índice, cachés ORT/vocoder,
+     *  samples generados, descargas parciales de esa voz, bench y alias. */
     fun deleteVoice(ctx: Context, v: String): Int {
         val fs = voiceFiles(ctx, v)
         fs.forEach { OrtLoad.dropCache(it); NeonVocoder.dropCache(it); it.delete() }
+        runCatching { com.taocrypt.micmask.samples.VoiceSamples.deleteForVoice(ctx, v) }
+        val safe = v.replace(Regex("[^A-Za-z0-9_-]"), "_")
+        listOf(
+            java.io.File(ctx.filesDir, "voice-samples/$safe"),
+            java.io.File(ctx.cacheDir, "voice-samples/$safe"),
+        ).forEach { if (it.exists()) it.deleteRecursively() }
+        // Parciales de descarga cuyo nombre contenga la voz (sin tocar otras voces)
+        java.io.File(ctx.cacheDir, "voice-downloads").listFiles()?.forEach { d ->
+            if (d.name.contains(safe, true)) d.deleteRecursively()
+        }
         ctx.getSharedPreferences("live", 0).edit().remove("bench_$v").remove("alias_$v").apply()
         return fs.size
+    }
+    /** Fase 24: ¿quedan residuos de la voz tras borrar? (verificación honesta) */
+    fun voiceResidues(ctx: Context, v: String): Int {
+        val safe = v.replace(Regex("[^A-Za-z0-9_-]"), "_")
+        var n = voiceFiles(ctx, v).size
+        if (java.io.File(ctx.filesDir, "voice-samples/$safe").exists()) n++
+        if (v in voices(ctx)) n++
+        return n
     }
     /** 只有文件变声用的模型（合成器 + 检索索引）；hubert/rmvpe 实时也要用，不在这里删 */
     val FILE_ONLY = listOf(NET_G, INDEX)

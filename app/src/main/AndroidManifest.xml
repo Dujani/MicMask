@@ -140,6 +140,11 @@
             android:name=".repo.DownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <!-- Descargar voces: cola en segundo plano con progreso (fase 24) -->
+        <service
+            android:name=".voicedl.VoiceDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <service
             android:name=".QqWatchService"
