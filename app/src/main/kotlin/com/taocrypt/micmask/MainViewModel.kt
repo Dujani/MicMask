@@ -2440,7 +2440,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 vaStage.value = tr("Analizando IA local…")
                 val name = queryName(uri) ?: "modelo"
-                val head = ctx.contentResolver.openInputStream(uri)?.use { it.readNBytes(16) } ?: ByteArray(0)
+                val head = ctx.contentResolver.openInputStream(uri)?.use { ins -> ByteArray(16).also { b -> var n = 0; while (n < 16) { val r = ins.read(b, n, 16 - n); if (r < 0) break; n += r } } } ?: ByteArray(0)
                 val size = querySize(uri)
                 val format = com.taocrypt.micmask.analysis.LocalAiInspect.detectFormat(head, name)
                 var kind: com.taocrypt.micmask.analysis.LocalAnalysisModels.Kind? = null
