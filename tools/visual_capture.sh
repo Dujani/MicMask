@@ -1,0 +1,28 @@
+#!/bin/bash
+# No. 30: captura en el emulador efímero de CI (nunca un teléfono real).
+# Uso: visual_capture.sh <apk> <salida_dir>
+set -u
+APK="$1"; OUT="$2"; PKG=com.taocrypt.micmask
+mkdir -p "$OUT"
+adb install -r "$APK" || exit 1
+# Misma resolución que las referencias 21-30 (1008x2240); densidad 420.
+adb shell wm size 1008x2240
+adb shell wm density 420
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
+adb shell pm grant $PKG android.permission.RECORD_AUDIO || true
+shot() { # nombre diseño pantalla
+  adb shell am force-stop $PKG
+  if [ -n "$3" ]; then
+    adb shell am start -n $PKG/.MainActivity --ez visual_ci true --ei visual_design "$2" --es visual_screen "$3" >/dev/null
+  else
+    adb shell am start -n $PKG/.MainActivity --ez visual_ci true --ei visual_design "$2" >/dev/null
+  fi
+  sleep 7
+  adb shell screencap -p /sdcard/$1.png && adb pull /sdcard/$1.png "$OUT/$1.png" >/dev/null
+  ls -l "$OUT/$1.png"
+}
+for n in 21 22 23 24 25 26 27 28 29 30; do shot "diseno-$n" "$n" ""; done
+shot "lista-disenos" 21 theme
+shot "principal" 0 ""
+adb shell wm size reset; adb shell wm density reset
+ls -l "$OUT"

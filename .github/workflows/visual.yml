@@ -1,0 +1,65 @@
+name: Visual CI
+# No. 30: capturas en emulador efímero de GitHub Actions (KVM), nunca en
+# un teléfono real. Instala la APK de prueba x86_64 solo en el emulador,
+# captura los diseños 21-30 a 1008x2240 y los compara contra las
+# referencias (docs/referencias/disenos-negros) con SSIM/PSNR/MAE/RMSE/
+# DeltaE LAB por regiones; artefacto con capturas, superposiciones 50 %,
+# mapas de diferencias e informe.
+on:
+  push:
+    branches: [fase30-capturas-ci]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visual-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build visual APK (x86_64, solo emulador CI)
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:assembleDebug -PvisualCi
+          ls -l app/build/outputs/apk/debug/
+      - name: Capture on ephemeral emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash tools/visual_capture.sh app/build/outputs/apk/debug/app-debug.apk visual-out/capturas
+      - name: Compare vs references
+        run: |
+          pip install --quiet pillow numpy
+          python3 tools/visual_compare.py visual-out/capturas docs/referencias/disenos-negros visual-out/comparacion || true
+          cat visual-out/comparacion/informe.md >> "$GITHUB_STEP_SUMMARY" || true
+          ls -l visual-out/capturas visual-out/comparacion
+          test "$(ls visual-out/capturas/diseno-*.png | wc -l)" = "10"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual-ci-${{ github.run_id }}
+          path: visual-out/
+          if-no-files-found: warn

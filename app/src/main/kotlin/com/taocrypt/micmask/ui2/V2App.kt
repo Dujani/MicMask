@@ -237,7 +237,7 @@ fun V2App(vm: MainViewModel) {
     // 二级页返回栈（栈顶 = 当前页，空 = 主页）。打开二级页压栈，左上角返回与系统返回都弹回打开它的页面
     // （如 关于 → 反馈问题，返回回到关于）；回主页某一栏的入口（PageJump）清空。规则见 SubNav。
     var navStack by rememberSaveable(stateSaver = androidx.compose.runtime.saveable.listSaver<List<String>, String>(save = { it }, restore = { it })) {
-        mutableStateOf(emptyList<String>())
+        mutableStateOf(com.taocrypt.micmask.VisualCi.screen?.let { listOf(it) } ?: emptyList())
     }
     // 从说明弹窗打开使用教程时要跳到的小节锚点（null = 从头看）
     var manualJump by rememberSaveable { mutableStateOf<String?>(null) }

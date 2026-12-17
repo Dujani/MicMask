@@ -19,8 +19,8 @@ android {
         applicationId = "com.taocrypt.micmask"
         minSdk = 26
         targetSdk = 34
-        versionCode = 234
-        versionName = "2.1.4-alpha.13-es.29"
+        versionCode = 235
+        versionName = "2.1.4-alpha.13-es.30"
         // Beacon 后台（公告 / 推荐位 / 匿名统计 / 反馈）：CI 从 Secrets 注入，源码与本地构建为空 → SDK 关闭
         fun env(k: String) = (System.getenv(k) ?: "").replace("\\", "").replace("\"", "")
         buildConfigField("String", "BEACON_URL", "\"${env("BEACON_URL")}\"")
@@ -30,11 +30,11 @@ android {
         buildConfigField("String", "BUILD_STAMP", "\"${env("GITHUB_SHA").take(12).ifEmpty { "local" }}-${env("GITHUB_RUN_ID")}\"")
         ndk {
             // 只出 arm64-v8a（ONNX Runtime 与原生声码器 libmicmask_vocoder.so）
-            abiFilters += listOf("arm64-v8a")
+            // No. 30: -PvisualCi añade x86_64 solo para el emulador efímero de CI visual; la APK publicada sigue arm64.
+            abiFilters += if (project.hasProperty("visualCi")) listOf("x86_64") else listOf("arm64-v8a")
         }
-        externalNativeBuild {
+        if (!project.hasProperty("visualCi")) externalNativeBuild {
             cmake {
-                // libc++ 静态链进 libmicmask_vocoder.so，不额外带 libc++_shared.so
                 arguments += listOf("-DANDROID_STL=c++_static")
             }
         }
@@ -42,7 +42,7 @@ android {
 
     // 原生 NEON fp16 声码器（app/src/main/cpp，内核移植自 nasuiyile/mobile-rvc，MIT）
     ndkVersion = "28.2.13676358"
-    externalNativeBuild {
+    if (!project.hasProperty("visualCi")) externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
         }

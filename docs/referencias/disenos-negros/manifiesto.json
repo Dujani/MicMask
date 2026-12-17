@@ -1,0 +1,102 @@
+[
+  {
+    "number": 21,
+    "original": "media-generation-dise-o-21-para-micmask-pantall-0-1281de15-4855-4c2e-8314-6611d9c1287d.webp",
+    "width": 1008,
+    "height": 2128,
+    "sha256": "d88e1b25b781aaed3fac3bc52e7671146f118400a90f57c63ae8e6f15aae09e6",
+    "reference": "21.webp",
+    "reference_width": 504,
+    "reference_height": 1064
+  },
+  {
+    "number": 22,
+    "original": "media-generation-dise-o-22-para-micmask-pantall-0-647347d2-24a7-4cad-a0cd-ed44411289e2.webp",
+    "width": 1008,
+    "height": 2240,
+    "sha256": "7706e878073179f9296a38ed28c6085afe2c9b5cdbb83acdf1707905612099ef",
+    "reference": "22.webp",
+    "reference_width": 504,
+    "reference_height": 1120
+  },
+  {
+    "number": 23,
+    "original": "media-generation-dise-o-23-para-micmask-pantall-0-9d0d49a8-0a3d-4992-812b-98db0da9a21e.webp",
+    "width": 1008,
+    "height": 2240,
+    "sha256": "81e16695845e832358dc97b295385f4001f4cdff1ff91dcdf905f2fd70a7f64a",
+    "reference": "23.webp",
+    "reference_width": 504,
+    "reference_height": 1120
+  },
+  {
+    "number": 24,
+    "original": "media-generation-dise-o-24-para-micmask-pantall-0-da79c49d-c0fa-4ebf-9899-b93f667c9e97.webp",
+    "width": 1008,
+    "height": 2240,
+    "sha256": "80bc61520851fbc70257255454d6cc3134479b398db127b5d734394f2c13a521",
+    "reference": "24.webp",
+    "reference_width": 504,
+    "reference_height": 1120
+  },
+  {
+    "number": 25,
+    "original": "media-generation-dise-o-25-micmask-app-android-0-3a486aa4-d264-4cf4-a764-3b5a9c5b9258.webp",
+    "width": 1008,
+    "height": 2240,
+    "sha256": "b53278586cbaa6545d584790d27a078548d6d7da43c10bef6934e8079f10d665",
+    "reference": "25.webp",
+    "reference_width": 504,
+    "reference_height": 1120
+  },
+  {
+    "number": 26,
+    "original": "media-generation-dise-o-26-micmask-app-android-0-b3ff8c8a-03ef-4369-80d5-7d1807d992d2.webp",
+    "width": 1008,
+    "height": 2240,
+    "sha256": "40d5973ba25e947a8d39605d0f465c60d98bf45765c6894f68cd2e6ab13f6511",
+    "reference": "26.webp",
+    "reference_width": 504,
+    "reference_height": 1120
+  },
+  {
+    "number": 27,
+    "original": "media-generation-dise-o-27-micmask-app-android-0-62a07b07-8cab-4a44-9b4b-fc7c20979273.webp",
+    "width": 1008,
+    "height": 2240,
+    "sha256": "925c69bf7a4925a9f7199309ede56af607cb71cd58118e2aa78c531a207c1add",
+    "reference": "27.webp",
+    "reference_width": 504,
+    "reference_height": 1120
+  },
+  {
+    "number": 28,
+    "original": "media-generation-dise-o-28-micmask-app-android-0-124e5daf-e9df-41e0-bb84-4d30808c10b6.webp",
+    "width": 1008,
+    "height": 2240,
+    "sha256": "060b92ab076f39c597ca1703b81ce91526b8e19d96f64f4b4f969c8d8a98acf4",
+    "reference": "28.webp",
+    "reference_width": 504,
+    "reference_height": 1120
+  },
+  {
+    "number": 29,
+    "original": "media-generation-dise-o-29-micmask-app-android-0-5f91effc-b6e3-430c-bcb0-1af8374ab265.webp",
+    "width": 1008,
+    "height": 2240,
+    "sha256": "20912d1741ccc99f88cc7cb46530c8e8073789410a8e447847f700c5dcf5eeda",
+    "reference": "29.webp",
+    "reference_width": 504,
+    "reference_height": 1120
+  },
+  {
+    "number": 30,
+    "original": "media-generation-dise-o-30-micmask-app-android-0-300b24c7-4f28-41ce-a327-fd916c9354dd.webp",
+    "width": 1008,
+    "height": 2240,
+    "sha256": "fe02eacc26edc0d4d08830a441b76e46743dcf58db35e24e0ad9614ab9927cd2",
+    "reference": "30.webp",
+    "reference_width": 504,
+    "reference_height": 1120
+  }
+]

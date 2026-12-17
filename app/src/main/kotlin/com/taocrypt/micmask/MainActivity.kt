@@ -48,9 +48,9 @@ class MainActivity : ComponentActivity() {
         I18n.init(applicationContext)
         if (savedInstanceState == null) handleIntent(intent)
         // 启动检查：开关关闭时也查，只为强制更新（Updater 内部只在强制时弹框）
-        com.taocrypt.micmask.update.Updater.check(applicationContext, silent = true)
+        if (!VisualCi.active) com.taocrypt.micmask.update.Updater.check(applicationContext, silent = true)
         // Fase 16: aviso informativo si Taocrypt/MicMask (original) publica versión nueva; nunca se instala.
-        com.taocrypt.micmask.update.UpstreamNotice.check(applicationContext)
+        if (!VisualCi.active) com.taocrypt.micmask.update.UpstreamNotice.check(applicationContext)
         setContent {
             val vm: MainViewModel = viewModel()
             vmRef = vm
@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(i: android.content.Intent?) {
+        VisualCi.handle(applicationContext, i)
         if (i?.getBooleanExtra(LiveTileService.EXTRA_TOGGLE, false) == true) {
             i.removeExtra(LiveTileService.EXTRA_TOGGLE)
             tileToggle = true

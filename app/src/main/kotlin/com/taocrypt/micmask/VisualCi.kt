@@ -1,0 +1,24 @@
+package com.taocrypt.micmask
+
+/**
+ * No. 30: modo captura visual de CI (solo emulador efímero de GitHub
+ * Actions). Se activa únicamente con extras de intent
+ * `visual_ci`/`visual_design`/`visual_screen` al lanzar la actividad;
+ * sin esos extras no cambia nada en uso real. Aplica el diseño pedido,
+ * fija español y suprime diálogos de novedades/actualización para que
+ * la captura sea comparable 1:1 con la referencia.
+ */
+object VisualCi {
+    @Volatile var active = false
+    @Volatile var screen: String? = null
+
+    fun handle(ctx: android.content.Context, i: android.content.Intent?) {
+        if (i?.getBooleanExtra("visual_ci", false) != true) return
+        active = true
+        screen = i.getStringExtra("visual_screen")
+        I18n.set(ctx, 3) // español, como las referencias
+        com.taocrypt.micmask.update.WhatsNew.accept(ctx)
+        val design = i.getIntExtra("visual_design", -1)
+        if (design >= 0) com.taocrypt.micmask.ui2.CurrentDesign.apply(ctx, design)
+    }
+}
