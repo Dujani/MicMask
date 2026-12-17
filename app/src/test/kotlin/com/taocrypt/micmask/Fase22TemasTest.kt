@@ -29,7 +29,7 @@ class Fase22TemasTest {
         assertEquals(AutoEnv.Choice.NUBE,
             AutoEnv.decide(false, true, true, "casa", "h", true, 100).choice)
         assertEquals(AutoEnv.Choice.ONLINE,
-            AutoEnv.decide(false, true, true, "sin-servidor", "", false, -1).choice)
+            AutoEnv.decide(false, true, true, "sin-servidor", "", false, -1, priority = 1).choice)
         assertEquals(AutoEnv.Choice.LOCAL,
             AutoEnv.decide(false, true, false, "sin-servidor", "", false, -1).choice)
     }
