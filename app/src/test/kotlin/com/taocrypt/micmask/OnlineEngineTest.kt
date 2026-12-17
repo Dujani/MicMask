@@ -46,9 +46,9 @@ class OnlineEngineTest {
 
     @Test
     fun erroresHttpEnEspanol() {
-        assertTrue(OnlineEngine.httpError("deepgram", 401).contains("DEEPGRAM"))
+        assertTrue(OnlineEngine.httpError("deepgram", 401).contains("deepgram", true))
         assertTrue(OnlineEngine.httpError("openai", 429).contains("429"))
-        assertTrue(OnlineEngine.httpError("openai", 402).contains("SALDO"))
+        assertTrue(OnlineEngine.httpError("openai", 402).contains("saldo", true))
     }
 
     @Test

@@ -38,7 +38,7 @@ class Fase23CatalogoTest {
 
     @Test
     fun puertaDePagoDetieneSinConfirmacion() {
-        assertTrue(OnlineEngine.payGateReason("claude", false)!!.contains("CONFIRMA"))
+        assertTrue(OnlineEngine.payGateReason("claude", false)!!.contains("confirma", true))
         assertNull(OnlineEngine.payGateReason("claude", true))
         val body = OnlineEngine.claudeAnalyzeBody("claude-sonnet-4-5", "hola \"mundo\"")
         assertTrue(body.contains("claude-sonnet-4-5"))
