@@ -16,7 +16,7 @@ class Fase18LayoutTest {
         val grabadora = page.indexOf("QuickRecButton")
         val botones = page.indexOf("VoiceAnalysisButtonsCard(vm)")
         val modelos = page.indexOf("VoiceAnalysisModelsCard(vm)")
-        val codificador = page.indexOf("说话人编码器")
+        val codificador = page.indexOf("Text(tr(\"说话人编码器\")")
         assertTrue(grabadora in 0 until botones)
         assertTrue(botones < modelos)
         assertTrue(modelos in 0 until codificador)
