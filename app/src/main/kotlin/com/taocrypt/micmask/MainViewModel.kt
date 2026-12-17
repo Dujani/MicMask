@@ -2158,7 +2158,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val tick = { nm: String, n: Long -> mvxStage.value = tr("正在导入并校验 {0}（{1} MB）…", nm, n shr 20) }
                     if (disp.lowercase().endsWith(".zip")) {
                         ctx.contentResolver.openInputStream(u)!!.use { raw ->
-                            java.util.zip.ZipInputStream(counting.wrap(raw).buffered(1 shl 20)).use { z ->
+                            java.util.zip.ZipInputStream(raw.buffered(1 shl 20)).use { z ->
                                 while (true) { val e = z.nextEntry ?: break; if (!e.isDirectory && !mv2ImportEntry(e.name, z, b, tick)) other++ }
                             }
                         }
@@ -3761,7 +3761,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         val base = (queryName(u) ?: u.lastPathSegment.orEmpty()).substringAfterLast('/')
                         if (base.lowercase().endsWith(".zip")) {
                             ctx.contentResolver.openInputStream(u)!!.use { raw ->
-                                java.util.zip.ZipInputStream(counting.wrap(raw).buffered(1 shl 20)).use { z ->
+                                java.util.zip.ZipInputStream(raw.buffered(1 shl 20)).use { z ->
                                     while (true) { val e = z.nextEntry ?: break
                                         if (!e.isDirectory) target(e.name.substringAfterLast('/'))?.let { save(it, z) } }
                                 }

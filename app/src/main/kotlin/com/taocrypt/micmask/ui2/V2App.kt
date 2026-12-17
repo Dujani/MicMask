@@ -1688,8 +1688,9 @@ private fun LazyListScope.aiPage(vm: MainViewModel, st: UiState, open: (String) 
         Card(Modifier.fillMaxWidth().padding(PagePad)) {
             Column(Modifier.padding(16.dp)) {
                 Text(tr("基础模型"), fontWeight = FontWeight.Medium)
+                val baseCtx = androidx.compose.ui.platform.LocalContext.current
                 val missingBase = remember(st.liveVoices, st.dlId) {
-                    com.taocrypt.micmask.repo.BaseModels.missing(androidx.compose.ui.platform.LocalContext.current).map { it.name }
+                    com.taocrypt.micmask.repo.BaseModels.missing(baseCtx).map { it.name }
                 }
                 Text(if (missingBase.isEmpty()) tr("HuBERT 和 RMVPE 已就绪，导入的 RVC 音色可用。")
                     else tr("还缺：{0}。点「下载」自动下载（约 222 MB，校验完整性），不用去网页。", missingBase.joinToString("、")),
