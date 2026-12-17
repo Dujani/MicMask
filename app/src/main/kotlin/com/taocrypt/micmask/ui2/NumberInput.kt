@@ -18,10 +18,7 @@ import androidx.compose.ui.unit.sp
 import com.taocrypt.micmask.tr
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
 import kotlin.math.roundToInt
 
 /** 按 [step] 取整（0.1 / 0.5 …），避免 0.30000001 这类浮点尾巴 */
@@ -46,7 +43,7 @@ internal fun NumberInputDialog(title: String, unit: String, value: Float, min: F
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             TextField(value = text, onValueChange = { text = it.take(8); err = false }, label = tr("数值（{0}）", unit), singleLine = true, modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-            Text(tr("范围 {0} ~ {1}，步长 {2}", fmtSigned(min), fmtSigned(max), if (step < 1f) "%.1f".format(step) else step.roundToInt().toString()), fontSize = 14.sp,
+            Text(tr("范围 {0} ~ {1}，步长 {2}", fmtSigned(min), fmtSigned(max), if (step < 1f) "%.1f".format(step) else step.roundToInt().toString()), fontSize = persFontSize(14f),
                 color = if (err) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurfaceVariantSummary)
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TextButton(tr("取消"), onClick = onDismiss, modifier = Modifier.weight(1f))

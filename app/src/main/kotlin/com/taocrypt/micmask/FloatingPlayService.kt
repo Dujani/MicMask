@@ -1,4 +1,6 @@
 package com.taocrypt.micmask
+import com.taocrypt.micmask.ui2.androidCornerDp
+import com.taocrypt.micmask.ui2.applyPers
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -197,9 +199,10 @@ class FloatingPlayService : Service() {
         container.addView(HexMicView(this), android.widget.FrameLayout.LayoutParams(size, size))
         label = TextView(this).apply {
             text = "▶"
-            setTextColor(0xFF00FF9D.toInt())
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
+            val pers = com.taocrypt.micmask.ui2.personalizationAndroid(
+                this@FloatingPlayService, com.taocrypt.micmask.ui2.PersSection.FLOATING)
+            applyPers(pers, 13f,
+                com.taocrypt.micmask.ui2.PERS_CAT_BUTTON, bold = true, color = pers.icon)
             gravity = Gravity.CENTER
         }
         container.addView(label, android.widget.FrameLayout.LayoutParams(

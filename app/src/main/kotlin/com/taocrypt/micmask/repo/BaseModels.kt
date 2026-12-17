@@ -3,7 +3,9 @@ package com.taocrypt.micmask.repo
 import android.content.Context
 import com.taocrypt.micmask.L
 import com.taocrypt.micmask.ModelStore
+import com.taocrypt.micmask.tr
 import java.io.File
+import java.security.MessageDigest
 
 /**
  * Modelos base RVC (HuBERT + RMVPE) descargables de un toque dentro de la app
@@ -90,5 +92,110 @@ object BaseModels {
             L.i("Modelos base: ${f.name} ${dst.length()} bytes verificado")
         }
         progress(1f, "")
+    }
+
+    // -------------------------------------------------- corregir / reinstalar (No. 25)
+
+    /** Estado verificado de un modelo base de conversión. */
+    data class FileStatus(val name: String, val ok: Boolean, val detail: String)
+
+    /** Nombres de los tres modelos base que necesitan los samples/conversión. */
+    val CONVERSION_NAMES: List<String> get() = FILES.map { it.name } + ModelStore.NET_G
+
+    /** Plan puro: Corregir toca solo faltantes/dañados; Descargar reinstala los tres. */
+    fun planRepair(statuses: List<FileStatus>, reinstall: Boolean): List<String> =
+        if (reinstall) CONVERSION_NAMES else statuses.filter { !it.ok }.map { it.name }
+
+    fun sha256File(f: File): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        f.inputStream().use { ins ->
+            val b = ByteArray(1 shl 16)
+            while (true) { val n = ins.read(b); if (n < 0) break; md.update(b, 0, n) }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun checkFile(ctx: Context, name: String, size: Long, sha256: String): FileStatus {
+        val cur = ModelStore.locate(ctx, name)
+            ?: return FileStatus(name, false, "missing")
+        if (size > 0 && cur.length() != size) return FileStatus(name, false, "size ${cur.length()}/$size")
+        if (sha256.isNotEmpty() && !sha256File(cur).equals(sha256, ignoreCase = true))
+            return FileStatus(name, false, "sha256")
+        if (cur.length() <= 1024) return FileStatus(name, false, "empty")
+        return FileStatus(name, true, "ok ${cur.length()}")
+    }
+
+    /**
+     * Verificación real (tamaño + SHA-256) de HuBERT, RMVPE y el modelo de
+     * conversión. El tercero se verifica contra el manifiesto del repositorio
+     * ([netG]); sin manifiesto solo se puede comprobar presencia/tamaño.
+     */
+    fun verify(ctx: Context, netG: ModelRepo.RFile?): List<FileStatus> =
+        FILES.map { checkFile(ctx, it.name, it.size, it.sha256) } +
+            checkFile(ctx, ModelStore.NET_G, netG?.size ?: 0L, netG?.sha256 ?: "")
+
+    private fun deleteCopies(ctx: Context, name: String) {
+        for (dir in listOf(ModelStore.internalDir(ctx), ModelStore.externalDir(ctx))) {
+            for (suffix in listOf("", ".part", ".part.meta")) {
+                val f = File(dir, name + suffix)
+                if (f.exists()) {
+                    runCatching { com.taocrypt.micmask.OrtLoad.dropCache(f) }
+                    f.delete()
+                }
+            }
+        }
+    }
+
+    /**
+     * Corregir ([reinstall] = false, recomendado): verifica y descarga solo lo
+     * faltante o dañado. Descargar ([reinstall] = true): borra las copias de
+     * los tres modelos base y los reinstala limpios (descarga por partes,
+     * descompresión/instalación y verificación SHA-256). Progreso real 0..1
+     * con etapa en español; al terminar vuelve a verificar todo y devuelve el
+     * estado final (si algo sigue mal, el llamador ofrece la otra vía).
+     * No toca voces instaladas ni samples.
+     */
+    fun repair(
+        ctx: Context,
+        netG: ModelRepo.RFile?,
+        reinstall: Boolean,
+        progress: (Float, String) -> Unit,
+    ): List<FileStatus> {
+        val dir = ModelStore.internalDir(ctx).also { it.mkdirs() }
+        progress(0.02f, tr("界面：Verificando modelos base…"))
+        val before = verify(ctx, netG)
+        val plan = planRepair(before, reinstall)
+        if (plan.isEmpty()) { progress(1f, ""); return before }
+        if (ModelStore.NET_G in plan && netG == null)
+            throw java.io.IOException(tr("界面：Falta el modelo de conversión y no se pudo obtener su manifiesto de descarga."))
+        if (reinstall) {
+            progress(0.04f, tr("界面：Borrando copias anteriores…"))
+            plan.forEach { deleteCopies(ctx, it) }
+        }
+        val sizes = FILES.associate { it.name to it.size } +
+            (ModelStore.NET_G to (netG?.size ?: 0L))
+        val total = plan.sumOf { sizes[it] ?: 0L }.coerceAtLeast(1L)
+        var done = 0L
+        fun emit(fracOfFile: Float, name: String, size: Long) {
+            val p = 0.05f + 0.85f * ((done + (fracOfFile * size).toLong()).toFloat() / total)
+            progress(p.coerceIn(0.05f, 0.90f), tr("界面：Descargando, descomprimiendo e instalando {0}", name))
+        }
+        for (name in plan) {
+            val dst = File(dir, name)
+            val pinned = FILES.firstOrNull { it.name == name }
+            if (pinned != null) {
+                ModelRepo.downloadPinned(pinned.sources, dst, pinned.sha256, pinned.size) { emit(it, name, pinned.size) }
+            } else {
+                val f = netG!!
+                ModelRepo.downloadOne(f, dst) { emit(it, name, f.size) }
+            }
+            done += dst.length()
+            ModelStore.dropExternal(ctx, name, "modelos base")
+            L.i("Modelos base ${if (reinstall) "reinstalado" else "corregido"}: $name ${dst.length()} bytes")
+        }
+        progress(0.93f, tr("界面：Verificando instalación…"))
+        val after = verify(ctx, netG)
+        progress(1f, "")
+        return after
     }
 }

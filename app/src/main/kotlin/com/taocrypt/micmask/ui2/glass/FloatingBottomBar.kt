@@ -1,6 +1,8 @@
 // Based on the compose-miuix-ui/miuix example (Apache-2.0), itself adapted from Kyant0/AndroidLiquidGlass (Apache-2.0); ported via Miuzarte/ScrcpyForAndroid (Apache-2.0).
 package com.taocrypt.micmask.ui2.glass
 
+import com.taocrypt.micmask.ui2.persShape
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.spring
@@ -132,7 +134,7 @@ fun RowScope.FloatingBottomBarItem(
     val scale = LocalFloatingBottomBarTabScale.current
     Column(
         modifier
-            .clip(CircleShape)
+            .clip(persShape())
             .clickable(
                 interactionSource = null,
                 indication = null,
@@ -168,20 +170,19 @@ fun FloatingBottomBar(
 ) {
     val isInLightTheme = colorScheme.background.luminance() >= 0.5f
     val isDark = colorScheme.background.luminance() < 0.5f
-    val accentColor = colorScheme.primary
+    val accentColor = com.taocrypt.micmask.ui2.persColors().accent
     // 液态玻璃关闭但开了模糊时, 底色交给模糊的混合色, 自身保持透明
     val gaussianBlurBackdrop = if (!isBlurEnabled && isGaussianBlurEnabled) backdrop else null
     val containerColor = when {
-        isBlurEnabled -> colorScheme.surfaceContainer.copy(0.4f)
         gaussianBlurBackdrop != null -> Color.Transparent
-        else -> colorScheme.surfaceContainer
+        else -> com.taocrypt.micmask.ui2.persColors().surface
     }
 
     val tabsBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val animationScope = rememberCoroutineScope()
-    val pillShape = CircleShape
+    val pillShape = persShape()
 
     var tabWidthPx by remember { mutableFloatStateOf(0f) }
     var totalWidthPx by remember { mutableFloatStateOf(0f) }
@@ -349,7 +350,7 @@ fun FloatingBottomBar(
                                 blurRadius = 25f,
                                 colors = BlurDefaults.blurColors(
                                     blendColors = listOf(
-                                        BlendColorEntry(color = colorScheme.surfaceContainer.copy(0.6f)),
+                                        BlendColorEntry(color = com.taocrypt.micmask.ui2.persColors().surface),
                                     ),
                                 ),
                             )
@@ -469,7 +470,7 @@ fun FloatingBottomBar(
                         } else {
                             Modifier
                                 .clip(pillShape)
-                                .background(accentColor.copy(alpha = 0.15f), pillShape)
+                                .background(com.taocrypt.micmask.ui2.persColors().buttonBg, pillShape)
                         },
                     )
                     .then(

@@ -28,7 +28,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import top.yukonga.miuix.kmp.basic.Icon
+import com.taocrypt.micmask.ui2.Icon
 
 object FoldMotion {
     /** 高度：略带阻尼的弹簧（不回弹过冲），约 250–300 ms 落定 */

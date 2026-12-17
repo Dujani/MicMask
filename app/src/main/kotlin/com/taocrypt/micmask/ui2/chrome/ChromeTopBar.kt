@@ -6,6 +6,8 @@
 // 模糊由 chrisbanes/haze（Apache-2.0）实现：Android 12+ 真模糊，更低版本退化为半透明渐变遮罩。MicMask 以 GPL-3.0 发布。
 package com.taocrypt.micmask.ui2.chrome
 
+import com.taocrypt.micmask.ui2.persShape
+
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -44,7 +46,7 @@ import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
-import top.yukonga.miuix.kmp.basic.Icon
+import com.taocrypt.micmask.ui2.Icon
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.TopAppBar
@@ -86,7 +88,7 @@ fun ChromeTopBar(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
 ) {
-    val surface = MiuixTheme.colorScheme.surface
+    val surface = com.taocrypt.micmask.ui2.persColors().surface
     val scrolled by remember(contentScrolled) { derivedStateOf { contentScrolled() } }
     val fade by animateFloatAsState(if (scrolled) 1f else 0f, tween(ChromeMotion.BAND_FADE_MS, easing = LinearEasing), label = "topBand")
     val band: () -> Float = if (large && scrollBehavior != null) {
@@ -142,15 +144,16 @@ internal object SoftGlass {
     @Composable fun isDark(): Boolean = MiuixTheme.colorScheme.background.luminance() < 0.5f
 
     /** 模糊上叠的半透明底色 */
-    @Composable fun tint(): Color = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = if (isDark()) 0.58f else 0.66f)
+    @Composable fun tint(): Color = com.taocrypt.micmask.ui2.persColors().surface
 
     /** 没有真模糊（Android 12 以下）时的实心底色 */
-    @Composable fun fallback(): Color = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f)
+    @Composable fun fallback(): Color = com.taocrypt.micmask.ui2.persColors().surface
 
     /** 边缘一圈「柔光」描边：上亮下暗 */
-    @Composable fun stroke(): Brush = if (isDark())
-        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.05f)))
-    else Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.40f)))
+    @Composable fun stroke(): Brush {
+        val c = com.taocrypt.micmask.ui2.persColors().contour
+        return Brush.verticalGradient(listOf(c.copy(alpha = 0.85f), c.copy(alpha = 0.45f)))
+    }
 
     val ShadowAmbient = Color.Black.copy(alpha = 0.10f)
     val ShadowSpot = Color.Black.copy(alpha = 0.16f)
@@ -159,17 +162,17 @@ internal object SoftGlass {
 /** 圆形玻璃返回按钮（44dp 胶囊 + 柔光描边 + 弹簧按压），参考 NetPilot 子页左上角 */
 @Composable
 fun ChromeBackButton(onClick: () -> Unit, hazeState: HazeState?, modifier: Modifier = Modifier) {
-    val surface = MiuixTheme.colorScheme.surface
-    val tint = SoftGlass.tint()
-    val fallback = SoftGlass.fallback()
+    val surface = com.taocrypt.micmask.ui2.persColors().surface
+    val tint = com.taocrypt.micmask.ui2.persColors().buttonBg
+    val fallback = com.taocrypt.micmask.ui2.persColors().buttonBg
     val stroke = SoftGlass.stroke()
     val src = remember { MutableInteractionSource() }
     Box(
         modifier
             .springPress()
             .size(BackButtonSize)
-            .shadow(6.dp, CircleShape, clip = false, ambientColor = SoftGlass.ShadowAmbient, spotColor = SoftGlass.ShadowSpot)
-            .clip(CircleShape)
+            .shadow(6.dp, persShape(), clip = false, ambientColor = SoftGlass.ShadowAmbient, spotColor = SoftGlass.ShadowSpot)
+            .clip(persShape())
             .then(
                 if (hazeState != null) Modifier.hazeEffect(hazeState) {
                     backgroundColor = surface
@@ -178,11 +181,11 @@ fun ChromeBackButton(onClick: () -> Unit, hazeState: HazeState?, modifier: Modif
                     fallbackTint = HazeTint(fallback)
                 } else Modifier.background(fallback)
             )
-            .border(0.8.dp, stroke, CircleShape)
+            .border(com.taocrypt.micmask.ui2.persBorderWidth(1.5f), stroke, persShape())
             .clickable(src, indication = null, role = Role.Button, onClickLabel = tr("返回"), onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(MiuixIcons.ChevronBackward, tr("返回"), tint = MiuixTheme.colorScheme.onSurface,
+        Icon(MiuixIcons.ChevronBackward, tr("返回"), tint = com.taocrypt.micmask.ui2.persColors().icon,
             modifier = Modifier.size(26.dp).graphicsLayer { translationX = -1.dp.toPx() })
     }
 }

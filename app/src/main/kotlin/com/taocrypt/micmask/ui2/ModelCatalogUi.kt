@@ -20,11 +20,7 @@ import com.taocrypt.micmask.MainViewModel
 import com.taocrypt.micmask.UiState
 import com.taocrypt.micmask.tr
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -46,7 +42,7 @@ internal fun ModelCatalogSection(vm: MainViewModel, st: UiState) {
     }
     SmallTitle(tr("Catálogo de modelos"))
     Text(tr("Motores locales por función: descarga uno por uno dentro de la aplicación, con progreso real y reanudación. Lo ya descargado y verificado no se vuelve a bajar; lo no viable dice su causa."),
-        Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontSize = 14.sp, color = Dim)
+        Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontSize = persFontSize(14f), color = Dim)
     var lastFunction = ""
     entries.forEach { e ->
         if (e.functionKey.isNotEmpty() && e.functionKey != lastFunction) {
@@ -68,12 +64,12 @@ internal fun ModelCatalogSection(vm: MainViewModel, st: UiState) {
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(tr(e.labelKey), fontSize = 17.sp)
+                        Text(tr(e.labelKey), fontSize = persFontSize(17f))
                         Text(
                             (if (e.stateKey.isNotEmpty()) tr(e.stateKey)
                              else if (e.downloaded) tr("Descargado") else tr("No descargado")) +
                                 if (e.bytes > 0) " · " + tr("{0} MB", "%.0f".format(e.bytes / 1048576.0)) else "",
-                            fontSize = 14.sp,
+                            fontSize = persFontSize(14f),
                             color = if (e.downloaded) MiuixTheme.colorScheme.primary else Dim)
                         val meta = listOfNotNull(
                             if (e.ramMb > 0) tr("RAM estimada {0} MB", e.ramMb) else null,
@@ -81,20 +77,20 @@ internal fun ModelCatalogSection(vm: MainViewModel, st: UiState) {
                             e.processorKey.takeIf { it.isNotEmpty() },
                             e.license.takeIf { it.isNotEmpty() && it != "—" },
                         ).joinToString(" · ")
-                        if (meta.isNotEmpty()) Text(meta, fontSize = 11.sp, color = Dim)
-                        if (e.noteKey.isNotEmpty()) Text(tr(e.noteKey), fontSize = 11.sp, color = Dim)
+                        if (meta.isNotEmpty()) Text(meta, fontSize = persFontSize(11f), color = Dim)
+                        if (e.noteKey.isNotEmpty()) Text(tr(e.noteKey), fontSize = persFontSize(11f), color = Dim)
                         if (downloading && progress >= 0f) {
                             Spacer(Modifier.height(4.dp))
                             LinearProgressIndicator(progress = progress)
-                            Text("${(progress * 100).toInt()}%", fontSize = 14.sp, color = Dim)
+                            Text("${(progress * 100).toInt()}%", fontSize = persFontSize(14f), color = Dim)
                         }
                     }
                     if (e.canDownload && !downloading) {
                         TextButton(tr("下载"), onClick = { vm.catalogDownload(e.id) },
                             colors = ButtonDefaults.textButtonColorsPrimary())
                     } else if (downloading) {
-                        Text(tr("下载中…"), fontSize = 14.sp, color = Dim,
-                            fontWeight = FontWeight.Medium, modifier = Modifier.padding(end = 8.dp))
+                        Text(tr("下载中…"), fontSize = persFontSize(14f), color = Dim,
+                            fontWeight = persFontWeight(FontWeight.Medium), modifier = Modifier.padding(end = 8.dp))
                     }
                 }
             }
@@ -118,8 +114,8 @@ internal fun ResourcesPage(vm: MainViewModel, st: UiState, open: (String) -> Uni
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(name, fontSize = 17.sp)
-                            Text(state, fontSize = 14.sp, color = Dim)
+                            Text(name, fontSize = persFontSize(17f))
+                            Text(state, fontSize = persFontSize(14f), color = Dim)
                         }
                         if (page != null) TextButton(tr("界面：Abrir"), onClick = { open(page) })
                     }
@@ -142,8 +138,8 @@ internal fun ResourcesPage(vm: MainViewModel, st: UiState, open: (String) -> Uni
             .any { it.id == com.taocrypt.micmask.models.ModelCatalog.BASE && !it.downloaded } }
         if (baseMissing) Card(Modifier.fillMaxWidth().padding(Pad2)) {
             Column(Modifier.padding(16.dp)) {
-                Text(tr("界面：Descarga sugerida"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                Text(tr("界面：Faltan modelos base para LOCAL"), fontSize = 14.sp, color = Dim)
+                Text(tr("界面：Descarga sugerida"), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold))
+                Text(tr("界面：Faltan modelos base para LOCAL"), fontSize = persFontSize(14f), color = Dim)
                 TextButton(tr("下载"), onClick = {
                     vm.catalogDownload(com.taocrypt.micmask.models.ModelCatalog.BASE) },
                     colors = ButtonDefaults.textButtonColorsPrimary())

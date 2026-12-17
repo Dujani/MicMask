@@ -57,10 +57,7 @@ import com.taocrypt.micmask.L
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.net.HttpURLConnection
 import java.net.URL
@@ -218,20 +215,20 @@ fun SponsorWall(header: @Composable () -> Unit = {}) {
         header()
         Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(0.5.dp).background(summary.copy(alpha = 0.25f)))
         val d = if (demo) demoDoc() else doc
-        if (demo) Text(tr("示例数据，仅预览显示效果 · 长按退出"), fontSize = 14.sp, color = MiuixTheme.colorScheme.primary,
+        if (demo) Text(tr("示例数据，仅预览显示效果 · 长按退出"), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
         var tab by remember { mutableStateOf(0) }   // 0 赞助者 1 贡献者
         if (d != null && d.contributors.isNotEmpty()) Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(tr("赞助者"), tr("贡献者")).forEachIndexed { i, t ->
                 val on = (if (d.contributors.isEmpty()) 0 else tab) == i
-                Text(t, fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (on) MiuixTheme.colorScheme.onPrimary else summary,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.secondaryContainer)
+                Text(t, fontSize = persFontSize(14f), fontWeight = if (on) persFontWeight(FontWeight.SemiBold) else persFontWeight(FontWeight.Normal),
+                    color = if (on) persColors().accent else summary,
+                    modifier = Modifier.clip(persShape()).background(persColors().buttonBg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
                         .clickable { tab = i }.padding(horizontal = 14.dp, vertical = 5.dp))
             }
         }
         if (d != null && tab == 1 && d.contributors.isNotEmpty()) {
-            Text(tr("{0} 位贡献者，谢谢你们！", d.contributors.size), fontSize = 14.sp, color = summary,
+            Text(tr("{0} 位贡献者，谢谢你们！", d.contributors.size), fontSize = persFontSize(14f), color = summary,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp))
             Danmaku(d.contributors)
             Collapsible(tr("全部贡献者 {0} 位", d.contributors.size)) {
@@ -241,10 +238,10 @@ fun SponsorWall(header: @Composable () -> Unit = {}) {
         }
         if (d == null || d.list.isEmpty()) {
             Text(if (d == null) (if (failed) tr("名单暂时无法加载，稍后再看") else tr("名单加载中…")) else tr("还没有赞助者，成为第一位吧"),
-                fontSize = 14.sp, color = summary, modifier = Modifier.padding(16.dp))
+                fontSize = persFontSize(14f), color = summary, modifier = Modifier.padding(16.dp))
             return@Card
         }
-        Text(tr("{0} 位赞助者 · 累计 {1}，谢谢你们！", d.count, yuan(d.total)), fontSize = 14.sp, color = summary,
+        Text(tr("{0} 位赞助者 · 累计 {1}，谢谢你们！", d.count, yuan(d.total)), fontSize = persFontSize(14f), color = summary,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp))
         // 完整名单：在期的在上，过期的进「历史赞助」，各自按金额从高到低
         val cur = d.list.filter { it.active }.sortedByDescending { it.amount }
@@ -252,13 +249,13 @@ fun SponsorWall(header: @Composable () -> Unit = {}) {
         // 弹幕：只放在期赞助者，三条轨道不同速度向左循环，底色按赞助档位区分
         // 弹幕顺序：最近赞助的在前（按最近一次赞助日期从新到旧）
         if (cur.isNotEmpty()) Danmaku(cur.sortedByDescending { if (it.last > 0) it.last else it.since })
-        else Text(tr("暂时没有在期的赞助"), fontSize = 14.sp, color = summary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+        else Text(tr("暂时没有在期的赞助"), fontSize = persFontSize(14f), color = summary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
         Collapsible(tr("当前 {0} 位 · 历史 {1} 位", cur.size, past.size)) {
-            @Composable fun head(t: String) = Text(t, fontSize = 14.sp, color = summary, fontWeight = FontWeight.SemiBold,
+            @Composable fun head(t: String) = Text(t, fontSize = persFontSize(14f), color = summary, fontWeight = persFontWeight(FontWeight.SemiBold),
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp))
             Column(Modifier.foldContentSize()) {
                 head(tr("当前赞助 {0}", cur.size))
-                if (cur.isEmpty()) Text(tr("暂时没有在期的赞助"), fontSize = 14.sp, color = summary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                if (cur.isEmpty()) Text(tr("暂时没有在期的赞助"), fontSize = persFontSize(14f), color = summary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
                 cur.forEachIndexed { i, s -> SponsorRow(i + 1, s) }
                 if (past.isNotEmpty()) {
                     head(tr("历史赞助 {0}", past.size))
@@ -388,7 +385,7 @@ private fun DanmakuChip(s: Sponsor, held: Boolean = false) {
     // 滞留时突出：略放大、档位色描边、底色加深
     val k by androidx.compose.animation.core.animateFloatAsState(if (held) 1f else 0f, label = "held")
     val two = twoLine(s)
-    val shape = RoundedCornerShape(if (two) 22.dp else 50.dp)
+    val shape = persShape()
     val av = if (two) 34.dp else 24.dp
     Row(Modifier
         .graphicsLayer { val sc = 1f + 0.06f * k; scaleX = sc; scaleY = sc }
@@ -397,25 +394,25 @@ private fun DanmakuChip(s: Sponsor, held: Boolean = false) {
         .border((1.5f * k).dp, tc.copy(alpha = k), shape)
         .padding(start = 3.dp, end = 12.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(av).clip(CircleShape).background(cs.secondaryContainer), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(av).clip(persShape()).background(cs.secondaryContainer), contentAlignment = Alignment.Center) {
             val b = img
             if (b != null) Image(b, null, Modifier.size(av), contentScale = ContentScale.Crop)
-            else Text(s.name.take(1), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            else Text(s.name.take(1), fontSize = persFontSize(11f), fontWeight = persFontWeight(FontWeight.Bold))
         }
         Spacer(Modifier.width(6.dp))
         @Composable fun head() {
-            Text(s.name, fontSize = 14.sp, maxLines = 1, fontWeight = FontWeight.Medium, color = cs.onSurface)
-            if (!s.contributor) Text("  " + yuan(s.amount), fontSize = 14.sp, maxLines = 1, color = fg)
-            if (!s.contributor && s.last > 0) Text("  " + day(s.last, "MM-dd"), fontSize = 11.sp, maxLines = 1, color = cs.onSurfaceVariantSummary)
+            Text(s.name, fontSize = persFontSize(14f), maxLines = 1, fontWeight = persFontWeight(FontWeight.Medium), color = cs.onSurface)
+            if (!s.contributor) Text("  " + yuan(s.amount), fontSize = persFontSize(14f), maxLines = 1, color = fg)
+            if (!s.contributor && s.last > 0) Text("  " + day(s.last, "MM-dd"), fontSize = persFontSize(11f), maxLines = 1, color = cs.onSurfaceVariantSummary)
         }
         if (two) Column {
             Row(verticalAlignment = Alignment.CenterVertically) { head() }
             // 长留言换到第二行，最多 30 字，宽度不超过 260dp
-            Text(s.remark.take(30), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Text(s.remark.take(30), fontSize = persFontSize(14f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = cs.onSurfaceVariantSummary, modifier = Modifier.widthIn(max = 260.dp))
         } else {
             head()
-            if (s.remark.isNotBlank()) Text("  " + s.remark, fontSize = 14.sp, maxLines = 1, color = cs.onSurfaceVariantSummary)
+            if (s.remark.isNotBlank()) Text("  " + s.remark, fontSize = persFontSize(14f), maxLines = 1, color = cs.onSurfaceVariantSummary)
         }
     }
 }
@@ -426,26 +423,26 @@ private fun SponsorRow(rank: Int, s: Sponsor) {
     LaunchedEffect(s.avatar) { if (img == null) img = loadAvatar(s.avatar) }
     val summary = MiuixTheme.colorScheme.onSurfaceVariantSummary
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(38.dp).clip(CircleShape).background(MiuixTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(38.dp).clip(persShape()).background(MiuixTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
             val b = img
             if (b != null) Image(b, null, Modifier.size(38.dp), contentScale = ContentScale.Crop)
-            else Text(s.name.take(1), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            else Text(s.name.take(1), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.Bold))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(s.name, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                fontWeight = if (rank <= 3) FontWeight.Bold else FontWeight.Normal)
-            if (s.remark.isNotBlank()) Text(s.remark, fontSize = 14.sp, color = summary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(s.name, fontSize = persFontSize(17f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                fontWeight = if (rank <= 3) persFontWeight(FontWeight.Bold) else persFontWeight(FontWeight.Normal))
+            if (s.remark.isNotBlank()) Text(s.remark, fontSize = persFontSize(14f), color = summary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val dates = if (s.contributor) listOfNotNull(s.commits.takeIf { it > 0 }?.let { tr("提交 {0} 次", it) }) else listOfNotNull(
                 day(s.since, "yy-MM-dd").takeIf { it.isNotEmpty() }?.let { tr("首次 {0}", it) },
                 day(s.last, "yy-MM-dd").takeIf { it.isNotEmpty() && s.last != s.since }?.let { tr("最近 {0}", it) },
                 day(s.expire, "yy-MM-dd").takeIf { it.isNotEmpty() && s.active }?.let { tr("有效至 {0}", it) },
             )
             // 日期一行放不下时可左右滑动
-            if (dates.isNotEmpty()) Text(dates.joinToString(" · "), fontSize = 11.sp, color = summary, maxLines = 1, softWrap = false,
+            if (dates.isNotEmpty()) Text(dates.joinToString(" · "), fontSize = persFontSize(11f), color = summary, maxLines = 1, softWrap = false,
                 modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()))
         }
         Spacer(Modifier.width(8.dp))
-        if (!s.contributor) Text(yuan(s.amount), fontSize = 17.sp, fontWeight = FontWeight.Medium, color = if (s.active) tierColor(s.amount) else summary)
+        if (!s.contributor) Text(yuan(s.amount), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.Medium), color = if (s.active) tierColor(s.amount) else summary)
     }
 }

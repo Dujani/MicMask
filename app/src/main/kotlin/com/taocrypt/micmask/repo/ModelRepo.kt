@@ -382,6 +382,18 @@ object ModelRepo {
     fun downloadDirect(mirrors: List<String>, dst: File, sha256: String, size: Long, progress: (Float) -> Unit) =
         downloadMirrors(mirrors.map { listOf(it) }, dst, sha256, size, progress = progress)
 
+    /** Un archivo del manifiesto a un destino, con partes y verificación. */
+    fun downloadOne(f: RFile, dst: File, progress: (Float) -> Unit) {
+        if (f.sha256.isNotEmpty() && f.size > 0) {
+            downloadPinned(listOf(f.parts.ifEmpty { listOf(f.url) }), dst, f.sha256, f.size, progress)
+        } else {
+            receive(f.parts.ifEmpty { listOf(f.url) }, dst, f.size, f.sha256) { bytes ->
+                progress(if (f.size > 0) (bytes.toFloat() / f.size).coerceAtMost(1f) else 0f)
+            }
+            progress(1f)
+        }
+    }
+
     /** Archivo fijado con varias fuentes (cada una: un URL o partes en orden); verifica tamaño y SHA-256. */
     fun downloadPinned(sources: List<List<String>>, dst: File, sha256: String, size: Long, progress: (Float) -> Unit) =
         downloadMirrors(sources, dst, sha256, size, progress = progress)

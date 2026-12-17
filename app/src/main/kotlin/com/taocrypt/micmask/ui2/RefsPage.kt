@@ -14,10 +14,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.taocrypt.micmask.tr
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 关于 → 参考项目：按功能分组列出，点击打开项目主页。 */
@@ -35,7 +32,7 @@ fun RefsPage() {
                 }
             }
         }
-        Text(tr("感谢以上项目的作者与贡献者"), fontSize = 11.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        Text(tr("感谢以上项目的作者与贡献者"), fontSize = persFontSize(11f), color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp))
     }
 }

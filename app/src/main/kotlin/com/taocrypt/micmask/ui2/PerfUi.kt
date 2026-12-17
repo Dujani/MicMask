@@ -38,7 +38,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -56,14 +55,14 @@ private fun PerfChips(items: List<Pair<Int, String>>, sel: Int, enabled: Boolean
         items.forEach { (i, t) ->
             val on = sel == i
             Box(
-                Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(10.dp))
-                    .background(if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.secondaryContainer)
+                Modifier.weight(1f).height(34.dp).clip(persShape())
+                    .background(persColors().buttonBg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
                     .clickable(enabled = enabled) { onPick(i) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    t, fontSize = 14.sp, maxLines = 1,
-                    color = if (on) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSecondaryContainer,
+                    t, fontSize = persFontSize(14f), maxLines = 1,
+                    color = if (on) persColors().accent else MiuixTheme.colorScheme.onSecondaryContainer,
                 )
             }
         }
@@ -90,31 +89,31 @@ private fun rememberPerfSample(): PerfSample? {
 @Composable
 private fun PerfMetricsText(sample: PerfSample?) {
     if (sample == null) {
-        Text(tr("正在测量…"), fontSize = 14.sp, color = PerfSummary, modifier = Modifier.padding(top = 6.dp))
+        Text(tr("正在测量…"), fontSize = persFontSize(14f), color = PerfSummary, modifier = Modifier.padding(top = 6.dp))
         return
     }
     Text(
         tr("CPU 本进程 {0} · 系统 {1}", pct(sample.procCpuPct), pct(sample.sysCpuPct)),
-        fontSize = 14.sp, color = PerfSummary, modifier = Modifier.padding(top = 6.dp),
+        fontSize = persFontSize(14f), color = PerfSummary, modifier = Modifier.padding(top = 6.dp),
     )
     Text(
         tr("GPU 占用 {0} · 频率 {1}", pct(sample.gpuBusyPct), pct(sample.gpuFreqPct)) +
             " · " + tr("NPU 频率 {0}", pct(sample.npuFreqPct)),
-        fontSize = 14.sp, color = PerfSummary,
+        fontSize = persFontSize(14f), color = PerfSummary,
     )
     Text(
         tr("电池 {0} · 芯片 {1} · 温控 {2}", temp(sample.batteryTempC), temp(sample.socTempC),
             if (sample.thermalStatus < 0) tr("未测") else sample.thermalStatus.toString()),
-        fontSize = 14.sp, color = PerfSummary,
+        fontSize = persFontSize(14f), color = PerfSummary,
     )
     if (sample.gpuBusyPct == null && sample.npuFreqPct == null)
-        Text(tr("本机系统不向 App 暴露 GPU/NPU 占用，显示「未测」，不会估算"), fontSize = 11.sp, color = PerfSummary)
+        Text(tr("本机系统不向 App 暴露 GPU/NPU 占用，显示「未测」，不会估算"), fontSize = persFontSize(11f), color = PerfSummary)
     val hist = PerfMetrics.history.snapshot()
     if (hist.size >= 3) {
         val cpu = hist.mapNotNull { it.procCpuPct }
         if (cpu.isNotEmpty()) Text(
             tr("最近 {0} 秒本进程 CPU 平均 {1} · 最高 {2}", hist.size, pct(cpu.average().toFloat()), pct(cpu.maxOrNull())),
-            fontSize = 11.sp, color = PerfSummary,
+            fontSize = persFontSize(11f), color = PerfSummary,
         )
     }
 }
@@ -126,7 +125,7 @@ internal fun PerfMetricsLine() {
     if (sample == null) return
     Text(
         "CPU ${pct(sample.procCpuPct)}/${pct(sample.sysCpuPct)} · GPU ${pct(sample.gpuBusyPct)} · NPU ${pct(sample.npuFreqPct)} · ${temp(sample.batteryTempC)}",
-        fontSize = 11.sp, color = PerfSummary, maxLines = 1,
+        fontSize = persFontSize(11f), color = PerfSummary, maxLines = 1,
     )
 }
 
@@ -141,7 +140,7 @@ internal fun PerfSection(vm: MainViewModel, st: UiState) {
     var gpuHave by remember { mutableStateOf(vm.gpuInstalled()) }
     var dlBusy by remember { mutableStateOf(false) }
 
-    Text(tr("计算引擎"), Modifier.padding(top = 14.dp), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+    Text(tr("计算引擎"), Modifier.padding(top = 14.dp), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold))
     PerfChips(
         listOf(
             ComputeMode.AUTO.v to tr("自动"), ComputeMode.CPU.v to "CPU",
@@ -155,7 +154,7 @@ internal fun PerfSection(vm: MainViewModel, st: UiState) {
             ComputeMode.GPU -> tr("GPU：声码器、HuBERT 与音高走高通 QNN GPU（Adreno）；不可用时自动回退 CPU 并说明原因")
             ComputeMode.NPU -> tr("NPU：声码器、HuBERT 与音高走骁龙 NPU（QNN HTP）或天玑 NPU；不可用时自动回退 CPU 并说明原因")
         },
-        fontSize = 14.sp, color = PerfSummary, modifier = Modifier.padding(top = 6.dp),
+        fontSize = persFontSize(14f), color = PerfSummary, modifier = Modifier.padding(top = 6.dp),
     )
     // Estado real de librerías y fallback honesto
     Text(
@@ -166,7 +165,7 @@ internal fun PerfSection(vm: MainViewModel, st: UiState) {
             gpuHave -> tr("QNN GPU 组件已下载；NPU 组件{0}", if (npuHave) tr("已下载") else tr("未下载"))
             else -> tr("GPU 组件未下载（可选，约 2 MB）；自动模式下载后也会测 GPU")
         },
-        fontSize = 14.sp, color = PerfSummary, modifier = Modifier.padding(top = 4.dp),
+        fontSize = persFontSize(14f), color = PerfSummary, modifier = Modifier.padding(top = 4.dp),
     )
     if (npuArch != null && (!npuHave || !gpuHave)) {
         TextButton(
@@ -183,39 +182,39 @@ internal fun PerfSection(vm: MainViewModel, st: UiState) {
     // Benchmark guardado por modelo
     val bench = remember(gen, st.liveVoice) { vm.perfBenchFor(st.liveVoice) }
     if (bench.isNotEmpty()) {
-        Text(tr("本模型引擎测速（p95，实测）"), Modifier.padding(top = 10.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(tr("本模型引擎测速（p95，实测）"), Modifier.padding(top = 10.dp), fontSize = persFontSize(14f), fontWeight = persFontWeight(FontWeight.SemiBold))
         bench.sortedBy { it.p95 }.forEach { r ->
             Text(
                 "${r.engine.kind} · p50 ${r.p50} ms · p95 ${r.p95} ms · max ${r.max} ms" +
                     if (r.stable) "" else " · " + tr("不稳定"),
-                fontSize = 14.sp, color = PerfSummary,
+                fontSize = persFontSize(14f), color = PerfSummary,
             )
         }
     } else {
-        Text(tr("本模型还没有引擎测速记录：开始变声或点「性能测试」后会实测并保存"), fontSize = 14.sp, color = PerfSummary, modifier = Modifier.padding(top = 6.dp))
+        Text(tr("本模型还没有引擎测速记录：开始变声或点「性能测试」后会实测并保存"), fontSize = persFontSize(14f), color = PerfSummary, modifier = Modifier.padding(top = 6.dp))
     }
 
-    Text(tr("实时指标"), Modifier.padding(top = 14.dp), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+    Text(tr("实时指标"), Modifier.padding(top = 14.dp), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold))
     PerfMetricsText(rememberPerfSample())
 
-    Text(tr("音质保护"), Modifier.padding(top = 14.dp), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+    Text(tr("音质保护"), Modifier.padding(top = 14.dp), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold))
     PerfChips(listOf(QualityGuard.AUTO.v to tr("自动"), QualityGuard.MANUAL.v to tr("手动")), guard.v) {
         vm.setQualityGuard(QualityGuard.of(it)); gen++
     }
     Text(
         if (guard == QualityGuard.AUTO) tr("自动：会降音质的选项在「自动」下不启用，你手动打开才用")
         else tr("手动：选项完全按你的选择，不做音质拦截"),
-        fontSize = 14.sp, color = PerfSummary, modifier = Modifier.padding(top = 6.dp),
+        fontSize = persFontSize(14f), color = PerfSummary, modifier = Modifier.padding(top = 6.dp),
     )
 
-    Text(tr("极限延迟选项"), Modifier.padding(top = 14.dp), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-    Text(tr("每项可设自动/手动/关；不可用的会说明原因，不会假装开启"), fontSize = 14.sp, color = PerfSummary)
+    Text(tr("极限延迟选项"), Modifier.padding(top = 14.dp), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold))
+    Text(tr("每项可设自动/手动/关；不可用的会说明原因，不会假装开启"), fontSize = persFontSize(14f), color = PerfSummary)
     LatencyOptions.ALL.forEach { opt ->
         val m = remember(gen, opt.id) { vm.perfOptionMode(opt.id) }
         val eff = LatencyOptions.effective(opt, m, guard)
         Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr(opt.titleKey), Modifier.weight(1f), fontSize = 17.sp)
+                Text(tr(opt.titleKey), Modifier.weight(1f), fontSize = persFontSize(17f))
                 Text(
                     when (eff) {
                         LatencyOptions.Effective.ON -> tr("已启用")
@@ -223,15 +222,15 @@ internal fun PerfSection(vm: MainViewModel, st: UiState) {
                         LatencyOptions.Effective.BLOCKED_QUALITY -> tr("音质保护拦截")
                         LatencyOptions.Effective.UNAVAILABLE -> tr("不可用")
                     },
-                    fontSize = 14.sp,
+                    fontSize = persFontSize(14f),
                     color = if (eff == LatencyOptions.Effective.ON) MiuixTheme.colorScheme.primary else PerfSummary,
                 )
             }
-            Text(tr(opt.descKey), fontSize = 14.sp, color = PerfSummary)
-            Text(tr("收益：{0}", tr(opt.gainKey)), fontSize = 14.sp, color = PerfSummary)
-            Text(tr("代价：{0}", tr(opt.costKey)), fontSize = 14.sp, color = PerfSummary)
+            Text(tr(opt.descKey), fontSize = persFontSize(14f), color = PerfSummary)
+            Text(tr("收益：{0}", tr(opt.gainKey)), fontSize = persFontSize(14f), color = PerfSummary)
+            Text(tr("代价：{0}", tr(opt.costKey)), fontSize = persFontSize(14f), color = PerfSummary)
             if (opt.availability != Availability.REAL && opt.noteKey.isNotEmpty())
-                Text(tr(opt.noteKey), fontSize = 14.sp, color = PerfSummary)
+                Text(tr(opt.noteKey), fontSize = persFontSize(14f), color = PerfSummary)
             PerfChips(
                 listOf(OptionMode.AUTO.v to tr("自动"), OptionMode.MANUAL.v to tr("手动"), OptionMode.OFF.v to tr("关")),
                 m.v, enabled = opt.availability != Availability.UNAVAILABLE,

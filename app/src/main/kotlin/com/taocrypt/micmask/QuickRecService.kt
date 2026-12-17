@@ -1,5 +1,10 @@
 package com.taocrypt.micmask
 
+import com.taocrypt.micmask.ui2.persShape
+import com.taocrypt.micmask.ui2.PERS_CAT_DESC
+import com.taocrypt.micmask.ui2.persFontSize
+import com.taocrypt.micmask.ui2.persFontWeight
+
 import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
@@ -83,11 +88,11 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.taocrypt.micmask.ui2.MicMaskTheme
 import kotlinx.coroutines.flow.MutableStateFlow
-import top.yukonga.miuix.kmp.basic.Button
+import com.taocrypt.micmask.ui2.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
+import com.taocrypt.micmask.ui2.Card
+import com.taocrypt.micmask.ui2.Icon
+import com.taocrypt.micmask.ui2.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.io.File
@@ -272,7 +277,7 @@ class QuickRecService : Service() {
     @Composable
     private fun Panel() {
         val cs = MiuixTheme.colorScheme
-        val shape = RoundedCornerShape(16.dp)
+        val shape = persShape()
         val summary = cs.onSurfaceVariantSummary
         val recRed = Color(0xFFE5484D)
         // 外留 8dp 给阴影
@@ -284,19 +289,19 @@ class QuickRecService : Service() {
                     if (phase == 1) {
                         val t = rememberInfiniteTransition(label = "dot")
                         val a by t.animateFloat(1f, 0.25f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "dotA")
-                        Box(Modifier.size(8.dp).alpha(a).clip(CircleShape).background(recRed))
+                        Box(Modifier.size(8.dp).alpha(a).clip(persShape()).background(recRed))
                         Spacer(Modifier.width(6.dp))
                     }
-                    Text(if (src == 1) tr("录其他 App 的声音") else tr("录麦克风"), Modifier.weight(1f), fontSize = 13.sp, color = summary, maxLines = 1)
+                    Text(if (src == 1) tr("录其他 App 的声音") else tr("录麦克风"), Modifier.weight(1f), fontSize = persFontSize(13f), color = summary, maxLines = 1)
                     IconButton(onClick = { close(false) }, minWidth = 36.dp, minHeight = 36.dp) {
                         Icon(Icons.Outlined.Close, tr("关闭"), Modifier.size(18.dp), tint = summary)
                     }
                 }
                 PanelBody {
-                    Text(timeText, Modifier.fillMaxWidth(), fontSize = 30.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
+                    Text(timeText, Modifier.fillMaxWidth(), fontSize = persFontSize(30f), fontWeight = persFontWeight(FontWeight.Medium), textAlign = TextAlign.Center,
                         color = if (phase == 1) cs.primary else cs.onSurface,
                         style = MiuixTheme.textStyles.main.copy(fontFeatureSettings = "tnum"))
-                    Text(hintText, Modifier.fillMaxWidth().padding(top = 2.dp), fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Center,
+                    Text(hintText, Modifier.fillMaxWidth().padding(top = 2.dp), fontSize = persFontSize(12f), lineHeight = persFontSize(16f, PERS_CAT_DESC), textAlign = TextAlign.Center,
                         color = if (hintWarn) cs.error else summary)
                     // 录其他 App 录到静音：提示行下方给次级按钮「改用麦克风」
                     if (canSwitch && src == 1) {
@@ -336,7 +341,7 @@ class QuickRecService : Service() {
             }
             Icon(icon, null, Modifier.size(18.dp), tint = fg)
             Spacer(Modifier.width(4.dp))
-            Text(text, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = fg, maxLines = 1)
+            Text(text, fontSize = persFontSize(14f), fontWeight = persFontWeight(FontWeight.Medium), color = fg, maxLines = 1)
         }
     }
 

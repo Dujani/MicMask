@@ -41,12 +41,7 @@ import com.taocrypt.micmask.UiState
 import com.taocrypt.micmask.tr
 import com.taocrypt.micmask.tts.TtsFlowState
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -83,7 +78,7 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
     @Composable
     fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
         Box(
-            Modifier.clip(RoundedCornerShape(12.dp))
+            Modifier.clip(persShape())
                 .background(
                     if (selected) MiuixTheme.colorScheme.primary
                     else MiuixTheme.colorScheme.secondaryContainer,
@@ -93,8 +88,8 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                label, fontSize = 14.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                label, fontSize = persFontSize(14f),
+                fontWeight = if (selected) persFontWeight(FontWeight.SemiBold) else persFontWeight(FontWeight.Normal),
                 color = if (selected) MiuixTheme.colorScheme.onPrimary
                 else MiuixTheme.colorScheme.onSecondaryContainer,
             )
@@ -108,7 +103,7 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
         com.taocrypt.micmask.ui2.chrome.ChromeTopSpacer()
         Text(
             tr("Habla o escribe una frase y el proveedor elegido la reconoce y traduce; se lee con tu voz clonada. Tu audio y tu texto salen del teléfono solo si desbloqueas y consientes. Precios públicos verificados el 2026-12-16; pueden cambiar."),
-            Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 14.sp, color = Dim,
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = persFontSize(14f), color = Dim,
         )
 
         // ---- Bloqueo maestro de externos ----
@@ -137,27 +132,27 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
         // ---- Catálogo de proveedores Online (No. 23) ----
         SmallTitle(tr("Proveedor ONLINE"))
         Text(tr("Tarjetas con función real de su API, gratuito/cuota y precio orientativo. Tu clave se guarda cifrada por proveedor; antes de pagar, la aplicación se detiene y pregunta."),
-            Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontSize = 14.sp, color = Dim)
+            Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontSize = persFontSize(14f), color = Dim)
         com.taocrypt.micmask.online.Providers.ALL.forEach { prov ->
             Card(Modifier.fillMaxWidth().padding(Pad2)) {
                 Column(Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(prov.name, fontSize = 17.sp,
-                                fontWeight = if (on.provider == prov.id) FontWeight.SemiBold else FontWeight.Normal)
-                            Text(tr(prov.functionKey), fontSize = 14.sp, color = Dim)
+                            Text(prov.name, fontSize = persFontSize(17f),
+                                fontWeight = if (on.provider == prov.id) persFontWeight(FontWeight.SemiBold) else persFontWeight(FontWeight.Normal))
+                            Text(tr(prov.functionKey), fontSize = persFontSize(14f), color = Dim)
                         }
                         Text(
                             if (on.providerKeys[prov.id] == true) tr("Con clave") else tr("Sin clave"),
-                            fontSize = 14.sp,
+                            fontSize = persFontSize(14f),
                             color = if (on.providerKeys[prov.id] == true)
                                 MiuixTheme.colorScheme.primary else Dim)
                     }
-                    Text(tr(prov.freeKey), fontSize = 14.sp, color = Dim,
+                    Text(tr(prov.freeKey), fontSize = persFontSize(14f), color = Dim,
                         modifier = Modifier.padding(top = 6.dp))
-                    Text(tr(prov.priceKey), fontSize = 14.sp, color = Dim)
+                    Text(tr(prov.priceKey), fontSize = persFontSize(14f), color = Dim)
                     if (prov.noteKey.isNotEmpty())
-                        Text(tr(prov.noteKey), fontSize = 11.sp, color = Dim)
+                        Text(tr(prov.noteKey), fontSize = persFontSize(11f), color = Dim)
                     if (prov.id == "claude") {
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -168,7 +163,7 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                     }
                     if (prov.id == "deepgram" && on.provider == "deepgram") {
                         Spacer(Modifier.height(8.dp))
-                        Text(tr("Voz base Aura-2"), fontSize = 14.sp, color = Dim)
+                        Text(tr("Voz base Aura-2"), fontSize = persFontSize(14f), color = Dim)
                         Row(Modifier.padding(top = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Chip(tr("Femenina"), on.feminine) { vm.onSetFeminine(true) }
@@ -199,7 +194,7 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
         Card(Modifier.fillMaxWidth().padding(Pad2)) {
             Column(Modifier.padding(16.dp)) {
                 if (on.hasKey) {
-                    Text(tr("Clave guardada cifrada en el teléfono (••••)."), fontSize = 14.sp)
+                    Text(tr("Clave guardada cifrada en el teléfono (••••)."), fontSize = persFontSize(14f))
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(
@@ -218,27 +213,25 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                     }
                     if (on.blocked) Text(
                         tr("Desbloquea los servicios externos para probar la conexión."),
-                        Modifier.padding(top = 6.dp), fontSize = 14.sp, color = Dim,
+                        Modifier.padding(top = 6.dp), fontSize = persFontSize(14f), color = Dim,
                     )
                 } else {
                     Text(
                         tr("Crea tu clave en la consola de {0} y pégala aquí. Se guarda cifrada con el Keystore de Android; nunca se muestra ni se registra.", providerName),
-                        fontSize = 14.sp, color = Dim,
+                        fontSize = persFontSize(14f), color = Dim,
                     )
                     Spacer(Modifier.height(10.dp))
                     val onSurface = MiuixTheme.colorScheme.onSurface
                     androidx.compose.foundation.text.BasicTextField(
                         value = keyInput, onValueChange = { keyInput = it.trim() },
-                        textStyle = androidx.compose.ui.text.TextStyle(
-                            fontSize = 17.sp, lineHeight = 22.sp, color = onSurface,
-                        ),
+                        textStyle = persConfig().textStyle(17f, PERS_CAT_GENERAL, color = onSurface),
                         cursorBrush = androidx.compose.ui.graphics.SolidColor(MiuixTheme.colorScheme.primary),
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true, modifier = Modifier.fillMaxWidth(),
                         decorationBox = { inner ->
                             Box {
                                 if (keyInput.isEmpty()) {
-                                    Text(tr("Pega tu clave aquí…"), fontSize = 17.sp, color = Dim)
+                                    Text(tr("Pega tu clave aquí…"), fontSize = persFontSize(17f), color = Dim)
                                 }
                                 inner()
                             }
@@ -260,7 +253,7 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
         SmallTitle(tr("Idiomas"))
         Card(Modifier.fillMaxWidth().padding(Pad2)) {
             Column(Modifier.padding(16.dp)) {
-                Text(tr("Desde"), fontSize = 14.sp, color = Dim)
+                Text(tr("Desde"), fontSize = persFontSize(14f), color = Dim)
                 Row(
                     Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -278,7 +271,7 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                Text(tr("Hacia"), fontSize = 14.sp, color = Dim)
+                Text(tr("Hacia"), fontSize = persFontSize(14f), color = Dim)
                 Row(
                     Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -307,7 +300,7 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                         tr("录音中：{0} 秒 · 电平 {1}% · 峰值 {2}%",
                             "%.1f".format(recState.elapsedMs / 1000f),
                             (recState.level * 100).toInt(), (recState.peakLevel * 100).toInt()),
-                        fontSize = 14.sp,
+                        fontSize = persFontSize(14f),
                     )
                     Spacer(Modifier.height(6.dp))
                     LinearProgressIndicator(progress = recState.level)
@@ -340,25 +333,23 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                     )
                     if (st.liveOn) Text(
                         tr("先停止实时变声再录。"),
-                        Modifier.padding(top = 6.dp), fontSize = 14.sp, color = Dim,
+                        Modifier.padding(top = 6.dp), fontSize = persFontSize(14f), color = Dim,
                     )
                 }
                 msg?.let {
-                    Text(it, Modifier.padding(top = 8.dp), fontSize = 14.sp, color = Dim)
+                    Text(it, Modifier.padding(top = 8.dp), fontSize = persFontSize(14f), color = Dim)
                 }
                 Spacer(Modifier.height(14.dp))
                 val onSurface = MiuixTheme.colorScheme.onSurface
                 androidx.compose.foundation.text.BasicTextField(
                     value = on.inputText, onValueChange = { vm.onSetInput(it) },
-                    textStyle = androidx.compose.ui.text.TextStyle(
-                        fontSize = 17.sp, lineHeight = 24.sp, color = onSurface,
-                    ),
+                    textStyle = persConfig().textStyle(17f, PERS_CAT_GENERAL, color = onSurface),
                     cursorBrush = androidx.compose.ui.graphics.SolidColor(MiuixTheme.colorScheme.primary),
                     minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth(),
                     decorationBox = { inner ->
                         Box {
                             if (on.inputText.isEmpty()) {
-                                Text(tr("O escribe la frase aquí…"), fontSize = 17.sp, color = Dim)
+                                Text(tr("O escribe la frase aquí…"), fontSize = persFontSize(17f), color = Dim)
                             }
                             inner()
                         }
@@ -373,10 +364,10 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                     colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
                 if (on.status.isNotEmpty()) {
-                    Text(on.status, Modifier.padding(top = 8.dp), fontSize = 14.sp, color = Dim)
+                    Text(on.status, Modifier.padding(top = 8.dp), fontSize = persFontSize(14f), color = Dim)
                 }
                 if (on.error.isNotEmpty()) {
-                    Text(on.error, Modifier.padding(top = 8.dp), fontSize = 14.sp, color = Color(0xFFE5484D))
+                    Text(on.error, Modifier.padding(top = 8.dp), fontSize = persFontSize(14f), color = Color(0xFFE5484D))
                 }
             }
         }
@@ -387,27 +378,27 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
             Card(Modifier.fillMaxWidth().padding(Pad2)) {
                 Column(Modifier.padding(16.dp)) {
                     if (on.recognized.isNotEmpty()) {
-                        Text(tr("Escuchado: {0}", on.recognized), fontSize = 17.sp)
+                        Text(tr("Escuchado: {0}", on.recognized), fontSize = persFontSize(17f))
                         Spacer(Modifier.height(8.dp))
                     }
                     if (on.translated.isNotEmpty()) {
-                        Text(on.translated, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                        Text(on.translated, fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.Medium))
                         if (on.elapsedMs >= 0) {
                             Text(
                                 tr("Traducido en {0} segundos con {1}.",
                                     "%.1f".format(on.elapsedMs / 1000.0), providerName),
-                                Modifier.padding(top = 6.dp), fontSize = 14.sp, color = Dim,
+                                Modifier.padding(top = 6.dp), fontSize = persFontSize(14f), color = Dim,
                             )
                         }
                     }
                     when (val flow = t2.flow) {
                         is TtsFlowState.Synthesizing, is TtsFlowState.Converting -> {
                             Spacer(Modifier.height(10.dp))
-                            Text(tr("正在转换为你的语音…"), fontSize = 14.sp, color = Dim)
+                            Text(tr("正在转换为你的语音…"), fontSize = persFontSize(14f), color = Dim)
                         }
                         is TtsFlowState.Error -> {
                             Spacer(Modifier.height(10.dp))
-                            Text(flow.message, fontSize = 14.sp, color = Color(0xFFE5484D))
+                            Text(flow.message, fontSize = persFontSize(14f), color = Color(0xFFE5484D))
                         }
                         is TtsFlowState.Done -> {
                             Spacer(Modifier.height(10.dp))

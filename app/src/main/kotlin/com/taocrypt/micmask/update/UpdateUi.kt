@@ -1,4 +1,7 @@
 package com.taocrypt.micmask.update
+import com.taocrypt.micmask.ui2.PERS_CAT_DESC
+import com.taocrypt.micmask.ui2.persFontSize
+import com.taocrypt.micmask.ui2.persFontWeight
 
 import com.taocrypt.micmask.tr
 
@@ -32,16 +35,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
-import top.yukonga.miuix.kmp.basic.SmallTitle
+import com.taocrypt.micmask.ui2.Card
+import com.taocrypt.micmask.ui2.LinearProgressIndicator
+import com.taocrypt.micmask.ui2.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.preference.ArrowPreference
+import com.taocrypt.micmask.ui2.TextButton
+import com.taocrypt.micmask.ui2.TextField
+import com.taocrypt.micmask.ui2.ArrowPreference
 import com.taocrypt.micmask.ui2.chrome.GlassDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
+import com.taocrypt.micmask.ui2.WindowDialog
 
 private fun mb(b: Long) = "%.1f MB".format(b / 1048576.0)
 private fun speed(bps: Double) = if (bps >= 1048576) "%.1f MB/s".format(bps / 1048576) else "%.0f KB/s".format(bps / 1024)
@@ -54,13 +57,13 @@ private fun Notes(md: String) {
             val l = raw.trimEnd()
             if (i > 0) append('\n')
             when {
-                l.startsWith("#") -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(l.trimStart('#').trim()) }
+                l.startsWith("#") -> withStyle(SpanStyle(fontWeight = persFontWeight(FontWeight.Bold))) { append(l.trimStart('#').trim()) }
                 l.trimStart().startsWith("- ") || l.trimStart().startsWith("* ") -> append("• " + l.trimStart().drop(2).replace("**", "").replace("`", ""))
                 else -> append(l.replace("**", "").replace("`", ""))
             }
         }
     }
-    Text(text, fontSize = 14.sp, lineHeight = 19.sp)
+    Text(text, fontSize = persFontSize(14f), lineHeight = persFontSize(19f, PERS_CAT_DESC))
 }
 
 /** 全局更新对话框：V2App 里挂一次，Updater.dialog 控制显示。底部有推荐位 update（一行文字链接；强制更新与变声中不显示） */
@@ -102,7 +105,7 @@ fun UpdateDialog(liveOn: Boolean = false) {
                     LinearProgressIndicator(progress = p)
                     Spacer(Modifier.height(6.dp))
                     Text("${Updater.percent(s.got, s.total)}% · " + if (s.got == 0L) s.source else "${mb(s.got)} / ${mb(s.total)} · ${speed(s.bps)} · ${s.source}",
-                        fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                        fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(tr("取消下载"), onClick = { Updater.cancelDownload(ctx) }, modifier = Modifier.weight(1f))
@@ -116,7 +119,7 @@ fun UpdateDialog(liveOn: Boolean = false) {
                 }
                 else -> Column {
                     (st as? Updater.State.Fail)?.let {
-                        Text(tr("下载失败：{0}", it.msg), fontSize = 14.sp, color = MiuixTheme.colorScheme.error)
+                        Text(tr("下载失败：{0}", it.msg), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.error)
                         Spacer(Modifier.height(8.dp))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -153,20 +156,20 @@ fun MirrorPage() {
                 onSelectedIndexChange = { mode = it; Updater.setMode(ctx, it) })
         }
         Text(tr("填了自定义镜像时优先按顺序使用它们，最后直连；都失败才会用内置镜像。镜像格式：https://example.com（会拼成 镜像/https://github.com/…）"),
-            fontSize = 11.sp, color = summary, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp))
+            fontSize = persFontSize(11f), color = summary, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp))
 
         SmallTitle(tr("自定义镜像"))
         Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
             list.forEachIndexed { i, m ->
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${i + 1}. $m", fontSize = 17.sp, modifier = Modifier.weight(1f))
+                    Text("${i + 1}. $m", fontSize = persFontSize(17f), modifier = Modifier.weight(1f))
                     if (i > 0) TextButton(tr("上移"), onClick = { save(list.toMutableList().apply { add(i - 1, removeAt(i)) }) })
                     TextButton(tr("删除"), onClick = { save(list.filterIndexed { j, _ -> j != i }) })
                 }
             }
             Column(Modifier.padding(12.dp)) {
                 TextField(value = input, onValueChange = { input = it; err = null }, label = tr("添加镜像，如 https://gh-proxy.com"), singleLine = true)
-                err?.let { Text(it, fontSize = 14.sp, color = MiuixTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp)) }
+                err?.let { Text(it, fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp)) }
                 Spacer(Modifier.height(8.dp))
                 TextButton(tr("添加"), modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.textButtonColorsPrimary(), onClick = {
                     val m = Updater.normalizeMirror(input)
@@ -188,8 +191,8 @@ fun MirrorPage() {
                 })
             results.forEach { r ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-                    Text(r.base ?: tr("GitHub 直连"), fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    Text(if (r.ok) speed(r.bps) else tr("不可用"), fontSize = 14.sp,
+                    Text(r.base ?: tr("GitHub 直连"), fontSize = persFontSize(14f), modifier = Modifier.weight(1f))
+                    Text(if (r.ok) speed(r.bps) else tr("不可用"), fontSize = persFontSize(14f),
                         color = if (r.ok) MiuixTheme.colorScheme.primary else summary)
                 }
             }
@@ -214,7 +217,7 @@ fun UpstreamNoticeDialog() {
         onDismissRequest = { UpstreamNotice.later() }) {
         Column {
             Text(tr("Es solo un aviso: esta app no instala la versión original, porque perderías el español y tus ajustes. Tus actualizaciones siguen llegando desde Dujani/MicMask."),
-                fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
             if (notice.notes.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
                 Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {

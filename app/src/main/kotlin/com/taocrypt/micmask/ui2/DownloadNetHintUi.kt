@@ -15,8 +15,6 @@ import com.taocrypt.micmask.repo.ResourcePage
 import com.taocrypt.micmask.tr
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.window.WindowDialog
 
 /**
  * round8：下载提示里的「去哪儿手动下载」改为官网资源下载页（ResourcePage，每类资源一张卡片，带锚点自动滚动高亮），不再让用户去腾讯频道搜 tag。
@@ -80,7 +78,7 @@ internal fun ResourcePageButtons(anchors: List<String>, top: androidx.compose.ui
 internal fun NoPickDialog(title: String, anchor: String, onDismiss: () -> Unit) {
     WindowDialog(show = true, title = title, onDismissRequest = onDismiss) {
         // 用户 12-16 23:06：加「去腾讯频道」按钮，说明可以去频道的「素材分享」板块找
-        Text(tr("可以去官网资源下载页下载「{0}」，也可以去腾讯频道的「素材分享」板块找，下好后回来再选。", resourceName(anchor)), fontSize = 17.sp)
+        Text(tr("可以去官网资源下载页下载「{0}」，也可以去腾讯频道的「素材分享」板块找，下好后回来再选。", resourceName(anchor)), fontSize = persFontSize(17f))
         ResourcePageButtons(listOf(anchor), top = 12.dp, onOpen = onDismiss)
         val ctx = LocalContext.current
         TextButton(tr("去腾讯频道"), onClick = {
@@ -111,12 +109,12 @@ internal fun DownloadNetHintDialog(openRepo: () -> Unit, manualImport: ((Int) ->
     val noOff = DownloadNetHint.noOfficial.value
     if (noRepo || noOff) {
         WindowDialog(show = true, title = if (noRepo) tr("还没有启用模型仓库") else tr("没有启用官方模型仓库"), onDismissRequest = { show = false }) {
-            if (noRepo && kind != 0) Text(tr("Al tocar Descargar se cierra este aviso y se descargan automáticamente dentro de la aplicación el codificador de hablante y los modelos MeanVC2, con progreso real. Fuente comunitaria fijada, verificada por tamaño y SHA-256. Si el cambio de voz en vivo está activo, se detendrá para descargar."), fontSize = 17.sp)
-            else if (noRepo) Text(tr("在线下载要先在「设置 › 模型仓库」添加并启用官方仓库，地址可在 QQ 群或腾讯频道获取。"), fontSize = 17.sp)
-            else Text(tr("已启用的模型仓库都不是官方仓库。第三方仓库由第三方维护，MicMask 无法审核其内容，里面可能没有基础模型等文件，下载可能失败或用不了。建议在「设置 › 模型仓库」添加并启用官方仓库，地址可在 QQ 群或腾讯频道获取。"), fontSize = 17.sp)
-            if (kind == 0) Text(tr("也可以：") + resourceTip(topic, baseReady), fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+            if (noRepo && kind != 0) Text(tr("Al tocar Descargar se cierra este aviso y se descargan automáticamente dentro de la aplicación el codificador de hablante y los modelos MeanVC2, con progreso real. Fuente comunitaria fijada, verificada por tamaño y SHA-256. Si el cambio de voz en vivo está activo, se detendrá para descargar."), fontSize = persFontSize(17f))
+            else if (noRepo) Text(tr("在线下载要先在「设置 › 模型仓库」添加并启用官方仓库，地址可在 QQ 群或腾讯频道获取。"), fontSize = persFontSize(17f))
+            else Text(tr("已启用的模型仓库都不是官方仓库。第三方仓库由第三方维护，MicMask 无法审核其内容，里面可能没有基础模型等文件，下载可能失败或用不了。建议在「设置 › 模型仓库」添加并启用官方仓库，地址可在 QQ 群或腾讯频道获取。"), fontSize = persFontSize(17f))
+            if (kind == 0) Text(tr("也可以：") + resourceTip(topic, baseReady), fontSize = persFontSize(14f), modifier = Modifier.padding(top = 6.dp))
             // round9（用户 12-15 16:46）：说明「仍然下载」后不再提醒（noOfficialAck 只在本次运行内有效，与 round6 规则一致）
-            if (noOff) Text(tr("点「仍然下载」后，在你关闭并重新打开 App 之前不会再提醒。"), fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+            if (noOff) Text(tr("点「仍然下载」后，在你关闭并重新打开 App 之前不会再提醒。"), fontSize = persFontSize(14f), modifier = Modifier.padding(top = 6.dp))
             // Sin repositorio no hay fuente de donde descargar: un toque lleva directo a
             // configurarlo (sin «Entendido» que no descarga nada); al volver, Descargar baja solo.
             if (kind != 0) {
@@ -140,10 +138,10 @@ internal fun DownloadNetHintDialog(openRepo: () -> Unit, manualImport: ((Int) ->
     val failed = DownloadNetHint.sessionFailed() || fail.isNotEmpty()
     WindowDialog(show = true, title = if (fail.isNotEmpty()) tr("模型下载失败") else tr("下载慢或中断？"),
         onDismissRequest = { show = false }) {
-        if (fail.isNotEmpty()) Text(fail, fontSize = 17.sp)
-        else Text(tr("La descarga va lenta o se cortó. Lo ya bajado se conserva en el teléfono: al reanudar se sigue desde donde iba, sin empezar de cero."), fontSize = 17.sp)
+        if (fail.isNotEmpty()) Text(fail, fontSize = persFontSize(17f))
+        else Text(tr("La descarga va lenta o se cortó. Lo ya bajado se conserva en el teléfono: al reanudar se sigue desde donde iba, sin empezar de cero."), fontSize = persFontSize(17f))
         Text(tr("Consejos: cambia de red (por ejemplo, datos móviles) si sigue lenta. El progreso ya descargado no se pierde."),
-            fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+            fontSize = persFontSize(14f), modifier = Modifier.padding(top = 6.dp))
         TextButton(
             when {
                 failed && pct > 0 -> tr("Reanudar desde el {0} %", pct)

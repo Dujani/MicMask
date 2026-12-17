@@ -7,6 +7,11 @@
 // 其余为 MicMask 自写，以 GPL-3.0 发布。
 package com.taocrypt.micmask.ui2.chrome
 
+import com.taocrypt.micmask.ui2.persShape
+import com.taocrypt.micmask.ui2.PERS_CAT_DESC
+import com.taocrypt.micmask.ui2.persFontSize
+import com.taocrypt.micmask.ui2.persFontWeight
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -59,7 +64,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Icon
+import com.taocrypt.micmask.ui2.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -91,7 +96,7 @@ fun isWideScreen(): Boolean {
 /** 柔光玻璃面：模糊（Android 12+）+ 半透明底色 + 柔光描边 + 浮起阴影 */
 @Composable
 internal fun Modifier.softGlassSurface(hazeState: HazeState?, shape: Shape, elevation: Dp = 14.dp, blur: Dp = 24.dp, tint: Color = SoftGlass.tint()): Modifier {
-    val surface = MiuixTheme.colorScheme.surface
+    val surface = com.taocrypt.micmask.ui2.persColors().surface
     val fallback = SoftGlass.fallback()
     val stroke = SoftGlass.stroke()
     return this
@@ -106,15 +111,15 @@ internal fun Modifier.softGlassSurface(hazeState: HazeState?, shape: Shape, elev
                 fallbackTint = HazeTint(fallback)
             } else Modifier.background(fallback)
         )
-        .border(0.8.dp, stroke, shape)
+        .border(com.taocrypt.micmask.ui2.persBorderWidth(), stroke, shape)
 }
 
 @Composable
-private fun indicatorColor(): Color = MiuixTheme.colorScheme.primary.copy(alpha = if (SoftGlass.isDark()) 0.20f else 0.12f)
+private fun indicatorColor(): Color = com.taocrypt.micmask.ui2.persColors().buttonBg
 
 @Composable
 private fun itemColor(selected: Boolean): Color {
-    val c by animateColorAsState(if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+    val c by animateColorAsState(if (selected) com.taocrypt.micmask.ui2.persColors().accent else com.taocrypt.micmask.ui2.persColors().muted,
         tween(160), label = "navItemColor")
     return c
 }
@@ -153,7 +158,9 @@ fun SoftGlassBottomBar(
         }
     }
     val ind = indicatorColor()
-    val shape = RoundedCornerShape(50)
+    val indStroke = com.taocrypt.micmask.ui2.persColors().accent
+    val indWidth = with(density) { com.taocrypt.micmask.ui2.persBorderWidth(1.5f).toPx() }
+    val shape = persShape()
     Box(
         modifier
             .widthIn(max = ChromeNavDefaults.BarMaxWidth)
@@ -163,8 +170,13 @@ fun SoftGlassBottomBar(
             .onSizeChanged { barW = it.width }
             .drawBehind {
                 val w = right.value - left.value
-                if (w > 0f) drawRoundRect(ind, topLeft = Offset(left.value, inset), size = Size(w, size.height - 2 * inset),
-                    cornerRadius = CornerRadius((size.height - 2 * inset) / 2f))
+                if (w > 0f) {
+                    drawRoundRect(ind, topLeft = Offset(left.value, inset), size = Size(w, size.height - 2 * inset),
+                        cornerRadius = CornerRadius((size.height - 2 * inset) / 2f))
+                    drawRoundRect(indStroke, topLeft = Offset(left.value, inset), size = Size(w, size.height - 2 * inset),
+                        cornerRadius = CornerRadius((size.height - 2 * inset) / 2f),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = indWidth))
+                }
             },
     ) {
         Row(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = ChromeNavDefaults.BarPaddingH)) {
@@ -180,8 +192,8 @@ fun SoftGlassBottomBar(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Icon(item.icon, item.label, tint = c, modifier = Modifier.size(24.dp))
-                    Text(item.label, fontSize = 11.sp, lineHeight = 13.sp, color = c, maxLines = 1, overflow = TextOverflow.Clip,
-                        fontWeight = if (i == sel) FontWeight.Medium else FontWeight.Normal)
+                    Text(item.label, fontSize = persFontSize(11f, com.taocrypt.micmask.ui2.PERS_CAT_BUTTON), lineHeight = persFontSize(13f, PERS_CAT_DESC), color = c, maxLines = 1, overflow = TextOverflow.Clip,
+                        fontWeight = if (i == sel) persFontWeight(FontWeight.Medium) else persFontWeight(FontWeight.Normal))
                 }
             }
         }
@@ -216,7 +228,9 @@ fun SoftGlassRail(
         }
     }
     val ind = indicatorColor()
-    val shape = chromeShape(28.dp)   // uiround2：连续曲率圆角
+    val indStroke = com.taocrypt.micmask.ui2.persColors().accent
+    val indWidth = with(density) { com.taocrypt.micmask.ui2.persBorderWidth(1.5f).toPx() }
+    val shape = persShape()
     val ix = with(density) { 6.dp.toPx() }
     Column(
         modifier
@@ -224,8 +238,13 @@ fun SoftGlassRail(
             .softGlassSurface(hazeState, shape)
             .drawBehind {
                 val h = bottom.value - top.value
-                if (h > 0f) drawRoundRect(ind, topLeft = Offset(ix, top.value), size = Size(size.width - 2 * ix, h),
-                    cornerRadius = CornerRadius(h / 2f))
+                if (h > 0f) {
+                    drawRoundRect(ind, topLeft = Offset(ix, top.value), size = Size(size.width - 2 * ix, h),
+                        cornerRadius = CornerRadius(h / 2f))
+                    drawRoundRect(indStroke, topLeft = Offset(ix, top.value), size = Size(size.width - 2 * ix, h),
+                        cornerRadius = CornerRadius(h / 2f),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = indWidth))
+                }
             }
             .padding(vertical = ChromeNavDefaults.RailPadding),
     ) {
@@ -242,8 +261,8 @@ fun SoftGlassRail(
             ) {
                 Icon(item.icon, item.label, tint = c, modifier = Modifier.size(24.dp))
                 Spacer(Modifier.width(14.dp))
-                Text(item.label, fontSize = 17.sp, color = c, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    fontWeight = if (i == sel) FontWeight.Medium else FontWeight.Normal)
+                Text(item.label, fontSize = persFontSize(17f, com.taocrypt.micmask.ui2.PERS_CAT_BUTTON), color = c, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    fontWeight = if (i == sel) persFontWeight(FontWeight.Medium) else persFontWeight(FontWeight.Normal))
             }
         }
     }

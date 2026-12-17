@@ -47,9 +47,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.window.WindowDialog
 
 /**
  * Descargar voces (fase 14): lista larga de las dos fuentes de Dujani
@@ -122,12 +119,12 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                 Text(
                     tr("Busca y descarga voces RVC de terceros. Nada se descarga hasta que toques una voz y aceptes."),
-                    fontSize = 14.sp, color = DesignMuted,
+                    fontSize = persFontSize(14f), color = DesignMuted,
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
                     tr("界面：Puedes encolar varias voces (hasta 3 descargas a la vez): siguen en segundo plano aunque salgas de esta pantalla, y se instalan una a una en orden de finalización."),
-                    fontSize = 14.sp, color = DesignMuted,
+                    fontSize = persFontSize(14f), color = DesignMuted,
                 )
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -138,23 +135,23 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
                     )
                     Spacer(Modifier.width(10.dp))
                     Box(
-                        Modifier.clip(RoundedCornerShape(12.dp))
-                            .background(DesignGreen.copy(alpha = 0.22f))
-                            .border(1.5.dp, DesignGreen, RoundedCornerShape(12.dp))
+                        Modifier.clip(persShape())
+                            .background(persColors().buttonBg)
+                            .border(persBorderWidth(1.5f), DesignGreen, persShape())
                             .clickable { showAddSource = true }
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                     ) {
-                        Text("+", fontSize = 17.sp, color = DesignText)
+                        Text("+", fontSize = persFontSize(17f), color = DesignText)
                     }
                     Spacer(Modifier.width(10.dp))
                     Box(
-                        Modifier.clip(RoundedCornerShape(12.dp))
-                            .background(DesignGreen.copy(alpha = 0.22f))
-                            .border(1.5.dp, DesignGreen, RoundedCornerShape(12.dp))
+                        Modifier.clip(persShape())
+                            .background(persColors().buttonBg)
+                            .border(persBorderWidth(1.5f), DesignGreen, persShape())
                             .clickable { if (!loading) load(query.trim()) }
                             .padding(horizontal = 18.dp, vertical = 14.dp),
                     ) {
-                        Text(tr("Buscar"), fontSize = 17.sp, color = DesignText)
+                        Text(tr("Buscar"), fontSize = persFontSize(17f), color = DesignText)
                     }
                 }
             }
@@ -167,7 +164,7 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
             item {
                 Text(
                     tr("Cargando voces de las fuentes…"),
-                    fontSize = 17.sp, color = DesignMuted,
+                    fontSize = persFontSize(17f), color = DesignMuted,
                     modifier = Modifier.padding(horizontal = 20.dp),
                 )
             }
@@ -176,7 +173,7 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
             item {
                 Text(
                     tr("Hugging Face no respondió: {0}", err),
-                    fontSize = 14.sp, color = DesignRed,
+                    fontSize = persFontSize(14f), color = DesignRed,
                     modifier = Modifier.padding(horizontal = 20.dp),
                 )
             }
@@ -185,7 +182,7 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
             item {
                 Text(
                     tr("voice-models.com no respondió: {0}", err),
-                    fontSize = 14.sp, color = DesignRed,
+                    fontSize = persFontSize(14f), color = DesignRed,
                     modifier = Modifier.padding(horizontal = 20.dp),
                 )
             }
@@ -193,17 +190,17 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
         catalog?.customErrors?.forEach { err ->
             item {
                 Text(tr("Fuente agregada no respondió: {0}", err),
-                    fontSize = 14.sp, color = DesignRed,
+                    fontSize = persFontSize(14f), color = DesignRed,
                     modifier = Modifier.padding(horizontal = 20.dp))
             }
         }
         if (customSources.isNotEmpty()) {
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                    Text(tr("Fuentes agregadas"), fontSize = 14.sp, color = DesignMuted)
+                    Text(tr("Fuentes agregadas"), fontSize = persFontSize(14f), color = DesignMuted)
                     customSources.forEach { src ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(parseCustomSource(src)?.label ?: src, fontSize = 14.sp,
+                            Text(parseCustomSource(src)?.label ?: src, fontSize = persFontSize(14f),
                                 color = DesignText, modifier = Modifier.weight(1f),
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                             TextButton(tr("Quitar"), onClick = {
@@ -218,7 +215,7 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
             item {
                 Text(
                     tr("{0} voces", voices.size),
-                    fontSize = 14.sp, color = DesignMuted,
+                    fontSize = persFontSize(14f), color = DesignMuted,
                     modifier = Modifier.padding(horizontal = 20.dp),
                 )
             }
@@ -232,7 +229,7 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
                         } else {
                             tr("Sin resultados para «{0}» en las fuentes que respondieron.", searched)
                         },
-                        fontSize = 17.sp, color = DesignMuted,
+                        fontSize = persFontSize(17f), color = DesignMuted,
                     )
                     Spacer(Modifier.height(8.dp))
                     TextButton(tr("Reintentar"), onClick = { load(searched, force = true) })
@@ -246,7 +243,7 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            voice.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                            voice.name, fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold),
                             color = DesignText, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         )
                         val size = formatVoiceSize(voice.sizeBytes, voice.sizeExact)
@@ -255,11 +252,11 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
                         Text(
                             listOf(voice.sourceLabel, format, size, voice.detail)
                                 .filter { it.isNotBlank() }.joinToString(" · "),
-                            fontSize = 14.sp, color = DesignMuted,
+                            fontSize = persFontSize(14f), color = DesignMuted,
                             maxLines = 2, overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Text("›", fontSize = 28.sp, color = DesignGreen)
+                    Text("›", fontSize = persFontSize(28f), color = DesignGreen)
                 }
             }
         }
@@ -270,11 +267,11 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
         WindowDialog(show = true, title = tr("Agregar fuente de voces"),
             onDismissRequest = { showAddSource = false }) {
             Text(tr("Pega un enlace de un repositorio de Hugging Face, de voice-models.com o un ZIP directo de una voz. Sus voces se anexarán a la lista. Solo se descarga lo que toques y aceptes."),
-                fontSize = 14.sp)
+                fontSize = persFontSize(14f))
             Spacer(Modifier.height(10.dp))
             TextField(value = newSourceUrl, onValueChange = { newSourceUrl = it; addSourceError = null },
                 label = tr("Enlace de la fuente"), singleLine = true, modifier = Modifier.fillMaxWidth())
-            addSourceError?.let { Text(it, fontSize = 14.sp, color = DesignRed,
+            addSourceError?.let { Text(it, fontSize = persFontSize(14f), color = DesignRed,
                 modifier = Modifier.padding(top = 6.dp)) }
             TextButton(tr("Agregar"), onClick = {
                 val parsed = parseCustomSource(newSourceUrl)
@@ -306,7 +303,7 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
                     "«{0}» es una voz subida por terceros a {1}. MicMask no la incluye ni la redistribuye en su repositorio: se descarga directamente de la fuente a tu teléfono. Descárgala solo si tienes permiso o derecho a usar esa voz; el uso que hagas de ella es tu responsabilidad.",
                     voice.name, voice.sourceLabel,
                 ),
-                fontSize = 17.sp,
+                fontSize = persFontSize(17f),
             )
             TextButton(
                 tr("下载"), onClick = { startDownload(voice) },
@@ -325,9 +322,9 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
 /** Tarjeta con el mismo formato visual que Importar ZIP en la biblioteca. */
 @Composable
 private fun VoiceCard(onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(topStart = 4.dp, topEnd = 16.dp, bottomEnd = 4.dp, bottomStart = 16.dp)
+    val shape = persShape()
     var m = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
-        .clip(shape).background(DesignCard).border(1.dp, DesignRed.copy(alpha = 0.55f), shape)
+        .clip(shape).background(DesignCard).border(persBorderWidth(), persColors().contour.copy(alpha = 0.55f), shape)
     if (onClick != null) m = m.clickable { onClick() }
     Box(m.padding(14.dp)) { content() }
 }

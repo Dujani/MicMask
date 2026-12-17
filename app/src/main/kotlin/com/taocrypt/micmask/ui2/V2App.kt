@@ -116,25 +116,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.scrollBy
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Checkbox
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.basic.Slider
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -156,8 +145,6 @@ import top.yukonga.miuix.kmp.icon.extended.Share
 import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.icon.extended.Tune
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import com.taocrypt.micmask.ui2.chrome.ChromeNavDefaults
 import com.taocrypt.micmask.ui2.chrome.ChromeNavItem
 import com.taocrypt.micmask.ui2.chrome.ChromeStyle
@@ -184,7 +171,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import top.yukonga.miuix.kmp.utils.overScrollVertical
-import top.yukonga.miuix.kmp.window.WindowDialog
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -216,7 +202,7 @@ private class UiPrefs(ctx: Context) {
     var rail by mutableStateOf(sp.getBoolean("rail", true))       // 宽屏侧栏（默认开）
     var squircle by mutableStateOf(sp.getBoolean("squircle", true))   // 连续曲率圆角（默认开）
     var saveBlur by mutableStateOf(sp.getBoolean("psblur", true))     // 省电模式时关闭模糊 / 玻璃（默认开）
-    init { CurrentDesign.load(ctx) }
+    init { CurrentDesign.load(ctx); PersonalizationStore.load(ctx) }
     var advanced by mutableStateOf(sp.getBoolean("uimode_adv", false))  // false=Normal (imágenes 1-4) true=Avanzada (5-8)
     val uiMode: UiMode get() = UiModeLogic.fromStored(advanced)
     fun toggleUiMode() { advanced = UiModeLogic.toStored(UiModeLogic.toggle(uiMode)); sp.edit().putBoolean("uimode_adv", advanced).apply() }
@@ -228,6 +214,18 @@ private class UiPrefs(ctx: Context) {
     fun chrome(powerSave: Boolean) = ChromeStyle(topBar = topbar, navStyle = navEff, rail = rail, blurOff = saveBlur && powerSave,
         squircle = squircle)
     fun controller(): ThemeController = micMaskThemeController(mode, monet, key)
+}
+
+/** Apartado de Personalización (No. 25) de cada pantalla principal/secundaria. */
+private fun persSectionFor(page: String?, mainPage: Int): PersSection = when (page) {
+    null -> when (mainPage) {
+        0 -> PersSection.VOICE_CHANGE; 1 -> PersSection.LINK
+        2 -> PersSection.VOICE; else -> PersSection.SETTINGS
+    }
+    "voicedownload" -> PersSection.VOICE
+    "tts2", "tts", "file", "mv2extract", "localstudio", "importer",
+    "translate", "online", "cloud", "mim3" -> PersSection.VOICE_CHANGE
+    else -> PersSection.SETTINGS
 }
 
 /** v2 界面：四栏（变声〔AI 变声 / 普通变声 / 虚拟声卡 三段〕/ 传音 / 语音 / 设置）+ 二级页，悬浮液态玻璃底栏 */
@@ -304,7 +302,8 @@ fun V2App(vm: MainViewModel) {
             label = "sub",
         ) { stack ->
             val page = stack.lastOrNull()
-            Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.background)) {
+            PersonalizationScope(persSectionFor(page, mainPage)) {
+            Box(Modifier.fillMaxSize().background(persColors().bg)) {
                 when (page) {
                     "tts2" -> SubPage(tr("克隆语音朗读"), { goBack(page) }, underScroll = true) { Tts2Page(vm, st) }
                     "tts" -> SubPage(tr("文字转语音"), { goBack(page) }, underScroll = true) { TtsPage(vm, st) }
@@ -318,7 +317,8 @@ fun V2App(vm: MainViewModel) {
                     "cloud" -> SubPage(tr("界面：NUBE"), { goBack(page) }, underScroll = true) { CloudPage(vm, st) }
                     "whitelist" -> SubPage(tr("目标应用"), { goBack(page) }, underScroll = true) { WhitelistPage(vm) }
                     "zygtargets" -> SubPage(tr("进程内供音目标应用"), { goBack(page) }, underScroll = true) { WhitelistPage(vm, zyg = true, restart = st.zygRestart) }
-                    "theme" -> SubPage(tr("外观"), { goBack(page) }, underScroll = true) { ThemePage(ui) }
+                    "theme" -> SubPage(tr("外观"), { goBack(page) }, underScroll = true) { ThemePage(ui) { openSub(it) } }
+                    "personalization" -> SubPage(tr("界面：Personalización"), { goBack(page) }, underScroll = true) { PersonalizationPage() }
                     "resources" -> SubPage(tr("界面：Recursos y modelos"), { goBack(page) }, underScroll = true) { ResourcesPage(vm, st) { openSub(it) } }
                     "about" -> SubPage(tr("关于"), { goBack(page) }, underScroll = true) { AboutPage(vm, { openSub("logs") }, { openSub("mirrors") }, { openSub("disclaimer") }, { openSub("refs") }, { openSub("privacy") }, { openSub("feedback") }) }
                     "disclaimer" -> SubPage(tr("免责声明"), { goBack(page) }, underScroll = true) { DisclaimerPage() }
@@ -331,6 +331,7 @@ fun V2App(vm: MainViewModel) {
                     "manual" -> SubPage(tr("使用教程"), { goBack(page) }, underScroll = true) { ManualPage(manualJump) }
                     else -> MainTabs(vm, st, ui, mainPage, { mainPage = it }) { openSub(it) }
                 }
+            }
             }
         }
         // Fase 22: al abrir, el diálogo de actualización sale en la interfaz principal
@@ -355,6 +356,17 @@ fun V2App(vm: MainViewModel) {
                 com.taocrypt.micmask.update.Updater.check(ctx, silent = true)
             com.taocrypt.micmask.update.UpstreamNotice.check(ctx)
         }
+        // No. 25: detectar actualización aunque la app ya esté abierta:
+        // comprobación periódica y al cambiar de pantalla (con freno interno).
+        LaunchedEffect(Unit) {
+            while (true) {
+                kotlinx.coroutines.delay(com.taocrypt.micmask.update.Updater.PERIODIC_MS)
+                com.taocrypt.micmask.update.Updater.checkIfDue(ctx)
+            }
+        }
+        LaunchedEffect(navStack, mainPage) {
+            com.taocrypt.micmask.update.Updater.checkIfDue(ctx, screenChange = true)
+        }
         LaunchedEffect(updState) {
             val u = updState
             if (u is com.taocrypt.micmask.update.Updater.State.Newer &&
@@ -368,19 +380,19 @@ fun V2App(vm: MainViewModel) {
             fun go(r: String?) { r?.let { if (it == "@sfx") { goHome(); PageJump.go(2) } else openSub(it) } }
             WindowDialog(show = true, title = tr("导入到 MicMask"), summary = tr("收到 {0} 个音频，要用来做什么？", st.shareAudioAsk.size),
                 onDismissRequest = { vm.shareAudioChoose(null) }) {
-                top.yukonga.miuix.kmp.basic.TextButton(tr("文件变声"), onClick = { go(vm.shareAudioChoose(true)) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                TextButton(tr("文件变声"), onClick = { go(vm.shareAudioChoose(true)) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
-                top.yukonga.miuix.kmp.basic.TextButton(tr("导入本地音频"), onClick = { go(vm.shareAudioToLocal()) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-                top.yukonga.miuix.kmp.basic.TextButton(tr("加入音效包"), onClick = { go(vm.shareAudioChoose(false)) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-                top.yukonga.miuix.kmp.basic.TextButton(tr("取消"), onClick = { vm.shareAudioChoose(null) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                TextButton(tr("导入本地音频"), onClick = { go(vm.shareAudioToLocal()) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                TextButton(tr("加入音效包"), onClick = { go(vm.shareAudioChoose(false)) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                TextButton(tr("取消"), onClick = { vm.shareAudioChoose(null) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             }
         }
         if (st.echoAsk) {
             WindowDialog(show = true, title = tr("外放回音提醒"), onDismissRequest = { vm.echoHintDone(false) }) {
-                Text(tr("两人同时开麦时，对方说的话被你这边又变声传了出去，而且声音越来越尖？\n\n外放时对方声音会被麦克风收进去再变声送回，形成回音。每绕一圈就再变一次调，所以越来越尖。请戴耳机，或关闭耳返、调高静音门限。\n\n只要有一方戴耳机，越绕越尖的循环就会断开；两人都戴效果最好。"), fontSize = 17.sp)
-                top.yukonga.miuix.kmp.basic.TextButton(tr("知道了"), onClick = { vm.echoHintDone(false) }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                Text(tr("两人同时开麦时，对方说的话被你这边又变声传了出去，而且声音越来越尖？\n\n外放时对方声音会被麦克风收进去再变声送回，形成回音。每绕一圈就再变一次调，所以越来越尖。请戴耳机，或关闭耳返、调高静音门限。\n\n只要有一方戴耳机，越绕越尖的循环就会断开；两人都戴效果最好。"), fontSize = persFontSize(17f))
+                TextButton(tr("知道了"), onClick = { vm.echoHintDone(false) }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                     colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
-                top.yukonga.miuix.kmp.basic.TextButton(tr("不再提示"), onClick = { vm.echoHintDone(true) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                TextButton(tr("不再提示"), onClick = { vm.echoHintDone(true) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             }
         }
         // alpha.10：安卓 13 以下 + Magisk Alpha，下载模块前再确认一次
@@ -389,28 +401,28 @@ fun V2App(vm: MainViewModel) {
         if (moduleRiskAsk) {
             WindowDialog(show = true, title = tr("刷入模块前请注意"), onDismissRequest = { moduleRiskAsk = false }) {
                 MagiskAlphaWarning()
-                top.yukonga.miuix.kmp.basic.TextButton(tr("我已了解风险，继续下载"), onClick = {
+                TextButton(tr("我已了解风险，继续下载"), onClick = {
                     moduleRiskAsk = false
                     runCatching { com.taocrypt.micmask.L.w("模块风险提示：用户确认后继续打开模块下载页") }
                     openUrl(ctx, AboutLinks.SITE_MODULE)
                 }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
-                top.yukonga.miuix.kmp.basic.TextButton(tr("取消"), onClick = { moduleRiskAsk = false }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                TextButton(tr("取消"), onClick = { moduleRiskAsk = false }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
             }
         }
         // alpha.32：这台手机的系统不允许 shell（Shizuku / adb）注入麦克风
         if (st.shellNoRouteAsk) {
             WindowDialog(show = true, title = tr("这台手机不能用 Shizuku 注入"), onDismissRequest = { vm.dismissShellNoRoute() }) {
-                Text(tr("这台手机的系统没有给 shell（Shizuku / adb 启动的服务）音频路由权限（MODIFY_AUDIO_ROUTING），MicMask 没法把变声送进其他应用的麦克风，反复点开始也不会成功。\n\n解决办法：\n· 手机已 ROOT：刷入 MicMask 模块，在「设置 → 运行模式」开启「系统权限模式」（ROOT 模式注入时同样降为 shell 身份，单开 ROOT 模式通常也不行）。\n· 没有 ROOT：可以用普通模式（外放录播），或用传音让电脑 / 另一台手机变声。\n\n已记住这个结果：之后在当前模式下点开始会直接显示这条说明，不再启动注入。切换运行模式、升级 App 或在「设置 → 其他 → 重置换源」后会重新检测。"), fontSize = 17.sp)
-                top.yukonga.miuix.kmp.basic.TextButton(tr("知道了"), onClick = { vm.dismissShellNoRoute() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                Text(tr("这台手机的系统没有给 shell（Shizuku / adb 启动的服务）音频路由权限（MODIFY_AUDIO_ROUTING），MicMask 没法把变声送进其他应用的麦克风，反复点开始也不会成功。\n\n解决办法：\n· 手机已 ROOT：刷入 MicMask 模块，在「设置 → 运行模式」开启「系统权限模式」（ROOT 模式注入时同样降为 shell 身份，单开 ROOT 模式通常也不行）。\n· 没有 ROOT：可以用普通模式（外放录播），或用传音让电脑 / 另一台手机变声。\n\n已记住这个结果：之后在当前模式下点开始会直接显示这条说明，不再启动注入。切换运行模式、升级 App 或在「设置 → 其他 → 重置换源」后会重新检测。"), fontSize = persFontSize(17f))
+                TextButton(tr("知道了"), onClick = { vm.dismissShellNoRoute() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                     colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
-                top.yukonga.miuix.kmp.basic.TextButton(tr("查看说明"), onClick = {
+                TextButton(tr("查看说明"), onClick = {
                     vm.dismissShellNoRoute()
                     manualJump = Md.slug(com.taocrypt.micmask.inject.ShellRouteGate.MANUAL_HEADING)
                     openSub("manual")
                 }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                 if (vm.magiskAlphaRisk.value) MagiskAlphaWarning(Modifier.padding(top = 12.dp))
-                top.yukonga.miuix.kmp.basic.TextButton(tr("下载模块"), onClick = {
+                TextButton(tr("下载模块"), onClick = {
                     vm.dismissShellNoRoute()
                     if (vm.magiskAlphaRisk.value) moduleRiskAsk = true else openUrl(ctx, AboutLinks.SITE_MODULE)
                 }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
@@ -430,22 +442,22 @@ fun V2App(vm: MainViewModel) {
                 Text((if (r.mode == "hard") tr("关闭功能后开机仍然失败，MicMask 模块已整体停用（管理器里显示为已停用），手机这次已正常开机。")
                     else tr("上次开机没有完成（卡在开机画面 45 秒以上，或系统进程反复重启），MicMask 模块已自动关闭「系统权限」和「进程内供音」，手机这次已正常开机。")) +
                     tr("\n\n时间：{0}\n原因猜测：{1}\n\n建议先导出日志反馈，再逐项恢复：每次只恢复一项并重启，能正常开机再恢复另一项。恢复后如果再开机失败，模块会再次自动关闭。恢复需要 ROOT 授权，重启手机后生效。", r.time.ifEmpty { "-" }, why),
-                    fontSize = 17.sp)
-                top.yukonga.miuix.kmp.basic.TextButton(tr("导出日志反馈"), onClick = { vm.dismissModuleRescue(); openSub("logs") }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    fontSize = persFontSize(17f))
+                TextButton(tr("导出日志反馈"), onClick = { vm.dismissModuleRescue(); openSub("logs") }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                     colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
-                top.yukonga.miuix.kmp.basic.TextButton(tr("只恢复系统权限"), onClick = { vm.restoreModule(com.taocrypt.micmask.inject.ModuleRescueInfo.Kind.PRIV) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-                top.yukonga.miuix.kmp.basic.TextButton(tr("只恢复进程内供音"), onClick = { vm.restoreModule(com.taocrypt.micmask.inject.ModuleRescueInfo.Kind.ZYG) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-                top.yukonga.miuix.kmp.basic.TextButton(tr("全部恢复"), onClick = { vm.restoreModule(com.taocrypt.micmask.inject.ModuleRescueInfo.Kind.ALL) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-                top.yukonga.miuix.kmp.basic.TextButton(tr("保持关闭"), onClick = { vm.dismissModuleRescue() }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                TextButton(tr("只恢复系统权限"), onClick = { vm.restoreModule(com.taocrypt.micmask.inject.ModuleRescueInfo.Kind.PRIV) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                TextButton(tr("只恢复进程内供音"), onClick = { vm.restoreModule(com.taocrypt.micmask.inject.ModuleRescueInfo.Kind.ZYG) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                TextButton(tr("全部恢复"), onClick = { vm.restoreModule(com.taocrypt.micmask.inject.ModuleRescueInfo.Kind.ALL) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                TextButton(tr("保持关闭"), onClick = { vm.dismissModuleRescue() }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             }
         }
         // alpha.32：装的是第三方 Shizuku 兼容版，它启动注入进程后会立即退出（自启也不行）
         if (st.shizukuCompatAsk) {
             WindowDialog(show = true, title = tr("当前 Shizuku 不是官方版"), onDismissRequest = { vm.dismissShizukuCompat() }) {
-                Text(tr("这台手机装的是第三方 Shizuku 兼容版，不是 RikkaApps 的官方 Shizuku。它启动 MicMask 的注入进程后会立即退出（日志里是「ClassNotFoundException: moe.shizuku.api.BinderContainer」），MicMask 换用自启方式也没有成功，反复点开始不会好。\n\n解决办法：卸载这个兼容版，安装官方 Shizuku（RikkaApps 出品，从 GitHub 或 Google Play 下载），启动后回到 MicMask 重新授权。\n\n已记住这个结果：之后在 Shizuku 模式下点开始会直接显示这条说明，不再启动注入。换装官方 Shizuku 后重新授权、切换运行模式、升级 App 或在「设置 → 其他 → 重置换源」后会重新检测。"), fontSize = 17.sp)
-                top.yukonga.miuix.kmp.basic.TextButton(tr("知道了"), onClick = { vm.dismissShizukuCompat() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                Text(tr("这台手机装的是第三方 Shizuku 兼容版，不是 RikkaApps 的官方 Shizuku。它启动 MicMask 的注入进程后会立即退出（日志里是「ClassNotFoundException: moe.shizuku.api.BinderContainer」），MicMask 换用自启方式也没有成功，反复点开始不会好。\n\n解决办法：卸载这个兼容版，安装官方 Shizuku（RikkaApps 出品，从 GitHub 或 Google Play 下载），启动后回到 MicMask 重新授权。\n\n已记住这个结果：之后在 Shizuku 模式下点开始会直接显示这条说明，不再启动注入。换装官方 Shizuku 后重新授权、切换运行模式、升级 App 或在「设置 → 其他 → 重置换源」后会重新检测。"), fontSize = persFontSize(17f))
+                TextButton(tr("知道了"), onClick = { vm.dismissShizukuCompat() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                     colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
-                top.yukonga.miuix.kmp.basic.TextButton(tr("查看说明"), onClick = {
+                TextButton(tr("查看说明"), onClick = {
                     vm.dismissShizukuCompat()
                     manualJump = Md.slug(com.taocrypt.micmask.inject.ShizukuCompatGate.MANUAL_HEADING)
                     openSub("manual")
@@ -474,7 +486,7 @@ fun V2App(vm: MainViewModel) {
         })
         if (vm.shizukuMissing.value) {
             WindowDialog(show = true, title = tr("没有安装 Shizuku"), onDismissRequest = { vm.shizukuMissing.value = false }) {
-                Text(tr("Shizuku 注入模式需要先安装 Shizuku 并启动它的服务。可以在官网资源下载页下载 Shizuku，安装、启动后回到这里再点「授权 Shizuku」。已 Root 的手机也可以改用 Root 模式。"), fontSize = 17.sp)
+                Text(tr("Shizuku 注入模式需要先安装 Shizuku 并启动它的服务。可以在官网资源下载页下载 Shizuku，安装、启动后回到这里再点「授权 Shizuku」。已 Root 的手机也可以改用 Root 模式。"), fontSize = persFontSize(17f))
                 TextButton(tr("打开资源下载页"), onClick = {
                     vm.shizukuMissing.value = false
                     runCatching { com.taocrypt.micmask.L.i("Shizuku 未安装：打开资源下载页 shizuku") }
@@ -486,22 +498,22 @@ fun V2App(vm: MainViewModel) {
         if (mv2ConsentAsk) Mv2EncoderDialog(vm, vm.mvxEncoderReady(), onDismiss = { mv2ConsentAsk = false }, onImport = { mv2Picker.launch(arrayOf("*/*")) })
         if (st.monSpeakerAsk) {
             WindowDialog(show = true, title = tr("外放时打开耳返？"), onDismissRequest = { vm.monSpeakerDone(false) }) {
-                Text(tr("现在没有戴耳机。耳返会从扬声器放出变声后的声音，再被麦克风收进去，容易啸叫或产生回音，对方也会听到。建议先戴耳机。"), fontSize = 17.sp)
-                top.yukonga.miuix.kmp.basic.TextButton(tr("取消"), onClick = { vm.monSpeakerDone(false) }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                Text(tr("现在没有戴耳机。耳返会从扬声器放出变声后的声音，再被麦克风收进去，容易啸叫或产生回音，对方也会听到。建议先戴耳机。"), fontSize = persFontSize(17f))
+                TextButton(tr("取消"), onClick = { vm.monSpeakerDone(false) }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                     colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
-                top.yukonga.miuix.kmp.basic.TextButton(tr("仍然打开"), onClick = { vm.monSpeakerDone(true) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                TextButton(tr("仍然打开"), onClick = { vm.monSpeakerDone(true) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             }
         }
         // alpha.11：声纹音色开始变声前发现 MeanVC2 实时套装不全
         if (st.mv2MissDialog.isNotEmpty() && !st.importing) {
             WindowDialog(show = true, title = tr("MeanVC2 实时套装不完整"), onDismissRequest = { vm.dismissMv2Miss() }) {
-                Text(redArg(tr("当前选的是声纹音色，需要 MeanVC2 实时套装（约 74 MB）。这台手机上还缺：{0}\n\n可以从模型仓库下载（已下好的部分会保留），也可以去官网资源下载页下载「MeanVC2 基础模型」后手动导入（zip 或模型文件都行）。", RED_MARK), st.mv2MissDialog.joinToString("、")), fontSize = 17.sp)
+                Text(redArg(tr("当前选的是声纹音色，需要 MeanVC2 实时套装（约 74 MB）。这台手机上还缺：{0}\n\n可以从模型仓库下载（已下好的部分会保留），也可以去官网资源下载页下载「MeanVC2 基础模型」后手动导入（zip 或模型文件都行）。", RED_MARK), st.mv2MissDialog.joinToString("、")), fontSize = persFontSize(17f))
                 // alpha.12：下载改为跳到「提取音色」页再开始（进度显示在该页步骤行）；手动导入放资源页按钮下面
-                top.yukonga.miuix.kmp.basic.TextButton(tr("从模型仓库下载"), onClick = { vm.dismissMv2Miss(); openSub("mv2extract"); vm.mv2ModelDownload() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                TextButton(tr("从模型仓库下载"), onClick = { vm.dismissMv2Miss(); openSub("mv2extract"); vm.mv2ModelDownload() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                     colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
                 ResourcePageButtons(listOf(com.taocrypt.micmask.repo.ResourcePage.MV2_BASE), top = 8.dp)
-                top.yukonga.miuix.kmp.basic.TextButton(tr("手动导入"), onClick = { vm.dismissMv2Miss(); mv2Picker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-                top.yukonga.miuix.kmp.basic.TextButton(tr("知道了"), onClick = { vm.dismissMv2Miss() }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                TextButton(tr("手动导入"), onClick = { vm.dismissMv2Miss(); mv2Picker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                TextButton(tr("知道了"), onClick = { vm.dismissMv2Miss() }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             }
         }
         if (st.baseMissDialog && !st.importing) {
@@ -509,15 +521,15 @@ fun V2App(vm: MainViewModel) {
                 // 用户 12-16 23:59：写明具体缺哪个
                 val baseMiss = remember(st.baseMissDialog, st.modelItems) { vm.baseMissingFiles() }
                 Text(redArg(tr("RVC 音色要用到基础模型 HuBERT 和 RMVPE，这台手机上还缺：{0}\n\n点「下载」就在 App 内自动下载（约 222 MB，校验完整性），不用去网页。之后你导入的音色就能用了。", RED_MARK),
-                    baseMiss.joinToString("、").ifEmpty { "HuBERT、RMVPE" }), fontSize = 17.sp)
+                    baseMiss.joinToString("、").ifEmpty { "HuBERT、RMVPE" }), fontSize = persFontSize(17f))
                 // Corrección Dujani 2026-12-16: «Descargar» arriba sustituye a «Entendido»;
                 // un toque lleva al apartado de modelos y descarga automáticamente.
-                top.yukonga.miuix.kmp.basic.TextButton(tr("下载"), onClick = {
+                TextButton(tr("下载"), onClick = {
                     runCatching { com.taocrypt.micmask.L.i("还缺基础模型弹窗：App 内自动下载") }
                     vm.dismissBaseDialog(); goHome(); PageJump.go(0); VoiceJump.go(); vm.downloadBaseModels()
                 }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                     colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
-                top.yukonga.miuix.kmp.basic.TextButton(tr("手动导入"), onClick = {
+                TextButton(tr("手动导入"), onClick = {
                     runCatching { com.taocrypt.micmask.L.i("还缺基础模型弹窗：手动导入") }
                     vm.dismissBaseDialog(); basePicker.launch(arrayOf("*/*"))
                 }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
@@ -526,17 +538,17 @@ fun V2App(vm: MainViewModel) {
         // 音色独立配置：导入包带的配置与本机已有的不同，问覆盖还是保留
         st.vcfgImportAsk.firstOrNull()?.takeIf { !st.importing }?.let { vid ->
             WindowDialog(show = true, title = tr("导入的音色带有配置"), onDismissRequest = { vm.vcfgImportAnswer(vid, false) }) {
-                Text(tr("「{0}」在本机已有单独配置。用导入包里的配置覆盖本机，还是保留本机的？", vm.voiceLabel(vid)), fontSize = 17.sp)
-                top.yukonga.miuix.kmp.basic.TextButton(tr("覆盖"), onClick = { vm.vcfgImportAnswer(vid, true) }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                Text(tr("「{0}」在本机已有单独配置。用导入包里的配置覆盖本机，还是保留本机的？", vm.voiceLabel(vid)), fontSize = persFontSize(17f))
+                TextButton(tr("覆盖"), onClick = { vm.vcfgImportAnswer(vid, true) }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                     colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
-                top.yukonga.miuix.kmp.basic.TextButton(tr("保留本机"), onClick = { vm.vcfgImportAnswer(vid, false) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                TextButton(tr("保留本机"), onClick = { vm.vcfgImportAnswer(vid, false) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             }
         }
         if (st.dlId == "base") {
             WindowDialog(show = true, title = tr("正在下载基础模型"),
                 summary = "${(st.dlProgress * 100).toInt()}%  ${st.dlName}") {
                 LinearProgressIndicator(progress = st.dlProgress.coerceIn(0f, 1f))
-                Text(tr("HuBERT 和 RMVPE，约 222 MB；下载完自动校验，不用去网页。"), fontSize = 14.sp,
+                Text(tr("HuBERT 和 RMVPE，约 222 MB；下载完自动校验，不用去网页。"), fontSize = persFontSize(14f),
                     modifier = Modifier.padding(top = 8.dp))
             }
         }
@@ -564,10 +576,10 @@ fun V2App(vm: MainViewModel) {
                 onDismissRequest = { com.taocrypt.micmask.update.WhatsNew.accept(ctx); whatsNew = false }) {
                 Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
                     com.taocrypt.micmask.update.WhatsNew.notes().forEachIndexed { i, n ->
-                        Text("${i + 1}. $n", fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))
+                        Text("${i + 1}. $n", fontSize = persFontSize(14f), modifier = Modifier.padding(bottom = 8.dp))
                     }
                 }
-                top.yukonga.miuix.kmp.basic.TextButton(tr("接受"),
+                TextButton(tr("接受"),
                     onClick = { com.taocrypt.micmask.update.WhatsNew.accept(ctx); whatsNew = false },
                     modifier = Modifier.fillMaxWidth(),
                     colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
@@ -600,7 +612,7 @@ private fun redArg(full: String, arg: String): androidx.compose.ui.text.Annotate
         val k = full.indexOf(RED_MARK)
         if (k < 0) { append(full); return@buildAnnotatedString }
         append(full.substring(0, k))
-        withStyle(androidx.compose.ui.text.SpanStyle(color = red, fontWeight = FontWeight.SemiBold)) { append(arg) }
+        withStyle(androidx.compose.ui.text.SpanStyle(color = red, fontWeight = persFontWeight(FontWeight.SemiBold))) { append(arg) }
         append(full.substring(k + RED_MARK.length))
     }
 }
@@ -684,6 +696,7 @@ private fun MainTabs(vm: MainViewModel, st: UiState, ui: UiPrefs, page0: Int, on
                         scaleX = sc; scaleY = sc
                     }, topBar = { },
                     contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0)) { pad ->
+                    PersonalizationScope(persSectionFor(null, page)) {
                     val bottom = if (wide) 32.dp else 150.dp
                     val req = topReq[page]
                     val done = remember { intArrayOf(req) }
@@ -755,14 +768,16 @@ private fun MainTabs(vm: MainViewModel, st: UiState, ui: UiPrefs, page0: Int, on
                         when (page) {
                             0 -> voicePage(vm, st, open)
                             1 -> linkPage(vm, st)
-                            2 -> { soundBoardPage(vm, st, open); voiceSamplesSection(vm, st) }
+                            2 -> { voiceSamplesSection(vm, st); soundBoardPage(vm, st, open) }
                             else -> settingsPage(vm, st, open)
                         }
                     }
                     }
                     }
+                    }
                 }
             }
+            PersonalizationScope(persSectionFor(null, pager.targetPage)) {
             if (wide) {
                 SoftGlassRail(
                     items = navItems,
@@ -773,9 +788,10 @@ private fun MainTabs(vm: MainViewModel, st: UiState, ui: UiPrefs, page0: Int, on
                 )
             } else {
                 Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                    .background(DesignBg.copy(alpha = 0.92f))) {
+                    .background(persColors().surface)) {
                     DesignBottomBar(pager.targetPage) { i -> tabTap(i) }
                 }
+            }
             }
         }
     }
@@ -835,39 +851,40 @@ private fun HeroCard(vm: MainViewModel, st: UiState, mode: Int) {
     val primary = MiuixTheme.colorScheme.primary
     val onPrimary = MiuixTheme.colorScheme.onPrimary
     val cSpec = tween<androidx.compose.ui.graphics.Color>(420)
-    val c1 by animateColorAsState(if (mine) primary else MiuixTheme.colorScheme.surfaceContainer, cSpec, label = "c1")
-    val c2 by animateColorAsState(if (mine) primary.copy(alpha = 0.65f) else MiuixTheme.colorScheme.surfaceContainer, cSpec, label = "c2")
+    val pc = persColors()
+    val c1 by animateColorAsState(pc.card, cSpec, label = "c1")
+    val c2 by animateColorAsState(if (mine) pc.accentDark.copy(alpha = 0.55f * persConfig().cardAlpha / 100f) else pc.card, cSpec, label = "c2")
     val bg = Brush.linearGradient(listOf(c1, c2))
-    val fg by animateColorAsState(if (mine) onPrimary else MiuixTheme.colorScheme.onSurface, cSpec, label = "fg")
-    val fg2 by animateColorAsState(if (mine) onPrimary.copy(alpha = 0.8f) else Summary, cSpec, label = "fg2")
+    val fg by animateColorAsState(pc.text, cSpec, label = "fg")
+    val fg2 by animateColorAsState(pc.muted, cSpec, label = "fg2")
     Card(Modifier.fillMaxWidth().padding(PagePad).padding(top = 4.dp, bottom = 12.dp).animateContentSize(), insideMargin = PaddingValues(0.dp)) {
         Column(Modifier.background(bg).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(52.dp).clip(CircleShape).background(if (mine) onPrimary.copy(alpha = 0.2f) else primary.copy(alpha = 0.12f)),
+                Box(Modifier.size(52.dp).clip(persShape()).background(pc.buttonBg).border(persBorderWidth(1.5f), if (mine) pc.icon else pc.contour, persShape()),
                     contentAlignment = Alignment.Center) {
-                    Icon(listOf(MiuixIcons.Mic, MiuixIcons.Tune, MiuixIcons.Music)[mode], null, tint = if (mine) onPrimary else primary)
+                    Icon(listOf(MiuixIcons.Mic, MiuixIcons.Tune, MiuixIcons.Music)[mode], null, tint = pc.icon)
                 }
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                     Text(when { mine -> tr("正在变声"); otherMode -> tr("另一模式运行中"); else -> tr("未运行") },
-                        fontWeight = FontWeight.Bold, fontSize = 20.sp, color = fg)
+                        fontWeight = persFontWeight(FontWeight.Bold), fontSize = persFontSize(20f), color = fg)
                     val target = vm.whitelist()
                     Text(if (st.speakerMode) tr("外放模式 · 扬声器播放，对方也会听到原声") else if (vm.scopeAuto()) tr("自动识别录音应用 · {0}", if (st.liveAec) tr("通话录音") else tr("原始麦克风")) else if (target.isEmpty()) tr("未选目标应用 · 仅本机试听") else tr("目标 {0} 个应用 · {1}", target.size, if (st.liveAec) tr("通话录音") else tr("原始麦克风")),
-                        fontSize = 14.sp, color = fg2)
+                        fontSize = persFontSize(14f), color = fg2)
                 }
             }
             if (ai) Text(tr("音色 {0}", if (st.liveVoice.isEmpty()) tr("未安装") else vm.voiceLabel(st.liveVoice)) +
                 (if (st.voicePending.isNotEmpty()) " · " + tr("正在切换到 {0}…", vm.voiceLabel(st.voicePending))
-                 else if (st.liveBench.isNotEmpty()) " · ${com.taocrypt.micmask.I18n.localizeDynamic(st.liveBench)}" else ""), fontSize = 14.sp, color = fg2, maxLines = 2)
+                 else if (st.liveBench.isNotEmpty()) " · ${com.taocrypt.micmask.I18n.localizeDynamic(st.liveBench)}" else ""), fontSize = persFontSize(14f), color = fg2, maxLines = 2)
             // rt-overload：NPU 声码器校验在灰区没通过（摘要里带「NPU 校验 … 未过」）时单独提示一行
             if (ai && st.voicePending.isEmpty() && st.liveBench.contains("NPU 校验")) Text(
                 if (st.liveBench.contains("音质可能下降")) tr("该音色的 NPU 声码器校验未通过，已改用 CPU 整图声码器，音质可能下降。可以在「高级」里把声码器设为 NEON fp16 试试")
                 else tr("该音色的 NPU 声码器校验未通过，已改用 NEON fp16 声码器（CPU 负载更高）。若出现卡顿，把档位改成省电"),
-                fontSize = 14.sp, color = fg2)
+                fontSize = persFontSize(14f), color = fg2)
             if (otherMode) Text(tr("{0} 正在运行，先回到那一页停止，再在这里开始。", listOf(tr("AI 变声"), tr("普通变声"), tr("虚拟声卡")).getOrElse(st.liveMode) { "" }),
-                fontSize = 14.sp, color = fg2)
+                fontSize = persFontSize(14f), color = fg2)
             if (st.speakerMode && !st.liveOn && mode < 2) {
                 Text(tr("普通模式（录播）：按住下方按钮录一句，松手自动转换并从扬声器播放；悬浮窗里也能按住录音。"),
-                    fontSize = 14.sp, color = fg2)
+                    fontSize = persFontSize(14f), color = fg2)
                 TextButton(tr("授权 Shizuku（切换到实时变声）"), onClick = { vm.setNormalMode(false) }, modifier = Modifier.fillMaxWidth())
                 return@Column
             }
@@ -879,36 +896,37 @@ private fun HeroCard(vm: MainViewModel, st: UiState, mode: Int) {
                 LaunchedEffect(peek) { if (peek) { kotlinx.coroutines.delay(5000); peek = false } }
                 val fluent = st.livePerfFluent
                 val perfText = if (!st.showLatNum && !peek && fluent != null) (if (fluent) tr("流畅") else tr("偏慢")) else st.livePerf
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                Column(Modifier.fillMaxWidth().clip(persShape())
                     .pointerInput(Unit) { detectTapGestures(onTap = { open = !open }, onLongPress = { peek = true }) }.padding(vertical = 2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // uiround3：uiround2 改成「文字 weight(fill=false) + 箭头 + Spacer weight」后两个权重平分剩余宽度，文字只拿到一半而折成两行。
                         // 改为文字与箭头放进同一个占满剩余宽度的 Row：文字单行（放不下省略），箭头固定 16dp 紧跟文字末尾
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                            Text(perfText, Modifier.weight(1f, fill = false), fontSize = 14.sp, color = fg, fontWeight = FontWeight.Medium,
+                            Text(perfText, Modifier.weight(1f, fill = false), fontSize = persFontSize(14f), color = fg, fontWeight = persFontWeight(FontWeight.Medium),
                                 maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                             FoldArrow(open, fg, Modifier.padding(start = 2.dp), size = 16.dp)
                         }
-                        Text(tr("延迟太高？"), fontSize = 14.sp, color = fg2, maxLines = 1,
-                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { LatencyHelpUi.open() }.padding(horizontal = 6.dp, vertical = 2.dp))
+                        Text(tr("延迟太高？"), fontSize = persFontSize(14f), color = fg2, maxLines = 1,
+                            modifier = Modifier.clip(persShape()).clickable { LatencyHelpUi.open() }.padding(horizontal = 6.dp, vertical = 2.dp))
                     }
                     val warn = st.liveMsg.lines().filter { it.startsWith("⚠") }
-                    warn.forEach { Text(it, fontSize = 14.sp, color = fg2) }
+                    warn.forEach { Text(it, fontSize = persFontSize(14f), color = fg2) }
                     FoldContent(open) {
-                        Text(st.livePerfDetail, fontSize = 14.sp, color = fg2)
-                        Text(com.taocrypt.micmask.I18n.localizeDynamic(st.liveMsg.lines().first()), fontSize = 11.sp, color = fg2, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        Text(st.livePerfDetail, fontSize = persFontSize(14f), color = fg2)
+                        Text(com.taocrypt.micmask.I18n.localizeDynamic(st.liveMsg.lines().first()), fontSize = persFontSize(11f), color = fg2, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     }
                 }
-            } else if (st.liveMsg.isNotEmpty() && (mine || !st.liveOn)) Text(com.taocrypt.micmask.I18n.localizeDynamic(st.liveMsg), fontSize = 14.sp, color = fg2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            } else if (st.liveMsg.isNotEmpty() && (mine || !st.liveOn)) Text(com.taocrypt.micmask.I18n.localizeDynamic(st.liveMsg), fontSize = persFontSize(14f), color = fg2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             // Fase 21: métricas reales en la tarjeta Cambiar voz (CPU/GPU/NPU/temperatura, 1 s)
             if (ai && mine) PerfMetricsLine()
             Button(
                 onClick = { vm.startMode(mode) },
                 enabled = !otherMode && !st.liveBenching,
                 modifier = Modifier.fillMaxWidth(),
-                colors = if (mine) ButtonDefaults.buttonColors(color = onPrimary) else ButtonDefaults.buttonColorsPrimary(),
+                colors = ButtonDefaults.buttonColorsPrimary(),
             ) {
-                Text(if (mine) tr("停止") else tr("开始"), fontWeight = FontWeight.SemiBold, color = if (mine) primary else onPrimary)
+                Text(if (mine) tr("停止") else tr("开始"), fontWeight = persFontWeight(FontWeight.SemiBold),
+                    fontSize = persFontSize(17f, PERS_CAT_BUTTON), color = if (mine) pc.accent else pc.buttonText)
             }
         }
     }
@@ -930,11 +948,10 @@ private fun ClipRecorder(vm: MainViewModel, st: UiState, mode: Int) {
     val cancelPx = with(density) { 72.dp.toPx() }
     val enabled = !st.clipBusy
     val rec = st.recording
-    val bgc by animateColorAsState(when { !enabled -> MiuixTheme.colorScheme.surfaceContainer; cancel -> Color(0xFFE5484D)
-        rec -> primary; else -> primary.copy(alpha = 0.12f) }, label = "clipc")
-    val fgc = if (rec || cancel) MiuixTheme.colorScheme.onPrimary else if (enabled) primary else Summary
+    val bgc by animateColorAsState(persColors().buttonBg, label = "clipc")
+    val fgc = if (cancel) MiuixTheme.colorScheme.error else if (enabled) persColors().accent else Summary
     Box(Modifier.fillMaxWidth().padding(PagePad).padding(bottom = 12.dp).height(64.dp)
-        .clip(RoundedCornerShape(32.dp)).background(bgc)
+        .clip(persShape()).background(bgc).border(persBorderWidth(1.5f), if (cancel) MiuixTheme.colorScheme.error else persColors().accent, persShape())
         .pointerInput(enabled) {
             if (!enabled) return@pointerInput
             awaitEachGesture {
@@ -957,7 +974,7 @@ private fun ClipRecorder(vm: MainViewModel, st: UiState, mode: Int) {
             cancel -> tr("松开取消")
             rec -> tr("录音中 %d:%02d · 松手转换，上滑取消").format(st.recElapsedMs / 60000, st.recElapsedMs / 1000 % 60)
             else -> tr("按住 录一句")
-        }, color = fgc, fontWeight = FontWeight.SemiBold)
+        }, color = fgc, fontWeight = persFontWeight(FontWeight.SemiBold))
     }
     if (st.clipBusy) LinearProgressIndicator(progress = st.clipProgress, modifier = Modifier.padding(PagePad).padding(bottom = 12.dp))
 }
@@ -970,11 +987,10 @@ private fun HoldToRecord(vm: MainViewModel, st: UiState, enabled: Boolean) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val cancelPx = with(density) { 72.dp.toPx() }
     val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.96f else 1f, label = "hold")
-    val bgc by animateColorAsState(when { !enabled -> MiuixTheme.colorScheme.surfaceContainer; cancel -> androidx.compose.ui.graphics.Color(0xFFE5484D)
-        pressed -> primary; else -> primary.copy(alpha = 0.12f) }, label = "holdc")
-    val fgc = if (pressed || cancel) MiuixTheme.colorScheme.onPrimary else if (enabled) primary else Summary
+    val bgc by animateColorAsState(persColors().buttonBg, label = "holdc")
+    val fgc = if (cancel) MiuixTheme.colorScheme.error else if (enabled) persColors().accent else Summary
     Box(Modifier.fillMaxWidth().padding(PagePad).padding(bottom = 12.dp).height(56.dp).graphicsLayer { scaleX = scale; scaleY = scale }
-        .clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp)).background(bgc)
+        .clip(persShape()).background(bgc).border(persBorderWidth(1.5f), if (cancel) MiuixTheme.colorScheme.error else persColors().accent, persShape())
         .pointerInput(enabled) {
             if (!enabled) return@pointerInput
             awaitEachGesture {
@@ -992,7 +1008,7 @@ private fun HoldToRecord(vm: MainViewModel, st: UiState, enabled: Boolean) {
         }, contentAlignment = Alignment.Center) {
         Text(when { !enabled -> tr("开始变声后可按住录制预览"); cancel -> tr("松开取消"); pressed -> tr("录制中 {0}s · 松手回放，上滑取消", st.previewLeft)
             st.previewPhase == 2 -> tr("转换中…"); st.previewPhase == 3 -> tr("播放中 {0}s · 按住重录", st.previewLeft); else -> tr("按住 录制预览") },
-            color = fgc, fontWeight = FontWeight.SemiBold)
+            color = fgc, fontWeight = persFontWeight(FontWeight.SemiBold))
     }
 }
 
@@ -1006,29 +1022,29 @@ internal class Tile(val text: String, val sel: Boolean, val accent: Boolean = fa
 private fun SectionHead(title: String, vm: MainViewModel, st: UiState) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         SmallTitle(title, Modifier.weight(1f))
-        Text(if (st.gridLayout) tr("▦ 网格") else tr("☰ 列表"), Modifier.padding(end = 24.dp).clip(RoundedCornerShape(10.dp))
+        Text(if (st.gridLayout) tr("▦ 网格") else tr("☰ 列表"), Modifier.padding(end = 24.dp).clip(persShape())
             .clickable { vm.setGridLayout(!st.gridLayout) }.padding(horizontal = 10.dp, vertical = 4.dp),
-            fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
+            fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary)
     }
 }
 
 @Composable
 private fun TileCell(t: Tile, grid: Boolean, modifier: Modifier) {
     val primary = MiuixTheme.colorScheme.primary
-    val bg by animateColorAsState(if (t.sel) primary else MiuixTheme.colorScheme.secondaryContainer, label = "tile")
-    val fg = if (t.sel) MiuixTheme.colorScheme.onPrimary else if (t.accent) primary else MiuixTheme.colorScheme.onSecondaryContainer
-    Box(modifier.clip(RoundedCornerShape(16.dp)).background(bg)
+    val bg by animateColorAsState(if (t.sel) persColors().buttonBg else persColors().buttonBg, label = "tile")
+    val fg = if (t.sel) persColors().accent else if (t.accent) primary else MiuixTheme.colorScheme.onSecondaryContainer
+    Box(modifier.clip(persShape()).background(bg).border(persBorderWidth(if (t.sel) 1.5f else 1f), if (t.sel) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
         .pointerInput(t.text, t.onLong, t.onClick) { detectTapGestures(onTap = { t.onClick() }, onLongPress = { t.onLong?.invoke() }) }) {
         if (grid) Column(Modifier.fillMaxWidth().defaultMinSize(minHeight = 64.dp).padding(horizontal = 8.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text(t.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (t.sub != null) Text(t.sub, fontSize = 11.sp, color = fg.copy(alpha = 0.7f), maxLines = 1)
+            Text(t.text, fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (t.sub != null) Text(t.sub, fontSize = persFontSize(11f), color = fg.copy(alpha = 0.7f), maxLines = 1)
             if (t.action != null) { Spacer(Modifier.height(4.dp)); t.action.invoke() }
         } else Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(t.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (t.sub != null) Text(t.sub, fontSize = 14.sp, color = fg.copy(alpha = 0.7f))
+                Text(t.text, fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (t.sub != null) Text(t.sub, fontSize = persFontSize(14f), color = fg.copy(alpha = 0.7f))
             }
             t.action?.invoke()
         }
@@ -1058,11 +1074,11 @@ private fun PresetBar(vm: MainViewModel, st: UiState, mode: Int, builtins: List<
     var menu by remember { mutableStateOf<com.taocrypt.micmask.UserPreset?>(null) }
     val primary = MiuixTheme.colorScheme.primary
     @Composable fun Chip(text: String, sel: Boolean, accent: Boolean = false, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
-        val bg by animateColorAsState(if (sel) primary else MiuixTheme.colorScheme.secondaryContainer, label = "chip")
-        Box(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(bg)
+        val bg by animateColorAsState(if (sel) persColors().buttonBg else persColors().buttonBg, label = "chip")
+        Box(Modifier.clip(persShape()).background(bg).border(persBorderWidth(if (sel) 1.5f else 1f), if (sel) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
             .pointerInput(text, onLong) { detectTapGestures(onTap = { onClick() }, onLongPress = { onLong?.invoke() }) }
             .padding(horizontal = 16.dp, vertical = 9.dp)) {
-            Text(text, fontSize = 17.sp, color = if (sel) MiuixTheme.colorScheme.onPrimary else if (accent) primary else MiuixTheme.colorScheme.onSecondaryContainer)
+            Text(text, fontSize = persFontSize(17f), color = if (sel) persColors().accent else if (accent) primary else MiuixTheme.colorScheme.onSecondaryContainer)
         }
     }
     val entries = buildList {
@@ -1072,7 +1088,7 @@ private fun PresetBar(vm: MainViewModel, st: UiState, mode: Int, builtins: List<
         add(Tile(tr("导入"), false, accent = true) { vm.importPresetFromClipboard() })
     }
     TileGroup(entries, st.gridLayout)
-    if (mine.isNotEmpty()) Text(tr("长按 ★ 预设可分享、重命名、删除"), Modifier.padding(horizontal = 24.dp, vertical = 4.dp), fontSize = 11.sp, color = Summary)
+    if (mine.isNotEmpty()) Text(tr("长按 ★ 预设可分享、重命名、删除"), Modifier.padding(horizontal = 24.dp, vertical = 4.dp), fontSize = persFontSize(11f), color = Summary)
     if (saving) {
         var text by remember { mutableStateOf(if (selected == "自定义" || selected in builtins) "" else selected) }
         WindowDialog(show = true, title = tr("保存为预设"), summary = tr("保存当前{0}参数", if (mode == 1) tr("音调和音色") else tr("全部旋钮推子")), onDismissRequest = { saving = false }) {
@@ -1119,22 +1135,22 @@ private fun LazyListScope.voicePage(vm: MainViewModel, st: UiState, open: (Strin
 private fun ModeSwitch(vm: MainViewModel, st: UiState) {
     val primary = MiuixTheme.colorScheme.primary
     Row(Modifier.fillMaxWidth().padding(PagePad).padding(top = 4.dp, bottom = 4.dp)
-        .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).background(MiuixTheme.colorScheme.secondaryContainer).padding(4.dp)) {
+        .clip(persShape()).background(persColors().card).border(persBorderWidth(), persColors().contour.copy(alpha = 0.45f), persShape()).padding(4.dp)) {
         // 三段：英文按全称放不下，换成短写
         (when { com.taocrypt.micmask.I18n.english -> listOf("AI", "Basic", "Sound Card"); com.taocrypt.micmask.I18n.spanish -> listOf("IA", "Normal", "Tarjeta"); else -> listOf(tr("AI 变声"), tr("普通变声"), tr("虚拟声卡")) }).forEachIndexed { i, n ->
             val sel = st.voiceTab == i
-            val bg by animateColorAsState(if (sel) primary else androidx.compose.ui.graphics.Color.Transparent, tween(260), label = "seg$i")
-            Box(Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).background(bg)
+            val bg by animateColorAsState(if (sel) persColors().buttonBg else persColors().buttonBg, tween(260), label = "seg$i")
+            Box(Modifier.weight(1f).clip(persShape()).background(bg).border(persBorderWidth(if (sel) 1.5f else 1f), if (sel) persColors().accent else persColors().contour.copy(alpha = 0.35f), persShape())
                 .clickable {
                     // after-211：点段只翻页，不再运行中直接切换模式（以前 AI↔普通/声卡 要停+重启，偶发被当成停止）；
                     // 另一模式运行中时该页提示「另一模式运行中」并灰掉开始按钮，正在运行的那段标题前加小圆点
                     if (st.voiceTab != i) vm.setVoiceTab(i)
                 }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                val fgSeg = if (sel) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSecondaryContainer
+                val fgSeg = if (sel) persColors().accent else MiuixTheme.colorScheme.onSecondaryContainer
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (st.liveOn && st.liveMode == i) Box(Modifier.padding(end = 5.dp).size(6.dp).clip(CircleShape)
-                        .background(if (sel) MiuixTheme.colorScheme.onPrimary else primary))
-                    Text(n, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, maxLines = 1, softWrap = false, color = fgSeg)
+                    if (st.liveOn && st.liveMode == i) Box(Modifier.padding(end = 5.dp).size(6.dp).clip(persShape())
+                        .background(if (sel) persColors().accent else primary))
+                    Text(n, fontWeight = persFontWeight(FontWeight.SemiBold), fontSize = persFontSize(17f), maxLines = 1, softWrap = false, color = fgSeg)
                 }
             }
         }
@@ -1145,15 +1161,15 @@ private fun ModeSwitch(vm: MainViewModel, st: UiState) {
 private fun GainBody(vm: MainViewModel, mode: Int, db: Float) {
             var input by remember { mutableStateOf(false) }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("音量增益"), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                Text(tr("音量增益"), Modifier.weight(1f), fontWeight = persFontWeight(FontWeight.SemiBold))
                 // 第 6 轮：−24 ~ +24 dB、0.5 dB；点数值可直接输入
                 Text("${fmtSigned(db)} dB", color = Summary, modifier = Modifier.clickable { input = true })
-                if (db != 0f) Text(tr("  重置"), fontSize = 14.sp, color = MiuixTheme.colorScheme.primary,
+                if (db != 0f) Text(tr("  重置"), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary,
                     modifier = Modifier.clickable { vm.setGain(mode, 0f) })
             }
             Slider(value = db, onValueChange = { vm.setGain(mode, snapTo(it, 0.5f)) },
                 valueRange = com.taocrypt.micmask.GAIN_MIN..com.taocrypt.micmask.GAIN_MAX)
-            Text(tr("对方听着太小声就调高；声音发炸、破音就调低。开着变声也能实时调。高增益时输出由限幅器压住峰值，不会硬削波。点数值可直接输入。"), fontSize = 14.sp, color = Summary)
+            Text(tr("对方听着太小声就调高；声音发炸、破音就调低。开着变声也能实时调。高增益时输出由限幅器压住峰值，不会硬削波。点数值可直接输入。"), fontSize = persFontSize(14f), color = Summary)
             if (input) NumberInputDialog(tr("音量增益"), "dB", db, com.taocrypt.micmask.GAIN_MIN, com.taocrypt.micmask.GAIN_MAX, 0.5f, { input = false }) { vm.setGain(mode, it) }
 }
 
@@ -1163,37 +1179,37 @@ private fun GainBody(vm: MainViewModel, mode: Int, db: Float) {
  */
 @Composable
 private fun AiPostFxBody(vm: MainViewModel, st: UiState) {
-    Text(tr("后期效果"), fontWeight = FontWeight.SemiBold)
+    Text(tr("后期效果"), fontWeight = persFontWeight(FontWeight.SemiBold))
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(tr("无") to com.taocrypt.micmask.AiPostFx.NONE, tr("普通变声") to com.taocrypt.micmask.AiPostFx.NORMAL,
             tr("虚拟声卡") to com.taocrypt.micmask.AiPostFx.CARD).forEach { (t, v) ->
             val on = st.aiPostFx == v
-            Box(Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(10.dp))
-                .background(if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.secondaryContainer)
+            Box(Modifier.weight(1f).height(34.dp).clip(persShape())
+                .background(persColors().buttonBg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
                 .clickable { vm.setAiPostFx(v) }, contentAlignment = Alignment.Center) {
-                Text(t, fontSize = 14.sp, maxLines = 1,
-                    color = if (on) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSecondaryContainer)
+                Text(t, fontSize = persFontSize(14f), maxLines = 1,
+                    color = if (on) persColors().accent else MiuixTheme.colorScheme.onSecondaryContainer)
             }
         }
     }
     val src = st.aiPostFx
     if (src == com.taocrypt.micmask.AiPostFx.NONE) {
-        Text(tr("AI 输出后再套一层「普通变声」或「虚拟声卡」的效果。"), fontSize = 14.sp, color = Summary, modifier = Modifier.padding(top = 6.dp))
+        Text(tr("AI 输出后再套一层「普通变声」或「虚拟声卡」的效果。"), fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 6.dp))
     } else {
         val preset = if (src == com.taocrypt.micmask.AiPostFx.CARD) st.fxCardPreset else st.fxPreset
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(if (src == com.taocrypt.micmask.AiPostFx.CARD) tr("套用声卡：{0}", tr(preset)) else tr("套用普通变声音色：{0}", tr(preset)),
-                Modifier.weight(1f), fontSize = 14.sp)
-            Text(tr("去调参 ›"), fontSize = 14.sp, color = MiuixTheme.colorScheme.primary,
+                Modifier.weight(1f), fontSize = persFontSize(14f))
+            Text(tr("去调参 ›"), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary,
                 modifier = Modifier.clickable { vm.setVoiceTab(src) })
         }
         Text(if (src == com.taocrypt.micmask.AiPostFx.NORMAL) tr("只用音色，不含音调；改动即时生效。")
-            else tr("改旋钮推子即时生效。"), fontSize = 14.sp, color = Summary)
+            else tr("改旋钮推子即时生效。"), fontSize = persFontSize(14f), color = Summary)
         val g = com.taocrypt.micmask.AiPostFx.gateDb(src, st.fx.toFloatArray(), st.fxCard.toFloatArray())
         if (g != null) Text(tr("所选来源开着噪声门（{0} dB），可能切掉字尾。", fmtSigned(g)),
-            fontSize = 14.sp, color = MiuixTheme.colorScheme.error, modifier = Modifier.padding(top = 2.dp))
+            fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.error, modifier = Modifier.padding(top = 2.dp))
     }
-    Text(tr("普通模式和传音「为对方变声」不支持。"), fontSize = 14.sp, color = Summary, modifier = Modifier.padding(top = 2.dp))
+    Text(tr("普通模式和传音「为对方变声」不支持。"), fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 2.dp))
 }
 
 /**
@@ -1204,13 +1220,13 @@ private fun AiPostFxBody(vm: MainViewModel, st: UiState) {
 @Composable
 private fun AiAdvanced(vm: MainViewModel, st: UiState) {
     var open by rememberSaveable { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(8.dp)).clickable { open = !open }.padding(vertical = 6.dp),
+    Row(Modifier.fillMaxWidth().padding(top = 14.dp).clip(persShape()).clickable { open = !open }.padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(tr("高级"), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+        Text(tr("高级"), Modifier.weight(1f), fontWeight = persFontWeight(FontWeight.SemiBold))
         val custom = st.aiTier != 0 || st.aiGate != com.taocrypt.micmask.LiveRvc.GATE_DB || st.aiFeatTh != 3 || st.aiSynTh != 4 || vm.aiVocoder() != 0 || vm.aiHubNpu() || vm.indexCap() != com.taocrypt.micmask.IndexConvert.CAP_DEFAULT ||
             vm.aiSchedCustom()
-        if (!open && custom) Text(tr("已自定义  "), fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
-        Text(if (open) tr("收起") else tr("展开"), fontSize = 14.sp, color = Summary)
+        if (!open && custom) Text(tr("已自定义  "), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary)
+        Text(if (open) tr("收起") else tr("展开"), fontSize = persFontSize(14f), color = Summary)
         FoldArrow(open, Summary, Modifier.padding(start = 2.dp), size = 18.dp)
     }
     FoldContent(open) {
@@ -1219,38 +1235,38 @@ private fun AiAdvanced(vm: MainViewModel, st: UiState) {
     // ① 性能与延迟：档位最常用，线程次之，核心分配 / ADPF 少动
     AdvGroupTitle(tr("性能与延迟"), tr("断音、卡顿或想再快一点时先调这里"))
     if (mv2) {
-        Text(tr("档位"), Modifier.padding(top = 8.dp), fontSize = 17.sp)
-        Text(tr("声纹音色固定用 MeanVC2 120 ms 模型（每 120 ms 推一步），不分档位，也不用调线程"), fontSize = 14.sp, color = Summary, modifier = Modifier.padding(top = 6.dp))
+        Text(tr("档位"), Modifier.padding(top = 8.dp), fontSize = persFontSize(17f))
+        Text(tr("声纹音色固定用 MeanVC2 120 ms 模型（每 120 ms 推一步），不分档位，也不用调线程"), fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 6.dp))
     } else {
-    Text(tr("档位"), Modifier.padding(top = 8.dp), fontSize = 17.sp)
+    Text(tr("档位"), Modifier.padding(top = 8.dp), fontSize = persFontSize(17f))
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         // 显示顺序：自动 / 高级 0.25s / 标准 0.3s / 省电 0.5s；档位值 0 / 3 / 1 / 2（3 是后加的，不改旧值）
         listOf(0 to tr("自动"), 3 to tr("高级 0.25s"), 1 to tr("标准 0.3s"), 2 to tr("省电 0.5s")).forEach { (i, t) ->
             val on = st.aiTier == i
-            Box(Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(10.dp))
-                .background(if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.secondaryContainer)
+            Box(Modifier.weight(1f).height(34.dp).clip(persShape())
+                .background(persColors().buttonBg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
                 .clickable { vm.setAiTune(tier = i); vm.commitAiTune() }, contentAlignment = Alignment.Center) {
-                Text(t, fontSize = 14.sp, maxLines = 1,
-                    color = if (on) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSecondaryContainer)
+                Text(t, fontSize = persFontSize(14f), maxLines = 1,
+                    color = if (on) persColors().accent else MiuixTheme.colorScheme.onSecondaryContainer)
             }
         }
     }
     Text(when (st.aiTier) { 3 -> tr("比标准再快约 0.1 秒：用标准档模型每 0.25 秒推一次，算力多约 20%。只建议高端旗舰；跟不上会自动退回标准 0.3s"); 1 -> tr("手机跟不上会断音，且不会自动降档"); 2 -> tr("延迟多约 0.2 秒，算力省约 40%，发热少"); else -> tr("按测速选能跑稳的最低延迟档，频繁断音时自动降到省电") },
-        fontSize = 14.sp, color = Summary, modifier = Modifier.padding(top = 6.dp))
+        fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 6.dp))
     }
     SwitchPreference(checked = st.showLatNum, onCheckedChange = { vm.setShowLatNum(it) }, title = tr("显示延迟数值"),
         summary = tr("关掉后状态行只显示「流畅 / 偏慢」，长按看数字"))
 
     if (!mv2) {
     val cores = Runtime.getRuntime().availableProcessors()
-    Row(Modifier.padding(top = 14.dp)) { Text(tr("特征线程"), Modifier.weight(1f), fontSize = 17.sp); Text("${st.aiFeatTh}", color = Summary) }
+    Row(Modifier.padding(top = 14.dp)) { Text(tr("特征线程"), Modifier.weight(1f), fontSize = persFontSize(17f)); Text("${st.aiFeatTh}", color = Summary) }
     Slider(value = st.aiFeatTh.toFloat(), onValueChange = { vm.setAiTune(feat = it.roundToInt()) }, valueRange = 1f..8f, steps = 6,
         onValueChangeFinished = { vm.commitAiTune() })
-    Row(Modifier.padding(top = 8.dp)) { Text(tr("合成线程"), Modifier.weight(1f), fontSize = 17.sp); Text("${st.aiSynTh}", color = Summary) }
+    Row(Modifier.padding(top = 8.dp)) { Text(tr("合成线程"), Modifier.weight(1f), fontSize = persFontSize(17f)); Text("${st.aiSynTh}", color = Summary) }
     Slider(value = st.aiSynTh.toFloat(), onValueChange = { vm.setAiTune(syn = it.roundToInt()) }, valueRange = 1f..8f, steps = 6,
         onValueChangeFinished = { vm.commitAiTune() })
     Text(tr("本机系统报告 {0} 个可用核心。保持默认 3 / 4 时会按本机核心自动调小，一般不用改。要手动改的话：特征和合成两段同时在跑，加起来别超过大核数；拿不准就点「性能测试」让它比较。改档位或线程会重新加载模型，变声中会停顿几秒", cores),
-        fontSize = 14.sp, color = Summary)
+        fontSize = persFontSize(14f), color = Summary)
     }
     // 绑大核 / ADPF 两个开关 alpha.31 起移到「实验功能 → 调度诊断」（与调度方式、积压处理放在一起，骁龙/天玑默认不同）
 
@@ -1262,33 +1278,33 @@ private fun AiAdvanced(vm: MainViewModel, st: UiState) {
     // Preset RedMagic 10 Pro (fork en español): un toque deja RMVPE + índice 0.30 + protección 0.33 + monitorización
     Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(tr("RedMagic 10 Pro 预设"), fontSize = 17.sp)
-            Text(tr("RMVPE · 检索比例 0.30 · 无声段保护 0.33 · 耳返开（戴耳机用）"), fontSize = 14.sp, color = Summary)
+            Text(tr("RedMagic 10 Pro 预设"), fontSize = persFontSize(17f))
+            Text(tr("RMVPE · 检索比例 0.30 · 无声段保护 0.33 · 耳返开（戴耳机用）"), fontSize = persFontSize(14f), color = Summary)
         }
         TextButton(tr("应用"), onClick = { vm.applyRedMagicPreset() })
     }
-    Row(Modifier.padding(top = 14.dp)) { Text(tr("静音门限"), Modifier.weight(1f), fontSize = 17.sp); Text("${st.aiGate.roundToInt()} dB", color = Summary) }
+    Row(Modifier.padding(top = 14.dp)) { Text(tr("静音门限"), Modifier.weight(1f), fontSize = persFontSize(17f)); Text("${st.aiGate.roundToInt()} dB", color = Summary) }
     Slider(value = st.aiGate, onValueChange = { vm.setAiTune(gate = it.roundToInt().toFloat()) }, valueRange = -75f..com.taocrypt.micmask.LiveRvc.GATE_MAX, steps = 34,
         onValueChangeFinished = { vm.commitAiTune() })
-    Text(tr("低于它的声音不送进模型（省电、去底噪）。越高越容易把说话当成静音：字被吞就调低，环境吵、有杂音才调高。默认 -60"), fontSize = 14.sp, color = Summary)
+    Text(tr("低于它的声音不送进模型（省电、去底噪）。越高越容易把说话当成静音：字被吞就调低，环境吵、有杂音才调高。默认 -60"), fontSize = persFontSize(14f), color = Summary)
 
     if (!mv2) {
     var idx by remember(vm.aiResetGen.intValue) { mutableStateOf(vm.aiIndex()) }
     val hasIdx = remember(st.liveVoice, st.liveVoices) { vm.voiceHasIndex() }
-    Row(Modifier.padding(top = 14.dp)) { Text(tr("检索比例（index）"), Modifier.weight(1f), fontSize = 17.sp)
+    Row(Modifier.padding(top = 14.dp)) { Text(tr("检索比例（index）"), Modifier.weight(1f), fontSize = persFontSize(17f))
         Text(if (idx <= 0.01f) tr("关") else "%.2f".format(idx), color = Summary) }
     Slider(value = idx, onValueChange = { idx = (it * 20).roundToInt() / 20f; vm.setAiIndex(idx) }, valueRange = 0f..1f, steps = 19,
         onValueChangeFinished = { vm.commitAiTune() })
     Text(if (hasIdx) tr("越高越像原音色、口音和原声漏出越少，但咬字可能变糊；默认 0.3") else tr("当前音色没有检索索引：导入模型时把 .index 和 .pth 一起选上即可"),
-        fontSize = 14.sp, color = Summary)
+        fontSize = persFontSize(14f), color = Summary)
     // 无声段保护（RVC protect）：检索开启时清音 / 辅音 / 呼吸帧少用检索特征；0.5 = 关闭
     var prot by remember(vm.aiResetGen.intValue) { mutableStateOf(vm.aiProtect()) }
-    Row(Modifier.padding(top = 14.dp)) { Text(tr("无声段保护"), Modifier.weight(1f), fontSize = 17.sp)
+    Row(Modifier.padding(top = 14.dp)) { Text(tr("无声段保护"), Modifier.weight(1f), fontSize = persFontSize(17f))
         Text(if (prot >= 0.5f) tr("关") else "%.2f".format(prot), color = Summary) }
     Slider(value = prot, onValueChange = { prot = ((it * 100).roundToInt() / 100f).coerceIn(0f, 0.5f); vm.setAiProtect(prot) }, valueRange = 0f..0.5f, steps = 49,
         onValueChangeFinished = { vm.commitAiTune() })
     Text(tr("检索开着时，没有音高的字头、辅音和呼吸声少用检索特征，减少咬字发糊、气声被唱出音调。越小保护越强，0.5 为关闭；检索比例为 0 时不起作用。默认 0.33"),
-        fontSize = 14.sp, color = Summary)
+        fontSize = persFontSize(14f), color = Summary)
     }
     var dnIn by remember(vm.aiResetGen.intValue) { mutableStateOf(vm.aiDnIn()) }
     SwitchPreference(checked = dnIn, onCheckedChange = { dnIn = it; vm.setAiDnIn(it) }, title = tr("输入降噪"),
@@ -1299,22 +1315,22 @@ private fun AiAdvanced(vm: MainViewModel, st: UiState) {
     // 导入 .index 时保留多少条检索向量：1 万（默认，与旧版一致）/ 3 万 / 全部（按本机内存自动限制）
     if (!mv2) {
     var icap by remember(vm.aiResetGen.intValue) { mutableIntStateOf(vm.indexCap()) }
-    Text(tr("检索条数上限（导入时）"), Modifier.padding(top = 14.dp), fontSize = 17.sp)
+    Text(tr("检索条数上限（导入时）"), Modifier.padding(top = 14.dp), fontSize = persFontSize(17f))
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(10000 to tr("1 万"), 30000 to tr("3 万"), Int.MAX_VALUE to tr("全部")).forEach { (v, t) ->
             val on = icap == v
-            Box(Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(10.dp))
-                .background(if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.secondaryContainer)
+            Box(Modifier.weight(1f).height(34.dp).clip(persShape())
+                .background(persColors().buttonBg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
                 .clickable { icap = v; vm.setIndexCap(v) }, contentAlignment = Alignment.Center) {
-                Text(t, fontSize = 14.sp, maxLines = 1,
-                    color = if (on) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSecondaryContainer)
+                Text(t, fontSize = persFontSize(14f), maxLines = 1,
+                    color = if (on) persColors().accent else MiuixTheme.colorScheme.onSecondaryContainer)
             }
         }
     }
     val capMax = remember { vm.indexCapMaxV2() }
     Text(tr("越多越像原音色，占内存越多（v2 约每 1 万条 30 MB）；改后需重新导入 .index 才生效。默认 1 万") +
         (if (icap == Int.MAX_VALUE) tr("；「全部」按本机内存自动限制，本机最多约 {0} 条（v2）", capMax / 1000 * 1000) else ""),
-        fontSize = 14.sp, color = Summary, modifier = Modifier.padding(top = 6.dp))
+        fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 6.dp))
     }
 
     // ③ 推理后端：声码器 / 音高算法；HuBERT NPU 与 NPU 组件仍只在骁龙（npuArch != null）显示
@@ -1334,17 +1350,17 @@ private fun AiAdvanced(vm: MainViewModel, st: UiState) {
         npuLife.lifecycle.addObserver(obs)
         onDispose { npuLife.lifecycle.removeObserver(obs) }
     }
-    if (mv2) Text(tr("声码器、音高算法和 NPU 加速只对 RVC 音色有效，对声纹音色无效"), fontSize = 14.sp, color = Summary, modifier = Modifier.padding(top = 6.dp))
+    if (mv2) Text(tr("声码器、音高算法和 NPU 加速只对 RVC 音色有效，对声纹音色无效"), fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 6.dp))
     else {
-    Text(tr("声码器"), Modifier.padding(top = 12.dp), fontSize = 17.sp)
+    Text(tr("声码器"), Modifier.padding(top = 12.dp), fontSize = persFontSize(17f))
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         (listOf(tr("自动"), "ORT", "NEON") + if (npuArch != null || mtkNpu) listOf("NPU") else emptyList()).forEachIndexed { i, t ->
             val on = voc == i
-            Box(Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(10.dp))
-                .background(if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.secondaryContainer)
+            Box(Modifier.weight(1f).height(34.dp).clip(persShape())
+                .background(persColors().buttonBg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
                 .clickable { voc = i; vm.setAiVocoder(i); vm.commitAiTune() }, contentAlignment = Alignment.Center) {
-                Text(t, fontSize = 14.sp, maxLines = 1,
-                    color = if (on) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSecondaryContainer)
+                Text(t, fontSize = persFontSize(14f), maxLines = 1,
+                    color = if (on) persColors().accent else MiuixTheme.colorScheme.onSecondaryContainer)
             }
         }
     }
@@ -1354,7 +1370,7 @@ private fun AiAdvanced(vm: MainViewModel, st: UiState) {
         3 -> if (mtkNpu) tr("合成器最后一段交给天玑 NPU（测试中，只在这里选 NPU 时使用）；每个音色首次使用要编译约 5 秒并和原模型比对，出错自动改用 CPU")
             else if (npuHave) tr("合成器最后一段交给骁龙 NPU；每个音色首次使用要编译约 10 秒，出错自动改用 CPU") else tr("还没下载 NPU 组件，先用 CPU")
         else -> tr("加载时各方式都测一次，选最快的")
-    }, fontSize = 14.sp, color = Summary, modifier = Modifier.padding(top = 6.dp))
+    }, fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 6.dp))
     F0Algo(vm)
     if (npuArch != null) {
         SwitchPreference(checked = hubNpu, onCheckedChange = { hubNpu = it; vm.setAiHubNpu(it); vm.commitAiTune() }, title = tr("HuBERT / 音高用 NPU"),
@@ -1377,25 +1393,25 @@ private fun AiAdvanced(vm: MainViewModel, st: UiState) {
     FoldContent(expOpen) {
         if (!mv2) SchedDiag(vm)
         var rms by remember(vm.aiResetGen.intValue) { mutableStateOf(vm.aiRms()) }
-        Row(Modifier.padding(top = 14.dp)) { Text(tr("响度跟随"), Modifier.weight(1f), fontSize = 17.sp)
+        Row(Modifier.padding(top = 14.dp)) { Text(tr("响度跟随"), Modifier.weight(1f), fontSize = persFontSize(17f))
             Text(if (rms <= 0.01f) tr("关") else "%.2f".format(rms), color = Summary) }
         Slider(value = rms, onValueChange = { rms = (it * 20).roundToInt() / 20f; vm.setAiRms(rms) }, valueRange = 0f..1f, steps = 19,
             onValueChangeFinished = { vm.commitAiTune() })
-        Text(tr("让变声后的音量起伏跟着原声走，轻声说话也轻；越高越贴原声。默认关"), fontSize = 14.sp, color = Summary)
+        Text(tr("让变声后的音量起伏跟着原声走，轻声说话也轻；越高越贴原声。默认关"), fontSize = persFontSize(14f), color = Summary)
         if (!mv2) {
         var fmt by remember(vm.aiResetGen.intValue) { mutableStateOf(vm.aiFormant()) }
         // 滑块按 0.1 取整
         fun setFmt(v: Float) { fmt = ((v * 10).roundToInt() / 10f).coerceIn(-6f, 6f); vm.setAiFormant(fmt) }
-        Row(Modifier.padding(top = 14.dp)) { Text(tr("共振峰"), Modifier.weight(1f), fontSize = 17.sp)
+        Row(Modifier.padding(top = 14.dp)) { Text(tr("共振峰"), Modifier.weight(1f), fontSize = persFontSize(17f))
             Text(if (kotlin.math.abs(fmt) < 0.05f) tr("关") else "%+.1f".format(fmt), color = Summary) }
         Slider(value = fmt, onValueChange = { setFmt(it) }, valueRange = -6f..6f,
             onValueChangeFinished = { vm.commitAiTune() })
-        Text(tr("音高不变，只改声音的厚薄：往右更细更亮，往左更厚更沉。实验功能，默认 0"), fontSize = 14.sp, color = Summary)
+        Text(tr("音高不变，只改声音的厚薄：往右更细更亮，往左更厚更沉。实验功能，默认 0"), fontSize = persFontSize(14f), color = Summary)
         var fAlgo by remember(vm.aiResetGen.intValue) { mutableIntStateOf(vm.aiFormantAlgo()) }
-        Text(tr("共振峰算法"), Modifier.padding(top = 10.dp), fontSize = 17.sp)
+        Text(tr("共振峰算法"), Modifier.padding(top = 10.dp), fontSize = persFontSize(17f))
         SchedChips(listOf(0 to tr("PSOLA"), 1 to tr("包络（实验）")), fAlgo) { fAlgo = it; vm.setAiFormantAlgo(it) }
         Text(if (fAlgo == 1) tr("实验：只挪共振峰不动音高，含清辅音，更耗 CPU，约多 30 ms 延迟") else tr("默认算法：只处理有声的部分，几乎不耗 CPU、不加延迟"),
-            fontSize = 14.sp, color = Summary, modifier = Modifier.padding(top = 6.dp))
+            fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 6.dp))
         var pl by remember(vm.aiResetGen.intValue) { mutableStateOf(vm.aiPhaseLock()) }
         SwitchPreference(checked = pl, onCheckedChange = { pl = it; vm.setAiPhaseLock(it) }, title = tr("相位锁定"),
             summary = tr("让每段合成的声音首尾相位接上，减轻块与块之间的轻微「嗒嗒」声。实验功能，切换会重新加载模型"))
@@ -1424,9 +1440,9 @@ private fun AiAdvanced(vm: MainViewModel, st: UiState) {
             summary = tr("实验功能，默认关，一般不需要打开。把合成声音的几步计算合成一步，可能少卡一点、延迟低一点。") + " " + status)
         // alpha.31：只有走 PR #3 调度时测速配置才会被用到（27 版调度不读它），所以 27 版路径下不显示
         if (!com.taocrypt.micmask.CpuPin.mediaTek && vm.aiSchedPr3()) {
-            Text(tr("实验：CPU／NEON 联合测速（默认不需要）"), Modifier.padding(top = 12.dp), fontSize = 17.sp)
+            Text(tr("实验：CPU／NEON 联合测速（默认不需要）"), Modifier.padding(top = 12.dp), fontSize = persFontSize(17f))
             Text(tr("用一段内置人声把线程数、核心分配和声码器的几种组合都试一遍，挑最不卡的一组。只在你点按钮时运行，结果只对当前音色和当前设置有效；需要先停止变声。用了反而更卡，就点「清除当前测速配置」回到原来的自动方式"),
-                fontSize = 14.sp, color = Summary)
+                fontSize = persFontSize(14f), color = Summary)
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(tr("CPU／NEON 实验测速"), onClick = { vm.calibrateVoice(false) }, enabled = !st.liveBenching && !st.benchTuning && !st.liveOn,
                     modifier = Modifier.weight(1f))
@@ -1443,8 +1459,8 @@ private fun AiAdvanced(vm: MainViewModel, st: UiState) {
         summary = if (st.voiceCfgOn) tr("每个音色单独记住音高、增益、共振峰、检索等，切换音色时自动换上。关闭后所有音色共用此刻这套设置，已存的配置保留")
             else tr("关闭：所有音色共用同一套音高、增益、共振峰、检索等设置。打开后每个音色单独记住，切换时自动换上"))
     var resetAsk by remember { mutableStateOf(false) }
-    Text(tr("恢复默认"), Modifier.padding(top = 12.dp).clip(RoundedCornerShape(8.dp)).clickable { resetAsk = true }.padding(vertical = 4.dp),
-        fontSize = 17.sp, color = MiuixTheme.colorScheme.primary)
+    Text(tr("恢复默认"), Modifier.padding(top = 12.dp).clip(persShape()).clickable { resetAsk = true }.padding(vertical = 4.dp),
+        fontSize = persFontSize(17f), color = MiuixTheme.colorScheme.primary)
     if (resetAsk) ResetAiDialog(vm, st) { resetAsk = false }
     }
 }
@@ -1459,13 +1475,13 @@ private fun ResetAiDialog(vm: MainViewModel, st: UiState, onDismiss: () -> Unit)
         onDismissRequest = onDismiss) {
         Column {
             // 总开关关着：不动每音色配置，不给「清除全部」
-            if (st.voiceCfgOn) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { clearAll = !clearAll }.padding(vertical = 6.dp),
+            if (st.voiceCfgOn) Row(Modifier.fillMaxWidth().clip(persShape()).clickable { clearAll = !clearAll }.padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(state = ToggleableState(clearAll), onClick = { clearAll = !clearAll })
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(tr("同时清除所有音色的单独配置"), fontSize = 17.sp)
-                    Text(tr("当前音色以默认值重新建立配置，其他音色的「已配置」标记会消失；之后切换到它们时沿用上一个音色的设置"), fontSize = 11.sp, color = Summary)
+                    Text(tr("同时清除所有音色的单独配置"), fontSize = persFontSize(17f))
+                    Text(tr("当前音色以默认值重新建立配置，其他音色的「已配置」标记会消失；之后切换到它们时沿用上一个音色的设置"), fontSize = persFontSize(11f), color = Summary)
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -1490,18 +1506,18 @@ private fun SchedDiag(vm: MainViewModel) {
     val pr3 = remember(g) { vm.aiSchedPr3() }
     val backlog = remember(g) { vm.aiBacklog() }
     val mtk = com.taocrypt.micmask.CpuPin.mediaTek
-    Text(tr("调度诊断"), Modifier.padding(top = 12.dp), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+    Text(tr("调度诊断"), Modifier.padding(top = 12.dp), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold))
     Text(tr("排查卡顿、延迟、咬字变差用。本机默认：{0}。改调度方式会重新加载模型", if (mtk) tr("天玑，走 PR #3 调度（积压 3 块、静音优先）") else tr("非天玑，走 27 版调度（积压不处理）")),
-        fontSize = 14.sp, color = Summary)
-    Text(tr("调度方式"), Modifier.padding(top = 10.dp), fontSize = 17.sp)
+        fontSize = persFontSize(14f), color = Summary)
+    Text(tr("调度方式"), Modifier.padding(top = 10.dp), fontSize = persFontSize(17f))
     SchedChips(listOf(0 to tr("自动"), 1 to tr("27 版调度"), 2 to tr("PR #3 调度")), mode) { vm.setAiSchedMode(it); gen++ }
     Text(tr("当前生效：{0}。27 版调度 = 和 2.1.1-alpha.27 一样：绑大核、处理跟不上时丢块补静音、不用测速配置；PR #3 调度 = 天玑优化：交给系统调度、用联合测速配置、积压与起播缓冲处理",
-        if (pr3) tr("PR #3 调度") else tr("27 版调度")), fontSize = 14.sp, color = Summary, modifier = Modifier.padding(top = 6.dp))
-    Text(tr("输入积压处理"), Modifier.padding(top = 10.dp), fontSize = 17.sp)
+        if (pr3) tr("PR #3 调度") else tr("27 版调度")), fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 6.dp))
+    Text(tr("输入积压处理"), Modifier.padding(top = 10.dp), fontSize = persFontSize(17f))
     SchedChips(listOf(0 to tr("关"), 1 to tr("1.5 块"), 2 to tr("3 块")), backlog) { vm.setAiBacklog(it); gen++ }
     Text(tr("处理跟不上、录音越积越多时怎么办。积压超过 1.5 块就先压缩句间停顿（只删静音），超过上限才丢最旧的说话段。关 = 不处理（27 版行为），延迟可能越来越大。本路径默认：{0}",
         if (com.taocrypt.micmask.RvcSched.defaultBacklog(pr3) == com.taocrypt.micmask.RvcBacklog.OFF) tr("关") else tr("3 块")),
-        fontSize = 14.sp, color = Summary, modifier = Modifier.padding(top = 6.dp))
+        fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 6.dp))
     var pin by remember(g) { mutableStateOf(vm.aiPin()) }
     SwitchPreference(checked = pin, onCheckedChange = { pin = it; vm.setAiPin(it); gen++ }, title = tr("推理绑大核（允许测速比较核心分配）"),
         summary = tr("27 版调度：开着就把推理固定在大核上（和 2.1.1-alpha.27 一样），关掉交给系统安排。PR #3 调度平时交给系统安排；测速时开着才允许比较几种核心分配。默认开；改后原有测速结果不再适用"))
@@ -1519,11 +1535,11 @@ private fun SchedChips(items: List<Pair<Int, String>>, sel: Int, onPick: (Int) -
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items.forEach { (i, t) ->
             val on = sel == i
-            Box(Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(10.dp))
-                .background(if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.secondaryContainer)
+            Box(Modifier.weight(1f).height(34.dp).clip(persShape())
+                .background(persColors().buttonBg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
                 .clickable { onPick(i) }, contentAlignment = Alignment.Center) {
-                Text(t, fontSize = 14.sp, maxLines = 1,
-                    color = if (on) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSecondaryContainer)
+                Text(t, fontSize = persFontSize(14f), maxLines = 1,
+                    color = if (on) persColors().accent else MiuixTheme.colorScheme.onSecondaryContainer)
             }
         }
     }
@@ -1533,22 +1549,22 @@ private fun SchedChips(items: List<Pair<Int, String>>, sel: Int, onPick: (Int) -
 @Composable
 private fun AdvGroupTitle(title: String, desc: String) {
     Box(Modifier.padding(top = 20.dp).fillMaxWidth().height(1.dp).background(MiuixTheme.colorScheme.dividerLine))
-    Text(title, Modifier.padding(top = 12.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MiuixTheme.colorScheme.primary)
-    Text(desc, Modifier.padding(top = 2.dp), fontSize = 14.sp, color = Summary)
+    Text(title, Modifier.padding(top = 12.dp), fontSize = persFontSize(14f), fontWeight = persFontWeight(FontWeight.SemiBold), color = MiuixTheme.colorScheme.primary)
+    Text(desc, Modifier.padding(top = 2.dp), fontSize = persFontSize(14f), color = Summary)
 }
 
 /** 高级页里可折叠的分组标题（实验功能）：收起时若有改动显示「已自定义」 */
 @Composable
 private fun AdvFoldTitle(title: String, desc: String, open: Boolean, custom: Boolean, toggle: () -> Unit) {
     Box(Modifier.padding(top = 20.dp).fillMaxWidth().height(1.dp).background(MiuixTheme.colorScheme.dividerLine))
-    Row(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(8.dp)).clickable { toggle() }.padding(vertical = 6.dp),
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp).clip(persShape()).clickable { toggle() }.padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(title, Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MiuixTheme.colorScheme.primary)
-        if (!open && custom) Text(tr("已自定义  "), fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
-        Text(if (open) tr("收起") else tr("展开"), fontSize = 14.sp, color = Summary)
+        Text(title, Modifier.weight(1f), fontSize = persFontSize(14f), fontWeight = persFontWeight(FontWeight.SemiBold), color = MiuixTheme.colorScheme.primary)
+        if (!open && custom) Text(tr("已自定义  "), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary)
+        Text(if (open) tr("收起") else tr("展开"), fontSize = persFontSize(14f), color = Summary)
         FoldArrow(open, Summary, Modifier.padding(start = 2.dp), size = 18.dp)
     }
-    Text(desc, fontSize = 14.sp, color = Summary)
+    Text(desc, fontSize = persFontSize(14f), color = Summary)
 }
 
 /** 音高算法（2.1.1-alpha.27）：RMVPE（默认）/ FCPE（更快、模型小，需额外下载约 15 MB，音色可能略有不同） */
@@ -1560,19 +1576,19 @@ private fun F0Algo(vm: MainViewModel) {
     var have by remember { mutableStateOf(vm.fcpeReady()) }
     var busy by remember { mutableStateOf(false) }
     var ask by remember { mutableStateOf(false) }
-    Text(tr("音高算法"), Modifier.padding(top = 12.dp), fontSize = 17.sp)
+    Text(tr("音高算法"), Modifier.padding(top = 12.dp), fontSize = persFontSize(17f))
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(false to "RMVPE", true to "FCPE").forEach { (v, t) ->
             val on = fcpe == v
-            Box(Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(10.dp))
-                .background(if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.secondaryContainer)
+            Box(Modifier.weight(1f).height(34.dp).clip(persShape())
+                .background(persColors().buttonBg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
                 .clickable {
                     // 模型只从已添加的模型仓库下载：一个仓库都没有就直接提示去添加（仍用 RMVPE）
                     if (v && !vm.fcpeReady()) { if (vm.hasRepo()) ask = true else vm.fcpeMiss.value = true; return@clickable }
                     fcpe = v; vm.setAiF0(v)
                 }, contentAlignment = Alignment.Center) {
-                Text(t, fontSize = 14.sp, maxLines = 1,
-                    color = if (on) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSecondaryContainer)
+                Text(t, fontSize = persFontSize(14f), maxLines = 1,
+                    color = if (on) persColors().accent else MiuixTheme.colorScheme.onSecondaryContainer)
             }
         }
     }
@@ -1581,16 +1597,16 @@ private fun F0Algo(vm: MainViewModel) {
         prog != null -> prog!!
         fcpe -> tr("FCPE：提取音高更快（约为 RMVPE 的 1/4）、模型小，冷启动更快；和 RMVPE 有少量音高差别，个别音色可能听起来略不同，不满意就切回 RMVPE。变声中切换即时生效")
         else -> tr("RMVPE：默认，最稳，与大多数 RVC 音色训练时用的一致")
-    }, fontSize = 14.sp, color = Summary, modifier = Modifier.padding(top = 6.dp))
-    if (have && !busy) Text(tr("删除 FCPE 模型"), Modifier.padding(top = 4.dp).clip(RoundedCornerShape(6.dp)).clickable {
+    }, fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 6.dp))
+    if (have && !busy) Text(tr("删除 FCPE 模型"), Modifier.padding(top = 4.dp).clip(persShape()).clickable {
         vm.fcpeDelete(); have = false; fcpe = false
-    }.padding(vertical = 4.dp), fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
+    }.padding(vertical = 4.dp), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary)
     if (ask) {
-        top.yukonga.miuix.kmp.window.WindowDialog(show = true, title = tr("下载 FCPE 音高模型"), onDismissRequest = { ask = false }) {
-            Text(tr("FCPE 需要从已添加的模型仓库额外下载约 15 MB 的模型（MIT 许可，来自 CNChTu/FCPE，由 MicMask 转成 ONNX 并量化），下载后校验完整性，只存在本机。"), fontSize = 17.sp)
+        WindowDialog(show = true, title = tr("下载 FCPE 音高模型"), onDismissRequest = { ask = false }) {
+            Text(tr("FCPE 需要从已添加的模型仓库额外下载约 15 MB 的模型（MIT 许可，来自 CNChTu/FCPE，由 MicMask 转成 ONNX 并量化），下载后校验完整性，只存在本机。"), fontSize = persFontSize(17f))
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                top.yukonga.miuix.kmp.basic.TextButton(tr("取消"), onClick = { ask = false }, modifier = Modifier.weight(1f))
-                top.yukonga.miuix.kmp.basic.TextButton(tr("下载"), onClick = {
+                TextButton(tr("取消"), onClick = { ask = false }, modifier = Modifier.weight(1f))
+                TextButton(tr("下载"), onClick = {
                     ask = false; busy = true
                     vm.fcpeDownload { ok -> busy = false; have = ok; if (ok) { fcpe = true; vm.setAiF0(true) } }
                 }, modifier = Modifier.weight(1f), colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
@@ -1599,10 +1615,10 @@ private fun F0Algo(vm: MainViewModel) {
     }
     // 仓库里拿不到 FCPE：口径同「还缺基础模型」，仍用 RMVPE
     miss?.let { noRepo ->
-        top.yukonga.miuix.kmp.window.WindowDialog(show = true, title = tr("还缺 FCPE 模型"), onDismissRequest = { vm.dismissFcpeMiss() }) {
+        WindowDialog(show = true, title = tr("还缺 FCPE 模型"), onDismissRequest = { vm.dismissFcpeMiss() }) {
             Text(if (noRepo) tr("FCPE 音高模型和基础模型一样，要从模型仓库下载，这台手机上还没有添加（或已全部关闭）模型仓库。\n\n请先到「设置 → 模型仓库」添加官方模型仓库，再回来选 FCPE。现在仍用 RMVPE。")
-                 else tr("已添加的模型仓库里没有 FCPE 音高模型。\n\n请先到「设置 → 模型仓库」添加官方模型仓库（官方仓库提供 FCPE），再回来选 FCPE。现在仍用 RMVPE。"), fontSize = 17.sp)
-            top.yukonga.miuix.kmp.basic.TextButton(tr("知道了"), onClick = { vm.dismissFcpeMiss() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                 else tr("已添加的模型仓库里没有 FCPE 音高模型。\n\n请先到「设置 → 模型仓库」添加官方模型仓库（官方仓库提供 FCPE），再回来选 FCPE。现在仍用 RMVPE。"), fontSize = persFontSize(17f))
+            TextButton(tr("知道了"), onClick = { vm.dismissFcpeMiss() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                 colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
         }
     }
@@ -1618,33 +1634,33 @@ private fun NpuPack(vm: MainViewModel, arch: String, have: Boolean, setHave: (Bo
     val mb = remember(arch) { QnnPack.downloadBytes(arch) shr 20 }
     Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(tr("NPU 组件"), fontSize = 17.sp)
+            Text(tr("NPU 组件"), fontSize = persFontSize(17f))
             Text(when {
                 busy -> prog ?: tr("准备下载…")
                 have -> tr("已安装（高通 QNN {0}，{1}）", QnnPack.VERSION, arch)
                 prog != null -> prog!!
                 else -> tr("约 {0} MB，从官方 Maven 仓库下载{1}", mb, if (QnnPack.verified(arch)) "" else tr("；本机芯片未经实测"))
-            }, fontSize = 14.sp, color = Summary)
+            }, fontSize = persFontSize(14f), color = Summary)
         }
         val label = when { busy -> tr("取消"); have -> tr("删除"); else -> tr("下载") }
-        Text(label, Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+        Text(label, Modifier.clip(persShape()).clickable {
             when {
                 busy -> vm.npuCancel()
                 have -> { vm.npuDelete(); setHave(false) }
                 else -> ask = true
             }
-        }.padding(horizontal = 10.dp, vertical = 6.dp), fontSize = 17.sp, color = MiuixTheme.colorScheme.primary)
+        }.padding(horizontal = 10.dp, vertical = 6.dp), fontSize = persFontSize(17f), color = MiuixTheme.colorScheme.primary)
     }
     if (ask) {
-        top.yukonga.miuix.kmp.window.WindowDialog(show = true, title = tr("下载 NPU 组件"), onDismissRequest = { ask = false }) {
+        WindowDialog(show = true, title = tr("下载 NPU 组件"), onDismissRequest = { ask = false }) {
             Text(tr("NPU 加速需要高通 QNN 运行库（{0} MB）。它由高通按自己的许可发布，不属于 MicMask 的开源部分；App 会直接从 Maven Central 或其国内镜像下载官方包，逐个校验后只存在本机。", mb),
-                fontSize = 17.sp)
-            Text(tr("继续即表示你同意高通的许可条款（禁止逆向等）。"), fontSize = 17.sp, modifier = Modifier.padding(top = 8.dp))
-            Text(tr("查看许可"), Modifier.padding(top = 8.dp).clip(RoundedCornerShape(6.dp)).clickable { openUrl(ctx, QnnPack.LICENSE_URL) }.padding(vertical = 4.dp),
-                fontSize = 17.sp, color = MiuixTheme.colorScheme.primary)
+                fontSize = persFontSize(17f))
+            Text(tr("继续即表示你同意高通的许可条款（禁止逆向等）。"), fontSize = persFontSize(17f), modifier = Modifier.padding(top = 8.dp))
+            Text(tr("查看许可"), Modifier.padding(top = 8.dp).clip(persShape()).clickable { openUrl(ctx, QnnPack.LICENSE_URL) }.padding(vertical = 4.dp),
+                fontSize = persFontSize(17f), color = MiuixTheme.colorScheme.primary)
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                top.yukonga.miuix.kmp.basic.TextButton(tr("取消"), onClick = { ask = false }, modifier = Modifier.weight(1f))
-                top.yukonga.miuix.kmp.basic.TextButton(tr("同意并下载"), onClick = {
+                TextButton(tr("取消"), onClick = { ask = false }, modifier = Modifier.weight(1f))
+                TextButton(tr("同意并下载"), onClick = {
                     ask = false; busy = true
                     vm.npuDownload { ok -> busy = false; setHave(ok) }
                 }, modifier = Modifier.weight(1f), colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
@@ -1661,25 +1677,25 @@ private fun LazyListScope.aiPage(vm: MainViewModel, st: UiState, open: (String) 
         Card(Modifier.fillMaxWidth().padding(PagePad).padding(bottom = 6.dp)) {
             Column(Modifier.padding(16.dp)) {
                 var semisInput by remember { mutableStateOf(false) }
-                Row { Text(tr("音高偏移"), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                Row { Text(tr("音高偏移"), Modifier.weight(1f), fontWeight = persFontWeight(FontWeight.SemiBold))
                     Text(tr("{0} 半音", fmtSigned(st.aiSemis)), color = Summary, modifier = Modifier.clickable { semisInput = true }) }
                 // 第 6 轮：±24 半音、精度 0.1；点数值可直接输入
                 Slider(value = st.aiSemis.coerceIn(-24f, 24f), onValueChange = { vm.setAiSemis(snapTo(it, 0.1f)) }, valueRange = -24f..24f)
-                if (kotlin.math.abs(st.aiSemis) > 12f) Text(tr("超过 ±12 半音：音高超出模型常见范围，可能失真、发虚"), fontSize = 14.sp, color = MiuixTheme.colorScheme.error)
+                if (kotlin.math.abs(st.aiSemis) > 12f) Text(tr("超过 ±12 半音：音高超出模型常见范围，可能失真、发虚"), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.error)
                 if (semisInput) NumberInputDialog(tr("音高偏移"), tr("半音"), st.aiSemis, -24f, 24f, 0.1f, { semisInput = false }) { vm.setAiSemis(it) }
                 val semisMv2 = remember(st.liveVoice, st.liveVoices) { vm.liveVoiceMv2() }
                 // P3：声纹音色已由 MeanVC2 映射到目标音域，不给男→女预设，这里只是对输出整体移调
                 if (semisMv2) Text(tr("声纹音色由 MeanVC2 自动映射到目标音域，一般保持 0；这里是对输出整体移调（升降调）"),
-                    fontSize = 14.sp, color = Summary, modifier = Modifier.padding(top = 4.dp))
+                    fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 4.dp))
                 // 一键预设：按「你的声音 → 音色」选，再用滑杆微调
                 if (!semisMv2) Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(tr("男声→女声") to 12f, tr("同性别") to 0f, tr("女声→男声") to -12f).forEach { (t, v) ->
                         val on = st.aiSemis == v
-                        Box(Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(10.dp))
-                            .background(if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.secondaryContainer)
+                        Box(Modifier.weight(1f).height(34.dp).clip(persShape())
+                            .background(persColors().buttonBg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
                             .clickable { vm.setAiSemis(v) }, contentAlignment = Alignment.Center) {
-                            Text(t, fontSize = 14.sp, maxLines = 1,
-                                color = if (on) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSecondaryContainer)
+                            Text(t, fontSize = persFontSize(14f), maxLines = 1,
+                                color = if (on) persColors().accent else MiuixTheme.colorScheme.onSecondaryContainer)
                         }
                     }
                 }
@@ -1690,7 +1706,7 @@ private fun LazyListScope.aiPage(vm: MainViewModel, st: UiState, open: (String) 
                     n > -4 -> tr("音高基本不变，适合与音色同性别。听起来偏闷或偏尖时 ±1~3 微调")
                     n > -10 -> tr("略降调，适合偏高的男声或想要低沉一些的效果")
                     else -> tr("适合女声用男声音色")
-                }, fontSize = 14.sp, color = Summary, modifier = Modifier.padding(top = 8.dp))
+                }, fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 8.dp))
                 Spacer(Modifier.height(18.dp))
                 GainBody(vm, 0, st.aiGain)
                 Spacer(Modifier.height(18.dp))
@@ -1712,7 +1728,7 @@ private fun LazyListScope.aiPage(vm: MainViewModel, st: UiState, open: (String) 
         if (miss) Card(Modifier.fillMaxWidth().padding(PagePad).padding(bottom = 8.dp)) {
             Text(if (mv2) tr("当前声纹音色还缺 MeanVC2 实时套装，暂时用不了：到「提取音色模型」页下载或手动导入，或去官网资源下载页下载「MeanVC2 基础模型」。")
                 else tr("还缺基础模型（HuBERT / RMVPE），音色暂时用不了：在下面「基础模型」点「下载」，App 内自动下载。"),
-                Modifier.padding(16.dp), fontSize = 14.sp, color = MiuixTheme.colorScheme.error)
+                Modifier.padding(16.dp), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.error)
         }
     }
     if (st.liveVoices.isNotEmpty()) item(key = "voices") {
@@ -1729,9 +1745,9 @@ private fun LazyListScope.aiPage(vm: MainViewModel, st: UiState, open: (String) 
         }
         if (com.taocrypt.micmask.VoiceFold.folds(all.size)) {
             Text(if (expanded) tr("收起") else tr("展开全部（共 {0} 个，已隐藏 {1} 个）", all.size, all.size - shown.size),
-                fontSize = 17.sp, color = MiuixTheme.colorScheme.primary, fontWeight = FontWeight.Medium,
+                fontSize = persFontSize(17f), color = MiuixTheme.colorScheme.primary, fontWeight = persFontWeight(FontWeight.Medium),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(PagePad).padding(bottom = 8.dp).clip(RoundedCornerShape(12.dp))
+                modifier = Modifier.fillMaxWidth().padding(PagePad).padding(bottom = 8.dp).clip(persShape())
                     .clickable { expanded = !expanded }.padding(vertical = 10.dp))
         }
     }
@@ -1740,20 +1756,20 @@ private fun LazyListScope.aiPage(vm: MainViewModel, st: UiState, open: (String) 
         // Apartado de descarga de modelos base dentro de la app (corrección 2026-12-16)
         Card(Modifier.fillMaxWidth().padding(PagePad)) {
             Column(Modifier.padding(16.dp)) {
-                Text(tr("基础模型"), fontWeight = FontWeight.Medium)
+                Text(tr("基础模型"), fontWeight = persFontWeight(FontWeight.Medium))
                 val baseCtx = androidx.compose.ui.platform.LocalContext.current
                 val missingBase = remember(st.liveVoices, st.dlId) {
                     com.taocrypt.micmask.repo.BaseModels.missing(baseCtx).map { it.name }
                 }
                 Text(if (missingBase.isEmpty()) tr("HuBERT 和 RMVPE 已就绪，导入的 RVC 音色可用。")
                     else tr("还缺：{0}。点「下载」自动下载（约 222 MB，校验完整性），不用去网页。", missingBase.joinToString("、")),
-                    fontSize = 14.sp, color = Summary, modifier = Modifier.padding(top = 4.dp))
+                    fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 4.dp))
                 if (st.dlId == "base") {
                     LinearProgressIndicator(progress = st.dlProgress.coerceIn(0f, 1f),
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-                    Text("${(st.dlProgress * 100).toInt()}%  ${st.dlName}", fontSize = 14.sp)
+                    Text("${(st.dlProgress * 100).toInt()}%  ${st.dlName}", fontSize = persFontSize(14f))
                 } else if (missingBase.isNotEmpty()) {
-                    top.yukonga.miuix.kmp.basic.TextButton(tr("下载"), onClick = { vm.downloadBaseModels() },
+                    TextButton(tr("下载"), onClick = { vm.downloadBaseModels() },
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                         colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
                 }
@@ -1779,7 +1795,7 @@ private fun LazyListScope.aiPage(vm: MainViewModel, st: UiState, open: (String) 
             VoiceJump.flash.value = false
         }
         Row(Modifier.graphicsLayer { scaleX = pulse.value; scaleY = pulse.value }
-            .clip(RoundedCornerShape(16.dp)).background(hlColor.copy(alpha = 0.30f * hl.value)),
+            .clip(persShape()).background(hlColor.copy(alpha = 0.30f * hl.value)),
             verticalAlignment = Alignment.CenterVertically) {
             SmallTitle(tr("模型仓库"), Modifier.weight(1f))
             IconButton(onClick = { vm.refreshRepo(com.taocrypt.micmask.repo.RepoRefreshGate.Kind.MANUAL) }, enabled = !st.repoLoading, modifier = Modifier.padding(end = 12.dp)) {
@@ -1788,13 +1804,13 @@ private fun LazyListScope.aiPage(vm: MainViewModel, st: UiState, open: (String) 
         }
     }
     if (st.repoMsg.isNotEmpty() || st.repoLoading) item {
-        Text(if (st.repoLoading) tr("正在获取…") else st.repoMsg, Modifier.padding(horizontal = 28.dp, vertical = 4.dp), fontSize = 14.sp, color = Summary)
+        Text(if (st.repoLoading) tr("正在获取…") else st.repoMsg, Modifier.padding(horizontal = 28.dp, vertical = 4.dp), fontSize = persFontSize(14f), color = Summary)
     }
     if (st.repoModels.isNotEmpty()) item { RepoTabs(vm, st) }
     if (st.repoModels.any { it.preview.isNotEmpty() }) item(key = "repo_preview_bar") { RepoPreviewBar(vm, st) }
     val shown = repoFiltered(st).filter { it.gender == st.repoTab }
     if (st.repoModels.isNotEmpty() && shown.isEmpty()) item {
-        Text(if (st.repoQuery.isNotBlank()) tr("没有找到「{0}」", st.repoQuery.trim()) else tr("这个分类下还没有模型"), Modifier.padding(horizontal = 28.dp, vertical = 8.dp), fontSize = 14.sp, color = Summary)
+        Text(if (st.repoQuery.isNotBlank()) tr("没有找到「{0}」", st.repoQuery.trim()) else tr("这个分类下还没有模型"), Modifier.padding(horizontal = 28.dp, vertical = 8.dp), fontSize = persFontSize(14f), color = Summary)
     }
     // 推荐位 repo_list（alpha92）：用户未关闭的全部显示。priority 降序、同优先级按 weight 随机（BeaconHub.slots）；
     // 第 3 个音色后插第 1 条、之后每隔 5 个音色插一条；插入点用完后剩下的依次追加到最后一个音色之后；
@@ -1859,23 +1875,23 @@ private fun RepoTabs(vm: MainViewModel, st: UiState) {
         for (u in listOf("") + srcs) {
             val sel = st.repoFilter == u
             val label = if (u.isEmpty()) tr("全部仓库") else st.repos.firstOrNull { it.url == u }?.label ?: u.substringAfter("://")
-            Text(label, Modifier.clip(RoundedCornerShape(12.dp))
-                .background(if (sel) MiuixTheme.colorScheme.primary.copy(alpha = 0.15f) else MiuixTheme.colorScheme.surfaceContainer)
+            Text(label, Modifier.clip(persShape())
+                .background(persColors().buttonBg).border(persBorderWidth(if (sel) 1.5f else 1f), if (sel) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
                 .clickable { vm.setRepoFilter(u) }.padding(horizontal = 12.dp, vertical = 6.dp),
-                fontSize = 14.sp, maxLines = 1, color = if (sel) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceContainer)
+                fontSize = persFontSize(14f), maxLines = 1, color = if (sel) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceContainer)
         }
     }
     // 语言筛选（fork en español）：清单带 language 字段时才显示，按主语言标签（es / en…）筛
     val langs = st.repoModels.map { it.language.substringBefore('-') }.filter { it.isNotEmpty() }.distinct().sorted()
     if (langs.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(tr("语言"), fontSize = 14.sp, color = Summary)
+        Text(tr("语言"), fontSize = persFontSize(14f), color = Summary)
         for (l in listOf("") + langs) {
             val sel = st.repoLang == l
-            Text(if (l.isEmpty()) tr("全部") else l.uppercase(), Modifier.clip(RoundedCornerShape(12.dp))
-                .background(if (sel) MiuixTheme.colorScheme.primary.copy(alpha = 0.15f) else MiuixTheme.colorScheme.surfaceContainer)
+            Text(if (l.isEmpty()) tr("全部") else l.uppercase(), Modifier.clip(persShape())
+                .background(persColors().buttonBg).border(persBorderWidth(if (sel) 1.5f else 1f), if (sel) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
                 .clickable { vm.setRepoLang(l) }.padding(horizontal = 12.dp, vertical = 6.dp),
-                fontSize = 14.sp, maxLines = 1, color = if (sel) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceContainer)
+                fontSize = persFontSize(14f), maxLines = 1, color = if (sel) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceContainer)
         }
     }
     val base = repoFiltered(st)
@@ -1883,12 +1899,12 @@ private fun RepoTabs(vm: MainViewModel, st: UiState) {
         for ((k, label) in listOf("male" to tr("男声"), "female" to tr("女声"), "anime" to tr("动漫"), "other" to tr("其他"))) {
             val sel = st.repoTab == k
             val n = base.count { it.gender == k }
-            Text("$label $n", Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                .background(if (sel) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceContainer)
+            Text("$label $n", Modifier.weight(1f).clip(persShape())
+                .background(persColors().buttonBg).border(persBorderWidth(if (sel) 1.5f else 1f), if (sel) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
                 .clickable { vm.setRepoTab(k) }.padding(vertical = 8.dp),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontSize = 17.sp,
-                fontWeight = if (sel) FontWeight.Medium else FontWeight.Normal,
-                color = if (sel) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurfaceContainer)
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontSize = persFontSize(17f),
+                fontWeight = if (sel) persFontWeight(FontWeight.Medium) else persFontWeight(FontWeight.Normal),
+                color = if (sel) persColors().accent else MiuixTheme.colorScheme.onSurfaceContainer)
         }
     }
 }
@@ -1901,28 +1917,28 @@ private fun RepoPreviewBar(vm: MainViewModel, st: UiState) {
     val ps = st.repoPreviewSource
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(tr("试听素材"), fontSize = 14.sp, color = Summary)
+            Text(tr("试听素材"), fontSize = persFontSize(14f), color = Summary)
             for ((k, label) in listOf(VP.MALE to tr("男声原素材"), VP.FEMALE to tr("女声原素材"))) {
                 val sel = src == k
-                Text(label, Modifier.clip(RoundedCornerShape(12.dp))
-                    .background(if (sel) MiuixTheme.colorScheme.primary.copy(alpha = 0.15f) else MiuixTheme.colorScheme.surfaceContainer)
+                Text(label, Modifier.clip(persShape())
+                    .background(persColors().buttonBg).border(persBorderWidth(if (sel) 1.5f else 1f), if (sel) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
                     .clickable { vm.setVpSrc(k) }.padding(horizontal = 12.dp, vertical = 6.dp),
-                    fontSize = 14.sp, maxLines = 1, color = if (sel) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceContainer)
+                    fontSize = persFontSize(14f), maxLines = 1, color = if (sel) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceContainer)
             }
             Spacer(Modifier.weight(1f))
             // 原声对比：播当前所选素材转换前的录音
             if (ps?.clips?.containsKey(src) == true) {
                 val tok = VP.token(null, src)
                 val on = vm.prevPlaying.value == tok; val loading = vm.prevLoading.value == tok
-                Text(when { loading -> tr("下载中…"); on -> tr("■ 停止"); else -> tr("▶ 原声") }, Modifier.clip(RoundedCornerShape(12.dp))
-                    .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.15f))
+                Text(when { loading -> tr("下载中…"); on -> tr("■ 停止"); else -> tr("▶ 原声") }, Modifier.clip(persShape())
+                    .background(persColors().buttonBg).border(persBorderWidth(), persColors().accent, persShape())
                     .clickable { vm.toggleVoicePreview(null, src) }.padding(horizontal = 12.dp, vertical = 6.dp),
-                    fontSize = 14.sp, maxLines = 1, color = MiuixTheme.colorScheme.primary)
+                    fontSize = persFontSize(14f), maxLines = 1, color = MiuixTheme.colorScheme.primary)
             }
         }
         if (ps != null && vm.prevPlaying.value == VP.token(null, src)) LinearProgressIndicator(progress = vm.prevProgress.floatValue, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
         Text(tr("按默认参数离线生成，与实时效果略有差别；数字为音调（半音）。只在本机播放，不送麦。"),
-            Modifier.padding(top = 4.dp), fontSize = 11.sp, color = Summary)
+            Modifier.padding(top = 4.dp), fontSize = persFontSize(11f), color = Summary)
     }
 }
 
@@ -1942,9 +1958,9 @@ private fun ImportRow(vm: MainViewModel, st: UiState) {
     Row(Modifier.fillMaxWidth().padding(PagePad).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(tr("导入模型"), onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f))
         st.benchDialog?.let { msg ->
-            top.yukonga.miuix.kmp.window.WindowDialog(show = true, title = tr("性能测试结果"), onDismissRequest = { vm.dismissBenchDialog() }) {
-                Text(com.taocrypt.micmask.I18n.localizeDynamic(msg), fontSize = 17.sp)
-                top.yukonga.miuix.kmp.basic.TextButton(tr("知道了"), onClick = { vm.dismissBenchDialog() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            WindowDialog(show = true, title = tr("性能测试结果"), onDismissRequest = { vm.dismissBenchDialog() }) {
+                Text(com.taocrypt.micmask.I18n.localizeDynamic(msg), fontSize = persFontSize(17f))
+                TextButton(tr("知道了"), onClick = { vm.dismissBenchDialog() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                     colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
             }
         }
@@ -1982,39 +1998,39 @@ private fun VoiceItem(vm: MainViewModel, st: UiState, v: String, handle: Modifie
             val label = vm.voiceLabel(v)
             val pinned = v in st.voicePins
             // 拖动把手：长按震动后上下拖排序
-            Text("⋮⋮", handle.padding(horizontal = 8.dp, vertical = 10.dp), fontSize = 17.sp, color = Summary)
-            Box(Modifier.size(42.dp).clip(CircleShape).background(if (sel) primary else primary.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                Text(label.take(1), fontWeight = FontWeight.Bold, color = if (sel) MiuixTheme.colorScheme.onPrimary else primary)
+            Text("⋮⋮", handle.padding(horizontal = 8.dp, vertical = 10.dp), fontSize = persFontSize(17f), color = Summary)
+            Box(Modifier.size(42.dp).clip(persShape()).background(if (sel) primary else primary.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                Text(label.take(1), fontWeight = persFontWeight(FontWeight.Bold), color = if (sel) persColors().accent else primary)
             }
             Column(Modifier.weight(1f).padding(start = 10.dp, end = 4.dp)) {
                 // 名称独占整行宽度、最多 3 行（右侧置顶 + 三个图标已占去大半宽度，单行时长名会被省略）；
                 // 「已配置」不再放名称旁（alpha.4 的小标签会把名称挤成省略号），并入下方副信息行
-                Text(label, fontWeight = FontWeight.SemiBold, color = if (sel) primary else MiuixTheme.colorScheme.onSurface,
+                Text(label, fontWeight = persFontWeight(FontWeight.SemiBold), color = if (sel) primary else MiuixTheme.colorScheme.onSurface,
                     maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 val compat = remember(v, st.liveVoices) { vm.isCompatVoice(v) }
                 val loading = v == st.voicePending
                 if (loading) {
-                    Text(tr("正在切换 · {0}", st.voiceStage.ifEmpty { tr("准备中…") }), fontSize = 14.sp, color = primary)
+                    Text(tr("正在切换 · {0}", st.voiceStage.ifEmpty { tr("准备中…") }), fontSize = persFontSize(14f), color = primary)
                     Spacer(Modifier.height(6.dp))
-                    top.yukonga.miuix.kmp.basic.LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(end = 8.dp))
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(end = 8.dp))
                 } else Row(verticalAlignment = Alignment.CenterVertically) {
                     // P3：引擎小标签（RVC / MeanVC2），放在副信息行最前；两种引擎同一套配色（主色字 + 主色浅底），
                     // 只有选中（使用中）的卡片底色加深，取代原来副信息行里的「使用中」文字
                     val isMv2 = remember(v, st.liveVoices) { vm.voiceIsMv2(v) }
-                    Box(Modifier.padding(end = 6.dp).clip(RoundedCornerShape(4.dp))
+                    Box(Modifier.padding(end = 6.dp).clip(persShape())
                         .background(primary.copy(alpha = if (sel) 0.14f else 0.06f))
                         .padding(horizontal = 5.dp, vertical = 1.dp)) {
-                        Text(if (isMv2) "MeanVC2" else "RVC", fontSize = 10.sp, maxLines = 1, color = primary)
+                        Text(if (isMv2) "MeanVC2" else "RVC", fontSize = persFontSize(10f), maxLines = 1, color = primary)
                     }
                     // 大小：小于 1 MB 显示 KB（声纹音色 .emb 只有几 KB，以前按 %.1f MB 显示成 0.0 MB）
                     val size = remember(v, st.liveVoices) { com.taocrypt.micmask.SizeFmt.of(vm.voiceSizeBytes(v)) }
-                    Text("${if (compat) tr("兼容模式 · ") else ""}${if (v in st.voiceCfgs) tr("已配置 · ") else ""}$size", fontSize = 14.sp, color = Summary,
+                    Text("${if (compat) tr("兼容模式 · ") else ""}${if (v in st.voiceCfgs) tr("已配置 · ") else ""}$size", fontSize = persFontSize(14f), color = Summary,
                         modifier = Modifier.weight(1f, fill = false), maxLines = 1, softWrap = false,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
-            Text(if (pinned) tr("取消置顶") else tr("置顶"), Modifier.clip(RoundedCornerShape(8.dp)).clickable { vm.togglePinVoice(v) }
-                .padding(horizontal = 6.dp, vertical = 6.dp), fontSize = 14.sp, color = primary, maxLines = 1, softWrap = false)
+            Text(if (pinned) tr("取消置顶") else tr("置顶"), Modifier.clip(persShape()).clickable { vm.togglePinVoice(v) }
+                .padding(horizontal = 6.dp, vertical = 6.dp), fontSize = persFontSize(14f), color = primary, maxLines = 1, softWrap = false)
             // round10：编辑 / 分享 / 删除统一用 Material Icons Outlined，图标 20dp、可点区域 44dp，同一行垂直居中、等间距靠右；删除用 error 色
             VoiceActionIcon(Icons.Outlined.Edit, tr("编辑"), width = 40.dp) { renaming = true }
             VoiceActionIcon(Icons.Outlined.Share, tr("分享"), width = 40.dp) { exporting = true }
@@ -2073,7 +2089,7 @@ private fun VoiceExportDialog(vm: MainViewModel, v: String, onDismiss: () -> Uni
         summary = tr("请勿传播未经授权的角色/真人音色。导出的 zip 可在另一台手机「导入模型」直接导入（含显示名与检索索引），本机测速与 NPU 缓存不会打包。"),
         onDismissRequest = onDismiss) {
         Column {
-            Text(tr("「{0}」约 {1} MB", vm.voiceLabel(v), "%.1f".format(mb)), fontSize = 17.sp)
+            Text(tr("「{0}」约 {1} MB", vm.voiceLabel(v), "%.1f".format(mb)), fontSize = persFontSize(17f))
             SwitchPreference(checked = withBase, onCheckedChange = { withBase = it }, title = tr("同时打包基础模型"),
                 summary = if (baseFcpe) tr("HuBERT / RMVPE / FCPE（该音色音高算法是 FCPE），约 {0} MB；对方还没有基础模型时才需要", "%.0f".format(baseMb))
                     else tr("HuBERT / RMVPE（选 FCPE 音高算法时另含 FCPE），约 {0} MB；对方还没有基础模型时才需要", "%.0f".format(baseMb)))
@@ -2173,7 +2189,7 @@ private fun PresetRow(names: List<String>, selected: String, onPick: (Int) -> Un
 private fun FxSlider(vm: MainViewModel, st: UiState, c: FxCtl) {
     val v = st.fx[c.idx]
     Column(Modifier.padding(vertical = 6.dp)) {
-        Row { Text(tr(c.label), Modifier.weight(1f), fontSize = 17.sp); Text(c.show(v), fontSize = 14.sp, color = Summary) }
+        Row { Text(tr(c.label), Modifier.weight(1f), fontSize = persFontSize(17f)); Text(c.show(v), fontSize = persFontSize(14f), color = Summary) }
         Slider(value = c.norm(v), onValueChange = { vm.setFx(1, c.idx, c.denorm(it)) })
     }
 }
@@ -2192,17 +2208,17 @@ private fun LazyListScope.pitchPage(vm: MainViewModel, st: UiState) {
             Column(Modifier.padding(16.dp)) {
                 var pitchInput by remember { mutableStateOf(false) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("音调"), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                    Text(tr("音调"), Modifier.weight(1f), fontWeight = persFontWeight(FontWeight.SemiBold))
                     Text(tr("{0} 半音", fmtSigned(st.pitchSemis)), color = Summary, modifier = Modifier.clickable { pitchInput = true })
                     // 重置回当前预设的音调（内置或自建预设），没有对应预设时回 0
                     val baseSemis = pitchPresets.firstOrNull { it.name == st.fxPreset }?.semis
                         ?: st.userPresets[1].orEmpty().firstOrNull { it.name == st.fxPreset }?.semis ?: 0f
-                    if (st.pitchSemis != baseSemis) Text(tr("  重置"), fontSize = 14.sp, color = MiuixTheme.colorScheme.primary,
+                    if (st.pitchSemis != baseSemis) Text(tr("  重置"), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary,
                         modifier = Modifier.clickable { vm.setPitchSemis(baseSemis) })
                 }
                 // 第 6 轮：±24 半音、精度 0.1；超过 ±12 当怪声特效（升调时加抗混叠低通）
                 Slider(value = st.pitchSemis.coerceIn(-24f, 24f), onValueChange = { vm.setPitchSemis(snapTo(it, 0.1f)) }, valueRange = -24f..24f)
-                if (kotlin.math.abs(st.pitchSemis) > 12f) Text(tr("怪声特效：超过 ±12 半音，声音会明显失真（升调时自动加抗混叠）"), fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
+                if (kotlin.math.abs(st.pitchSemis) > 12f) Text(tr("怪声特效：超过 ±12 半音，声音会明显失真（升调时自动加抗混叠）"), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary)
                 if (pitchInput) NumberInputDialog(tr("音调"), tr("半音"), st.pitchSemis, -24f, 24f, 0.1f, { pitchInput = false }) { vm.setPitchSemis(it) }
                 Spacer(Modifier.height(14.dp))
                 GainBody(vm, 1, st.pitchGain)
@@ -2220,7 +2236,7 @@ private fun LazyListScope.pitchPage(vm: MainViewModel, st: UiState) {
                 FxSlider(vm, st, FxCtl(tr("沙哑（激励）"), FxChain.P_DRIVE, 0f, 1f))
                 FxSlider(vm, st, FxCtl(tr("空间感（混响）"), FxChain.P_REVERB, 0f, 1f))
                 FxSlider(vm, st, FxCtl(tr("底噪抑制（噪声门）"), FxChain.P_GATE, -80f, -30f, "gate"))
-                Text(tr("当前：{0}。只作用于普通变声模式，和声卡互不影响；AI 变声的「后期效果」选了「普通变声」时也会套用这里的音色（不含音调）。", tr(st.fxPreset)), fontSize = 14.sp, color = Summary)
+                Text(tr("当前：{0}。只作用于普通变声模式，和声卡互不影响；AI 变声的「后期效果」选了「普通变声」时也会套用这里的音色（不含音调）。", tr(st.fxPreset)), fontSize = persFontSize(14f), color = Summary)
             }
         }
     }
@@ -2233,9 +2249,9 @@ private fun LazyListScope.soundCardPage(vm: MainViewModel, st: UiState) {
         item {
             Card(Modifier.fillMaxWidth().padding(PagePad).padding(top = 4.dp, bottom = 12.dp)) {
                 Column(Modifier.padding(18.dp)) {
-                    Text(tr("声卡需要 Shizuku"), fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text(tr("声卡需要 Shizuku"), fontWeight = persFontWeight(FontWeight.Bold), fontSize = persFontSize(18f))
                     Text(tr("当前是外放模式：没有 Shizuku 授权时，变声和语音改为扬声器外放，声卡效果不可用。授权 Shizuku 后即可使用。"),
-                        fontSize = 14.sp, color = Summary)
+                        fontSize = persFontSize(14f), color = Summary)
                     Spacer(Modifier.height(10.dp))
                     TextButton(tr("授权 Shizuku"), onClick = { vm.requestShizuku() }, modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.textButtonColorsPrimary())
@@ -2248,7 +2264,7 @@ private fun LazyListScope.soundCardPage(vm: MainViewModel, st: UiState) {
     item { SoundCardRack(vm, st) }
     if (st.aiPostFx == com.taocrypt.micmask.AiPostFx.CARD) item(key = "card_ai_postfx") {
         Text(tr("AI 变声的「后期效果」选了「虚拟声卡」：这里的参数也会套到 AI 输出上，AI 变声中改动即时生效。"),
-            Modifier.fillMaxWidth().padding(PagePad).padding(top = 6.dp), fontSize = 14.sp, color = Summary)
+            Modifier.fillMaxWidth().padding(PagePad).padding(top = 6.dp), fontSize = persFontSize(14f), color = Summary)
     }
 }
 
@@ -2286,7 +2302,7 @@ private fun SoundCardRack(vm: MainViewModel, st: UiState) {
                 }
             }
         }
-        Text(tr("双击旋钮或推子复位。耳返开关在设置里，外放会啸叫，请戴耳机。"), Modifier.padding(horizontal = 24.dp, vertical = 8.dp), fontSize = 14.sp, color = Summary)
+        Text(tr("双击旋钮或推子复位。耳返开关在设置里，外放会啸叫，请戴耳机。"), Modifier.padding(horizontal = 24.dp, vertical = 8.dp), fontSize = persFontSize(14f), color = Summary)
     }
 }
 
@@ -2310,16 +2326,16 @@ private fun LazyListScope.soundBoardPage(vm: MainViewModel, st: UiState, open: (
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // 二级标题：分组名用正文色加粗小字 + 左侧色条 + 数量，和上面的「音效包」大标题区分
                 Row(Modifier.weight(1f).padding(start = 28.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(width = 3.dp, height = 14.dp).clip(RoundedCornerShape(2.dp)).background(MiuixTheme.colorScheme.primary))
+                    Box(Modifier.size(width = 3.dp, height = 14.dp).clip(persShape()).background(MiuixTheme.colorScheme.primary))
                     Text((if (pack == com.taocrypt.micmask.SoundBoard.PACK_FX) tr("预设音效") else pack), Modifier.padding(start = 8.dp),
-                        fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = MiuixTheme.colorScheme.onBackground)
-                    Text(tr(" {0} 个", list.size) + (info?.author?.takeIf { it.isNotBlank() }?.let { " · by $it" } ?: ""), fontSize = 14.sp, color = Summary, maxLines = 1)
+                        fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold), color = MiuixTheme.colorScheme.onBackground)
+                    Text(tr(" {0} 个", list.size) + (info?.author?.takeIf { it.isNotBlank() }?.let { " · by $it" } ?: ""), fontSize = persFontSize(14f), color = Summary, maxLines = 1)
                 }
                 var askDel by remember(pack) { mutableStateOf(false) }
                 // 预设音效分组：只有用户自己加进来的才可删，全是预设时不显示「删除」
                 val delCount = list.count { !com.taocrypt.micmask.SoundBoard.isPreset(it) }
-                if (delCount > 0) Text(tr("删除"), Modifier.clip(RoundedCornerShape(10.dp)).clickable(enabled = st.sfxBusy.isEmpty()) { askDel = true }
-                    .padding(horizontal = 8.dp, vertical = 4.dp), fontSize = 14.sp, color = Color(0xFFE5484D))
+                if (delCount > 0) Text(tr("删除"), Modifier.clip(persShape()).clickable(enabled = st.sfxBusy.isEmpty()) { askDel = true }
+                    .padding(horizontal = 8.dp, vertical = 4.dp), fontSize = persFontSize(14f), color = Color(0xFFE5484D))
                 if (askDel) WindowDialog(show = true, title = tr("删除分组"), summary = tr("「{0}」里的 {1} 个音效会全部删除，不能恢复。", if (pack == com.taocrypt.micmask.SoundBoard.PACK_FX) tr("预设音效") else pack, delCount) + if (delCount < list.size) tr("预设音效保留。") else "",
                     onDismissRequest = { askDel = false }) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2329,8 +2345,8 @@ private fun LazyListScope.soundBoardPage(vm: MainViewModel, st: UiState, open: (
                 }
                 // round5：分组改名（预设音效分组不能改）
                 var askRen by remember(pack) { mutableStateOf(false) }
-                if (pack != com.taocrypt.micmask.SoundBoard.PACK_FX) Text(tr("改名"), Modifier.clip(RoundedCornerShape(10.dp)).clickable(enabled = st.sfxBusy.isEmpty()) { askRen = true }
-                    .padding(horizontal = 8.dp, vertical = 4.dp), fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
+                if (pack != com.taocrypt.micmask.SoundBoard.PACK_FX) Text(tr("改名"), Modifier.clip(persShape()).clickable(enabled = st.sfxBusy.isEmpty()) { askRen = true }
+                    .padding(horizontal = 8.dp, vertical = 4.dp), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary)
                 if (askRen) {
                     var nn by remember(pack) { mutableStateOf(pack) }
                     WindowDialog(show = true, title = tr("分组改名"), summary = tr("改名后音效、悬浮窗开关和导出的音效包都用新名字。"), onDismissRequest = { askRen = false }) {
@@ -2344,14 +2360,14 @@ private fun LazyListScope.soundBoardPage(vm: MainViewModel, st: UiState, open: (
                         }
                     }
                 }
-                Text(tr("导出"), Modifier.clip(RoundedCornerShape(10.dp)).clickable(enabled = st.sfxBusy.isEmpty()) { vm.exportGroup(pack) }
-                    .padding(horizontal = 8.dp, vertical = 4.dp), fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
+                Text(tr("导出"), Modifier.clip(persShape()).clickable(enabled = st.sfxBusy.isEmpty()) { vm.exportGroup(pack) }
+                    .padding(horizontal = 8.dp, vertical = 4.dp), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary)
                 // 开关：关闭后不在悬浮窗显示（App 内照常可播）
-                top.yukonga.miuix.kmp.basic.Switch(checked = pack !in st.packsOff, onCheckedChange = { vm.togglePack(pack, it) },
+                Switch(checked = pack !in st.packsOff, onCheckedChange = { vm.togglePack(pack, it) },
                     modifier = Modifier.padding(start = 4.dp, end = 24.dp))
             }
-            if (pack in st.packsOff) Text(tr("已关闭，不在悬浮窗显示"), Modifier.padding(horizontal = 28.dp).padding(bottom = 4.dp), fontSize = 14.sp, color = Summary)
-            info?.description?.takeIf { it.isNotBlank() }?.let { Text(it, Modifier.padding(horizontal = 28.dp).padding(bottom = 4.dp), fontSize = 14.sp, color = Summary) }
+            if (pack in st.packsOff) Text(tr("已关闭，不在悬浮窗显示"), Modifier.padding(horizontal = 28.dp).padding(bottom = 4.dp), fontSize = persFontSize(14f), color = Summary)
+            info?.description?.takeIf { it.isNotBlank() }?.let { Text(it, Modifier.padding(horizontal = 28.dp).padding(bottom = 4.dp), fontSize = persFontSize(14f), color = Summary) }
         }
         item(key = "sfx_grid_${pack}_${st.gridLayout}") { SoundTiles(vm, st, list) }
     }
@@ -2364,21 +2380,21 @@ private fun LazyListScope.soundBoardPage(vm: MainViewModel, st: UiState, open: (
     }
     if (st.repoSounds.isEmpty()) item(key = "sfx_repo_empty") {
         Text(if (st.repoLoading) tr("正在获取…") else if (st.repoUrl.isBlank()) tr("先在设置里填仓库地址") else tr("仓库里还没有素材（清单 sounds 字段）"),
-            Modifier.padding(horizontal = 28.dp, vertical = 4.dp), fontSize = 14.sp, color = Summary)
+            Modifier.padding(horizontal = 28.dp, vertical = 4.dp), fontSize = persFontSize(14f), color = Summary)
     }
     items(st.repoSounds, key = { "sfxr_${it.id}" }) { r ->
         val have = st.sounds.any { it.id == r.id }
         Card(Modifier.fillMaxWidth().padding(PagePad).padding(bottom = 8.dp)) {
             Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(com.taocrypt.micmask.SoundBoard.displayName(r.name), fontWeight = FontWeight.SemiBold)
+                    Text(com.taocrypt.micmask.SoundBoard.displayName(r.name), fontWeight = persFontWeight(FontWeight.SemiBold))
                     Text(listOfNotNull(r.pack, if (r.size > 0) "%.1f MB".format(r.size / 1048576f) else null, if (have) tr("已下载") else null).joinToString(" · "),
-                        fontSize = 14.sp, color = Summary)
+                        fontSize = persFontSize(14f), color = Summary)
                     // round6：下载进度（知道大小时显示百分比进度条，否则显示已下 MB 的不定进度）
                     if (st.sfxDlId == r.id) {
                         Spacer(Modifier.height(6.dp))
                         if (st.sfxDlPct >= 0) LinearProgressIndicator(progress = st.sfxDlPct / 100f) else LinearProgressIndicator()
-                        Text(st.sfxBusy, fontSize = 14.sp, color = Summary, modifier = Modifier.padding(top = 2.dp))
+                        Text(st.sfxBusy, fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 2.dp))
                     }
                 }
                 IconButton(onClick = { vm.downloadRepoSound(r) }, enabled = st.sfxBusy.isEmpty()) {
@@ -2393,14 +2409,14 @@ private fun LazyListScope.soundBoardPage(vm: MainViewModel, st: UiState, open: (
 private fun SfxTabs(vm: MainViewModel, st: UiState) {
     val primary = MiuixTheme.colorScheme.primary
     Row(Modifier.fillMaxWidth().padding(PagePad).padding(top = 4.dp, bottom = 4.dp)
-        .clip(RoundedCornerShape(16.dp)).background(MiuixTheme.colorScheme.secondaryContainer).padding(4.dp)) {
+        .clip(persShape()).background(persColors().card).border(persBorderWidth(), persColors().contour.copy(alpha = 0.45f), persShape()).padding(4.dp)) {
         listOf(tr("音效包"), tr("本地音频")).forEachIndexed { i, n ->
             val sel = st.sfxTab == i
-            val bg by animateColorAsState(if (sel) primary else Color.Transparent, tween(260), label = "sfxseg$i")
-            Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(bg).clickable { vm.setSfxTab(i) }.padding(vertical = 10.dp),
+            val bg by animateColorAsState(if (sel) persColors().buttonBg else persColors().buttonBg, tween(260), label = "sfxseg$i")
+            Box(Modifier.weight(1f).clip(persShape()).background(bg).border(persBorderWidth(if (sel) 1.5f else 1f), if (sel) persColors().accent else persColors().contour.copy(alpha = 0.35f), persShape()).clickable { vm.setSfxTab(i) }.padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center) {
-                Text(n, fontWeight = FontWeight.SemiBold, fontSize = 17.sp,
-                    color = if (sel) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSecondaryContainer)
+                Text(n, fontWeight = persFontWeight(FontWeight.SemiBold), fontSize = persFontSize(17f),
+                    color = if (sel) persColors().accent else MiuixTheme.colorScheme.onSecondaryContainer)
             }
         }
     }
@@ -2446,20 +2462,20 @@ private fun SfxHeader(vm: MainViewModel, st: UiState, open: (String) -> Unit) {
                 sending != null -> tr("正在送进麦克风：{0}", sending.name)
                 st.sfxPreview != null -> tr("试听中（扬声器）：{0}", com.taocrypt.micmask.SoundBoard.displayName(st.sounds.firstOrNull { it.id == st.sfxPreview }?.name.orEmpty()))
                 else -> tr("点卡片试听（扬声器），点「送麦」播给对方")
-            }, fontWeight = FontWeight.SemiBold)
-            Text(tr("送麦会叠加在变声之后，没在变声时自动用声卡模式打开麦克风通道。悬浮窗里点素材也是送麦。"), fontSize = 14.sp, color = Summary)
-            Row { Text(tr("音量"), Modifier.weight(1f), fontSize = 17.sp); Text("${(st.sfxGain * 100).roundToInt()}%", fontSize = 14.sp, color = Summary) }
+            }, fontWeight = persFontWeight(FontWeight.SemiBold))
+            Text(tr("送麦会叠加在变声之后，没在变声时自动用声卡模式打开麦克风通道。悬浮窗里点素材也是送麦。"), fontSize = persFontSize(14f), color = Summary)
+            Row { Text(tr("音量"), Modifier.weight(1f), fontSize = persFontSize(17f)); Text("${(st.sfxGain * 100).roundToInt()}%", fontSize = persFontSize(14f), color = Summary) }
             Slider(value = st.sfxGain, onValueChange = { vm.setSfxGain((it * 20).roundToInt() / 20f) }, valueRange = 0f..1.5f)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("送麦时循环"), Modifier.weight(1f), fontSize = 17.sp)
-                top.yukonga.miuix.kmp.basic.Switch(checked = st.sfxLoop, onCheckedChange = { vm.setSfxLoop(it) })
+                Text(tr("送麦时循环"), Modifier.weight(1f), fontSize = persFontSize(17f))
+                Switch(checked = st.sfxLoop, onCheckedChange = { vm.setSfxLoop(it) })
             }
             // 送音时同时外放（音效包、本地音频各自一个开关）
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("送麦时外放"), Modifier.weight(1f), fontSize = 17.sp)
-                top.yukonga.miuix.kmp.basic.Switch(checked = if (fx) st.sfxMonFx else st.sfxMonLocal, onCheckedChange = { vm.setSfxMonitor(fx, it) })
+                Text(tr("送麦时外放"), Modifier.weight(1f), fontSize = persFontSize(17f))
+                Switch(checked = if (fx) st.sfxMonFx else st.sfxMonLocal, onCheckedChange = { vm.setSfxMonitor(fx, it) })
             }
-            Text(tr("送给对方的同时在本机播放（扬声器或当前耳机），音量跟随媒体音量。外放可能被麦克风收进去，建议戴耳机。"), fontSize = 14.sp, color = Summary)
+            Text(tr("送给对方的同时在本机播放（扬声器或当前耳机），音量跟随媒体音量。外放可能被麦克风收进去，建议戴耳机。"), fontSize = persFontSize(14f), color = Summary)
             if (fx) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(tr("制作音效包"), onClick = { open("mim3") }, enabled = st.sfxBusy.isEmpty(), modifier = Modifier.weight(1f))
                 TextButton(if (st.sfxBusy.isNotEmpty()) st.sfxBusy else tr("导入音效包"), onClick = { fxPicker.launch(arrayOf("*/*")) },
@@ -2475,7 +2491,7 @@ private fun SfxHeader(vm: MainViewModel, st: UiState, open: (String) -> Unit) {
             QuickRecButton(vm, if (fx) com.taocrypt.micmask.QuickRec.TARGET_SFX else com.taocrypt.micmask.QuickRec.TARGET_LOCAL, Modifier.fillMaxWidth(),
                 enabled = st.sfxBusy.isEmpty(), live = st.liveOn)
             Text(if (fx) tr("音效包为 .mim3 文件：「制作音效包」把手机里的音频打包成 .mim3，「导入音效包」导入别人分享的 .mim3；「添加音效」支持 mp3 等常见音频，可自选分组；每个分组标题右侧「导出」可打包分享。")
-                else tr("支持 mp3、m4a、wav、ogg、flac 等常见音频。"), fontSize = 14.sp, color = Summary)
+                else tr("支持 mp3、m4a、wav、ogg、flac 等常见音频。"), fontSize = persFontSize(14f), color = Summary)
         }
     }
 }
@@ -2507,7 +2523,7 @@ private fun SfxSelBar(vm: MainViewModel, st: UiState, sel: Set<String>, all: Lis
     val ids = all.filterNot { com.taocrypt.micmask.SoundBoard.isPreset(it) }.map { it.id }.toSet()
     Card(Modifier.fillMaxWidth().padding(PagePad).padding(bottom = 8.dp)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(tr("已选 {0} 个", sel.size), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
+            Text(tr("已选 {0} 个", sel.size), fontWeight = persFontWeight(FontWeight.SemiBold), modifier = Modifier.padding(start = 4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(if (sel.containsAll(ids) && ids.isNotEmpty()) tr("全不选") else tr("全选"),
                     onClick = { vm.sfxSelSet(if (sel.containsAll(ids)) emptySet() else ids) }, modifier = Modifier.weight(1f))
@@ -2545,14 +2561,14 @@ private fun SoundTiles(vm: MainViewModel, st: UiState, list: List<com.taocrypt.m
         } else
         Tile((if (prev) "▶ " else "") + com.taocrypt.micmask.SoundBoard.displayName(s.name), prev, sub = if (send) tr("送麦中") else "%d:%02d".format(d / 60, d % 60), onLong = { vm.sfxSelStart(s.id) },
             action = {
-                Text(if (send) tr("■ 停止") else tr("送麦"), Modifier.clip(RoundedCornerShape(10.dp))
-                    .background(if (send) Color(0xFFE5484D) else primary.copy(alpha = 0.15f))
+                Text(if (send) tr("■ 停止") else tr("送麦"), Modifier.clip(persShape())
+                    .background(persColors().buttonBg).border(persBorderWidth(1.5f), if (send) MiuixTheme.colorScheme.error else persColors().accent, persShape())
                     .clickable { vm.playSound(s.id) }.padding(horizontal = 10.dp, vertical = 4.dp),
-                    fontSize = 14.sp, color = if (send) Color.White else if (prev) MiuixTheme.colorScheme.onPrimary else primary)
+                    fontSize = persFontSize(14f), color = if (send) MiuixTheme.colorScheme.error else persColors().accent)
             }) { vm.previewSound(s.id) }
     }
     TileGroup(tiles, st.gridLayout)
-    if (sel == null && (st.gridLayout || list.isNotEmpty())) Text(tr("长按进入多选（删除、重命名、移动到分组）"), Modifier.padding(horizontal = 24.dp), fontSize = 11.sp, color = Summary)
+    if (sel == null && (st.gridLayout || list.isNotEmpty())) Text(tr("长按进入多选（删除、重命名、移动到分组）"), Modifier.padding(horizontal = 24.dp), fontSize = persFontSize(11f), color = Summary)
     LaunchedEffect(st.sfxRename) { st.sfxRename?.let { id -> list.firstOrNull { it.id == id }?.let { edit = it; vm.sfxRenameDone() } } }
     edit?.let { s ->
         var text by remember(s.id) { mutableStateOf(s.name) }
@@ -2583,7 +2599,7 @@ private fun FloatLookSettings() {
     var panelA by remember { mutableStateOf(sp.getFloat("lf_panel_alpha", 1f)) }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         @Composable fun row(t: String, v: String, value: Float, range: ClosedFloatingPointRange<Float>, on: (Float) -> Unit, done: () -> Unit) {
-            Row(Modifier.padding(top = 6.dp)) { Text(t, Modifier.weight(1f), fontSize = 17.sp); Text(v, fontSize = 14.sp, color = Summary) }
+            Row(Modifier.padding(top = 6.dp)) { Text(t, Modifier.weight(1f), fontSize = persFontSize(17f)); Text(v, fontSize = persFontSize(14f), color = Summary) }
             Slider(value = value, onValueChange = on, valueRange = range, onValueChangeFinished = done)
         }
         row(tr("悬浮球大小"), "${ball.roundToInt()} dp", ball, 32f..80f, { ball = it.roundToInt().toFloat() }) { sp.edit().putInt("lf_ball_dp", ball.roundToInt()).apply() }
@@ -2592,16 +2608,16 @@ private fun FloatLookSettings() {
         row(tr("控制窗不透明度"), "${(panelA * 100).roundToInt()}%", panelA, 0.3f..1f, { panelA = (it * 20).roundToInt() / 20f }) { sp.edit().putFloat("lf_panel_alpha", panelA).apply() }
         var ah by remember { mutableStateOf(sp.getBoolean("lf_autohide", true)) }
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Text(tr("收起后自动贴边半隐藏"), fontSize = 17.sp); Text(tr("3 秒不操作，悬浮球缩进屏幕边缘一半"), fontSize = 14.sp, color = Summary) }
+            Column(Modifier.weight(1f)) { Text(tr("收起后自动贴边半隐藏"), fontSize = persFontSize(17f)); Text(tr("3 秒不操作，悬浮球缩进屏幕边缘一半"), fontSize = persFontSize(14f), color = Summary) }
             Switch(checked = ah, onCheckedChange = { ah = it; sp.edit().putBoolean("lf_autohide", it).apply() })
         }
-        Text(tr("点模式按钮启动，再点一次停止；拖动悬浮球可贴边。控制窗右下角「⤡」长按后拖动，可自由调宽和高；双击「⤡」恢复默认大小。"), fontSize = 14.sp, color = Summary, modifier = Modifier.padding(vertical = 6.dp))
-        Text(tr("恢复默认"), Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+        Text(tr("点模式按钮启动，再点一次停止；拖动悬浮球可贴边。控制窗右下角「⤡」长按后拖动，可自由调宽和高；双击「⤡」恢复默认大小。"), fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(vertical = 6.dp))
+        Text(tr("恢复默认"), Modifier.clip(persShape()).clickable {
             // 一次性写入，悬浮窗只重建一次；窗口宽高也一并恢复
             sp.edit().remove("lf_ball_dp").remove("lf_ball_alpha").remove("lf_panel_scale").remove("lf_panel_alpha")
                 .remove("lf_autohide").remove("lf_panel_w").remove("lf_panel_h").apply()
             ball = 45f; ballA = 0.9f; scale = 0.85f; panelA = 1f; ah = true
-        }.padding(vertical = 4.dp), fontSize = 17.sp, color = MiuixTheme.colorScheme.primary)
+        }.padding(vertical = 4.dp), fontSize = persFontSize(17f), color = MiuixTheme.colorScheme.primary)
     }
 }
 
@@ -2612,8 +2628,8 @@ private fun FoldTitle(key: String, title: String, summary: String, folded: Boole
     Row(Modifier.fillMaxWidth().clickable {
             val f = !folded; ctx.getSharedPreferences("ui", 0).edit().putBoolean("fold_$key", f).apply(); onToggle(f)
         }.padding(horizontal = 28.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, fontSize = 17.sp, fontWeight = FontWeight.Medium, color = Summary)
-        if (folded && summary.isNotEmpty()) Text(summary, Modifier.weight(1f).padding(start = 10.dp), fontSize = 14.sp, color = Summary,
+        Text(title, fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.Medium), color = Summary)
+        if (folded && summary.isNotEmpty()) Text(summary, Modifier.weight(1f).padding(start = 10.dp), fontSize = persFontSize(14f), color = Summary,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         else Spacer(Modifier.weight(1f))
         FoldArrow(!folded, Summary, size = 18.dp)
@@ -2662,7 +2678,7 @@ private fun VoiceprintCard(vm: MainViewModel, st: UiState, mode: Int, setMode: (
         },
         enabled = !busy,
         onSelectedIndexChange = { m -> if (m != mode) vm.setVpMode(m) { r -> setMode(r); gen++ } })
-    if (busy && mode == 0) Text(prog ?: "", Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontSize = 14.sp, color = Summary)
+    if (busy && mode == 0) Text(prog ?: "", Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontSize = persFontSize(14f), color = Summary)
     if (mode == 1) {
         // 2.1.1-alpha.6：变声中也能录入，走实时链路（与打分同一录音源 / 设备 / 系统处理，分数更准）；未变声时仍在 App 内用机身麦录
         ArrowPreference(title = if (data == null) tr("录入声纹") else tr("重新录入声纹"),
@@ -2678,11 +2694,11 @@ private fun VoiceprintCard(vm: MainViewModel, st: UiState, mode: Int, setMode: (
                 else vm.vpEnroll { gen++ }
             })
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Row { Text(tr("放行阈值"), Modifier.weight(1f), fontSize = 17.sp)
+            Row { Text(tr("放行阈值"), Modifier.weight(1f), fontSize = persFontSize(17f))
                 Text(tr("放行 {0} / 压低 {1}", "%.2f".format(thr), "%.2f".format(com.taocrypt.micmask.VpDecision.thresholds(thr).second)), color = Summary) }
             Slider(value = thr, onValueChange = { thr = (it * 20).roundToInt() / 20f; vm.setVpThr(thr) }, valueRange = 0.1f..0.7f, steps = 11,
                 onValueChangeFinished = { vm.commitAiTune() })
-            Text(tr("相似度（近两次平均）高于放行阈值判为本人；低于压低阈值（放行 − 0.07）判为旁人，变声后的声音压低 20 dB；两者之间保持上一判定，本人说完再放行 0.7 秒。本人的字被压低就调低，旁人声音漏进来就调高。默认 {0}", "%.2f".format(com.taocrypt.micmask.SpeakerGate.DEFAULT_THR)), fontSize = 14.sp, color = Summary)
+            Text(tr("相似度（近两次平均）高于放行阈值判为本人；低于压低阈值（放行 − 0.07）判为旁人，变声后的声音压低 20 dB；两者之间保持上一判定，本人说完再放行 0.7 秒。本人的字被压低就调低，旁人声音漏进来就调高。默认 {0}", "%.2f".format(com.taocrypt.micmask.SpeakerGate.DEFAULT_THR)), fontSize = persFontSize(14f), color = Summary)
             // after-211：按录入后本人说话时实测的相似度给建议阈值，一键采用；不自动改
             if (data != null) VpSuggestRow(vm, st, gen, thr) { thr = it }
         }
@@ -2699,7 +2715,7 @@ private fun VoiceprintCard(vm: MainViewModel, st: UiState, mode: Int, setMode: (
                 else if (!vm.hasMicPermission()) { permFor = 2; perm.launch(android.Manifest.permission.RECORD_AUDIO) }
                 else vm.focusEnroll { gen++ }
             })
-        if (st.liveOn) Text(tr("变声中不能录入，先关闭变声"), Modifier.padding(horizontal = 16.dp), fontSize = 14.sp, color = Summary)
+        if (st.liveOn) Text(tr("变声中不能录入，先关闭变声"), Modifier.padding(horizontal = 16.dp), fontSize = persFontSize(14f), color = Summary)
         if (fTime != null && !busy) ArrowPreference(title = tr("删除声纹（Alkove）"), summary = tr("删除后按就近人声运行"),
             onClick = { vm.focusDelete(); gen++ })
     }
@@ -2718,19 +2734,19 @@ private fun VpSuggestRow(vm: MainViewModel, st: UiState, gen: Int, thr: Float, a
     val s = sug
     Column(Modifier.padding(top = 8.dp)) {
         if (s == null) {
-            if (st.liveOn) Text(tr("建议阈值：开着声纹门限正常说话，攒够 {0} 次你本人语音的相似度后在这里给出", com.taocrypt.micmask.VpSuggest.MIN_SAMPLES), fontSize = 14.sp, color = Summary)
+            if (st.liveOn) Text(tr("建议阈值：开着声纹门限正常说话，攒够 {0} 次你本人语音的相似度后在这里给出", com.taocrypt.micmask.VpSuggest.MIN_SAMPLES), fontSize = persFontSize(14f), color = Summary)
             return@Column
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("建议放行阈值 {0}", "%.2f".format(s.thr)), Modifier.weight(1f), fontSize = 17.sp)
+            Text(tr("建议放行阈值 {0}", "%.2f".format(s.thr)), Modifier.weight(1f), fontSize = persFontSize(17f))
             if (kotlin.math.abs(s.thr - thr) >= 0.001f)
-                top.yukonga.miuix.kmp.basic.TextButton(tr("采用"), onClick = { apply(s.thr); vm.vpApplySuggestion(s.thr) })
+                TextButton(tr("采用"), onClick = { apply(s.thr); vm.vpApplySuggestion(s.thr) })
             else Text(tr("已采用"), color = Summary)
         }
         Text(tr("根据录入后你本人说话时实测的 {0} 次相似度（低分位 {1}、中位 {2}）减去余量 {3} 得出，范围 {4}–{5}；只在你点「采用」时修改。录入后这段时间旁人说话多的话，建议值会偏低",
             s.n, "%.2f".format(s.low), "%.2f".format(s.median), "%.2f".format(com.taocrypt.micmask.VpSuggest.MARGIN),
-            "%.2f".format(com.taocrypt.micmask.VpSuggest.LO), "%.2f".format(com.taocrypt.micmask.VpSuggest.HI)), fontSize = 14.sp, color = Summary)
-        if (s.clamp < 0) Text(tr("你本人的相似度偏低，建议值已到下限：建议在平时使用的环境里开着变声重新录入声纹"), fontSize = 14.sp, color = Summary)
+            "%.2f".format(com.taocrypt.micmask.VpSuggest.LO), "%.2f".format(com.taocrypt.micmask.VpSuggest.HI)), fontSize = persFontSize(14f), color = Summary)
+        if (s.clamp < 0) Text(tr("你本人的相似度偏低，建议值已到下限：建议在平时使用的环境里开着变声重新录入声纹"), fontSize = persFontSize(14f), color = Summary)
     }
 }
 
@@ -2780,8 +2796,8 @@ private fun LazyListScope.settingsPage(vm: MainViewModel, st: UiState, open: (St
                     else tr("已关：变声期间一直占用蓝牙通话链路（开头不会混入机身麦，但视频 / 音乐一直是单声道）"))
             }
             if (btHint) WindowDialog(show = true, title = tr("蓝牙耳机麦克风"), onDismissRequest = { btHint = false; vm.setBtMicHintSeen() }) {
-                Text(tr("用蓝牙耳机的麦克风时，系统会让耳机进入通话模式：期间播放的视频、音乐会变成单声道，音质也明显下降（只有约 16 kHz）。这是蓝牙通话协议的限制，不是 MicMask 的问题。"), fontSize = 17.sp)
-                Text(tr("建议：输入通道用机身麦，耳机只用来听。一定要用蓝牙麦时，可打开下面的「按需占用」，只在目标应用录音时占用通话链路。"), fontSize = 14.sp,
+                Text(tr("用蓝牙耳机的麦克风时，系统会让耳机进入通话模式：期间播放的视频、音乐会变成单声道，音质也明显下降（只有约 16 kHz）。这是蓝牙通话协议的限制，不是 MicMask 的问题。"), fontSize = persFontSize(17f))
+                Text(tr("建议：输入通道用机身麦，耳机只用来听。一定要用蓝牙麦时，可打开下面的「按需占用」，只在目标应用录音时占用通话链路。"), fontSize = persFontSize(14f),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.padding(top = 8.dp))
                 TextButton(tr("改用机身麦"), onClick = { btHint = false; vm.setBtMicHintSeen(); mic = 1; vm.setAiMic(1) },
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
@@ -2842,7 +2858,7 @@ private fun LazyListScope.settingsPage(vm: MainViewModel, st: UiState, open: (St
             var askReset by remember { mutableStateOf(false) }
             ArrowPreference(title = tr("重置换源"), summary = tr("某个应用一直没声音时点这里重试"), onClick = { askReset = true })
             if (askReset) WindowDialog(show = true, title = tr("重置换源"), onDismissRequest = { askReset = false }) {
-                Text(tr("清掉本机记住的换源结果（哪些应用换录音方式无效、通话录音方式会被抢占），下次变声重新判定。确定重置？"), fontSize = 17.sp)
+                Text(tr("清掉本机记住的换源结果（哪些应用换录音方式无效、通话录音方式会被抢占），下次变声重新判定。确定重置？"), fontSize = persFontSize(17f))
                 Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     TextButton(tr("取消"), onClick = { askReset = false }, modifier = Modifier.weight(1f))
                     TextButton(tr("重置"), onClick = { askReset = false; vm.clearSwitchRecords() }, modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
@@ -2889,41 +2905,41 @@ private fun RepoSetting(vm: MainViewModel, st: UiState) {
     Card(Modifier.fillMaxWidth().padding(PagePad)) {
         Column(Modifier.padding(vertical = 8.dp)) {
             if (st.repos.isEmpty()) Text(tr("还没有模型仓库。仓库为社区维护，请只添加你信任、有权使用的仓库。"),
-                Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 14.sp, color = Summary)
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = persFontSize(14f), color = Summary)
             ReorderList(st.repos, key = { it.url }, onMove = { a, b -> vm.moveRepo(a, b) }) { r, handle, dragging ->
                 Row(Modifier.fillMaxWidth()
                     .background(if (dragging) MiuixTheme.colorScheme.surfaceContainerHigh else Color.Transparent)
                     .clickable { editing = r.url }.padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text("⋮⋮", handle.padding(horizontal = 10.dp, vertical = 10.dp), fontSize = 17.sp, color = Summary)
+                    Text("⋮⋮", handle.padding(horizontal = 10.dp, vertical = 10.dp), fontSize = persFontSize(17f), color = Summary)
                     Column(Modifier.weight(1f)) {
-                        Text(r.label, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                        Text(r.label, fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.Medium), maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             color = if (r.on) MiuixTheme.colorScheme.onSurface else Summary)
-                        if (r.name.isNotBlank()) Text(r.url.substringAfter("://"), fontSize = 14.sp, color = Summary, maxLines = 1,
+                        if (r.name.isNotBlank()) Text(r.url.substringAfter("://"), fontSize = persFontSize(14f), color = Summary, maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                     Switch(checked = r.on, onCheckedChange = { vm.toggleRepo(r.url, it) })
                 }
             }
             Text(tr("长按 ⋮⋮ 震动后拖动排序，靠上的仓库优先；点一项可改备注名或删除。"), Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                fontSize = 14.sp, color = Summary)
+                fontSize = persFontSize(14f), color = Summary)
             Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(tr("刷新全部"), onClick = { vm.refreshRepo(com.taocrypt.micmask.repo.RepoRefreshGate.Kind.MANUAL) }, enabled = st.repos.any { it.on } && !st.repoLoading, modifier = Modifier.weight(1f))
                 Box(Modifier.weight(1f).bringIntoViewRequester(addBiv)
                     .graphicsLayer { scaleX = pulse.value; scaleY = pulse.value }
-                    .clip(RoundedCornerShape(18.dp)).background(hlColor.copy(alpha = 0.45f * hl.value)).padding(3.dp)) {
+                    .clip(persShape()).background(hlColor.copy(alpha = 0.45f * hl.value)).padding(3.dp)) {
                     TextButton(tr("添加仓库"), onClick = { editing = "" }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.textButtonColorsPrimary())
                 }
             }
-            if (st.repoMsg.isNotBlank()) Text(st.repoMsg, fontSize = 14.sp, color = Summary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            if (st.repoMsg.isNotBlank()) Text(st.repoMsg, fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             // 获取成功：醒目提示去 AI 变声页的「模型仓库」看音色，可一键跳过去
             if (!st.repoLoading && st.repoDoneCount > 0) Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 2.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("已获取 {0} 个音色，到「变声 → AI 变声」的「模型仓库」查看", st.repoDoneCount), Modifier.weight(1f),
-                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MiuixTheme.colorScheme.primary)
-                Text(tr("去查看"), Modifier.clip(RoundedCornerShape(8.dp)).clickable { vm.setVoiceTab(0); VoiceJump.go(); PageJump.go(0) }
-                    .padding(horizontal = 10.dp, vertical = 6.dp), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = MiuixTheme.colorScheme.primary)
+                    fontSize = persFontSize(14f), fontWeight = persFontWeight(FontWeight.SemiBold), color = MiuixTheme.colorScheme.primary)
+                Text(tr("去查看"), Modifier.clip(persShape()).clickable { vm.setVoiceTab(0); VoiceJump.go(); PageJump.go(0) }
+                    .padding(horizontal = 10.dp, vertical = 6.dp), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold), color = MiuixTheme.colorScheme.primary)
             }
         }
     }
@@ -2964,7 +2980,7 @@ private fun RepoSetting(vm: MainViewModel, st: UiState) {
             onDismissRequest = { if (riskFor != null) riskFor = null else editing = null }) {
             if (risk != null) Column {
                 Text(tr("该仓库由第三方维护，MicMask 无法审核其内容，可能含未经授权或有版权的音色、错误或有害的文件。请只添加你信任、有权使用的仓库，使用后果自行承担。"),
-                    fontSize = 17.sp)
+                    fontSize = persFontSize(17f))
                 TextButton(tr("我已了解风险，继续添加"), onClick = { riskFor = null; saveAndNote(risk) }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
                 TextButton(tr("取消"), onClick = { riskFor = null }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     colors = ButtonDefaults.textButtonColorsPrimary())
@@ -2972,15 +2988,15 @@ private fun RepoSetting(vm: MainViewModel, st: UiState) {
                 TextField(value = name, onValueChange = { name = it.take(20) }, label = tr("备注名（可空）"), singleLine = true)
                 Spacer(Modifier.height(8.dp))
                 TextField(value = url, onValueChange = { url = it; chk = null; fixedFrom = ""; clipNote = "" }, label = tr("仓库地址或 models.json 链接"), singleLine = true)
-                if (clipNote.isNotEmpty()) Text(clipNote, fontSize = 14.sp, color = Summary, modifier = Modifier.padding(top = 6.dp))
-                if (fixedFrom.isNotEmpty()) Text(tr("已自动修正地址（原来是 {0}）", fixedFrom), fontSize = 14.sp, color = Summary, modifier = Modifier.padding(top = 6.dp))
-                if (checking) Text(tr("正在检查仓库…"), fontSize = 14.sp, color = Summary, modifier = Modifier.padding(top = 6.dp))
+                if (clipNote.isNotEmpty()) Text(clipNote, fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 6.dp))
+                if (fixedFrom.isNotEmpty()) Text(tr("已自动修正地址（原来是 {0}）", fixedFrom), fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 6.dp))
+                if (checking) Text(tr("正在检查仓库…"), fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 6.dp))
                 chk?.let { c ->
                     val red = Color(0xFFE5484D)
-                    if (c.error.isNotEmpty()) Text("✕ " + c.error, fontSize = 14.sp, color = red, modifier = Modifier.padding(top = 6.dp))
+                    if (c.error.isNotEmpty()) Text("✕ " + c.error, fontSize = persFontSize(14f), color = red, modifier = Modifier.padding(top = 6.dp))
                     else {
-                        Text("✓ " + c.summary, fontSize = 14.sp, color = Summary, modifier = Modifier.padding(top = 6.dp))
-                        c.warnings.forEach { Text("⚠ " + it, fontSize = 14.sp, color = Color(0xFFE8A33D), modifier = Modifier.padding(top = 2.dp)) }
+                        Text("✓ " + c.summary, fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 6.dp))
+                        c.warnings.forEach { Text("⚠ " + it, fontSize = persFontSize(14f), color = Color(0xFFE8A33D), modifier = Modifier.padding(top = 2.dp)) }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -3016,14 +3032,14 @@ private fun RepoSetting(vm: MainViewModel, st: UiState) {
                 tr("官方仓库的音色模型来自社区维护，仅供试用，不保证变声效果；想要更好的效果，可以自己导入音色模型。"),
                 tr("本项目不提供任何额外的音色模型，尤其是未经授权或有版权的模型。如果你有已获授权的音色，欢迎到仓库提交 PR 投稿；也可以按仓库规范自建仓库使用。"),
                 tr("MicMask 完全开源免费，相关免责声明见仓库 README。"),
-            ).forEach { Text(it, fontSize = 14.sp, color = Summary, modifier = Modifier.padding(bottom = 8.dp)) }
+            ).forEach { Text(it, fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(bottom = 8.dp)) }
             TextButton(tr("知道了"), onClick = { officialNote = false }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.textButtonColorsPrimary())
         }
     }
 }
 
 @Composable
-private fun ThemePage(ui: UiPrefs) {
+private fun ThemePage(ui: UiPrefs, open: (String) -> Unit) {
     val ctx = LocalContext.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         com.taocrypt.micmask.ui2.chrome.ChromeTopSpacer()
@@ -3054,16 +3070,24 @@ private fun ThemePage(ui: UiPrefs) {
             if (ui.monet) GlassDropdownPreference(items = KeyColors.map { it.first }, selectedIndex = ui.key, title = tr("主色"),
                 onSelectedIndexChange = { ui.key = it; ui.save() })
         }
+        // No. 25: Personalización unificada (letra, compactación, contornos,
+        // colores, por apartado y perfiles) con vista previa en vivo.
+        SmallTitle(tr("界面：Personalización"))
+        Card(Modifier.fillMaxWidth().padding(PagePad)) {
+            ArrowPreference(title = tr("界面：Personalización"),
+                summary = tr("界面：Letra, compactación, contornos, colores y perfiles para toda la interfaz, con vista previa en vivo."),
+                onClick = { open("personalization") })
+        }
         // Fase 22: Temas → Diseño, 21 diseños con vista previa, descripción y Aplicar
         SmallTitle(tr("界面：Apariencia"))
-        Text(tr("界面：Diseños"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+        Text(tr("界面：Diseños"), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold),
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
         DesignPalettes.forEachIndexed { i, pal ->
             Card(Modifier.fillMaxWidth().padding(PagePad)) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     // Vista previa: miniatura de la interfaz con la paleta
-                    Column(Modifier.width(76.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
-                        .background(pal.bg).border(1.5.dp, pal.primary, androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                    Column(Modifier.width(76.dp).clip(persShape())
+                        .background(pal.bg).border(1.5.dp, pal.primary, persShape())
                         .padding(7.dp)) {
                         Row {
                             Box(Modifier.size(14.dp).clip(androidx.compose.foundation.shape.CircleShape)
@@ -3078,19 +3102,19 @@ private fun ThemePage(ui: UiPrefs) {
                         }
                         Spacer(Modifier.height(7.dp))
                         Box(Modifier.fillMaxWidth().height(16.dp)
-                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
-                            .background(pal.card).border(1.dp, pal.primary, androidx.compose.foundation.shape.RoundedCornerShape(4.dp)))
+                            .clip(persShape())
+                            .background(pal.card).border(1.dp, pal.primary, persShape()))
                         Spacer(Modifier.height(5.dp))
                         Box(Modifier.fillMaxWidth().height(10.dp)
-                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(5.dp)).background(pal.primary))
+                            .clip(persShape()).background(pal.primary))
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(tr(pal.name), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                        Text(tr(pal.desc), fontSize = 14.sp, color = Summary)
+                        Text(tr(pal.name), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold))
+                        Text(tr(pal.desc), fontSize = persFontSize(14f), color = Summary)
                     }
-                    if (CurrentDesign.index == i) Text(tr("界面：Actual"), fontSize = 14.sp,
-                        color = pal.secondary, fontWeight = FontWeight.SemiBold)
+                    if (CurrentDesign.index == i) Text(tr("界面：Actual"), fontSize = persFontSize(14f),
+                        color = pal.secondary, fontWeight = persFontWeight(FontWeight.SemiBold))
                     else TextButton(tr("界面：Aplicar"), onClick = { CurrentDesign.apply(ctx, i) })
                 }
             }
@@ -3130,7 +3154,7 @@ private fun ThemePage(ui: UiPrefs) {
                     if (ps) tr("（当前已处于省电模式）") else "")
         }
         Text(tr("回退规则：液态玻璃需要 Android 13 及以上，更低版本只能用柔光玻璃。柔光玻璃、模糊顶栏和下拉选择面板在 Android 12 及以上是实时模糊，Android 12 以下改为半透明底色。主页左右边缘的系统返回手势区域内不会触发翻页。"),
-            fontSize = 14.sp, color = Summary, modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp).navigationBarsPadding())
+            fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp).navigationBarsPadding())
     }
 }
 
@@ -3145,26 +3169,26 @@ private fun RepoItem(vm: MainViewModel, st: UiState, m: ModelRepo.RModel) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(m.name, fontWeight = FontWeight.SemiBold)
+                    Text(m.name, fontWeight = persFontWeight(FontWeight.SemiBold))
                     val meta = listOfNotNull(m.author.takeIf { it.isNotBlank() }?.let { tr("作者 {0}", it) },
                         if (m.totalSize > 0) "%.0f MB".format(m.totalSize / 1048576f) else null,
                         if (installed && missing > 0) tr("缺 {0} 个文件", missing) else if (installed) tr("已安装") else null,
                         // 多仓库时标出来源
                         st.repos.takeIf { r -> r.count { it.on } > 1 }?.firstOrNull { it.url == m.repo }?.label).joinToString(" · ")
-                    if (meta.isNotEmpty()) Text(meta, fontSize = 14.sp, color = Summary)
+                    if (meta.isNotEmpty()) Text(meta, fontSize = persFontSize(14f), color = Summary)
                 }
                 IconButton(onClick = { vm.downloadRepoModel(m, onlyMissing = missing > 0) }, enabled = st.dlId == null && !st.liveOn) {
                     Icon(if (installed && missing == 0) MiuixIcons.Refresh else MiuixIcons.Download,
                         if (missing > 0) tr("补全") else if (installed) tr("重新下载") else tr("下载"))
                 }
             }
-            if (m.desc.isNotBlank()) Text(m.desc, fontSize = 14.sp, color = Summary)
-            if (m.license.isNotBlank()) Text(tr("授权：{0}", m.license), fontSize = 14.sp, color = Summary)
+            if (m.desc.isNotBlank()) Text(m.desc, fontSize = persFontSize(14f), color = Summary)
+            if (m.license.isNotBlank()) Text(tr("授权：{0}", m.license), fontSize = persFontSize(14f), color = Summary)
             RepoPreviewRow(vm, m)
             if (busy) {
                 Spacer(Modifier.height(8.dp))
                 LinearProgressIndicator(progress = st.dlProgress, modifier = Modifier.padding(end = 8.dp))
-                Text("%.0f%%  %s".format(st.dlProgress * 100, st.dlName), fontSize = 14.sp,
+                Text("%.0f%%  %s".format(st.dlProgress * 100, st.dlName), fontSize = persFontSize(14f),
                     color = Summary)
             }
         }
@@ -3187,11 +3211,11 @@ private fun RepoPreviewRow(vm: MainViewModel, m: ModelRepo.RModel) {
     val primary = MiuixTheme.colorScheme.primary
     val label = (if (key == VP.MALE) tr("男声原素材 {0}", VP.pitchText(c.pitch)) else tr("女声原素材 {0}", VP.pitchText(c.pitch)))
     Row(Modifier.padding(top = 6.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(when { loading -> tr("下载中…"); on -> tr("■ 停止"); else -> tr("▶ 试听") }, Modifier.clip(RoundedCornerShape(10.dp))
-            .background(if (on) primary else primary.copy(alpha = 0.15f))
+        Text(when { loading -> tr("下载中…"); on -> tr("■ 停止"); else -> tr("▶ 试听") }, Modifier.clip(persShape())
+            .background(persColors().buttonBg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
             .clickable { vm.toggleVoicePreview(m, key) }.padding(horizontal = 10.dp, vertical = 4.dp),
-            fontSize = 14.sp, color = if (on) MiuixTheme.colorScheme.onPrimary else primary)
-        Text(label + if (c.duration > 0) " · %.0f s".format(c.duration) else "", Modifier.padding(start = 8.dp).weight(1f), fontSize = 14.sp, color = Summary, maxLines = 1)
+            fontSize = persFontSize(14f), color = if (on) persColors().accent else primary)
+        Text(label + if (c.duration > 0) " · %.0f s".format(c.duration) else "", Modifier.padding(start = 8.dp).weight(1f), fontSize = persFontSize(14f), color = Summary, maxLines = 1)
     }
     if (on) LinearProgressIndicator(progress = vm.prevProgress.floatValue, modifier = Modifier.padding(top = 6.dp, end = 8.dp))
 }
@@ -3220,8 +3244,8 @@ fun Knob(label: String, value: Float, size: Dp = 64.dp, text: String? = null, re
             drawLine(accent, center + Offset(cos(a), sin(a)) * (r * 0.25f), center + Offset(cos(a), sin(a)) * (r * 0.6f),
                 strokeWidth = sw * 0.7f, cap = StrokeCap.Round)
         }
-        Text(label, fontSize = 14.sp)
-        Text(text ?: "${(value * 100).roundToInt()}", fontSize = 11.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+        Text(label, fontSize = persFontSize(14f))
+        Text(text ?: "${(value * 100).roundToInt()}", fontSize = persFontSize(11f), color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
     }
 }
 
@@ -3247,8 +3271,8 @@ fun Fader(label: String, value: Float, text: String? = null, reset: Float? = nul
             drawRoundRect(cap, topLeft = Offset(cx - 18f, y - 10f), size = androidx.compose.ui.geometry.Size(36f, 20f),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(6f))
         }
-        Text(label, fontSize = 14.sp)
-        Text(text ?: "${(value * 100).roundToInt()}", fontSize = 11.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+        Text(label, fontSize = persFontSize(14f))
+        Text(text ?: "${(value * 100).roundToInt()}", fontSize = persFontSize(11f), color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
     }
 }
 
@@ -3331,26 +3355,26 @@ private fun WhitelistPage(vm: MainViewModel, zyg: Boolean = false, restart: List
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             val primary = MiuixTheme.colorScheme.primary
-            Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(MiuixTheme.colorScheme.secondaryContainer).padding(3.dp)) {
+            Row(Modifier.weight(1f).clip(persShape()).background(persColors().card).border(persBorderWidth(), persColors().contour.copy(alpha = 0.45f), persShape()).padding(3.dp)) {
                 listOf(tr("名称"), tr("安装时间")).forEachIndexed { i, t ->
                     val on = sort == i
-                    val bg by animateColorAsState(if (on) primary else Color.Transparent, label = "wlsort")
-                    Box(Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(10.dp)).background(bg)
+                    val bg by animateColorAsState(if (on) persColors().buttonBg else persColors().buttonBg, label = "wlsort")
+                    Box(Modifier.weight(1f).height(34.dp).clip(persShape()).background(bg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.35f), persShape())
                         .clickable {
                             if (on) desc = !desc else { sort = i; desc = i == 1 }
                             prefs.edit().putInt("wlSort2", sort).putBoolean("wlDesc2", desc).apply()
                         },
                         contentAlignment = Alignment.Center) {
-                        Text(if (on) t + if (desc) " ↓" else " ↑" else t, fontSize = 14.sp, maxLines = 1, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (on) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSecondaryContainer)
+                        Text(if (on) t + if (desc) " ↓" else " ↑" else t, fontSize = persFontSize(14f), maxLines = 1, fontWeight = if (on) persFontWeight(FontWeight.SemiBold) else persFontWeight(FontWeight.Normal),
+                            color = if (on) persColors().accent else MiuixTheme.colorScheme.onSecondaryContainer)
                     }
                 }
             }
-            Row(Modifier.padding(start = 12.dp).clip(RoundedCornerShape(10.dp))
+            Row(Modifier.padding(start = 12.dp).clip(persShape())
                 .clickable { showSys = !showSys; prefs.edit().putBoolean("wlSystem", showSys).apply() }.padding(6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(state = ToggleableState(showSys), onClick = { showSys = !showSys; prefs.edit().putBoolean("wlSystem", showSys).apply() })
-                Text(tr("系统应用"), fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp))
+                Text(tr("系统应用"), fontSize = persFontSize(14f), modifier = Modifier.padding(start = 6.dp))
             }
         }
         val src = all
@@ -3367,20 +3391,20 @@ private fun WhitelistPage(vm: MainViewModel, zyg: Boolean = false, restart: List
                 .sortedWith(compareBy<AppInfo> { !isOn(it) }.then(byOrder).thenBy { it.pkg }.thenBy { it.kind }.thenBy { it.user })
             val fmt = remember { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA) }
             if (zyg) Text(tr("进程内供音只在勾选的应用里加载（默认不选任何应用）。已在运行的应用需重启后生效；游戏的反作弊可能检测到进程内加载的代码。"),
-                fontSize = 14.sp, color = Summary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             if (zyg) Text(tr("为防止卡开机，系统界面、桌面、Google 服务、电话、设置等关键系统应用不会列出，模块也不会在其中加载。"),
-                fontSize = 14.sp, color = Summary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+                fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
             // round10：勾选 / 保存后检测正在运行、加入白名单前就已启动的目标 → 提示需重启，并提供一键重启（root am force-stop）
             if (zyg && restart.isNotEmpty()) {
                 val names = restart.joinToString("、") { p -> src.firstOrNull { it.pkg == p && it.kind == com.taocrypt.micmask.inject.CloneUids.KIND_MAIN }?.label ?: src.firstOrNull { it.pkg == p }?.label ?: p }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("需重启这些应用才能生效：{0}", names), fontSize = 14.sp, color = MiuixTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                    Text(tr("需重启这些应用才能生效：{0}", names), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary, modifier = Modifier.weight(1f))
                     TextButton(tr("一键重启"), onClick = { vm.restartZygTargets() }, modifier = Modifier.padding(start = 8.dp))
                 }
             }
             if (src.any { it.kind != com.taocrypt.micmask.inject.CloneUids.KIND_MAIN }) Text(tr("主空间和每个分身 / 工作资料里的应用分别列出"),
-                fontSize = 14.sp, color = Summary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
-            Text(tr("{0} 个应用", list.size) + if (sel.isNotEmpty()) tr(" · 已选 {0} 个置顶", list.count(isOn)) else "", fontSize = 14.sp, color = Summary,
+                fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+            Text(tr("{0} 个应用", list.size) + if (sel.isNotEmpty()) tr(" · 已选 {0} 个置顶", list.count(isOn)) else "", fontSize = persFontSize(14f), color = Summary,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
             LazyColumn(Modifier.weight(1f)) {
                 items(list, key = { it.key }) { a ->
@@ -3389,9 +3413,9 @@ private fun WhitelistPage(vm: MainViewModel, zyg: Boolean = false, restart: List
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (a.icon != null) Image(a.icon, null, Modifier.size(40.dp)) else Spacer(Modifier.size(40.dp))
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                            Text(appRowLabel(a) + (if (a.system) tr(" · 系统") else "") + (if (zyg && a.game) tr(" · 游戏（反作弊风险）") else ""), fontWeight = FontWeight.Medium)
-                            if (denied) Text(tr("系统关键应用，模块不会加载，请取消勾选"), fontSize = 11.sp, color = Color(0xFFE53935))
-                            Text("${a.pkg} · ${fmt.format(java.util.Date(a.installed))}", fontSize = 11.sp, color = Summary, maxLines = 1)
+                            Text(appRowLabel(a) + (if (a.system) tr(" · 系统") else "") + (if (zyg && a.game) tr(" · 游戏（反作弊风险）") else ""), fontWeight = persFontWeight(FontWeight.Medium))
+                            if (denied) Text(tr("系统关键应用，模块不会加载，请取消勾选"), fontSize = persFontSize(11f), color = Color(0xFFE53935))
+                            Text("${a.pkg} · ${fmt.format(java.util.Date(a.installed))}", fontSize = persFontSize(11f), color = Summary, maxLines = 1)
                         }
                         Checkbox(state = ToggleableState(on), onClick = cb@{
                             if (denied && !on) { vm.toast(tr("系统关键应用，模块不会加载，请取消勾选")); return@cb }
@@ -3435,8 +3459,8 @@ private fun Mim3Page(vm: MainViewModel, st: UiState) {
                     TextField(value = author, onValueChange = { author = it.take(40) }, label = tr("创作者"), singleLine = true)
                     TextField(value = desc, onValueChange = { desc = it.take(200) }, label = tr("简介（可选）"))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(tr("打包后同时导入本机"), Modifier.weight(1f), fontSize = 17.sp)
-                        top.yukonga.miuix.kmp.basic.Switch(checked = alsoImport, onCheckedChange = { alsoImport = it })
+                        Text(tr("打包后同时导入本机"), Modifier.weight(1f), fontSize = persFontSize(17f))
+                        Switch(checked = alsoImport, onCheckedChange = { alsoImport = it })
                     }
                 }
             }
@@ -3448,7 +3472,7 @@ private fun Mim3Page(vm: MainViewModel, st: UiState) {
             }
         }
         if (items.isEmpty()) item {
-            Text(tr("点「添加音频」选择多个 mp3（也支持 ogg/m4a/wav/flac），文件原样打包不转码。"), Modifier.padding(horizontal = 28.dp, vertical = 4.dp), fontSize = 14.sp, color = Summary)
+            Text(tr("点「添加音频」选择多个 mp3（也支持 ogg/m4a/wav/flac），文件原样打包不转码。"), Modifier.padding(horizontal = 28.dp, vertical = 4.dp), fontSize = persFontSize(14f), color = Summary)
         }
         items(items.size, key = { items[it].uri.toString() }) { i ->
             val it0 = items[i]
@@ -3469,7 +3493,7 @@ private fun Mim3Page(vm: MainViewModel, st: UiState) {
                     enabled = st.sfxBusy.isEmpty() && items.isNotEmpty() && group.isNotBlank(), modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.textButtonColorsPrimary())
                 Text(tr("保存到 Download/MicMask/<分组名>.mim3，可直接发给别人导入。"),
-                    Modifier.padding(horizontal = 12.dp, vertical = 8.dp), fontSize = 14.sp, color = Summary)
+                    Modifier.padding(horizontal = 12.dp, vertical = 8.dp), fontSize = persFontSize(14f), color = Summary)
             }
         }
     }
@@ -3493,14 +3517,14 @@ private fun PermModeCard(vm: MainViewModel, st: UiState, open: (String) -> Unit)
                     // 系统权限模式生效时三个按钮都不选中，点任意一个即退出系统权限模式（st.privMode=false 时与原逻辑相同）
                     val sel = !st.privMode && (if (isNormal) effNormal else !effNormal && st.rootMode == (mode == 1))
                     val selMode = !st.privMode && !isNormal && !st.forceNormal && st.rootMode == (mode == 1)
-                    val bg by animateColorAsState(if (sel) primary else MiuixTheme.colorScheme.surfaceContainer, label = "perm")
-                    val fg = if (sel) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(bg)
+                    val bg by animateColorAsState(if (sel) persColors().buttonBg else persColors().buttonBg, label = "perm")
+                    val fg = if (sel) persColors().accent else MiuixTheme.colorScheme.onSurface
+                    Column(Modifier.weight(1f).clip(persShape()).background(bg).border(persBorderWidth(if (sel) 1.5f else 1f), if (sel) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
                         .clickable(enabled = !st.liveOn) { if (!sel || (!isNormal && !permitted)) vm.setPermMode(mode) }
                         .padding(vertical = 9.dp, horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(name, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = fg, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                        Text(if (isNormal) tr("无需授权") else if (selMode && permitted) tr("已授权") else if (selMode) tr("未授权") else tr("点击切换"), fontSize = 11.sp, color = fg.copy(alpha = 0.75f), textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                        Text(name, fontWeight = persFontWeight(FontWeight.Bold), fontSize = persFontSize(17f), color = fg, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                        Text(if (isNormal) tr("无需授权") else if (selMode && permitted) tr("已授权") else if (selMode) tr("未授权") else tr("点击切换"), fontSize = persFontSize(11f), color = fg.copy(alpha = 0.75f), textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     }
                 }
             }
@@ -3511,7 +3535,7 @@ private fun PermModeCard(vm: MainViewModel, st: UiState, open: (String) -> Unit)
                     if (!st.forceNormal && !permitted) (if (st.rootMode) tr("\nRoot 未授权，点上方「ROOT 模式」重新申请。") else tr("\nShizuku 未授权，点上方「Shizuku 模式」申请。")) else ""
                 st.rootMode -> tr("ROOT 模式：不需要 Shizuku，用 su 拉起注入服务（降为 shell 身份），功能与 Shizuku 模式相同。实验功能，没在 Magisk 上测过。")
                 else -> tr("Shizuku 模式：把变声直接送进目标应用的麦克风，支持实时 AI 变声、普通变声和虚拟声卡。")
-            }, fontSize = 14.sp, color = Summary)
+            }, fontSize = persFontSize(14f), color = Summary)
         }
         // 只有 App 已被授予 MODIFY_AUDIO_ROUTING（刷了系统权限模块）才显示
         if (st.privAvail) GlassDropdownPreference(items = listOf(tr("关"), tr("开启")), selectedIndex = if (st.privMode) 1 else 0, title = tr("系统权限模式"),
@@ -3550,10 +3574,10 @@ private fun PermModeCard(vm: MainViewModel, st: UiState, open: (String) -> Unit)
 internal fun MagiskAlphaWarning(modifier: Modifier = Modifier) {
     val red = androidx.compose.ui.graphics.Color(0xFFE5484D)
     androidx.compose.foundation.layout.Column(modifier.fillMaxWidth()
-        .background(red.copy(alpha = 0.12f), androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-        .then(Modifier.border(1.5.dp, red, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))).padding(12.dp)) {
-        Text(tr("⚠ 高风险：可能卡开机"), fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = red)
+        .background(red.copy(alpha = 0.12f), persShape())
+        .then(Modifier.border(1.5.dp, red, persShape())).padding(12.dp)) {
+        Text(tr("⚠ 高风险：可能卡开机"), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.Bold), color = red)
         Text(tr("检测到这台手机是安卓 13 以下，并且在用 Magisk Alpha。近期刷入 MicMask 模块后卡开机、卡 fastboot 的反馈基本都是这个组合。\n\n建议先换用官方 Magisk 或 KernelSU 再刷；一定要刷的话，请先备份数据，并确认会用救砖方法（开机看到厂商 logo 时一直按住「音量下」进管理器安全模式，再在管理器里删除 MicMask 模块）。"),
-            fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+            fontSize = persFontSize(14f), modifier = Modifier.padding(top = 6.dp))
     }
 }

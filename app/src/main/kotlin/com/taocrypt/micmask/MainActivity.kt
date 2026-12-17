@@ -119,6 +119,8 @@ class MainActivity : ComponentActivity() {
         vmRef?.refreshLiveFloat()
         // 传音「自动连接」：回到前台时恢复接收 / 连上已配对的接收端（开关在传音页「高级」里，默认开）
         if (!CrashGuard.safeMode) com.taocrypt.micmask.link.LinkHub.onForeground()
+        // No. 25: al volver a primer plano, detectar actualización subida con la app abierta.
+        com.taocrypt.micmask.update.Updater.checkIfDue(applicationContext, foreground = true)
     }
 }
 

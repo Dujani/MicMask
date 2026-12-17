@@ -1,4 +1,6 @@
 package com.taocrypt.micmask.link
+import com.taocrypt.micmask.ui2.androidCornerDp
+import com.taocrypt.micmask.ui2.applyPers
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -96,15 +98,20 @@ object LinkOverlayService {
         app = c
         val wm = c.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         compact = Prefs.main(c).getBoolean("link_overlay_compact", false)
+        val pers = com.taocrypt.micmask.ui2.personalizationAndroid(
+            c, com.taocrypt.micmask.ui2.PersSection.FLOATING)
         val tv = TextView(c).apply {
-            setTextColor(Color.WHITE); textSize = 10f
-            // 细字重（300）；Android 9 以下用 sans-serif-light
-            typeface = if (Build.VERSION.SDK_INT >= 28) Typeface.create(Typeface.DEFAULT, 300, false) else Typeface.create("sans-serif-light", Typeface.NORMAL)
-            maxLines = 1; isSingleLine = true; includeFontPadding = false; letterSpacing = 0f
+            applyPers(pers, 10f,
+                com.taocrypt.micmask.ui2.PERS_CAT_DESC, color = pers.text)
+            maxLines = 1; isSingleLine = true; includeFontPadding = false
         }
         val v = LinearLayout(c).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(0x66101014) }
+            background = GradientDrawable().apply {
+                cornerRadius = dp(pers.config.androidCornerDp(9f).toInt()).toFloat()
+                setColor(pers.surface)
+                setStroke(dp(pers.borderDp().toInt().coerceAtLeast(1)), pers.contour)
+            }
             setPadding(dp(7), dp(1), dp(7), dp(2))
             addView(tv)
         }

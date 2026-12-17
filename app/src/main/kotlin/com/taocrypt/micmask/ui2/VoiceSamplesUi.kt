@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.taocrypt.micmask.MainViewModel
+import com.taocrypt.micmask.ModelStore
 import com.taocrypt.micmask.UiState
 import com.taocrypt.micmask.samples.VoiceSamples
 import com.taocrypt.micmask.tr
@@ -46,17 +47,12 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Checkbox
-import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
-import top.yukonga.miuix.kmp.basic.Slider
-import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * Sección «Samples» (fase 24, imagen 4) tras la página de sonidos: samples
+ * Sección «Samples» (fase 24; No. 25: encima de Paquete de sonidos|Audio
+ * local, con el aviso de modelos base y Corregir/Descargar también encima): samples
  * propios de la voz activa (st.liveVoice), hablados/cantados × masculina/
  * femenina × tonos -16..+16, generados localmente con el modelo RVC y
  * cacheados por voz (ver [VoiceSamples]). Reproductor con posición/duración,
@@ -169,6 +165,8 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
         mutableStateOf(VoiceSamples.SampleKey(VoiceSamples.Kind.SPEAKING, VoiceSamples.Sex.MALE, 0))
     }
     var checked by remember { mutableStateOf<Set<VoiceSamples.SampleKey>>(emptySet()) }
+    var repairFailed by remember { mutableStateOf(false) }
+    var baseTick by remember { mutableIntStateOf(0) }
     var playOnSelect by rememberSaveable { mutableStateOf(true) }
     var multiSelect by rememberSaveable { mutableStateOf(false) }
 
@@ -270,29 +268,77 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
     val primary = MiuixTheme.colorScheme.primary
     Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 8.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(tr("界面：Samples de la voz"), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("界面：Samples de la voz"), fontSize = persFontSize(19f), fontWeight = persFontWeight(FontWeight.SemiBold))
             Text(
                 if (voice.isBlank()) tr("界面：Sin voz activa")
                 else tr("界面：Voz activa: {0}", vm.voiceLabel(voice)),
-                fontSize = 14.sp, color = Dim,
+                fontSize = persFontSize(14f), color = Dim,
             )
             Text(
                 tr("界面：Referencia hablada/cantada generada localmente (no es una grabación) y convertida con tu modelo RVC en cada tono. Calidad medida de la señal convertida (nivel, recorte, silencios y envolvente), sobre 5; ★ es el mejor de su grupo."),
-                fontSize = 14.sp, color = Dim,
+                fontSize = persFontSize(14f), color = Dim,
             )
 
             val av = availability
+            // Aviso de modelos base (No. 25): encima de Paquete de sonidos|Audio
+            // local porque toda la sección Samples va antes; Corregir recomendado
+            // repara solo lo faltante/dañado y verifica, Descargar reinstala
+            // limpio; si Corregir falla la verificación se ofrece Descargar.
+            val quickMissing = remember(availability, st.dlId, baseTick) {
+                com.taocrypt.micmask.repo.BaseModels.missing(ctx).map { it.name } +
+                    listOfNotNull(ModelStore.NET_G.takeIf { ModelStore.locate(ctx, it) == null })
+            }
+            val baseBusy = st.dlId == "base-repair" || st.dlId == "base-reinstall"
+            fun afterBase(ok: Boolean, reinstall: Boolean) {
+                if (ok) {
+                    repairFailed = false; baseTick++
+                    scope.launch {
+                        val (cached, av2) = withContext(Dispatchers.IO) {
+                            VoiceSamples.cached(ctx, voice) to VoiceSamples.check(ctx, voice)
+                        }
+                        samples = cached; availability = av2; doneCount = cached.size
+                        if (av2.ready && cached.size < VoiceSamples.TOTAL) startGeneration()
+                    }
+                } else if (!reinstall) repairFailed = true
+            }
             when {
                 voice.isBlank() -> Text(tr("界面：Elige una voz RVC para generar y escuchar sus samples."),
-                    fontSize = 14.sp, color = Dim)
-                av != null && !av.ready -> Text(av.reason ?: "", fontSize = 14.sp,
+                    fontSize = persFontSize(14f), color = Dim)
+                quickMissing.isNotEmpty() || baseBusy -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        if (quickMissing.isNotEmpty())
+                            tr("界面：Faltan modelos base para convertir ({0}); descarga HuBERT, RMVPE y el modelo de conversión y vuelve.",
+                                quickMissing.joinToString(", "))
+                        else tr("界面：Modelos base listos."),
+                        fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.error)
+                    Text(tr("界面：Corregir (recomendado) repara solo lo faltante o dañado y verifica. Descargar reinstala los modelos base desde cero, descomprime e instala."),
+                        fontSize = persFontSize(14f), color = Dim)
+                    if (repairFailed && !baseBusy)
+                        Text(tr("界面：Corregir no pasó la verificación. Prueba Descargar para reinstalar limpio."),
+                            fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.error)
+                    if (baseBusy) {
+                        LinearProgressIndicator(progress = st.dlProgress.coerceIn(0f, 1f))
+                        Text("${(st.dlProgress.coerceIn(0f, 1f) * 100).toInt()}%  ${st.dlName}",
+                            fontSize = persFontSize(14f), color = Dim)
+                    } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(tr("界面：Corregir"), onClick = {
+                            vm.repairBaseModels(reinstall = false) { ok, _ -> afterBase(ok, false) }
+                        }, modifier = Modifier.weight(1f),
+                            colors = if (repairFailed) null else ButtonDefaults.textButtonColorsPrimary())
+                        TextButton(tr("界面：Descargar"), onClick = {
+                            vm.repairBaseModels(reinstall = true) { ok, _ -> afterBase(ok, true) }
+                        }, modifier = Modifier.weight(1f),
+                            colors = if (repairFailed) ButtonDefaults.textButtonColorsPrimary() else null)
+                    }
+                }
+                av != null && !av.ready -> Text(av.reason ?: "", fontSize = persFontSize(14f),
                     color = MiuixTheme.colorScheme.error)
                 generating -> {
                     LinearProgressIndicator(progress = doneCount.toFloat() / VoiceSamples.TOTAL)
                     Text(
                         tr("界面：Generando samples {0}/{1}", doneCount, VoiceSamples.TOTAL) +
                             (currentGen?.let { " · " + keyLabel(it) } ?: ""),
-                        fontSize = 14.sp, color = Dim,
+                        fontSize = persFontSize(14f), color = Dim,
                     )
                     TextButton(tr("界面：Cancelar generación"), onClick = { genJob?.cancel() },
                         modifier = Modifier.fillMaxWidth())
@@ -310,13 +356,13 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                     }, modifier = Modifier.weight(1f))
                 }
             }
-            status?.let { Text(it, fontSize = 14.sp, color = Dim) }
+            status?.let { Text(it, fontSize = persFontSize(14f), color = Dim) }
 
             // ---- reproductor
             val selInfo = samples[selected]
             Spacer(Modifier.height(2.dp))
             Text(keyLabel(selected) + (selInfo?.quality?.let { " · " + "%.1f/5".format(it.score) } ?: ""),
-                fontWeight = FontWeight.SemiBold)
+                fontWeight = persFontWeight(FontWeight.SemiBold))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(
                     when {
@@ -334,7 +380,7 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                 if (playingKey != null)
                     TextButton(tr("界面：Detener"), onClick = { player.stop() })
                 Text("${fmtTime(posMs)} / ${fmtTime(if (durMs > 0) durMs else (selInfo?.durationMs ?: 0L).toInt())}",
-                    fontSize = 14.sp, color = Dim)
+                    fontSize = persFontSize(14f), color = Dim)
             }
             Slider(
                 value = if (durMs > 0) posMs.toFloat() / durMs else 0f,
@@ -353,11 +399,11 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
 
             // ---- opciones de selección
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("界面：Reproducir al seleccionar tono"), Modifier.weight(1f), fontSize = 15.sp)
+                Text(tr("界面：Reproducir al seleccionar tono"), Modifier.weight(1f), fontSize = persFontSize(15f))
                 Switch(checked = playOnSelect, onCheckedChange = { playOnSelect = it })
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("界面：Seleccionar varios tonos"), Modifier.weight(1f), fontSize = 15.sp)
+                Text(tr("界面：Seleccionar varios tonos"), Modifier.weight(1f), fontSize = persFontSize(15f))
                 Switch(checked = multiSelect, onCheckedChange = { multiSelect = it; if (!it) checked = emptySet() })
             }
             if (multiSelect) {
@@ -373,10 +419,10 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
 
             // ---- grupos de tonos
             for (kind in VoiceSamples.Kind.entries) {
-                Text(kindLabel(kind), fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                Text(kindLabel(kind), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold),
                     modifier = Modifier.padding(top = 6.dp))
                 for (sex in VoiceSamples.Sex.entries) {
-                    Text(sexLabel(sex), fontSize = 14.sp, color = Dim)
+                    Text(sexLabel(sex), fontSize = persFontSize(14f), color = Dim)
                     val best = VoiceSamples.bestInGroup(samples, kind, sex)
                     VoiceSamples.PITCHES.chunked(3).forEach { rowPitches ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -386,12 +432,12 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                                 val isSel = key == selected
                                 val isPlaying = key == playingKey
                                 Box(
-                                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                                        .background(if (isSel) primary.copy(alpha = 0.16f)
-                                                    else MiuixTheme.colorScheme.secondaryContainer)
-                                        .border(1.dp, if (isSel || isPlaying) primary
-                                                else MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.35f),
-                                            RoundedCornerShape(12.dp))
+                                    Modifier.weight(1f).clip(persShape())
+                                        .background(persColors().buttonBg)
+                                        .border(persBorderWidth(if (isSel || isPlaying) 1.5f else 1f),
+                                            if (isSel || isPlaying) persColors().accent
+                                            else persColors().contour.copy(alpha = 0.45f),
+                                            persShape())
                                         .clickable {
                                             selected = key
                                             if (multiSelect) checked = if (key in checked) checked - key else checked + key
@@ -409,7 +455,7 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                                                 },
                                             )
                                             Text(pitchLabel(pitch) + if (key == best) " ★" else "",
-                                                fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                                                fontWeight = persFontWeight(FontWeight.SemiBold), fontSize = persFontSize(16f, PERS_CAT_BUTTON))
                                         }
                                         Text(
                                             when {
@@ -419,7 +465,7 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                                                 generating -> tr("界面：Generando…")
                                                 else -> tr("界面：Pendiente")
                                             },
-                                            fontSize = 12.sp, color = Dim,
+                                            fontSize = persFontSize(12f), color = Dim,
                                         )
                                     }
                                 }

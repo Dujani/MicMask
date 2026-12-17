@@ -36,9 +36,7 @@ import com.taocrypt.micmask.voicedl.formatVoiceSize
 import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
-import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 
 /**
  * Barras de descargas de voces (fase 24), reutilizables en Descargar voces
@@ -98,27 +96,27 @@ internal suspend fun installDownloadedVoice(vm: MainViewModel, files: List<File>
 @Composable
 private fun VoiceDownloadBar(job: VoiceDownloadJob, all: List<VoiceDownloadJob>) {
     val ctx = LocalContext.current
-    val shape = RoundedCornerShape(topStart = 4.dp, topEnd = 16.dp, bottomEnd = 4.dp, bottomStart = 16.dp)
+    val shape = persShape()
     Box(
         Modifier.fillMaxWidth().clip(shape).background(DesignCard)
-            .border(1.dp, DesignRed.copy(alpha = 0.55f), shape).padding(14.dp),
+            .border(persBorderWidth(), persColors().contour.copy(alpha = 0.55f), shape).padding(14.dp),
     ) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    job.voice.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                    job.voice.name, fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold),
                     color = DesignText, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 job.percent?.takeIf {
                     job.state == VoiceJobState.DOWNLOADING || job.state == VoiceJobState.PAUSED
                 }?.let {
-                    Text("$it%", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DesignGreen)
+                    Text("$it%", fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold), color = DesignGreen)
                 }
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                voiceJobStatusText(job, all), fontSize = 14.sp,
+                voiceJobStatusText(job, all), fontSize = persFontSize(14f),
                 color = if (job.state == VoiceJobState.ERROR) DesignRed else DesignMuted,
             )
             Spacer(Modifier.height(8.dp))

@@ -41,12 +41,7 @@ import com.taocrypt.micmask.tts.TtsFlowState
 import com.taocrypt.micmask.tts.TtsVoice
 import com.taocrypt.micmask.tts.canStart
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.roundToInt
 
@@ -86,7 +81,7 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
 
         Text(
             tr("输入文字，西班牙语基础语音朗读后转换为你的克隆语音。每句需要几秒，不是实时。"),
-            Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 14.sp, color = Dim,
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = persFontSize(14f), color = Dim,
         )
 
         // ---- Motor ----
@@ -97,16 +92,16 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
                     listOf(PiperProvider, PocketProvider, ChatterboxProvider, SystemTtsProvider).forEach { p ->
                         val sel = t2.providerId == p.id
                         Box(
-                            Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                                .background(if (sel) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.secondaryContainer)
+                            Modifier.weight(1f).clip(persShape())
+                                .background(persColors().buttonBg).border(persBorderWidth(if (sel) 1.5f else 1f), if (sel) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
                                 .clickable(enabled = !busy) { vm.tts2SetProvider(p.id) }
                                 .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                tr(p.labelKey), fontSize = 17.sp,
-                                fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (sel) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSecondaryContainer,
+                                tr(p.labelKey), fontSize = persFontSize(17f),
+                                fontWeight = if (sel) persFontWeight(FontWeight.SemiBold) else persFontWeight(FontWeight.Normal),
+                                color = if (sel) persColors().accent else MiuixTheme.colorScheme.onSecondaryContainer,
                             )
                         }
                     }
@@ -114,28 +109,28 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
                 if (provider.id == "pocket") {
                     Text(
                         tr("Pocket TTS 可离线使用，但安卓包只有预设语音（Lola、Alba），不能用录音直接克隆；克隆仍通过转换为你的 RVC/MeanVC2 语音完成。模型由 Kyutai 提供（CC BY 4.0）。"),
-                        Modifier.padding(top = 10.dp), fontSize = 14.sp, color = Dim,
+                        Modifier.padding(top = 10.dp), fontSize = persFontSize(14f), color = Dim,
                     )
                     if (!PocketProvider.isSupported()) {
                         Text(
                             tr("Pocket TTS 需要 Android 9 或更高版本；请使用 Piper 或系统语音。"),
-                            Modifier.padding(top = 6.dp), fontSize = 14.sp, color = Color(0xFFE5484D),
+                            Modifier.padding(top = 6.dp), fontSize = persFontSize(14f), color = Color(0xFFE5484D),
                         )
                     }
                 } else if (provider.id == "chatterbox") {
                     Text(
                         tr("Chatterbox 质量模式可离线使用，但下载约 829 MB、计算较重，适合提前准备的句子，不是实时。安卓没有 es-MX 专用包，这里是通用西班牙语；克隆仍通过转换为你的 RVC/MeanVC2 语音完成。模型由 Resemble AI 提供（MIT）。"),
-                        Modifier.padding(top = 10.dp), fontSize = 14.sp, color = Dim,
+                        Modifier.padding(top = 10.dp), fontSize = persFontSize(14f), color = Dim,
                     )
                 } else if (provider.id == "piper") {
                     Text(
                         tr("Piper 可离线使用。语音为西班牙（es-ES）：官方目录里目前没有许可证干净的墨西哥语音。"),
-                        Modifier.padding(top = 10.dp), fontSize = 14.sp, color = Dim,
+                        Modifier.padding(top = 10.dp), fontSize = persFontSize(14f), color = Dim,
                     )
                 } else {
                     Text(
                         tr("使用手机里已安装的语音，无需下载。质量取决于该语音。"),
-                        Modifier.padding(top = 10.dp), fontSize = 14.sp, color = Dim,
+                        Modifier.padding(top = 10.dp), fontSize = persFontSize(14f), color = Dim,
                     )
                 }
             }
@@ -146,7 +141,7 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
         Card(Modifier.fillMaxWidth().padding(Pad2)) {
             Column(Modifier.padding(vertical = 8.dp)) {
                 if (voices.isEmpty()) {
-                    Text(tr("正在读取手机语音…"), Modifier.padding(16.dp), fontSize = 14.sp, color = Dim)
+                    Text(tr("正在读取手机语音…"), Modifier.padding(16.dp), fontSize = persFontSize(14f), color = Dim)
                 }
                 voices.take(30).forEach { v ->
                     val sel = voice?.id == v.id
@@ -160,8 +155,8 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
                         Column(Modifier.weight(1f)) {
                             Text(
                                 if (provider.id == "system") v.labelKey else tr(v.labelKey),
-                                fontSize = 17.sp,
-                                fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
+                                fontSize = persFontSize(17f),
+                                fontWeight = if (sel) persFontWeight(FontWeight.SemiBold) else persFontWeight(FontWeight.Normal),
                                 color = if (sel) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
                             )
                             Text(
@@ -173,16 +168,16 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
                                     }
                                     if (v.license.isNotBlank()) append(" · " + v.license)
                                 },
-                                fontSize = 14.sp, color = Dim,
+                                fontSize = persFontSize(14f), color = Dim,
                             )
                         }
-                        if (sel) Text("●", color = MiuixTheme.colorScheme.primary, fontSize = 17.sp)
+                        if (sel) Text("●", color = MiuixTheme.colorScheme.primary, fontSize = persFontSize(17f))
                     }
                 }
                 if (provider.id == "system" && voices.size > 30) {
                     Text(
                         tr("只显示前 {0} 个语音；西班牙语排在前面。", 30),
-                        Modifier.padding(horizontal = 16.dp, vertical = 6.dp), fontSize = 14.sp, color = Dim,
+                        Modifier.padding(horizontal = 16.dp, vertical = 6.dp), fontSize = persFontSize(14f), color = Dim,
                     )
                 }
             }
@@ -194,11 +189,11 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
             Card(Modifier.fillMaxWidth().padding(Pad2).padding(top = 12.dp)) {
                 Column(Modifier.padding(16.dp)) {
                     if (!installed && dl == null) {
-                        Text(tr("这个语音还没有下载"), fontWeight = FontWeight.SemiBold)
+                        Text(tr("这个语音还没有下载"), fontWeight = persFontWeight(FontWeight.SemiBold))
                         Text(
                             tr("只从官方来源下载一次（{0} MB），使用前用 SHA-256 校验。不打包在应用里。",
                                 "%.0f".format(voice.downloadBytes / 1048576.0)),
-                            Modifier.padding(top = 6.dp), fontSize = 14.sp, color = Dim,
+                            Modifier.padding(top = 6.dp), fontSize = persFontSize(14f), color = Dim,
                         )
                         Spacer(Modifier.height(10.dp))
                         TextButton(
@@ -206,7 +201,7 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
                             modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.textButtonColorsPrimary(),
                         )
                     } else if (dl != null) {
-                        Text(tr("正在下载基础语音… {0}%", (dl.progress * 100).roundToInt()), fontWeight = FontWeight.SemiBold)
+                        Text(tr("正在下载基础语音… {0}%", (dl.progress * 100).roundToInt()), fontWeight = persFontWeight(FontWeight.SemiBold))
                         Spacer(Modifier.height(10.dp))
                         LinearProgressIndicator(progress = dl.progress)
                         Spacer(Modifier.height(10.dp))
@@ -214,8 +209,8 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(tr("基础语音已就绪，可离线使用"), fontWeight = FontWeight.SemiBold)
-                                Text(tr("许可证：{0}", voice.license), fontSize = 14.sp, color = Dim)
+                                Text(tr("基础语音已就绪，可离线使用"), fontWeight = persFontWeight(FontWeight.SemiBold))
+                                Text(tr("许可证：{0}", voice.license), fontSize = persFontSize(14f), color = Dim)
                             }
                             TextButton(tr("删除"), onClick = { vm.tts2DeleteVoice() }, enabled = !busy)
                         }
@@ -231,12 +226,12 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
                 val onSurface = MiuixTheme.colorScheme.onSurface
                 androidx.compose.foundation.text.BasicTextField(
                     value = t2.text, onValueChange = { vm.tts2SetText(it) },
-                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 17.sp, lineHeight = 24.sp, color = onSurface),
+                    textStyle = persConfig().textStyle(17f, PERS_CAT_GENERAL, color = onSurface),
                     cursorBrush = androidx.compose.ui.graphics.SolidColor(MiuixTheme.colorScheme.primary),
                     minLines = 4, maxLines = 10, modifier = Modifier.fillMaxWidth(),
                     decorationBox = { inner ->
                         Box {
-                            if (t2.text.isEmpty()) Text(tr("在这里输入要读的文字…"), fontSize = 17.sp, color = Dim)
+                            if (t2.text.isEmpty()) Text(tr("在这里输入要读的文字…"), fontSize = persFontSize(17f), color = Dim)
                             inner()
                         }
                     },
@@ -244,9 +239,9 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         tr("西班牙语数字和缩写会读成单词。"),
-                        Modifier.weight(1f), fontSize = 14.sp, color = Dim,
+                        Modifier.weight(1f), fontSize = persFontSize(14f), color = Dim,
                     )
-                    Text(tr("{0} 字", t2.text.count { !it.isWhitespace() }), fontSize = 14.sp, color = Dim)
+                    Text(tr("{0} 字", t2.text.count { !it.isWhitespace() }), fontSize = persFontSize(14f), color = Dim)
                 }
             }
         }
@@ -290,24 +285,24 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
                     is TtsFlowState.Synthesizing -> {
                         Spacer(Modifier.height(10.dp))
                         LinearProgressIndicator(progress = flow.progress)
-                        Text(tr("第 {0} 句，共 {1} 句", flow.chunk, flow.chunks), Modifier.padding(top = 6.dp), fontSize = 14.sp, color = Dim)
+                        Text(tr("第 {0} 句，共 {1} 句", flow.chunk, flow.chunks), Modifier.padding(top = 6.dp), fontSize = persFontSize(14f), color = Dim)
                         TextButton(tr("取消"), onClick = { vm.tts2Cancel() }, modifier = Modifier.fillMaxWidth())
                     }
                     is TtsFlowState.Converting -> {
                         Spacer(Modifier.height(10.dp))
                         LinearProgressIndicator(progress = flow.progress)
-                        Text("${(flow.progress * 100).roundToInt()}%", Modifier.padding(top = 6.dp), fontSize = 14.sp, color = Dim)
+                        Text("${(flow.progress * 100).roundToInt()}%", Modifier.padding(top = 6.dp), fontSize = persFontSize(14f), color = Dim)
                         TextButton(tr("取消"), onClick = { vm.tts2Cancel() }, modifier = Modifier.fillMaxWidth())
                     }
                     is TtsFlowState.Error -> Text(
-                        flow.message, Modifier.padding(top = 10.dp), fontSize = 14.sp, color = Color(0xFFE5484D),
+                        flow.message, Modifier.padding(top = 10.dp), fontSize = persFontSize(14f), color = Color(0xFFE5484D),
                     )
                     is TtsFlowState.Cancelled -> Text(
-                        tr("已取消"), Modifier.padding(top = 10.dp), fontSize = 14.sp, color = Dim,
+                        tr("已取消"), Modifier.padding(top = 10.dp), fontSize = persFontSize(14f), color = Dim,
                     )
                     else -> Text(
                         tr("全部在手机上计算，无需联网（下载语音除外）。"),
-                        Modifier.padding(top = 6.dp), fontSize = 14.sp, color = Dim,
+                        Modifier.padding(top = 6.dp), fontSize = persFontSize(14f), color = Dim,
                     )
                 }
             }
@@ -322,7 +317,7 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
                         tr("{0} 秒音频，生成用时 {1} 秒{2}",
                             "%.1f".format(done.seconds), "%.1f".format(done.elapsedMs / 1000.0),
                             if (done.converted) tr("，已转换为克隆语音") else ""),
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = persFontWeight(FontWeight.Medium),
                     )
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -343,7 +338,7 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
                     }
                     Text(
                         tr("「送麦」会通过虚拟麦克风（Shizuku）播放，和音效板声音一样。"),
-                        Modifier.padding(top = 8.dp), fontSize = 14.sp, color = Dim,
+                        Modifier.padding(top = 8.dp), fontSize = persFontSize(14f), color = Dim,
                     )
                 }
             }

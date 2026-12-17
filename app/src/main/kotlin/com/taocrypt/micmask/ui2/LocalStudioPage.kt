@@ -47,15 +47,8 @@ import com.taocrypt.micmask.VoicePreviewPlayer
 import com.taocrypt.micmask.tr
 import java.io.File
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Checkbox
-import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
-import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
 
 /**
  * Local sólido (fase 5): grabadora guiada de clonación con análisis real de
@@ -111,28 +104,28 @@ internal fun LocalStudioPage(vm: MainViewModel, st: UiState, open: (String) -> U
         // ---- Grabadora guiada ----
         Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
             Column(Modifier.padding(16.dp)) {
-                Text(tr("克隆引导录音"), fontWeight = FontWeight.Medium)
+                Text(tr("克隆引导录音"), fontWeight = persFontWeight(FontWeight.Medium))
                 Text(tr("戴耳机在安静处朗读稿子。录多条 5 到 10 秒，应用测量真实噪声与削波，选最好的一条提取 MeanVC2 声纹。"),
-                    fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
+                    fontSize = persFontSize(14f), color = Dim, modifier = Modifier.padding(top = 4.dp))
                 Spacer(Modifier.height(8.dp))
-                Text(tr(LocalStudio.SCRIPT_KEYS[scriptIdx]), fontSize = 17.sp)
+                Text(tr(LocalStudio.SCRIPT_KEYS[scriptIdx]), fontSize = persFontSize(17f))
                 Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(tr("上一句"), Modifier.clip(RoundedCornerShape(6.dp)).clickable {
+                    Text(tr("上一句"), Modifier.clip(persShape()).clickable {
                         scriptIdx = (scriptIdx + LocalStudio.SCRIPT_KEYS.size - 1) % LocalStudio.SCRIPT_KEYS.size
-                    }.padding(vertical = 4.dp), fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
-                    Text(tr("下一句"), Modifier.clip(RoundedCornerShape(6.dp)).clickable {
+                    }.padding(vertical = 4.dp), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary)
+                    Text(tr("下一句"), Modifier.clip(persShape()).clickable {
                         scriptIdx = (scriptIdx + 1) % LocalStudio.SCRIPT_KEYS.size
-                    }.padding(vertical = 4.dp), fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
+                    }.padding(vertical = 4.dp), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary)
                 }
                 Spacer(Modifier.height(8.dp))
                 if (recState.recording) {
                     Text(tr("录音中：{0} 秒 · 电平 {1}% · 峰值 {2}%",
                         "%.1f".format(recState.elapsedMs / 1000f),
-                        (recState.level * 100).toInt(), (recState.peakLevel * 100).toInt()), fontSize = 14.sp)
+                        (recState.level * 100).toInt(), (recState.peakLevel * 100).toInt()), fontSize = persFontSize(14f))
                     Spacer(Modifier.height(6.dp))
                     LinearProgressIndicator(progress = recState.level)
                     if (recState.peakLevel > 0.92f)
-                        Text(tr("削波：离麦克风远一点。"), fontSize = 14.sp, color = MiuixTheme.colorScheme.error)
+                        Text(tr("削波：离麦克风远一点。"), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.error)
                     Spacer(Modifier.height(8.dp))
                     TextButton(tr("停止这一条"), onClick = { stopTake() }, modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.textButtonColorsPrimary())
@@ -143,26 +136,26 @@ internal fun LocalStudioPage(vm: MainViewModel, st: UiState, open: (String) -> U
                     }, enabled = !st.liveOn, modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.textButtonColorsPrimary())
                     if (st.liveOn) Text(tr("先停止实时变声再录。"),
-                        fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
+                        fontSize = persFontSize(14f), color = Dim, modifier = Modifier.padding(top = 4.dp))
                 }
-                msg?.let { Text(it, fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 8.dp)) }
+                msg?.let { Text(it, fontSize = persFontSize(14f), color = Dim, modifier = Modifier.padding(top = 8.dp)) }
                 takes.forEachIndexed { i, t ->
                     Spacer(Modifier.height(8.dp))
                     Text(tr("第 {0} 条：{1} 秒 · 评分 {2}/100 · 噪声 {3} dB · 信噪比 {4} dB · 削波 {5}%",
                         i + 1, "%.1f".format(t.a.seconds), t.a.score,
                         "%.0f".format(t.a.noiseDb), "%.0f".format(t.a.snrDb),
                         "%.2f".format(t.a.clippedRatio * 100)) +
-                        if (i == best) " · " + tr("最好的一条") else "", fontSize = 14.sp)
+                        if (i == best) " · " + tr("最好的一条") else "", fontSize = persFontSize(14f))
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         Text(if (playing == "take$i") tr("停止试听本地") else tr("试听这一条"),
-                            Modifier.clip(RoundedCornerShape(6.dp)).clickable {
+                            Modifier.clip(persShape()).clickable {
                                 if (playing == "take$i") { VoicePreviewPlayer.stop(); playing = null }
                                 else VoicePreviewPlayer.play(t.file, { playing = null }, { e -> msg = e; playing = null })
                                     .also { playing = "take$i" }
-                            }.padding(vertical = 4.dp), fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
-                        Text(tr("删除这一条"), Modifier.clip(RoundedCornerShape(6.dp)).clickable {
+                            }.padding(vertical = 4.dp), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary)
+                        Text(tr("删除这一条"), Modifier.clip(persShape()).clickable {
                             takes = takes.filterIndexed { j, _ -> j != i }
-                        }.padding(vertical = 4.dp), fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
+                        }.padding(vertical = 4.dp), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary)
                     }
                 }
                 if (best >= 0) {
@@ -180,7 +173,7 @@ internal fun LocalStudioPage(vm: MainViewModel, st: UiState, open: (String) -> U
                         }
                     }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.textButtonColorsPrimary())
                     Text(tr("提取前裁掉首尾静音。编码器未下载时，在提取音色页一键自动下载。"),
-                        fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
+                        fontSize = persFontSize(14f), color = Dim, modifier = Modifier.padding(top = 4.dp))
                 }
             }
         }
@@ -188,26 +181,26 @@ internal fun LocalStudioPage(vm: MainViewModel, st: UiState, open: (String) -> U
         // ---- Perfiles autorizados ----
         Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 12.dp)) {
             Column(Modifier.padding(16.dp)) {
-                Text(tr("已授权声音档案"), fontWeight = FontWeight.Medium)
-                Text(tr("当前音色：{0}", currentVoice ?: tr("无音色本地")), fontSize = 14.sp, color = Dim,
+                Text(tr("已授权声音档案"), fontWeight = persFontWeight(FontWeight.Medium))
+                Text(tr("当前音色：{0}", currentVoice ?: tr("无音色本地")), fontSize = persFontSize(14f), color = Dim,
                     modifier = Modifier.padding(top = 4.dp))
                 profiles.forEach { p ->
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("${p.name} · ${p.voice}" + if (p.consented) " · " + tr("已记录同意") else "",
-                            fontSize = 14.sp, modifier = Modifier.weight(1f))
-                        Text(tr("删除"), Modifier.clip(RoundedCornerShape(6.dp)).clickable {
+                            fontSize = persFontSize(14f), modifier = Modifier.weight(1f))
+                        Text(tr("删除"), Modifier.clip(persShape()).clickable {
                             saveProfiles(profiles - p)
-                        }.padding(4.dp), fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
+                        }.padding(4.dp), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 TextField(value = profileName, onValueChange = { profileName = it.take(40) },
                     label = tr("档案名称"), singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { consent = !consent }
+                Row(Modifier.fillMaxWidth().clip(persShape()).clickable { consent = !consent }
                     .padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(state = ToggleableState(consent), onClick = { consent = !consent })
                     Text(tr("我确认这是我的声音，或已取得本人许可。"),
-                        fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
+                        fontSize = persFontSize(14f), modifier = Modifier.padding(start = 8.dp))
                 }
                 TextButton(tr("保存当前音色档案"), onClick = {
                     val v = currentVoice
@@ -227,9 +220,9 @@ internal fun LocalStudioPage(vm: MainViewModel, st: UiState, open: (String) -> U
         // ---- Comparador A/B ----
         Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 12.dp)) {
             Column(Modifier.padding(16.dp)) {
-                Text(tr("A/B 对比"), fontWeight = FontWeight.Medium)
+                Text(tr("A/B 对比"), fontWeight = persFontWeight(FontWeight.Medium))
                 Text(tr("A 是你最好的一条原声。B 是文件变声用当前音色转换的最近结果。"),
-                    fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
+                    fontSize = persFontSize(14f), color = Dim, modifier = Modifier.padding(top = 4.dp))
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(if (playing == "A") tr("停止 A") else tr("听 A（原声）"), onClick = {
                         if (playing == "A") { VoicePreviewPlayer.stop(); playing = null }
@@ -251,31 +244,31 @@ internal fun LocalStudioPage(vm: MainViewModel, st: UiState, open: (String) -> U
         // ---- Presets por juego/app + calibración ----
         Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 12.dp)) {
             Column(Modifier.padding(16.dp)) {
-                Text(tr("按包名的预设"), fontWeight = FontWeight.Medium)
+                Text(tr("按包名的预设"), fontWeight = persFontWeight(FontWeight.Medium))
                 Text(tr("预设按应用的包名保存（例如 com.whatsapp），对任何游戏、应用或社交网络都准确。选一个已安装应用，或手动填写包名；保存当前音高、检索与保护，说话前一键应用。"),
-                    fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
+                    fontSize = persFontSize(14f), color = Dim, modifier = Modifier.padding(top = 4.dp))
                 presets.forEach { p ->
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("${if (p.label.isNotBlank()) p.label + " · " else ""}${p.app} · ${p.voice} · ${"%.1f".format(p.semis)} st · ${"%.2f".format(p.index)}/${"%.2f".format(p.protect)}",
-                            fontSize = 14.sp, modifier = Modifier.weight(1f))
-                        Text(tr("应用预设本地"), Modifier.clip(RoundedCornerShape(6.dp)).clickable {
+                            fontSize = persFontSize(14f), modifier = Modifier.weight(1f))
+                        Text(tr("应用预设本地"), Modifier.clip(persShape()).clickable {
                             vm.setAiSemis(p.semis); vm.setIndexRate(p.index); vm.setProtect(p.protect)
                             msg = tr("已应用 {0} 的预设。", p.app)
-                        }.padding(4.dp), fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
-                        Text(tr("删除"), Modifier.clip(RoundedCornerShape(6.dp)).clickable {
+                        }.padding(4.dp), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary)
+                        Text(tr("删除"), Modifier.clip(persShape()).clickable {
                             savePresets(presets - p)
-                        }.padding(4.dp), fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
+                        }.padding(4.dp), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 TextButton(tr("选择已安装应用"), onClick = { pickApp = true }, modifier = Modifier.fillMaxWidth())
-                if (presetLabel.isNotBlank()) Text(presetLabel, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+                if (presetLabel.isNotBlank()) Text(presetLabel, fontSize = persFontSize(14f), modifier = Modifier.padding(top = 4.dp))
                 TextField(value = presetApp, onValueChange = { presetApp = it.take(255); presetLabel = "" },
                     label = tr("包名（例如 com.whatsapp）"), singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     LocalStudio.SUGGESTED_PACKAGES.forEach { (label, pkg) ->
-                        Text(label, Modifier.clip(RoundedCornerShape(6.dp)).clickable { presetApp = pkg; presetLabel = label }
-                            .padding(vertical = 4.dp), fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
+                        Text(label, Modifier.clip(persShape()).clickable { presetApp = pkg; presetLabel = label }
+                            .padding(vertical = 4.dp), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary)
                     }
                 }
                 TextButton(tr("用当前设置保存预设"), onClick = {
@@ -292,45 +285,45 @@ internal fun LocalStudioPage(vm: MainViewModel, st: UiState, open: (String) -> U
                 }
 
                 Spacer(Modifier.height(12.dp))
-                Text(tr("音高校准"), fontWeight = FontWeight.Medium)
+                Text(tr("音高校准"), fontWeight = persFontWeight(FontWeight.Medium))
                 val myF0 = remember(takes) { if (best >= 0) LocalStudio.estimateF0(takes[best].samples, 16000) else null }
                 Text(tr("最好一条里测得你的平均音高：{0}",
-                    myF0?.let { "%.0f Hz".format(it) } ?: tr("未测量本地")), fontSize = 14.sp,
+                    myF0?.let { "%.0f Hz".format(it) } ?: tr("未测量本地")), fontSize = persFontSize(14f),
                     modifier = Modifier.padding(top = 4.dp))
                 var targetHz by remember { mutableStateOf(180f) }
-                Text(tr("目标音高：{0} Hz", targetHz.toInt()), fontSize = 14.sp)
+                Text(tr("目标音高：{0} Hz", targetHz.toInt()), fontSize = persFontSize(14f))
                 Slider(value = targetHz, onValueChange = { targetHz = it }, valueRange = 80f..320f)
                 val suggested = LocalStudio.suggestSemis(myF0, targetHz)
                 Text(tr("建议调整：{0}",
-                    suggested?.let { "%+.1f st".format(it) } ?: tr("未测量本地")), fontSize = 14.sp)
+                    suggested?.let { "%+.1f st".format(it) } ?: tr("未测量本地")), fontSize = persFontSize(14f))
                 TextButton(tr("应用建议音高"), onClick = {
                     if (suggested != null) { vm.setAiSemis(suggested); msg = tr("已应用音高：{0} 半音。", "%.1f".format(suggested)) }
                     else msg = tr("先录一条测你的音高。")
                 }, enabled = suggested != null, modifier = Modifier.fillMaxWidth())
                 Text(tr("当前音高：{0} 半音 · 检索 {1} · 保护 {2}",
                     "%.1f".format(st.aiSemis), "%.2f".format(st.indexRate), "%.2f".format(st.protect)),
-                    fontSize = 14.sp, color = Dim)
+                    fontSize = persFontSize(14f), color = Dim)
             }
         }
 
         // ---- Rendimiento ----
         Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 12.dp)) {
             Column(Modifier.padding(16.dp)) {
-                Text(tr("性能本地"), fontWeight = FontWeight.Medium)
+                Text(tr("性能本地"), fontWeight = persFontWeight(FontWeight.Medium))
                 LaunchedEffect(Unit) { perf = readPerf(ctx, vm, st, currentVoice) }
                 val p = perf
-                if (p == null) Text(tr("测量中…本地"), fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+                if (p == null) Text(tr("测量中…本地"), fontSize = persFontSize(14f), modifier = Modifier.padding(top = 4.dp))
                 else {
-                    Text(tr("延迟：{0}本地", p.latencyMs?.let { "$it ms" } ?: tr("未测量本地")), fontSize = 14.sp,
+                    Text(tr("延迟：{0}本地", p.latencyMs?.let { "$it ms" } ?: tr("未测量本地")), fontSize = persFontSize(14f),
                         modifier = Modifier.padding(top = 4.dp))
                     Text(tr("内存：{0}本地", if (p.memUsedMb != null && p.memTotalMb != null)
-                        "${p.memUsedMb} / ${p.memTotalMb} MB" else tr("未测量本地")), fontSize = 14.sp)
+                        "${p.memUsedMb} / ${p.memTotalMb} MB" else tr("未测量本地")), fontSize = persFontSize(14f))
                     Text(tr("电池温度：{0}",
-                        p.batteryTempC?.let { "%.1f °C".format(it) } ?: tr("未测量本地")), fontSize = 14.sp)
+                        p.batteryTempC?.let { "%.1f °C".format(it) } ?: tr("未测量本地")), fontSize = persFontSize(14f))
                     Text(tr("引擎：{0} · 实时：{1}", p.engine.ifBlank { tr("无音色本地") },
-                        if (p.live) tr("是本地") else tr("否本地")), fontSize = 14.sp)
+                        if (p.live) tr("是本地") else tr("否本地")), fontSize = persFontSize(14f))
                     Text(tr("只有实时变声开启时延迟才是真实的；未开启显示未测量，绝不编造数字。"),
-                        fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
+                        fontSize = persFontSize(14f), color = Dim, modifier = Modifier.padding(top = 4.dp))
                 }
                 TextButton(tr("刷新测量"), onClick = {
                     perf = readPerf(ctx, vm, st, currentVoice)
@@ -389,11 +382,11 @@ private fun InstalledAppPicker(onDismiss: () -> Unit, onPick: (String, String) -
             TextField(value = query, onValueChange = { query = it.take(60) },
                 label = tr("搜索应用或包名"), singleLine = true, modifier = Modifier.fillMaxWidth())
             Column(Modifier.height(360.dp).verticalScroll(rememberScrollState())) {
-                if (shown.isEmpty()) Text(tr("没有找到应用。"), fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
+                if (shown.isEmpty()) Text(tr("没有找到应用。"), fontSize = persFontSize(14f), modifier = Modifier.padding(top = 12.dp))
                 shown.forEach { (pkg, label) ->
                     Column(Modifier.fillMaxWidth().clickable { onPick(label, pkg) }.padding(vertical = 8.dp)) {
-                        Text(label, fontSize = 17.sp)
-                        Text(pkg, fontSize = 14.sp, color = Dim)
+                        Text(label, fontSize = persFontSize(17f))
+                        Text(pkg, fontSize = persFontSize(14f), color = Dim)
                     }
                 }
             }

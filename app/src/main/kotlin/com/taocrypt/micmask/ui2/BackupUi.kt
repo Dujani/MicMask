@@ -30,10 +30,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
 
 private fun sizeText(b: Long) = if (b >= 1048576) "%.1f MB".format(b / 1048576.0) else "${(b + 1023) / 1024} KB"
 
@@ -83,7 +80,7 @@ fun BackupRestorePreference(vm: MainViewModel, st: UiState) {
         onDismissRequest = { if (busy == null) menu = false }) {
         Column(Modifier.fillMaxWidth().heightIn(max = 560.dp)
             .verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-            busy?.let { Text(it, fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.padding(bottom = 8.dp)) }
+            busy?.let { Text(it, fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.padding(bottom = 8.dp)) }
             BackupPlusSection(vm) { file ->
                 if (file.name.endsWith(".mmbk")) restorePassFor = file else {
                     busy = tr("正在读取备份…")
@@ -109,7 +106,7 @@ fun BackupRestorePreference(vm: MainViewModel, st: UiState) {
         WindowDialog(show = true, title = tr("界面：Contraseña de la copia"),
             onDismissRequest = { restorePassFor = null }) {
             Column {
-                top.yukonga.miuix.kmp.basic.TextField(value = restorePass,
+                TextField(value = restorePass,
                     onValueChange = { restorePass = it }, label = tr("界面：Contraseña"),
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth())
@@ -144,13 +141,13 @@ fun BackupRestorePreference(vm: MainViewModel, st: UiState) {
                     add(tr("音效 {0} 个文件 · 声纹 {1} 个文件 · 常用语音 {2} 个文件",
                         u.files["sounds"].orEmpty().size, u.files["voiceprint"].orEmpty().size, u.files["tts_library"].orEmpty().size))
                 }
-                Text(lines.joinToString("\n"), fontSize = 17.sp)
+                Text(lines.joinToString("\n"), fontSize = persFontSize(17f))
                 if (BackupManager.fromNewer(m)) Text(tr("这个备份来自更新的版本，本机版本不认识的设置会被忽略，其余照常恢复。"),
-                    fontSize = 14.sp, color = MiuixTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
-                if (running) Text(tr("变声正在运行，恢复前会先停止变声。"), fontSize = 14.sp, color = MiuixTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+                    fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+                if (running) Text(tr("变声正在运行，恢复前会先停止变声。"), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
                 Text(tr("恢复会覆盖本机当前的设置、预设、音效、声纹和常用语音（已下载的模型不受影响），完成后需要重启 App。"),
-                    fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.padding(top = 8.dp))
-                busy?.let { Text(it, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp)) }
+                    fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.padding(top = 8.dp))
+                busy?.let { Text(it, fontSize = persFontSize(14f), modifier = Modifier.padding(top = 8.dp)) }
                 Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     TextButton(tr("取消"), enabled = busy == null, onClick = { pending = null; BackupManager.discard(ctx) }, modifier = Modifier.weight(1f))
                     TextButton(tr("界面：Fusionar"), enabled = busy == null, onClick = {
@@ -211,13 +208,13 @@ internal fun BackupPlusSection(vm: MainViewModel, onRestoreFile: (java.io.File) 
     val destLabels = listOf("local" to tr("界面：Local"), "drive" to "Google Drive", "telegram" to "Telegram",
         "casa" to tr("界面：Casa"), "rentado" to tr("界面：Rentado"), "webdav" to "WebDAV", "nextcloud" to "Nextcloud")
     Column {
-        Text(tr("界面：Crear copia"), fontSize = 17.sp, color = MiuixTheme.colorScheme.onSurface)
+        Text(tr("界面：Crear copia"), fontSize = persFontSize(17f), color = MiuixTheme.colorScheme.onSurface)
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text(tr("界面：Completa"), Modifier.weight(1f), fontSize = 14.sp)
-            top.yukonga.miuix.kmp.basic.Switch(checked = complete, onCheckedChange = { complete = it })
-            Text(tr("界面：Ligera"), fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
+            Text(tr("界面：Completa"), Modifier.weight(1f), fontSize = persFontSize(14f))
+            Switch(checked = complete, onCheckedChange = { complete = it })
+            Text(tr("界面：Ligera"), fontSize = persFontSize(14f), modifier = Modifier.padding(start = 8.dp))
         }
-        top.yukonga.miuix.kmp.basic.TextField(value = password, onValueChange = { password = it },
+        TextField(value = password, onValueChange = { password = it },
             label = tr("界面：Contraseña de cifrado (opcional)"),
             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth())
@@ -229,11 +226,11 @@ internal fun BackupPlusSection(vm: MainViewModel, onRestoreFile: (java.io.File) 
             }
         }
         if (dest in listOf("webdav", "nextcloud", "casa", "rentado")) {
-            top.yukonga.miuix.kmp.basic.TextField(value = davUrl, onValueChange = { davUrl = it },
+            TextField(value = davUrl, onValueChange = { davUrl = it },
                 label = tr("界面：URL del destino (https)"), modifier = Modifier.fillMaxWidth())
-            top.yukonga.miuix.kmp.basic.TextField(value = davUser, onValueChange = { davUser = it },
+            TextField(value = davUser, onValueChange = { davUser = it },
                 label = tr("界面：Usuario"), modifier = Modifier.fillMaxWidth())
-            top.yukonga.miuix.kmp.basic.TextField(value = davPass, onValueChange = { davPass = it },
+            TextField(value = davPass, onValueChange = { davPass = it },
                 label = tr("界面：Contraseña de la cuenta"),
                 visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth())
@@ -270,7 +267,7 @@ internal fun BackupPlusSection(vm: MainViewModel, onRestoreFile: (java.io.File) 
                     }.onFailure { vm.toast(tr("界面：Error al crear la copia: {0}", it.message ?: "")) }
                 }
             })
-        Text(tr("界面：Automática"), fontSize = 17.sp, modifier = Modifier.padding(top = 10.dp))
+        Text(tr("界面：Automática"), fontSize = persFontSize(17f), modifier = Modifier.padding(top = 10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(0 to tr("界面：Apagada"), 1 to tr("界面：Diaria"), 7 to tr("界面：Semanal"), 30 to tr("界面：Mensual"))
                 .forEach { (d, label) ->
@@ -281,8 +278,8 @@ internal fun BackupPlusSection(vm: MainViewModel, onRestoreFile: (java.io.File) 
         }
         @Composable fun sw(label: String, v: Boolean, set: (Boolean) -> Unit) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text(label, Modifier.weight(1f), fontSize = 14.sp)
-                top.yukonga.miuix.kmp.basic.Switch(checked = v, onCheckedChange = {
+                Text(label, Modifier.weight(1f), fontSize = persFontSize(14f))
+                Switch(checked = v, onCheckedChange = {
                     set(it); com.taocrypt.micmask.backup.BackupPlus.setAuto(ctx, days, wifi, changes, beforeUpd, reminder)
                 })
             }
@@ -292,7 +289,7 @@ internal fun BackupPlusSection(vm: MainViewModel, onRestoreFile: (java.io.File) 
         sw(tr("界面：Antes de actualizar"), beforeUpd) { beforeUpd = it }
         sw(tr("界面：Recordatorio"), reminder) { reminder = it }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text(tr("界面：Límite historial"), fontSize = 14.sp)
+            Text(tr("界面：Límite historial"), fontSize = persFontSize(14f))
             listOf(3, 5, 10).forEach { n ->
                 TextButton("$n", onClick = { limit = n
                     com.taocrypt.micmask.backup.BackupPlus.setLimit(ctx, n)
@@ -300,16 +297,16 @@ internal fun BackupPlusSection(vm: MainViewModel, onRestoreFile: (java.io.File) 
                     colors = if (limit == n) ButtonDefaults.textButtonColorsPrimary() else ButtonDefaults.textButtonColors())
             }
         }
-        Text(tr("界面：Historial"), fontSize = 17.sp, modifier = Modifier.padding(top = 10.dp))
+        Text(tr("界面：Historial"), fontSize = persFontSize(17f), modifier = Modifier.padding(top = 10.dp))
         val hist = remember(tick) { com.taocrypt.micmask.backup.BackupPlus.history(ctx) }
-        if (hist.isEmpty()) Text(tr("界面：Sin copias todavía"), fontSize = 14.sp)
+        if (hist.isEmpty()) Text(tr("界面：Sin copias todavía"), fontSize = persFontSize(14f))
         hist.forEach { f ->
             val meta = com.taocrypt.micmask.backup.BackupPlus.meta(f)
             Column(Modifier.padding(vertical = 4.dp)) {
-                Text(f.name, fontSize = 14.sp)
+                Text(f.name, fontSize = persFontSize(14f))
                 Text(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US)
                     .format(java.util.Date(f.lastModified())) + " · " + sizeText(f.length()) +
-                    " · " + (meta["destino"] ?: "local"), fontSize = 11.sp,
+                    " · " + (meta["destino"] ?: "local"), fontSize = persFontSize(11f),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(tr("界面：Verificar"), onClick = {

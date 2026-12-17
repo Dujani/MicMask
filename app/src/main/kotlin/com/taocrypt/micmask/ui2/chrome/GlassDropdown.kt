@@ -5,6 +5,10 @@
 // compose-miuix-ui/miuix 0.9.5 miuix-glass 的 GlassMotion.kt / GlassDropdownPopup.kt，Copyright 2026 compose-miuix-ui contributors，
 // Apache License 2.0（全文见 notices/Apache-2.0.txt）。面板背景模糊用 chrisbanes/haze（Apache-2.0）。其余为 MicMask 自写，GPL-3.0。
 package com.taocrypt.micmask.ui2.chrome
+import androidx.compose.foundation.border
+import com.taocrypt.micmask.ui2.PERS_CAT_DESC
+import com.taocrypt.micmask.ui2.persFontSize
+import com.taocrypt.micmask.ui2.persFontWeight
 
 import android.os.Build
 import android.view.HapticFeedbackConstants
@@ -70,7 +74,7 @@ import androidx.compose.ui.window.PopupProperties
 import dev.chrisbanes.haze.HazeState
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
-import top.yukonga.miuix.kmp.basic.Icon
+import com.taocrypt.micmask.ui2.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Ok
@@ -103,7 +107,7 @@ fun GlassDropdownPreference(
     var expanded by remember { mutableStateOf(false) }
     val view = LocalView.current
     val on = enabled && items.isNotEmpty()
-    val actionColor = if (on) MiuixTheme.colorScheme.onSurfaceVariantActions else MiuixTheme.colorScheme.disabledOnSecondaryVariant
+    val actionColor = if (on) com.taocrypt.micmask.ui2.persColors().icon else MiuixTheme.colorScheme.disabledOnSecondaryVariant
     Box(modifier) {
         BasicComponent(
             title = title,
@@ -111,7 +115,7 @@ fun GlassDropdownPreference(
             endActions = {
                 items.getOrNull(selectedIndex)?.let { v ->
                     Text(v, Modifier.padding(end = 8.dp).align(Alignment.CenterVertically).weight(1f, fill = false),
-                        fontSize = MiuixTheme.textStyles.body2.fontSize, color = actionColor, textAlign = TextAlign.End)
+                        fontSize = persFontSize(14f, PERS_CAT_DESC), color = actionColor, textAlign = TextAlign.End)
                 }
                 DropdownArrowEndAction(actionColor = actionColor)
             },
@@ -180,7 +184,7 @@ private fun GlassDropdownPopup(show: Boolean, items: List<String>, selectedIndex
     val maxW = (conf.screenWidthDp.dp - PanelMargin * 2).coerceAtLeast(180.dp)
     val maxH = with(density) { (conf.screenHeightDp.dp.roundToPx() - topLimit - bottomLimit).coerceAtLeast(160).toDp() }
     val haze = LocalChromeHaze.current
-    val shape = chromeShape(PanelCorner)
+    val shape = com.taocrypt.micmask.ui2.persShape()
     val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == LayoutDirection.Rtl
 
     Popup(popupPositionProvider = provider, onDismissRequest = onDismiss,
@@ -198,7 +202,7 @@ private fun GlassDropdownPopup(show: Boolean, items: List<String>, selectedIndex
                         renderEffect = if (Build.VERSION.SDK_INT >= 31 && blur > 0.5f) BlurEffect(blur, blur, TileMode.Decal) else null
                     }
                     .softGlassSurface(haze, shape, elevation = 18.dp, blur = 30.dp,
-                        tint = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = if (SoftGlass.isDark()) 0.80f else 0.84f))
+                        tint = com.taocrypt.micmask.ui2.persColors().surface)
                     .widthIn(min = 180.dp, max = maxW)
                     .width(IntrinsicSize.Max)
                     .heightIn(max = maxH)
@@ -224,18 +228,21 @@ private fun GlassDropdownPopup(show: Boolean, items: List<String>, selectedIndex
 private fun DropdownRow(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    val base = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface
+    val base = if (selected) com.taocrypt.micmask.ui2.persColors().accent else com.taocrypt.micmask.ui2.persColors().text
     val c = if (enabled) base else MiuixTheme.colorScheme.disabledOnSecondaryVariant
     Layout(
         content = {
-            Text(label, color = c, fontSize = 17.sp, fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal)
+            Text(label, color = c, fontSize = persFontSize(17f, com.taocrypt.micmask.ui2.PERS_CAT_BUTTON), fontWeight = if (selected) persFontWeight(FontWeight.Medium) else persFontWeight(FontWeight.Normal))
             Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
                 if (selected) Icon(MiuixIcons.Ok, null, tint = c, modifier = Modifier.size(20.dp))
             }
         },
         modifier = Modifier.fillMaxWidth()
             .heightIn(min = 52.dp)
-            .background(if (pressed && enabled) MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f) else androidx.compose.ui.graphics.Color.Transparent)
+            .background(if (selected || pressed && enabled) com.taocrypt.micmask.ui2.persColors().buttonBg else androidx.compose.ui.graphics.Color.Transparent)
+            .border(com.taocrypt.micmask.ui2.persBorderWidth(if (selected) 1.5f else 1f),
+                if (selected) com.taocrypt.micmask.ui2.persColors().accent else androidx.compose.ui.graphics.Color.Transparent,
+                com.taocrypt.micmask.ui2.persShape())
             .clickable(src, indication = null, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .semantics { this.selected = selected }
             .padding(horizontal = 20.dp),

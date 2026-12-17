@@ -39,6 +39,11 @@ class ChromeSquircleShape(private val radius: Dp, private val smooth: Boolean = 
 /** 按外观设置取形状：开了连续曲率圆角用超椭圆，否则普通圆角 */
 @Composable
 fun chromeShape(radius: Dp): Shape {
+    // No. 25: si Personalización elige forma, manda ella en top bar/nav/menús.
+    if (com.taocrypt.micmask.ui2.persConfig().shape != 0)
+        return com.taocrypt.micmask.ui2.persShape()
     val smooth = LocalChromeSquircle.current
-    return remember(radius, smooth) { ChromeSquircleShape(radius, smooth) }
+    val roundness = com.taocrypt.micmask.ui2.persConfig().roundness
+    val scaled = radius * (roundness / 50f).coerceIn(0f, 2f)
+    return remember(scaled, smooth) { ChromeSquircleShape(scaled, smooth) }
 }

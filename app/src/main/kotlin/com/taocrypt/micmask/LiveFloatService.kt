@@ -31,6 +31,15 @@ import android.widget.TextView
 import com.taocrypt.micmask.inject.MicInjector
 import com.taocrypt.micmask.ui2.cardPresets
 import com.taocrypt.micmask.ui2.pitchPresets
+import com.taocrypt.micmask.ui2.PersAndroidColors
+import com.taocrypt.micmask.ui2.PersSection
+import com.taocrypt.micmask.ui2.PERS_CAT_BUTTON
+import com.taocrypt.micmask.ui2.PERS_CAT_DESC
+import com.taocrypt.micmask.ui2.PERS_CAT_TITLE
+import com.taocrypt.micmask.ui2.androidCornerDp
+import com.taocrypt.micmask.ui2.applyPers
+import com.taocrypt.micmask.ui2.compactionFactor
+import com.taocrypt.micmask.ui2.personalizationAndroid
 import kotlin.math.abs
 
 /**
@@ -69,8 +78,10 @@ class LiveFloatService : Service() {
     /** 外观（设置页可调）：悬浮球直径 dp、悬浮球透明度、控制窗缩放、控制窗透明度 */
     private var ballDp = 45; private var ballAlpha = 0.9f; private var ps = 0.85f; private var panelAlpha = 1f
     private fun sdp(v: Int) = (v * ps * resources.displayMetrics.density).toInt()
+    private lateinit var pers: PersAndroidColors
     private val prefL = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, k ->
-        if (k != null && k in LOOK_KEYS) h.post { if (root != null) { val ex = expanded; remove(); add(); running = true; if (ex) setExpanded(true) } }
+        if (k != null && (k in LOOK_KEYS || k.startsWith("pers25") || k == "design22"))
+            h.post { if (root != null) { val ex = expanded; remove(); add(); running = true; if (ex) setExpanded(true) } }
     }
     private lateinit var panel: LinearLayout
     private lateinit var stat: TextView
@@ -115,7 +126,11 @@ class LiveFloatService : Service() {
         return START_NOT_STICKY
     }
 
-    override fun onDestroy() { Prefs.main(applicationContext).unregisterOnSharedPreferenceChangeListener(prefL); remove(); running = false; super.onDestroy() }
+    override fun onDestroy() {
+        Prefs.main(applicationContext).unregisterOnSharedPreferenceChangeListener(prefL)
+        getSharedPreferences("ui", 0).unregisterOnSharedPreferenceChangeListener(prefL)
+        remove(); running = false; super.onDestroy()
+    }
 
     private fun foreground() {
         val nm = getSystemService(NotificationManager::class.java)
@@ -130,7 +145,23 @@ class LiveFloatService : Service() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private val R1 = 6
     private val R2 = 16
-    private fun round(color: Int, r: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(r).toFloat() }
+    /** Botón flotante: sin fondo por defecto, solo contorno (Personalización). */
+    private fun round(stroke: Int, r: Int) = GradientDrawable().apply {
+        setColor(pers.buttonBg)
+        cornerRadius = dp(pers.config.androidCornerDp(r.toFloat()).toInt()).toFloat()
+        setStroke(dp(pers.borderDp(1.5f).toInt().coerceAtLeast(1)), stroke)
+    }
+    private fun roundSurface(r: Int) = GradientDrawable().apply {
+        setColor(pers.surface)
+        cornerRadius = dp(pers.config.androidCornerDp(r.toFloat()).toInt()).toFloat()
+        setStroke(dp(pers.borderDp().toInt().coerceAtLeast(1)), pers.contour)
+    }
+    private fun strokeFor(bg: Int): Int = when (bg) {
+        ACCENT -> pers.accent
+        ACCENT_GREEN -> pers.icon
+        else -> if (bg == MUTE_RED || bg == 0xFFE5484D.toInt()) bg
+            else (pers.contour and 0x00FFFFFF) or 0x73000000
+    }
 
     private fun add() {
         wm = getSystemService(WindowManager::class.java)
@@ -144,9 +175,13 @@ class LiveFloatService : Service() {
 
         dockRight = p.getBoolean("lf_right", false); homeY = lp.y
         ballDp = p.getInt("lf_ball_dp", 45).coerceIn(32, 80); ballAlpha = p.getFloat("lf_ball_alpha", 0.9f).coerceIn(0.2f, 1f)
-        ps = p.getFloat("lf_panel_scale", 0.85f).coerceIn(0.7f, 1.5f); panelAlpha = p.getFloat("lf_panel_alpha", 1f).coerceIn(0.3f, 1f)
+        pers = personalizationAndroid(applicationContext, PersSection.FLOATING)
+        ps = p.getFloat("lf_panel_scale", 0.85f).coerceIn(0.7f, 1.5f) * pers.config.compactionFactor()
+        panelAlpha = p.getFloat("lf_panel_alpha", 1f).coerceIn(0.3f, 1f)
         lastSfxKey = ""; lastPresetKey = ""; 
         p.unregisterOnSharedPreferenceChangeListener(prefL); p.registerOnSharedPreferenceChangeListener(prefL)
+        getSharedPreferences("ui", 0).unregisterOnSharedPreferenceChangeListener(prefL)
+        getSharedPreferences("ui", 0).registerOnSharedPreferenceChangeListener(prefL)
         // Botón flotante = mismo icono del encabezado: micrófono verde en hexágono carmesí
         hexMic = HexMicView(this)
         ball = android.widget.FrameLayout(this).apply {
@@ -155,13 +190,13 @@ class LiveFloatService : Service() {
             addView(hexMic, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             // round5：麦克风临时静音角标（收起成小球时也看得出在静音）
             val badge = TextView(this@LiveFloatService).apply {
-                text = tr("静音"); setTextColor(Color.WHITE); textSize = 8f; typeface = Typeface.DEFAULT_BOLD; includeFontPadding = false
+                text = tr("静音"); applyPers(pers, 8f, PERS_CAT_BUTTON, bold = true, color = MUTE_RED); includeFontPadding = false
                 gravity = Gravity.CENTER; background = round(MUTE_RED, 6); setPadding(dp(3), dp(1), dp(3), dp(1)); visibility = View.GONE
             }
             muteBadge = badge
             addView(badge, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         }
-        stat = TextView(this).apply { setTextColor(0xFFAAAAAA.toInt()); textSize = 10f * ps; typeface = Typeface.MONOSPACE; text = tr("读取中…") }
+        stat = TextView(this).apply { applyPers(pers, 10f, PERS_CAT_DESC, color = pers.muted); textSize *= ps; text = tr("读取中…") }
         modeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         presetRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         postRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -205,17 +240,17 @@ class LiveFloatService : Service() {
             addView(space(8)); addView(HorizontalScrollView(this@LiveFloatService).apply { isHorizontalScrollBarEnabled = false; addView(presetRow) })
             addView(postWrap)
             sfxHead.clear()
-            listOf(space(8), TextView(this@LiveFloatService).apply { text = tr("音效包"); setTextColor(0xFF999999.toInt()); textSize = 11f * ps }, space(2))
+            listOf(space(8), TextView(this@LiveFloatService).apply { text = tr("音效包"); applyPers(pers, 11f, PERS_CAT_DESC, color = pers.muted); textSize *= ps }, space(2))
                 .forEach { v -> sfxHead += v; addView(v) }
             addView(sfxRow)
         }
         bodyScroll = android.widget.ScrollView(this).apply { isVerticalScrollBarEnabled = false; isFillViewport = false; addView(body) }
         panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; visibility = View.GONE
-            background = round(0xE61C1C1E.toInt(), 10); setPadding(sdp(12), sdp(10), sdp(12), sdp(10)); alpha = panelAlpha
+            background = roundSurface(10); setPadding(sdp(12), sdp(10), sdp(12), sdp(10)); alpha = panelAlpha
             layoutParams = LinearLayout.LayoutParams(pw, ph).apply { topMargin = dp(6) }
             addView(LinearLayout(this@LiveFloatService).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                addView(TextView(this@LiveFloatService).apply { text = tr("界面：Panel flotante"); setTextColor(Color.WHITE); textSize = 13f * ps; typeface = Typeface.DEFAULT_BOLD },
+                addView(TextView(this@LiveFloatService).apply { text = tr("界面：Panel flotante"); applyPers(pers, 13f, PERS_CAT_TITLE, bold = true); textSize *= ps },
                     LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(compactBtn) })
             addView(space(6)); addView(bodyScroll, scrollLp(ph))
@@ -258,7 +293,7 @@ class LiveFloatService : Service() {
     /** 内容缩放：文字/按钮整体变大变小（0.7–1.5），写配置后自动重建并保持展开 */
     private fun scaleBtn(t: String, step: Float) = TextView(this).apply {
         // 纯文字图标，无按钮底：省位置，和底栏「启动/停止」同一行贴右下角
-        text = t; setTextColor(0xCCFFFFFF.toInt()); textSize = 13f * ps; gravity = Gravity.CENTER; includeFontPadding = false
+        text = t; applyPers(pers, 13f, PERS_CAT_BUTTON, color = pers.buttonText); textSize *= ps; gravity = Gravity.CENTER; includeFontPadding = false
         minWidth = 0; minimumWidth = 0; minHeight = 0; minimumHeight = 0
         setPadding(sdp(5), sdp(6), sdp(5), sdp(6))
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -280,7 +315,7 @@ class LiveFloatService : Service() {
         val capH = android.graphics.Rect().also { tp.getTextBounds("A", 0, 1, it) }.height().toFloat()
         val padV = sdp(6); val padH = sdp(5)
         val pen = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xCCFFFFFF.toInt(); style = android.graphics.Paint.Style.STROKE
+            color = pers.icon; style = android.graphics.Paint.Style.STROKE
             strokeWidth = capH * 0.13f; strokeCap = android.graphics.Paint.Cap.ROUND; strokeJoin = android.graphics.Paint.Join.ROUND
         }
         override fun onMeasure(wms: Int, hms: Int) {
@@ -338,8 +373,11 @@ class LiveFloatService : Service() {
     /** 一级按钮（模式/启动停止/耳返）小圆角 R1，二级按钮（预设/音效等）胶囊 R2 */
     private fun chip(text: String, bg: Int, r: Int = R2, onLong: (() -> Unit)? = null, onClick: () -> Unit) = TextView(this).apply {
         if (onLong != null) setOnLongClickListener { onLong(); h.postDelayed({ refresh(true) }, 150); true }
-        this.text = text; setTextColor(Color.WHITE); textSize = 13f * ps; gravity = Gravity.CENTER
-        background = round(bg, r); setPadding(sdp(12), sdp(6), sdp(12), sdp(6))
+        this.text = text
+        applyPers(pers, 13f, PERS_CAT_BUTTON,
+            color = when (bg) { ACCENT -> pers.accent; ACCENT_GREEN -> pers.icon; else -> pers.buttonText })
+        textSize *= ps; gravity = Gravity.CENTER
+        background = round(strokeFor(bg), r); setPadding(sdp(12), sdp(6), sdp(12), sdp(6))
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = sdp(6) }
         setOnClickListener { onClick(); h.postDelayed({ refresh(true) }, 150) }
     }
@@ -587,7 +625,7 @@ class LiveFloatService : Service() {
             postRow.removeAllViews()
             postWrap.visibility = if (pm == 0 || vm == null || st == null) View.GONE else View.VISIBLE
             if (pm != 0 && vm != null && st != null) {
-                postRow.addView(TextView(this).apply { text = if (pm == 2) tr("声卡") else tr("普通"); setTextColor(0xFFBBBBBB.toInt()); textSize = 10.5f * ps
+                postRow.addView(TextView(this).apply { text = if (pm == 2) tr("声卡") else tr("普通"); applyPers(pers, 10.5f, PERS_CAT_DESC, color = pers.muted); textSize *= ps
                     setPadding(0, 0, sdp(6), 0); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER_VERTICAL } })
                 if (pm == 1) {
                     pitchPresets.forEach { p -> postRow.addView(chip(tr(p.name), if (p.name == psel) ACCENT else 0x33FFFFFF) { vm.setPitchSemis(p.semis); vm.applyFxPreset(1, p.name, p.fx) }) }
@@ -653,7 +691,7 @@ class LiveFloatService : Service() {
         // 按分组展示：每组一个小标题 + 一行横向滚动
         st.sounds.groupBy { it.pack }.forEach { (pack, list) ->
             val title = when (pack) { SoundBoard.PACK_FX -> tr("预设音效"); SoundBoard.PACK_LOCAL -> tr("本地音频"); else -> pack }
-            sfxRow.addView(TextView(this).apply { text = "▍$title"; setTextColor(0xFFBBBBBB.toInt()); textSize = 10.5f * ps; setPadding(0, sdp(4), 0, sdp(3)) })
+            sfxRow.addView(TextView(this).apply { text = "▍$title"; applyPers(pers, 10.5f, PERS_CAT_DESC, color = pers.muted); textSize *= ps; setPadding(0, sdp(4), 0, sdp(3)) })
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             list.forEach { so ->
                 val c = chip(SoundBoard.displayName(so.name), 0x33FFFFFF, onLong = { vm()?.playSoundSpeaker(so.id) }) { vm()?.playSound(so.id) }
@@ -672,7 +710,7 @@ class LiveFloatService : Service() {
         sfxChips.forEach { (id, p) ->
             val (c, name) = p; val on = id == playing
             val t = (if (on) "▶ " else "") + name
-            if (c.text.toString() != t) { c.text = t; c.background = round(if (on) ACCENT else 0x33FFFFFF, R2) }
+            if (c.text.toString() != t) { c.text = t; c.background = round(strokeFor(if (on) ACCENT else 0x33FFFFFF), R2) }
         }
         sfxStop?.visibility = if (playing != null) View.VISIBLE else View.GONE
         if (st != null) {
@@ -693,19 +731,19 @@ class LiveFloatService : Service() {
             rec -> tr("录音中 %d:%02d · 松手转换，上滑取消").format(st.recElapsedMs / 60000, st.recElapsedMs / 1000 % 60)
             else -> tr("按住 录一句")
         }
-        recBtn.background = round(when { recCancel -> 0xFFE5484D.toInt(); rec -> ACCENT; busy -> 0x22FFFFFF; else -> 0x33FFFFFF }, R2)
+        recBtn.background = round(strokeFor(when { recCancel -> 0xFFE5484D.toInt(); rec -> ACCENT; else -> 0x33FFFFFF }), R2)
         if (::playBtn.isInitialized) {
             val has = st?.qqPendingName != null && !busy && !rec
             playBtn.text = if (playing) "■" else "▶"
             playBtn.alpha = if (has || playing) 1f else 0.35f
-            playBtn.background = round(if (playing) ACCENT else 0x33FFFFFF, R2)
+            playBtn.background = round(strokeFor(if (playing) ACCENT else 0x33FFFFFF), R2)
         }
     }
 
     private var recCancel = false
     /** 普通模式悬浮窗：手动播放/停止最近一次转换结果 */
     private fun playButton() = TextView(this).apply {
-        setTextColor(Color.WHITE); textSize = 14f * ps; gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
+        applyPers(pers, 14f, PERS_CAT_BUTTON, bold = true, color = pers.accent); textSize *= ps; gravity = Gravity.CENTER
         setPadding(sdp(16), sdp(12), sdp(16), sdp(12)); text = "▶"
         setOnClickListener {
             cancelHide()
@@ -721,7 +759,7 @@ class LiveFloatService : Service() {
         }
     }
     private fun recButton() = TextView(this).apply {
-        setTextColor(Color.WHITE); textSize = 14f * ps; gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
+        applyPers(pers, 14f, PERS_CAT_BUTTON, bold = true, color = pers.accent); textSize *= ps; gravity = Gravity.CENTER
         setPadding(sdp(12), sdp(12), sdp(12), sdp(12))
         var y0 = 0f; var active = false
         setOnTouchListener { v, e ->

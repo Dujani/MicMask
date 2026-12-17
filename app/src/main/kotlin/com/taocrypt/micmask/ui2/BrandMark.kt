@@ -32,19 +32,41 @@ import kotlin.math.sin
  */
 @Composable
 internal fun BrandHexIcon(brand: String, size: Dp = 44.dp) {
+    val contour = persColors().contour
+    val iconShape = persIconShape()
+    val borderFactor = persConfig().borderScale / 100f
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(size)) {
             val r = this.size.minDimension / 2f - 2f
             val c = Offset(this.size.width / 2f, this.size.height / 2f)
             val p = Path()
-            for (i in 0..5) {
-                val a = (PI / 3 * i - PI / 2).toFloat()
-                val x = c.x + r * cos(a); val y = c.y + r * sin(a)
-                if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+            val sides = when (iconShape) {
+                DesignIconShape.OCTAGON -> 8
+                DesignIconShape.PENTAGON -> 5
+                DesignIconShape.DIAMOND -> 4
+                DesignIconShape.TRIANGLE -> 3
+                else -> 6
             }
-            p.close()
-            drawPath(p, DesignRed.copy(alpha = 0.28f), style = Stroke(width = 7f))
-            drawPath(p, DesignRed, style = Stroke(width = 2.4f))
+            when (iconShape) {
+                DesignIconShape.CIRCLE -> p.addOval(androidx.compose.ui.geometry.Rect(c.x - r, c.y - r, c.x + r, c.y + r))
+                DesignIconShape.SQUARE, DesignIconShape.ROUNDED_SQUARE -> {
+                    val h = r * 0.88f
+                    if (iconShape == DesignIconShape.SQUARE) p.addRect(androidx.compose.ui.geometry.Rect(c.x - h, c.y - h, c.x + h, c.y + h))
+                    else p.addRoundRect(androidx.compose.ui.geometry.RoundRect(
+                        androidx.compose.ui.geometry.Rect(c.x - h, c.y - h, c.x + h, c.y + h),
+                        androidx.compose.ui.geometry.CornerRadius(r * 0.38f)))
+                }
+                else -> {
+                    for (i in 0 until sides) {
+                        val a = (2 * PI / sides * i - PI / 2).toFloat()
+                        val x = c.x + r * cos(a); val y = c.y + r * sin(a)
+                        if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+                    }
+                    p.close()
+                }
+            }
+            drawPath(p, contour.copy(alpha = 0.28f), style = Stroke(width = 7f * borderFactor))
+            drawPath(p, contour, style = Stroke(width = 2.4f * borderFactor))
         }
         BrandSymbol(brand, size)
     }
@@ -55,7 +77,7 @@ private fun Wordmark(text: String, color: Color, size: Dp, bg: Color? = null, ov
     var m: Modifier = Modifier
     if (bg != null) m = m.clip(if (oval) CircleShape else RoundedCornerShape(4.dp)).background(bg)
         .padding(horizontal = 4.dp, vertical = 2.dp)
-    Text(text, modifier = m, fontSize = (size.value * 0.19f).sp, fontWeight = FontWeight.Bold,
+    Text(text, modifier = m, fontSize = persFontSize(size.value * 0.19f), fontWeight = persFontWeight(FontWeight.Bold),
         color = color, maxLines = 1, softWrap = false)
 }
 
@@ -104,7 +126,7 @@ private fun BrandSymbol(brand: String, size: Dp) {
         "realme" -> Wordmark("realme", Color(0xFF1A1A1A), size, bg = Color(0xFFFFC915))
         "Motorola" -> Box(Modifier.size(size * 0.52f).clip(CircleShape).background(Color(0xFF5C92FA)),
             contentAlignment = Alignment.Center) {
-            Text("M", fontSize = (size.value * 0.34f).sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("M", fontSize = persFontSize(size.value * 0.34f), fontWeight = persFontWeight(FontWeight.Bold), color = Color.White)
         }
         "Sony" -> Wordmark("SONY", DesignText, size)
         "ASUS" -> Wordmark("ASUS", Color(0xFF00539B), size)

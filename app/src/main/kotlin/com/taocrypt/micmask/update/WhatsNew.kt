@@ -48,6 +48,10 @@ object WhatsNew {
         "No. 24: descargar voces en segundo plano, varias a la vez, con barras 0–100 sincronizadas en Descargar voces y en Voz.",
         "No. 24: los 21 diseños cambian la interfaz completa (formas, iconos, tarjetas, navegación), no solo el color.",
         "No. 24: Samples y modificaciones por voz activa, hablados y cantados en tonos −16 a +16 con calidad medida.",
+        "No. 25: Apariencia → Personalización unificada con vista previa en vivo para toda la interfaz: letra, compactación, contornos y formas, colores y fondos, por apartado y perfiles.",
+        "No. 25: botones sin fondo por defecto, solo contorno; fondo opcional con color y transparencia 0–100 y redondez 0–100.",
+        "No. 25: una actualización subida se detecta aunque la app ya esté abierta, con diálogo automático y progreso 0–100.",
+        "No. 25: Samples de la voz encima de Paquete de sonidos | Audio local; si faltan modelos base, Corregir (recomendado) o Descargar para reinstalar limpio.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -82,5 +86,9 @@ object WhatsNew {
         "No. 24: background voice downloads, several at once, with synced 0–100 bars in Download voices and Voice.",
         "No. 24: the 21 designs change the whole interface (shapes, icons, cards, navigation), not just color.",
         "No. 24: Samples and modifications per active voice, spoken and singing at pitches −16 to +16 with measured quality.",
+        "No. 25: Appearance → unified Personalization with live preview for the whole interface: font, compaction, outlines and shapes, colors and backgrounds, per section and profiles.",
+        "No. 25: buttons have no background by default, outline only; optional background color and 0–100 transparency, 0–100 roundness.",
+        "No. 25: an uploaded update is detected even while the app is already open, with automatic dialog and 0–100 progress.",
+        "No. 25: voice Samples above Sound pack | Local audio; if base models are missing, Repair (recommended) or Download for a clean reinstall.",
     )
 }

@@ -1,4 +1,6 @@
 package com.taocrypt.micmask
+import com.taocrypt.micmask.ui2.androidCornerDp
+import com.taocrypt.micmask.ui2.applyPers
 
 import android.app.Activity
 import android.app.ActivityManager
@@ -62,10 +64,17 @@ class CrashActivity : Activity() {
         val repFile = rep?.first?.let { File(CrashGuard.dir(this), it) }?.takeIf { it.isFile }
 
         val dp = { v: Int -> TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt() }
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(12)) }
+        val pers = runCatching { com.taocrypt.micmask.ui2.personalizationAndroid(
+            this, com.taocrypt.micmask.ui2.PersSection.DIALOGS) }.getOrNull()
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(12))
+            pers?.let { setBackgroundColor(it.bg) }
+        }
         root.addView(TextView(this).apply {
             text = if (mode == "prompt") tr("上次启动崩溃了") else tr("MicMask 日志与安全模式")
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f); setTypeface(typeface, Typeface.BOLD)
+            if (pers != null) applyPers(pers, 19f,
+                com.taocrypt.micmask.ui2.PERS_CAT_TITLE, bold = true)
+            else { setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f); setTypeface(typeface, Typeface.BOLD) }
         })
         val msg = buildString {
             if (mode == "prompt") {
@@ -80,11 +89,32 @@ class CrashActivity : Activity() {
             } else if (mode == "prompt") append('\n').append(tr("系统没有留下崩溃原因（Android 11 以下没有退出原因）。导出日志可帮助定位。"))
         }
         root.addView(ScrollView(this).apply {
-            addView(TextView(this@CrashActivity).apply { text = msg; setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); setPadding(0, dp(10), 0, dp(10)); setTextIsSelectable(true) })
+            addView(TextView(this@CrashActivity).apply {
+                text = msg
+                if (pers != null) applyPers(pers, 14f,
+                    com.taocrypt.micmask.ui2.PERS_CAT_DESC, color = pers.muted)
+                else setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                setPadding(0, dp(10), 0, dp(10)); setTextIsSelectable(true)
+            })
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        status = TextView(this).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f) }
+        status = TextView(this).apply {
+            if (pers != null) applyPers(pers, 13f,
+                com.taocrypt.micmask.ui2.PERS_CAT_DESC, color = pers.muted)
+            else setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        }
         root.addView(status)
-        fun btn(t: String, on: () -> Unit) = Button(this).apply { text = t; isAllCaps = false; setOnClickListener { if (!busy) on() } }
+        fun btn(t: String, on: () -> Unit) = Button(this).apply {
+            text = t; isAllCaps = false; setOnClickListener { if (!busy) on() }
+            if (pers != null) {
+                applyPers(pers, 14f,
+                    com.taocrypt.micmask.ui2.PERS_CAT_BUTTON, color = pers.buttonText)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(pers.buttonBg)
+                    cornerRadius = dp(pers.config.androidCornerDp(12f).toInt()).toFloat()
+                    setStroke(dp(pers.borderDp(1.5f).toInt().coerceAtLeast(1)), pers.contour)
+                }
+            }
+        }
             .also { root.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
         btn(tr("导出日志")) { export() }
         btn(tr("以安全模式启动")) { startSafe() }

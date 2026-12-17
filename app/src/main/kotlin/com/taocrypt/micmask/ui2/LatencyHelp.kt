@@ -42,9 +42,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
 
 /** 「延迟太高？」弹窗的开关：状态行按钮、反馈分流都从这里打开（V2App 根部渲染） */
 internal object LatencyHelpUi {
@@ -173,18 +171,18 @@ internal fun LatencyHelpDialog(vm: MainViewModel, st: UiState, openLink: () -> U
     fun close() { show = false; confirm = false; LatencyHelpUi.onClosed?.also { LatencyHelpUi.onClosed = null }?.invoke() }
     WindowDialog(show = true, title = if (confirm) tr("还是觉得高") else tr("延迟太高？"), onDismissRequest = { close() }) {
         if (confirm) {
-            Text(tr("延迟只影响说话衔接，不影响对方听到的音质；开黑、语音聊天等大部分场景不必在意。"), fontSize = 17.sp)
-            Text(tr("确认后状态行改为显示「流畅 / 偏慢」，长按可看数字；在 AI 高级设置「显示延迟数值」里可恢复。"), fontSize = 14.sp, color = sum, modifier = Modifier.padding(top = 8.dp))
+            Text(tr("延迟只影响说话衔接，不影响对方听到的音质；开黑、语音聊天等大部分场景不必在意。"), fontSize = persFontSize(17f))
+            Text(tr("确认后状态行改为显示「流畅 / 偏慢」，长按可看数字；在 AI 高级设置「显示延迟数值」里可恢复。"), fontSize = persFontSize(14f), color = sum, modifier = Modifier.padding(top = 8.dp))
             TextButton(tr("改为显示流畅 / 偏慢"), onClick = { vm.setShowLatNum(false); close() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                 colors = ButtonDefaults.textButtonColorsPrimary())
             TextButton(tr("返回"), onClick = { confirm = false }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             return@WindowDialog
         }
         Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(tr("AI 变声完全在手机本地运行，不上传云端，所以很吃性能，建议用旗舰机。打大型游戏等高消耗场景，建议用「传音」把变声交给电脑或另一台手机，本机只收发声音。"), fontSize = 17.sp)
+            Text(tr("AI 变声完全在手机本地运行，不上传云端，所以很吃性能，建议用旗舰机。打大型游戏等高消耗场景，建议用「传音」把变声交给电脑或另一台手机，本机只收发声音。"), fontSize = persFontSize(17f))
             TextButton(tr("打开传音"), onClick = { close(); openLink() }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
 
-            Text(tr("常见因素"), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+            Text(tr("常见因素"), fontWeight = persFontWeight(FontWeight.SemiBold), modifier = Modifier.padding(top = 8.dp))
             listOf(
                 tr("芯片：影响最大，决定能跑多快"),
                 tr("系统调度：系统分给 MicMask 的 CPU 时间"),
@@ -193,30 +191,30 @@ internal fun LatencyHelpDialog(vm: MainViewModel, st: UiState, openLink: () -> U
                 tr("后台占用：其他应用占内存和 CPU"),
                 tr("切到其他应用：系统会降低 MicMask 的优先级，游戏还会抢 CPU / GPU，延迟通常更高"),
                 tr("蓝牙耳机：蓝牙本身多约 100–300 ms"),
-            ).forEach { Text("· $it", fontSize = 14.sp, color = sum) }
+            ).forEach { Text("· $it", fontSize = persFontSize(14f), color = sum) }
 
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("本机检测"), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                if (res != null) Text(tr("重新检测"), fontSize = 14.sp, color = MiuixTheme.colorScheme.primary,
+                Text(tr("本机检测"), Modifier.weight(1f), fontWeight = persFontWeight(FontWeight.SemiBold))
+                if (res != null) Text(tr("重新检测"), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary,
                     modifier = Modifier.clickable { gen++ }.padding(4.dp))
             }
             val r = res
-            if (r == null) Text(tr("检测中…"), fontSize = 14.sp, color = sum)
+            if (r == null) Text(tr("检测中…"), fontSize = persFontSize(14f), color = sum)
             else {
                 val (s, rep) = r
-                Text(verdictText(rep, s), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text(verdictText(rep, s), fontSize = persFontSize(14f), fontWeight = persFontWeight(FontWeight.Medium))
                 rep.findings.forEach { f ->
                     val (lt, lc) = levelText(f.level)
                     Row(Modifier.fillMaxWidth().padding(top = 2.dp)) {
-                        Text(itemName(f.item), fontSize = 14.sp, modifier = Modifier.weight(1f))
-                        Text(lt, fontSize = 14.sp, color = lc)
+                        Text(itemName(f.item), fontSize = persFontSize(14f), modifier = Modifier.weight(1f))
+                        Text(lt, fontSize = persFontSize(14f), color = lc)
                     }
-                    Text(conclusion(f, s), fontSize = 14.sp, color = sum)
+                    Text(conclusion(f, s), fontSize = persFontSize(14f), color = sum)
                 }
                 if (rep.tips.isNotEmpty()) {
-                    Text(tr("建议"), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                    Text(tr("建议"), fontWeight = persFontWeight(FontWeight.SemiBold), modifier = Modifier.padding(top = 8.dp))
                     rep.tips.forEachIndexed { i, t ->
-                        Text("${i + 1}. ${tipText(t, s)}", fontSize = 14.sp)
+                        Text("${i + 1}. ${tipText(t, s)}", fontSize = persFontSize(14f))
                         when (t) {
                             LatTip.FASTER_TIER -> if (rep.fasterTier >= 0) TextButton(tr("改用 {0}", tierLabel(rep.fasterTier)), onClick = {
                                 L.i("延迟自检：一键换档 → ${rep.fasterTier}")

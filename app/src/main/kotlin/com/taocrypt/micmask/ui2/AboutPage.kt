@@ -14,7 +14,6 @@ import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.res.painterResource
-import top.yukonga.miuix.kmp.basic.Icon
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.animation.AnimatedVisibility
@@ -58,15 +57,11 @@ import com.taocrypt.micmask.BuildConfig
 import com.taocrypt.micmask.MainViewModel
 import com.taocrypt.micmask.update.Updater
 import androidx.compose.runtime.collectAsState
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.net.HttpURLConnection
 import java.net.URL
@@ -219,11 +214,11 @@ fun AboutPage(vm: MainViewModel, openLogs: () -> Unit, openMirrors: () -> Unit =
         com.taocrypt.micmask.ui2.chrome.ChromeTopSpacer()
         // ---- 头部 ----
         Column(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (icon != null) Image(icon, null, Modifier.size(88.dp).clip(RoundedCornerShape(22.dp))
+            if (icon != null) Image(icon, null, Modifier.size(88.dp).clip(persShape())
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { boom++ })
             Spacer(Modifier.height(12.dp))
-            Text("MicMask", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text(tr("安卓实时变声 · 直通游戏与通话麦克风"), fontSize = 14.sp, color = summary, textAlign = TextAlign.Center)
+            Text("MicMask", fontSize = persFontSize(24f), fontWeight = persFontWeight(FontWeight.Bold))
+            Text(tr("安卓实时变声 · 直通游戏与通话麦克风"), fontSize = persFontSize(14f), color = summary, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // 三个胶囊同款：图标 + 文字；底色跟随莫奈取色，压成低饱和的浅色/深色调
@@ -318,7 +313,7 @@ fun AboutPage(vm: MainViewModel, openLogs: () -> Unit, openMirrors: () -> Unit =
             ArrowPreference(title = tr("参考项目"), summary = AboutLinks.REFS.joinToString(" · ") { it.first }, onClick = openRefs)
         }
         Text("© 2026 Taocrypt · Made with AI & ❤️",
-            fontSize = 11.sp, color = summary, textAlign = TextAlign.Center,
+            fontSize = persFontSize(11f), color = summary, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp))
     }
 }
@@ -326,8 +321,8 @@ fun AboutPage(vm: MainViewModel, openLogs: () -> Unit, openMirrors: () -> Unit =
 @Composable
 private fun InfoRow(k: String, v: String) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(k, fontSize = 17.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-        Text(v, fontSize = 17.sp, textAlign = TextAlign.End, modifier = Modifier.padding(start = 16.dp))
+        Text(k, fontSize = persFontSize(17f), color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+        Text(v, fontSize = persFontSize(17f), textAlign = TextAlign.End, modifier = Modifier.padding(start = 16.dp))
     }
 }
 
@@ -338,7 +333,7 @@ internal fun Collapsible(summary: String, content: @Composable () -> Unit) {
     Column {
         Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Text(if (open) tr("收起") else summary, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Text(if (open) tr("收起") else summary, fontSize = persFontSize(17f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.weight(1f))
             FoldArrow(open, MiuixTheme.colorScheme.onSurfaceVariantSummary, Modifier.padding(start = 8.dp))
         }
@@ -360,10 +355,10 @@ private suspend fun fetchStars(): Int? = withContext(Dispatchers.IO) {
 
 @Composable
 private fun Pill(icon: Int, text: String, bg: androidx.compose.ui.graphics.Color, fg: androidx.compose.ui.graphics.Color, onClick: (() -> Unit)? = null) {
-    Row(Modifier.clip(RoundedCornerShape(50)).background(bg).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 10.dp, vertical = 3.dp),
+    Row(Modifier.clip(persShape()).background(bg).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 10.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(icon), null, Modifier.size(14.dp), tint = fg)
         Spacer(Modifier.width(4.dp))
-        Text(text, fontSize = 14.sp, color = fg)
+        Text(text, fontSize = persFontSize(14f), color = fg)
     }
 }

@@ -12,8 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.taocrypt.micmask.tr
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -34,10 +32,10 @@ fun DisclaimerPage() {
         sections.forEach { (t, b) ->
             SmallTitle(t)
             Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                Text(b, fontSize = 17.sp, lineHeight = 22.sp, modifier = Modifier.padding(16.dp))
+                Text(b, fontSize = persFontSize(17f), lineHeight = persFontSize(22f, PERS_CAT_GENERAL), modifier = Modifier.padding(16.dp))
             }
         }
-        Text(tr("本声明不构成法律意见。"), fontSize = 11.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        Text(tr("本声明不构成法律意见。"), fontSize = persFontSize(11f), color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp))
     }
 }

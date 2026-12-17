@@ -32,12 +32,7 @@ import com.taocrypt.micmask.analysis.LocalAnalysisModels
 import com.taocrypt.micmask.analysis.VoiceAnalysis
 import com.taocrypt.micmask.tr
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Checkbox
-import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -74,14 +69,14 @@ internal fun VoiceAnalysisButtonsCard(vm: MainViewModel) {
                 colors = ButtonDefaults.textButtonColorsPrimary())
             if (busy) {
                 Spacer(Modifier.height(10.dp))
-                Text(stage ?: "", fontSize = 14.sp)
+                Text(stage ?: "", fontSize = persFontSize(14f))
                 Spacer(Modifier.height(6.dp))
                 if (progress >= 0f) LinearProgressIndicator(progress = progress) else LinearProgressIndicator()
-                Text(tr("取消"), Modifier.padding(top = 6.dp).clip(RoundedCornerShape(6.dp))
+                Text(tr("取消"), Modifier.padding(top = 6.dp).clip(persShape())
                     .clickable { vm.vaCancelJob() }.padding(vertical = 4.dp),
-                    fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
+                    fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary)
             }
-            msg?.let { Text(it, fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 8.dp)) }
+            msg?.let { Text(it, fontSize = persFontSize(14f), color = Dim, modifier = Modifier.padding(top = 8.dp)) }
 
             result?.let { r ->
                 var corrected by remember(r) { mutableStateOf(r.accentTop3.firstOrNull()?.code ?: "") }
@@ -91,7 +86,7 @@ internal fun VoiceAnalysisButtonsCard(vm: MainViewModel) {
                 Spacer(Modifier.height(10.dp))
                 if (r.enginesUsed.isNotEmpty())
                     Text(tr("Motores usados: {0}", r.enginesUsed.joinToString(", ")),
-                        fontSize = 14.sp, color = Dim)
+                        fontSize = persFontSize(14f), color = Dim)
                 if (top != null) {
                     Spacer(Modifier.height(8.dp))
                     TextButton(
@@ -102,14 +97,14 @@ internal fun VoiceAnalysisButtonsCard(vm: MainViewModel) {
                         colors = ButtonDefaults.textButtonColorsPrimary())
                     if (expanded) {
                         Text(tr("Acentos probables ordenados por cercanía a la voz analizada (heurística, no certeza). Toca uno para corregirlo."),
-                            fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 6.dp))
+                            fontSize = persFontSize(14f), color = Dim, modifier = Modifier.padding(top = 6.dp))
                         for (g in ranked) {
                             val sel = g.code == corrected
                             Text((if (sel) "● " else "○ ") + VoiceAnalysis.accentName(g.code) +
                                 " · " + (g.confidence * 100).toInt() + "%",
-                                fontSize = 17.sp,
+                                fontSize = persFontSize(17f),
                                 color = if (sel) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                                modifier = Modifier.fillMaxWidth().clip(persShape())
                                     .clickable { corrected = g.code }.padding(vertical = 6.dp))
                         }
                     }
@@ -119,10 +114,10 @@ internal fun VoiceAnalysisButtonsCard(vm: MainViewModel) {
                 Spacer(Modifier.height(10.dp))
                 TextField(value = name, onValueChange = { name = it.take(40) },
                     label = tr("Nombre del perfil de voz"), singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { consent = !consent }
+                Row(Modifier.fillMaxWidth().clip(persShape()).clickable { consent = !consent }
                     .padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(state = ToggleableState(consent), onClick = { consent = !consent })
-                    Text(tr("Tengo autorización de la persona dueña de esta voz"), fontSize = 17.sp,
+                    Text(tr("Tengo autorización de la persona dueña de esta voz"), fontSize = persFontSize(17f),
                         modifier = Modifier.padding(start = 8.dp))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -145,10 +140,10 @@ internal fun VoiceAnalysisButtonsCard(vm: MainViewModel) {
                 for (p in profiles) {
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(p.name, fontSize = 17.sp)
-                            Text(VoiceAnalysis.accentName(p.accent), fontSize = 14.sp, color = Dim)
+                            Text(p.name, fontSize = persFontSize(17f))
+                            Text(VoiceAnalysis.accentName(p.accent), fontSize = persFontSize(14f), color = Dim)
                         }
-                        if (p.id == activeId) Text(tr("Activo"), fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
+                        if (p.id == activeId) Text(tr("Activo"), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary)
                         else TextButton(tr("Usar como referencia"), onClick = { vm.vaActivateProfile(p.id) })
                     }
                 }
@@ -157,10 +152,10 @@ internal fun VoiceAnalysisButtonsCard(vm: MainViewModel) {
     }
     val localReport by vm.vaLocalReport.collectAsStateWithLifecycle()
     localReport?.let { report ->
-        top.yukonga.miuix.kmp.window.WindowDialog(show = true, title = tr("IA local: compatibilidad"),
+        WindowDialog(show = true, title = tr("IA local: compatibilidad"),
             onDismissRequest = { vm.vaDismissLocalReport() }) {
             Column {
-                Text(report, fontSize = 14.sp)
+                Text(report, fontSize = persFontSize(14f))
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(tr("取消"), onClick = { vm.vaDismissLocalReport() }, modifier = Modifier.weight(1f))
                     TextButton(tr("Activar"), onClick = { vm.vaActivateLocalModel() }, modifier = Modifier.weight(1f),
@@ -190,7 +185,7 @@ internal fun VoiceAnalysisModelsCard(vm: MainViewModel) {
     Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp)) {
         Column(Modifier.padding(16.dp)) {
             Text(tr("Modelos recomendables: segmentación sherpa-onnx (pyannote), HuBERT/WavLM como rasgos, SenseVoice solo para emoción (sin español) y Whisper + ECAPA-TDNN para idioma y timbre. OpenVoice V2, Seed-VC, CosyVoice y XTTS clonan con más potencia, pero son de servidor o con licencia limitada: solo entran como paquete ONNX compatible o por servidor, no como descarga directa."),
-                fontSize = 14.sp, color = Dim, modifier = Modifier)
+                fontSize = persFontSize(14f), color = Dim, modifier = Modifier)
         }
     }
 
@@ -199,20 +194,20 @@ internal fun VoiceAnalysisModelsCard(vm: MainViewModel) {
         val installed = remember(stage, msg, tick) { vm.vaModelInstalled(m) }
         Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp)) {
             Column(Modifier.padding(16.dp)) {
-                Text(m.name, fontWeight = FontWeight.Medium)
-                Text(tr(m.purposeKey), fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
+                Text(m.name, fontWeight = persFontWeight(FontWeight.Medium))
+                Text(tr(m.purposeKey), fontSize = persFontSize(14f), color = Dim, modifier = Modifier.padding(top = 4.dp))
                 Text(
                     if (installed) tr("Descargado ({0})", com.taocrypt.micmask.SizeFmt.of(m.sizeBytes))
                     else tr("Sin descargar ({0}): toca Descargar y se baja dentro de la aplicación",
                         com.taocrypt.micmask.SizeFmt.of(m.sizeBytes)),
-                    fontSize = 14.sp, color = Dim, modifier = Modifier.padding(top = 4.dp))
+                    fontSize = persFontSize(14f), color = Dim, modifier = Modifier.padding(top = 4.dp))
                 Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     if (!installed && !busy) Text(tr("Descargar"),
-                        Modifier.clip(RoundedCornerShape(6.dp)).clickable { vm.vaDownloadModel(m) }.padding(vertical = 4.dp),
-                        fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
+                        Modifier.clip(persShape()).clickable { vm.vaDownloadModel(m) }.padding(vertical = 4.dp),
+                        fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary)
                     if (installed && !busy) Text(tr("Eliminar"),
-                        Modifier.clip(RoundedCornerShape(6.dp)).clickable { if (m.id == AnalysisModels.Id.WHISPER) whisperDelAsk = true else { vm.vaDeleteModel(m); tick++ } }.padding(vertical = 4.dp),
-                        fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
+                        Modifier.clip(persShape()).clickable { if (m.id == AnalysisModels.Id.WHISPER) whisperDelAsk = true else { vm.vaDeleteModel(m); tick++ } }.padding(vertical = 4.dp),
+                        fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary)
                 }
             }
         }
@@ -225,21 +220,21 @@ internal fun VoiceAnalysisModelsCard(vm: MainViewModel) {
             for (local in locals) {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(local.file.name, fontSize = 14.sp)
+                        Text(local.file.name, fontSize = persFontSize(14f))
                         Text(if (local.kind == LocalAnalysisModels.Kind.EMBEDDING)
                             tr("Timbre de la voz (embedding de hablante)") else tr("Segmentos de voz y solapamiento de hablantes"),
-                            fontSize = 14.sp, color = Dim)
+                            fontSize = persFontSize(14f), color = Dim)
                     }
                     Text(tr("Eliminar"),
-                        Modifier.clip(RoundedCornerShape(6.dp)).clickable { vm.vaDeleteLocalModel(local); tick++ }.padding(vertical = 4.dp),
-                        fontSize = 14.sp, color = MiuixTheme.colorScheme.primary)
+                        Modifier.clip(persShape()).clickable { vm.vaDeleteLocalModel(local); tick++ }.padding(vertical = 4.dp),
+                        fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary)
                 }
             }
         }
     }
 
     if (whisperDelAsk) {
-        top.yukonga.miuix.kmp.window.WindowDialog(show = true, title = tr("¿Eliminar Whisper?"),
+        WindowDialog(show = true, title = tr("¿Eliminar Whisper?"),
             summary = tr("Whisper es el mismo modelo que usa Traducción local: al eliminarlo también dejará de estar descargado ahí y habrá que descargarlo otra vez para analizar o traducir. No se borra ninguna voz ni perfil."),
             onDismissRequest = { whisperDelAsk = false }) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

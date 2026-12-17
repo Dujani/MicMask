@@ -312,23 +312,54 @@ object Updater {
     }
 
     /** 检查更新；[silent]=启动时自动检查：只在有新版且没被跳过（或强制）时弹框 */
-    fun check(ctx: Context, silent: Boolean = false) {
+    /** No. 25: comprobación periódica con la app abierta (3 min) y freno
+     *  mínimo para primer plano/cambio de pantalla (60 s), para detectar una
+     *  actualización subida sin cerrar/reabrir sin saturar GitHub. */
+    const val PERIODIC_MS = 180_000L
+    const val MIN_INTERVAL_MS = 60_000L
+    @Volatile private var lastCheckAt = 0L
+    @Volatile private var checkingNow = false
+
+    /** Decisión pura de si toca comprobar ahora. */
+    fun shouldCheck(now: Long, last: Long, minInterval: Long, auto: Boolean, busy: Boolean): Boolean =
+        auto && !busy && (last <= 0L || now - last >= minInterval)
+
+    /**
+     * Comprobación en segundo plano con la app abierta: periódica, al volver
+     * a primer plano o al cambiar de pantalla. Respeta el ajuste de
+     * comprobación automática; «Más tarde» no repite esa versión en la sesión,
+     * pero una versión posterior sí se detecta y se muestra una vez.
+     */
+    fun checkIfDue(ctx: Context, screenChange: Boolean = false, foreground: Boolean = false) {
+        val now = System.currentTimeMillis()
+        val interval = if (screenChange || foreground) MIN_INTERVAL_MS else PERIODIC_MS
+        val busy = checkingNow || _state.value is State.Checking || _state.value is State.Downloading
+        if (!shouldCheck(now, lastCheckAt, interval, autoCheck(ctx), busy)) return
+        check(ctx, silent = true, background = true)
+    }
+
+    fun check(ctx: Context, silent: Boolean = false, background: Boolean = false) {
         val s = _state.value
-        if (s is State.Checking || s is State.Downloading) return
-        _state.value = State.Checking
+        if (checkingNow || s is State.Checking || s is State.Downloading) return
+        checkingNow = true
+        lastCheckAt = System.currentTimeMillis()
+        // En segundo plano no se pisa el estado visible (sin parpadeo del diálogo).
+        if (!background || s is State.Idle || s is State.Fail) _state.value = State.Checking
         scope.launch {
-            _state.value = try {
+            try {
                 val r = fetchRelease(ctx.applicationContext)
                 if (isNewer(r.tag, BuildConfig.VERSION_NAME)) {
                     L.i("更新：发现 ${r.tag}${if (r.forces()) "（强制）" else ""}")
                     if (r.forces()) forced.value = r
-                    if (r.forces() || shouldAutoShow(ctx, r.tag)) dialog.value = true // al abrir, en la interfaz principal; descargar solo si acepta
-                    State.Newer(r)
-                } else State.Latest(r.tag)
+                    if (r.forces() || shouldAutoShow(ctx, r.tag)) dialog.value = true // en la interfaz principal; descargar solo si acepta
+                    _state.value = State.Newer(r)
+                } else _state.value = State.Latest(r.tag)
             } catch (e: Exception) {
                 L.w("更新：检查失败 ${e.message}")
-                State.Fail(e.message ?: tr("检查失败"))
-            }
+                // Un fallo silencioso no borra una versión nueva ya detectada.
+                if (!background || _state.value is State.Checking)
+                    _state.value = State.Fail(e.message ?: tr("检查失败"))
+            } finally { checkingNow = false }
         }
     }
 

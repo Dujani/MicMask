@@ -8,7 +8,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.state.ToggleableState
-import top.yukonga.miuix.kmp.basic.Checkbox
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -49,15 +48,8 @@ import androidx.compose.ui.unit.sp
 import com.taocrypt.micmask.MainViewModel
 import com.taocrypt.micmask.UiState
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -100,8 +92,8 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
             st.modelItems.filterNot { it.name in ModelStore.DEFAULT_VOICE_NETG }.forEach { m ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(m.name + if (m.required) "" else tr("（可选）"), fontSize = 17.sp)
-                        Text(if (m.present) "%.1f MB".format(m.sizeBytes / 1048576.0) else tr("缺失"), fontSize = 14.sp,
+                        Text(m.name + if (m.required) "" else tr("（可选）"), fontSize = persFontSize(17f))
+                        Text(if (m.present) "%.1f MB".format(m.sizeBytes / 1048576.0) else tr("缺失"), fontSize = persFontSize(14f),
                             color = if (m.present) Dim else Color(0xFFE5484D))
                     }
                 }
@@ -122,7 +114,7 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                     summary = if (dl) st.dlName.ifBlank { tr("准备中…") } else tr("约 75 MB（合成器 + 检索索引），基础文件缺了一起下"),
                     onClick = { if (st.dlId == null) vm.downloadFileModel() })
             }
-            if (st.engineLog.isNotBlank()) Text(st.engineLog, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 11.sp, color = Dim)
+            if (st.engineLog.isNotBlank()) Text(st.engineLog, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = persFontSize(11f), color = Dim)
         }
         // 推荐位 model_download：句级/基础模型下载中显示在模型卡片下方，下载结束自动收起
         if (st.dlId == "file") BeaconSlotCard("model_download", st.liveOn, Modifier.fillMaxWidth().padding(Pad2).padding(top = 12.dp))
@@ -133,13 +125,13 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
             Column(Modifier.padding(16.dp)) {
                 if (st.srcLoading != null) {
                     // 读取/解码中：大文件要几秒，在这里显示，不然看起来像没反应
-                    Text(st.srcLoading, fontWeight = FontWeight.Medium, maxLines = 1)
-                    Text(if (st.stage == tr("导入音频")) tr("正在导入到历史录音…") else tr("正在读取并解码，长音频要几秒…"), fontSize = 14.sp, color = Dim)
+                    Text(st.srcLoading, fontWeight = persFontWeight(FontWeight.Medium), maxLines = 1)
+                    Text(if (st.stage == tr("导入音频")) tr("正在导入到历史录音…") else tr("正在读取并解码，长音频要几秒…"), fontSize = persFontSize(14f), color = Dim)
                     Spacer(Modifier.height(8.dp))
                     if (st.stage == tr("导入音频")) LinearProgressIndicator(progress = st.progress) else LinearProgressIndicator()
                 } else {
-                Text(st.srcName ?: tr("未选择"), fontWeight = FontWeight.Medium)
-                Text(st.srcInfo ?: tr("Audio o vídeo local (WAV, MP3, M4A, AAC, FLAC, OGG/Opus, AMR/AWB, MP4, MKV, WebM, MOV, 3GP) si Android decodifica su códec; máximo {0} minutos, o graba un tramo", MainViewModel.MAX_FILE_SEC / 60), fontSize = 14.sp, color = Dim)
+                Text(st.srcName ?: tr("未选择"), fontWeight = persFontWeight(FontWeight.Medium))
+                Text(st.srcInfo ?: tr("Audio o vídeo local (WAV, MP3, M4A, AAC, FLAC, OGG/Opus, AMR/AWB, MP4, MKV, WebM, MOV, 3GP) si Android decodifica su códec; máximo {0} minutos, o graba un tramo", MainViewModel.MAX_FILE_SEC / 60), fontSize = persFontSize(14f), color = Dim)
                 wave?.takeIf { it.isNotEmpty() && st.srcName != null }?.let { WaveThumb(it) }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -156,10 +148,10 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                 QuickRecButton(vm, com.taocrypt.micmask.QuickRec.TARGET_FILE, Modifier.fillMaxWidth(), enabled = !st.busy && !st.recording, live = st.liveOn)
                 if (st.recording) {
                     Spacer(Modifier.height(10.dp))
-                    Text(tr("录音中 %02d:%02d · %.1f kHz").format(st.recElapsedMs / 60000, st.recElapsedMs / 1000 % 60, st.recSampleRate / 1000f), fontSize = 14.sp)
+                    Text(tr("录音中 %02d:%02d · %.1f kHz").format(st.recElapsedMs / 60000, st.recElapsedMs / 1000 % 60, st.recSampleRate / 1000f), fontSize = persFontSize(14f))
                     LevelMeter(st.recLevel)
                     Text(when { st.recLevel > 0.95f -> tr("音量偏大，可能削波"); st.recLevel < 0.12f -> tr("声音太小，靠近一点"); else -> tr("电平正常") },
-                        fontSize = 14.sp, color = Dim)
+                        fontSize = persFontSize(14f), color = Dim)
                 }
                 if (!st.recording && st.recFile != null) {
                     Spacer(Modifier.height(6.dp))
@@ -178,7 +170,7 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
             var pitchInput by remember { mutableStateOf(false) }
             LabeledSlider(tr("变调"), tr("{0} 半音", fmtSigned(st.pitchShift)), tr("男声转女声一般 +8 ~ +12"), st.pitchShift, -24f..24f, onValueClick = { pitchInput = true }) { vm.setPitch(snapTo(it, 0.1f)) }
             if (pitchInput) NumberInputDialog(tr("变调"), tr("半音"), st.pitchShift, -24f, 24f, 0.1f, { pitchInput = false }) { vm.setPitch(it) }
-            if (kotlin.math.abs(st.pitchShift) > 12f) Text(tr("超过 ±12 半音：音高超出模型常见范围，可能失真、发虚"), fontSize = 14.sp, color = MiuixTheme.colorScheme.error,
+            if (kotlin.math.abs(st.pitchShift) > 12f) Text(tr("超过 ±12 半音：音高超出模型常见范围，可能失真、发虚"), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.error,
                 modifier = Modifier.padding(horizontal = 16.dp))
             SwitchPreference(checked = st.useIndex, onCheckedChange = { vm.setUseIndex(it) }, title = tr("音色检索"),
                 summary = tr("更像目标音色，慢一点；需要检索文件"))
@@ -198,9 +190,9 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                     st.threads.toFloat(), 0f..8f, 7) { vm.setThreads(it.roundToInt()) }
             }
         }
-        Text(tr("恢复默认参数"), Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp))
+        Text(tr("恢复默认参数"), Modifier.padding(horizontal = 16.dp).clip(persShape())
             .clickable { vm.resetFileParams() }.padding(vertical = 6.dp, horizontal = 4.dp),
-            fontSize = 17.sp, color = MiuixTheme.colorScheme.primary)
+            fontSize = persFontSize(17f), color = MiuixTheme.colorScheme.primary)
 
         // ---- 转换 ----
         Spacer(Modifier.height(16.dp))
@@ -212,7 +204,7 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                 if (st.busy && st.srcLoading == null) {
                     Spacer(Modifier.height(10.dp))
                     LinearProgressIndicator(progress = st.progress)
-                    Text("${st.stage}  ${(st.progress * 100).roundToInt()}%", fontSize = 14.sp, color = Dim)
+                    Text("${st.stage}  ${(st.progress * 100).roundToInt()}%", fontSize = persFontSize(14f), color = Dim)
                     if (st.fileVcStarted) TextButton(tr("取消转换"), onClick = { vm.cancelFileVc() }, modifier = Modifier.fillMaxWidth())
                 }
             }
@@ -224,8 +216,8 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
             SmallTitle(tr("结果"))
             Card(Modifier.fillMaxWidth().padding(Pad2)) {
                 Column(Modifier.padding(16.dp)) {
-                    Text(tr("时长 %.1f 秒 · 用时 %.1f 秒").format(st.resultSeconds, st.elapsedMs / 1000.0), fontWeight = FontWeight.Medium)
-                    Text(st.resultDisplay ?: rf.name, fontSize = 11.sp, color = Dim)
+                    Text(tr("时长 %.1f 秒 · 用时 %.1f 秒").format(st.resultSeconds, st.elapsedMs / 1000.0), fontWeight = persFontWeight(FontWeight.Medium))
+                    Text(st.resultDisplay ?: rf.name, fontSize = persFontSize(11f), color = Dim)
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(if (clip.isPlaying("res")) tr("停止") else tr("试听"), onClick = { clip.toggle(ctx, "res", rf) }, modifier = Modifier.weight(1f))
@@ -234,7 +226,7 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                         TextButton(if (st.speakerMode) tr("设为待发送") else tr("送麦"), onClick = { clip.stop(); vm.sendOrArm(rf) }, modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.textButtonColorsPrimary())
                     }
-                    if (st.speakerMode) Text(tr("未授权 Shizuku：设为待发送后，在变声页用悬浮球外放"), fontSize = 11.sp, color = Dim, modifier = Modifier.padding(top = 6.dp))
+                    if (st.speakerMode) Text(tr("未授权 Shizuku：设为待发送后，在变声页用悬浮球外放"), fontSize = persFontSize(11f), color = Dim, modifier = Modifier.padding(top = 6.dp))
                     if (addOpen) {
                         val groups = remember { vm.fxGroups() }
                         var g by remember { mutableStateOf(groups.firstOrNull { it != com.taocrypt.micmask.SoundBoard.PACK_FX } ?: tr("我的音效")) }
@@ -247,9 +239,9 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                                         TextButton(label, onClick = { g = x }, colors = if (g == x) ButtonDefaults.textButtonColorsPrimary() else ButtonDefaults.textButtonColors())
                                     }
                                 }
-                                top.yukonga.miuix.kmp.basic.TextField(value = if (g == com.taocrypt.micmask.SoundBoard.PACK_FX) tr("预设音效") else g,
+                                TextField(value = if (g == com.taocrypt.micmask.SoundBoard.PACK_FX) tr("预设音效") else g,
                                     onValueChange = { g = it.take(40) }, label = tr("分组名（填新名字即新建分组）"), singleLine = true)
-                                top.yukonga.miuix.kmp.basic.TextField(value = nm, onValueChange = { nm = it.take(40) }, label = tr("音效名"), singleLine = true)
+                                TextField(value = nm, onValueChange = { nm = it.take(40) }, label = tr("音效名"), singleLine = true)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     TextButton(tr("取消"), onClick = { addOpen = false }, modifier = Modifier.weight(1f))
                                     TextButton(tr("加入"), onClick = {
@@ -305,16 +297,16 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                     list.forEach { f ->
                         val on = f in sel
-                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(14.dp))
-                            .background(if (on) MiuixTheme.colorScheme.primary.copy(alpha = 0.12f) else MiuixTheme.colorScheme.secondaryContainer)
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(persShape())
+                            .background(persColors().buttonBg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
                             .combinedClickable(
                                 onClick = { if (picking) sel = if (on) sel - f else sel + f else { vm.useResult(f); resList = null } },
                                 onLongClick = { picking = true; sel = sel + f })
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(f.nameWithoutExtension.substringBefore("_micmask_").ifBlank { f.nameWithoutExtension }, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                                Text(java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US).format(java.util.Date(f.lastModified())) + " · " + recInfo(f), fontSize = 14.sp, color = Dim)
+                                Text(f.nameWithoutExtension.substringBefore("_micmask_").ifBlank { f.nameWithoutExtension }, fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.Medium))
+                                Text(java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US).format(java.util.Date(f.lastModified())) + " · " + recInfo(f), fontSize = persFontSize(14f), color = Dim)
                             }
                             if (picking) Checkbox(state = ToggleableState(on), onClick = { sel = if (on) sel - f else sel + f })
                         }
@@ -344,16 +336,16 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                     if (list.isEmpty()) Text(tr("还没有录音"), color = Dim, modifier = Modifier.padding(vertical = 16.dp))
                     list.forEach { f ->
                         val on = f in sel
-                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(14.dp))
-                            .background(if (on) MiuixTheme.colorScheme.primary.copy(alpha = 0.12f) else MiuixTheme.colorScheme.secondaryContainer)
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(persShape())
+                            .background(persColors().buttonBg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
                             .combinedClickable(
                                 onClick = { if (picking) sel = if (on) sel - f else sel + f else { vm.useRecordingAsInput(f); recList = null } },
                                 onLongClick = { picking = true; sel = sel + f })
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(recTitle(f), fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                                Text(recInfo(f), fontSize = 14.sp, color = Dim)
+                                Text(recTitle(f), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.Medium))
+                                Text(recInfo(f), fontSize = persFontSize(14f), color = Dim)
                             }
                             if (picking) Checkbox(state = ToggleableState(on), onClick = { sel = if (on) sel - f else sel + f })
                         }
@@ -417,7 +409,7 @@ private fun WaveThumb(w: FloatArray) {
 private fun LevelMeter(level: Float) {
     val pct = level.coerceIn(0f, 1f)
     val c = when { pct > 0.95f -> Color(0xFFE5484D); pct > 0.78f -> Color(0xFFE5A100); else -> MiuixTheme.colorScheme.primary }
-    Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(MiuixTheme.colorScheme.secondaryContainer)) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(pct.coerceAtLeast(0.02f)).clip(RoundedCornerShape(4.dp)).background(c))
+    Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(8.dp).clip(persShape()).background(MiuixTheme.colorScheme.secondaryContainer)) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(pct.coerceAtLeast(0.02f)).clip(persShape()).background(c))
     }
 }

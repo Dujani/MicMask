@@ -43,12 +43,7 @@ import com.taocrypt.micmask.UiState
 import com.taocrypt.micmask.tr
 import com.taocrypt.micmask.tts.TtsFlowState
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -89,7 +84,7 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
     @Composable
     fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
         Box(
-            Modifier.clip(RoundedCornerShape(12.dp))
+            Modifier.clip(persShape())
                 .background(
                     if (selected) MiuixTheme.colorScheme.primary
                     else MiuixTheme.colorScheme.secondaryContainer,
@@ -99,8 +94,8 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                label, fontSize = 14.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                label, fontSize = persFontSize(14f),
+                fontWeight = if (selected) persFontWeight(FontWeight.SemiBold) else persFontWeight(FontWeight.Normal),
                 color = if (selected) MiuixTheme.colorScheme.onPrimary
                 else MiuixTheme.colorScheme.onSecondaryContainer,
             )
@@ -115,9 +110,7 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
         val onSurface = MiuixTheme.colorScheme.onSurface
         androidx.compose.foundation.text.BasicTextField(
             value = value, onValueChange = onChange,
-            textStyle = androidx.compose.ui.text.TextStyle(
-                fontSize = 17.sp, lineHeight = 22.sp, color = onSurface,
-            ),
+            textStyle = persConfig().textStyle(17f, PERS_CAT_GENERAL, color = onSurface),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(MiuixTheme.colorScheme.primary),
             visualTransformation = if (password) PasswordVisualTransformation()
             else androidx.compose.ui.text.input.VisualTransformation.None,
@@ -127,7 +120,7 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
             singleLine = true, modifier = Modifier.fillMaxWidth(),
             decorationBox = { inner ->
                 Box {
-                    if (value.isEmpty()) Text(placeholder, fontSize = 17.sp, color = Dim)
+                    if (value.isEmpty()) Text(placeholder, fontSize = persFontSize(17f), color = Dim)
                     inner()
                 }
             },
@@ -141,7 +134,7 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
         com.taocrypt.micmask.ui2.chrome.ChromeTopSpacer()
         Text(
             tr("Tu propio servidor reconoce y traduce la frase y se lee con tu voz clonada, sin depender de una nube comercial. Elige dónde corre: en tu casa, en un servidor rentado o déjalo preparado sin servidor todavía."),
-            Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 14.sp, color = Dim,
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = persFontSize(14f), color = Dim,
         )
 
         // ---- AUTOMÁTICO: elección real con motivo ----
@@ -181,10 +174,10 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                     com.taocrypt.micmask.AutoEnv.Choice.LOCAL -> "LOCAL"
                     com.taocrypt.micmask.AutoEnv.Choice.ONLINE -> "ONLINE"
                     com.taocrypt.micmask.AutoEnv.Choice.NUBE -> tr("界面：NUBE")
-                }, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                Text(tr(decision.reasonKey), fontSize = 14.sp, color = Dim,
+                }, fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold))
+                Text(tr(decision.reasonKey), fontSize = persFontSize(14f), color = Dim,
                     modifier = Modifier.padding(top = 4.dp))
-                Text(tr("界面：Prioridad"), fontSize = 14.sp, color = Dim,
+                Text(tr("界面：Prioridad"), fontSize = persFontSize(14f), color = Dim,
                     modifier = Modifier.padding(top = 8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(0 to tr("界面：Privacidad"), 1 to tr("界面：Latencia"),
@@ -193,7 +186,7 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                             com.taocrypt.micmask.AutoEnv.setPriority(ctx, v); autoTick++ }
                     }
                 }
-                Text(tr("界面：Límite de gasto mensual (usos ONLINE)"), fontSize = 14.sp, color = Dim,
+                Text(tr("界面：Límite de gasto mensual (usos ONLINE)"), fontSize = persFontSize(14f), color = Dim,
                     modifier = Modifier.padding(top = 8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(0 to tr("界面：Sin límite"), 50 to "50", 200 to "200", 1000 to "1000")
@@ -202,7 +195,7 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                                 com.taocrypt.micmask.AutoEnv.setSpendLimit(ctx, v); autoTick++ }
                         }
                 }
-                Text(tr("界面：Bloqueo manual de sesión en"), fontSize = 14.sp, color = Dim,
+                Text(tr("界面：Bloqueo manual de sesión en"), fontSize = persFontSize(14f), color = Dim,
                     modifier = Modifier.padding(top = 8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Chip(tr("界面：Apagada"), com.taocrypt.micmask.AutoEnv.sessionLock == null) {
@@ -212,7 +205,7 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                             com.taocrypt.micmask.AutoEnv.sessionLock = c; autoTick++ }
                     }
                 }
-                Text(tr("界面：Perfiles"), fontSize = 14.sp, color = Dim,
+                Text(tr("界面：Perfiles"), fontSize = persFontSize(14f), color = Dim,
                     modifier = Modifier.padding(top = 8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Chip(tr("界面：Juego"), false) {
@@ -232,7 +225,7 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                     tr("界面：Usos ONLINE este mes") + " " +
                     com.taocrypt.micmask.AutoEnv.onlineUses(ctx) +
                     if (cl.latencyMs >= 0) " · " + cl.latencyMs + " ms" else "",
-                    fontSize = 11.sp, color = Dim, modifier = Modifier.padding(top = 8.dp))
+                    fontSize = persFontSize(11f), color = Dim, modifier = Modifier.padding(top = 8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     TextButton(tr("界面：Restablecer aprendizaje"), onClick = {
                         com.taocrypt.micmask.AutoEnv.resetLearning(ctx)
@@ -240,14 +233,14 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                 }
                 val hist = histAll
                 if (hist.isNotEmpty()) {
-                    Text(tr("界面：Historial de decisiones"), fontSize = 14.sp, color = Dim,
+                    Text(tr("界面：Historial de decisiones"), fontSize = persFontSize(14f), color = Dim,
                         modifier = Modifier.padding(top = 8.dp))
                     hist.take(5).forEach { line ->
                         val parts = line.split("|", limit = 3)
                         Text(java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US)
                             .format(java.util.Date(parts[0].toLongOrNull() ?: 0L)) +
                             " · " + parts.getOrElse(1) { "" } + " · " +
-                            tr(parts.getOrElse(2) { "" }), fontSize = 11.sp, color = Dim)
+                            tr(parts.getOrElse(2) { "" }), fontSize = persFontSize(11f), color = Dim)
                     }
                 }
             }
@@ -266,9 +259,9 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                         cl.connected, cl.latencyMs)
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                         Text(if (t.label.startsWith("界面：")) tr(t.label) else t.label,
-                            fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                            fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold))
                         Text(tr("界面：Elegido") + ": " + dec.choice.name + " · " + tr(dec.reasonKey),
-                            fontSize = 14.sp, color = Dim)
+                            fontSize = persFontSize(14f), color = Dim)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.padding(top = 4.dp)) {
                             listOf(0 to tr("界面：AUTOMÁTICO"), 1 to "LOCAL", 2 to "ONLINE",
@@ -281,7 +274,7 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                             modifier = Modifier.padding(top = 4.dp)) {
-                            Text(tr("界面：Prioridad"), fontSize = 14.sp, color = Dim)
+                            Text(tr("界面：Prioridad"), fontSize = persFontSize(14f), color = Dim)
                             (1..5).forEach { p ->
                                 Chip("$p", prio == p) {
                                     com.taocrypt.micmask.AutoAppRules.set(ctx, t.id, rule, p); tick++
@@ -337,7 +330,7 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                         "rentado" -> tr("Rentado: el servidor corre en tu VPS con HTTPS y tu dominio; GPU opcional para reconocimiento y voz más rápidos. El gasto del servidor es tuyo, la aplicación no contrata nada.")
                         else -> tr("Sin servidor todavía: todo queda preparado y no se envía nada a ningún sitio. Cuando tengas tu computadora o tu servidor listo, elige Casa o Rentado y pega su token.")
                     },
-                    Modifier.padding(top = 10.dp), fontSize = 14.sp, color = Dim,
+                    Modifier.padding(top = 10.dp), fontSize = persFontSize(14f), color = Dim,
                 )
             }
         }
@@ -348,12 +341,12 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                 Column(Modifier.padding(16.dp)) {
                     Text(
                         tr("El servidor viene en la carpeta backend del repositorio (FastAPI y Docker). Guía en español en docs/nube-propia.md: casa por red local o Tailscale sin abrir puertos, o rentado con HTTPS. Al arrancarlo genera su token; lo pegas aquí eligiendo Casa o Rentado."),
-                        fontSize = 14.sp, color = Dim,
+                        fontSize = persFontSize(14f), color = Dim,
                     )
                     Spacer(Modifier.height(10.dp))
                     Text(
                         tr("Estado: no conectado · Latencia: sin medir"),
-                        fontSize = 14.sp,
+                        fontSize = persFontSize(14f),
                     )
                 }
             }
@@ -368,14 +361,14 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                         } else {
                             tr("Dominio de tu servidor rentado (solo el dominio, sin https://).")
                         },
-                        fontSize = 14.sp, color = Dim,
+                        fontSize = persFontSize(14f), color = Dim,
                     )
                     Spacer(Modifier.height(8.dp))
                     Field(hostInput, if (cl.mode == "casa") "192.168.1.50" else "nube.example.com") {
                         hostInput = it.trim(); vm.clSetHost(it)
                     }
                     Spacer(Modifier.height(12.dp))
-                    Text(tr("Puerto"), fontSize = 14.sp, color = Dim)
+                    Text(tr("Puerto"), fontSize = persFontSize(14f), color = Dim)
                     Spacer(Modifier.height(6.dp))
                     Field(portInput, cl.port.toString(), numeric = true) {
                         portInput = it.filter { c -> c.isDigit() }.take(5); vm.clSetPort(portInput)
@@ -392,7 +385,7 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                     )
                     Spacer(Modifier.height(8.dp))
                     if (cl.hasToken) {
-                        Text(tr("Token guardado cifrado en el teléfono (••••)."), fontSize = 14.sp)
+                        Text(tr("Token guardado cifrado en el teléfono (••••)."), fontSize = persFontSize(14f))
                         Spacer(Modifier.height(10.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(
@@ -411,12 +404,12 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                         }
                         if (on.blocked) Text(
                             tr("Desbloquea los servicios externos para probar la conexión."),
-                            Modifier.padding(top = 6.dp), fontSize = 14.sp, color = Dim,
+                            Modifier.padding(top = 6.dp), fontSize = persFontSize(14f), color = Dim,
                         )
                     } else {
                         Text(
                             tr("Pega el token que generó tu servidor (archivo data/token.txt). Se guarda cifrado con el Keystore de Android; nunca se muestra ni se registra."),
-                            fontSize = 14.sp, color = Dim,
+                            fontSize = persFontSize(14f), color = Dim,
                         )
                         Spacer(Modifier.height(10.dp))
                         Field(tokenInput, tr("Pega tu token aquí…"), password = true) {
@@ -439,7 +432,7 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                         } else {
                             tr("Estado: no conectado · Latencia: sin medir")
                         },
-                        fontSize = 14.sp, color = Dim,
+                        fontSize = persFontSize(14f), color = Dim,
                     )
                 }
             }
@@ -456,7 +449,7 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                                 " · " + tr("Latencia: {0} ms", cl.latencyMs)
                             else -> tr("Configurado, sin conectar: prueba la conexión para ver módulos, GPU, RAM y latencia reales.")
                         },
-                        fontSize = 14.sp, color = Dim,
+                        fontSize = persFontSize(14f), color = Dim,
                     )
                     Spacer(Modifier.height(8.dp))
                     com.taocrypt.micmask.models.EngineCatalog.CLOUD_MODULES.forEach { m ->
@@ -464,9 +457,9 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(m.name + " · " + tr(m.functionKey), fontSize = 14.sp)
+                                Text(m.name + " · " + tr(m.functionKey), fontSize = persFontSize(14f))
                                 Text(tr(m.noteKey) + " · " + m.license,
-                                    fontSize = 11.sp, color = Dim)
+                                    fontSize = persFontSize(11f), color = Dim)
                             }
                             Text(
                                 when {
@@ -475,7 +468,7 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                                     installed -> tr("Instalado")
                                     else -> tr("No instalado")
                                 },
-                                fontSize = 14.sp,
+                                fontSize = persFontSize(14f),
                                 color = if (installed) MiuixTheme.colorScheme.primary else Dim,
                             )
                         }
@@ -487,7 +480,7 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
             SmallTitle(tr("Idiomas"))
             Card(Modifier.fillMaxWidth().padding(Pad2)) {
                 Column(Modifier.padding(16.dp)) {
-                    Text(tr("Desde"), fontSize = 14.sp, color = Dim)
+                    Text(tr("Desde"), fontSize = persFontSize(14f), color = Dim)
                     Row(
                         Modifier.padding(top = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -505,7 +498,7 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    Text(tr("Hacia"), fontSize = 14.sp, color = Dim)
+                    Text(tr("Hacia"), fontSize = persFontSize(14f), color = Dim)
                     Row(
                         Modifier.padding(top = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -534,7 +527,7 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                             tr("录音中：{0} 秒 · 电平 {1}% · 峰值 {2}%",
                                 "%.1f".format(recState.elapsedMs / 1000f),
                                 (recState.level * 100).toInt(), (recState.peakLevel * 100).toInt()),
-                            fontSize = 14.sp,
+                            fontSize = persFontSize(14f),
                         )
                         Spacer(Modifier.height(6.dp))
                         LinearProgressIndicator(progress = recState.level)
@@ -567,25 +560,23 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                         )
                         if (st.liveOn) Text(
                             tr("先停止实时变声再录。"),
-                            Modifier.padding(top = 6.dp), fontSize = 14.sp, color = Dim,
+                            Modifier.padding(top = 6.dp), fontSize = persFontSize(14f), color = Dim,
                         )
                     }
                     msg?.let {
-                        Text(it, Modifier.padding(top = 8.dp), fontSize = 14.sp, color = Dim)
+                        Text(it, Modifier.padding(top = 8.dp), fontSize = persFontSize(14f), color = Dim)
                     }
                     Spacer(Modifier.height(14.dp))
                     val onSurface = MiuixTheme.colorScheme.onSurface
                     androidx.compose.foundation.text.BasicTextField(
                         value = cl.inputText, onValueChange = { vm.clSetInput(it) },
-                        textStyle = androidx.compose.ui.text.TextStyle(
-                            fontSize = 17.sp, lineHeight = 24.sp, color = onSurface,
-                        ),
+                        textStyle = persConfig().textStyle(17f, PERS_CAT_GENERAL, color = onSurface),
                         cursorBrush = androidx.compose.ui.graphics.SolidColor(MiuixTheme.colorScheme.primary),
                         minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth(),
                         decorationBox = { inner ->
                             Box {
                                 if (cl.inputText.isEmpty()) {
-                                    Text(tr("O escribe la frase aquí…"), fontSize = 17.sp, color = Dim)
+                                    Text(tr("O escribe la frase aquí…"), fontSize = persFontSize(17f), color = Dim)
                                 }
                                 inner()
                             }
@@ -600,10 +591,10 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                         colors = ButtonDefaults.textButtonColorsPrimary(),
                     )
                     if (cl.status.isNotEmpty()) {
-                        Text(cl.status, Modifier.padding(top = 8.dp), fontSize = 14.sp, color = Dim)
+                        Text(cl.status, Modifier.padding(top = 8.dp), fontSize = persFontSize(14f), color = Dim)
                     }
                     if (cl.error.isNotEmpty()) {
-                        Text(cl.error, Modifier.padding(top = 8.dp), fontSize = 14.sp, color = Color(0xFFE5484D))
+                        Text(cl.error, Modifier.padding(top = 8.dp), fontSize = persFontSize(14f), color = Color(0xFFE5484D))
                     }
                 }
             }
@@ -614,27 +605,27 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                 Card(Modifier.fillMaxWidth().padding(Pad2)) {
                     Column(Modifier.padding(16.dp)) {
                         if (cl.recognized.isNotEmpty()) {
-                            Text(tr("Escuchado: {0}", cl.recognized), fontSize = 17.sp)
+                            Text(tr("Escuchado: {0}", cl.recognized), fontSize = persFontSize(17f))
                             Spacer(Modifier.height(8.dp))
                         }
                         if (cl.translated.isNotEmpty()) {
-                            Text(cl.translated, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                            Text(cl.translated, fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.Medium))
                             if (cl.elapsedMs >= 0) {
                                 Text(
                                     tr("Procesado en {0} segundos en tu servidor.",
                                         "%.1f".format(cl.elapsedMs / 1000.0)),
-                                    Modifier.padding(top = 6.dp), fontSize = 14.sp, color = Dim,
+                                    Modifier.padding(top = 6.dp), fontSize = persFontSize(14f), color = Dim,
                                 )
                             }
                         }
                         when (val flow = t2.flow) {
                             is TtsFlowState.Synthesizing, is TtsFlowState.Converting -> {
                                 Spacer(Modifier.height(10.dp))
-                                Text(tr("正在转换为你的语音…"), fontSize = 14.sp, color = Dim)
+                                Text(tr("正在转换为你的语音…"), fontSize = persFontSize(14f), color = Dim)
                             }
                             is TtsFlowState.Error -> {
                                 Spacer(Modifier.height(10.dp))
-                                Text(flow.message, fontSize = 14.sp, color = Color(0xFFE5484D))
+                                Text(flow.message, fontSize = persFontSize(14f), color = Color(0xFFE5484D))
                             }
                             is TtsFlowState.Done -> {
                                 Spacer(Modifier.height(10.dp))
@@ -669,7 +660,7 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
         }
         if (noServer && cl.error.isNotEmpty()) {
             Text(cl.error, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                fontSize = 14.sp, color = Color(0xFFE5484D))
+                fontSize = persFontSize(14f), color = Color(0xFFE5484D))
         }
     }
 }

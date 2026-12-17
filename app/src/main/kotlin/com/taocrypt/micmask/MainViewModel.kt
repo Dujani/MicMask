@@ -4203,6 +4203,53 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * No. 25, aviso de Samples: Corregir ([reinstall] = false, recomendado)
+     * repara solo lo faltante/dañado de HuBERT, RMVPE y el modelo de
+     * conversión y verifica SHA-256; Descargar ([reinstall] = true) los
+     * reinstala limpios con progreso 0-100. [onDone] recibe si la
+     * verificación final pasó (si Corregir falla, la interfaz ofrece Descargar).
+     */
+    fun repairBaseModels(reinstall: Boolean, onDone: (Boolean, String) -> Unit) {
+        if (_state.value.dlId != null) { onDone(false, tr("界面：Ya hay una descarga en curso.")); return }
+        _state.value = _state.value.copy(
+            dlId = if (reinstall) "base-reinstall" else "base-repair",
+            dlProgress = 0f, dlName = "", baseMissDialog = false)
+        com.taocrypt.micmask.repo.DownloadService.start(ctx, tr("基础模型"),
+            com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_RVC_BASE)
+        viewModelScope.launch {
+            val r = try { kotlinx.coroutines.withContext(Dispatchers.IO) {
+                runCatching {
+                    val man = repoManifest ?: run {
+                        val urls = _state.value.repos.filter { it.on }.map { it.url }
+                        val fetched = if (urls.isNotEmpty())
+                            runCatching { com.taocrypt.micmask.repo.ModelRepo.fetchAll(urls) }.getOrNull() else null
+                        fetched ?: com.taocrypt.micmask.repo.ModelRepo.fetch(
+                            "https://www.modelscope.ai/models/Taocrypt/MicMask")
+                    }
+                    repoManifest = man
+                    val netG = man.file.firstOrNull { it.name == ModelStore.NET_G }
+                    com.taocrypt.micmask.repo.BaseModels.repair(ctx, netG, reinstall) { p, n ->
+                        _state.value = _state.value.copy(dlProgress = p, dlName = n)
+                        com.taocrypt.micmask.repo.DownloadService.progress(ctx, p, n)
+                    }
+                }
+            } } finally { com.taocrypt.micmask.repo.DownloadService.stop(ctx) }
+            val statuses = r.getOrNull()
+            val ok = statuses != null && statuses.all { it.ok }
+            val msg = when {
+                ok -> tr("界面：Modelos base verificados y listos.")
+                statuses != null -> tr("界面：La verificación sigue fallando en: {0}",
+                    statuses.filter { !it.ok }.joinToString(", ") { it.name })
+                else -> tr("下载失败：{0}", r.exceptionOrNull()?.message) +
+                    dlNetNote(r.exceptionOrNull() ?: RuntimeException())
+            }
+            _state.value = _state.value.copy(dlId = null, dlName = "", toast = msg)
+            refreshModels()
+            onDone(ok, msg)
+        }
+    }
+
     /** 从模型仓库下载文件变声（句级）模型，只下缺的 */
     fun downloadFileModel() {
         if (_state.value.dlId != null) return

@@ -157,7 +157,7 @@ fun ManualPage(jump: String? = null) {
                 0 -> tr("正在获取最新版…")
                 1 -> tr("已是最新版")
                 else -> if (first.second) tr("网络不通，显示上次获取的版本") else tr("网络不通，显示内置版本")
-            }, fontSize = 14.sp, color = summary, modifier = Modifier.padding(bottom = 8.dp))
+            }, fontSize = persFontSize(14f), color = summary, modifier = Modifier.padding(bottom = 8.dp))
         }
         if (blocks.isEmpty()) item(key = "empty") { Text(tr("教程内容为空"), color = summary) }
         itemsIndexed(blocks) { _, b -> MdBlock(b, onLink, 0) }
@@ -168,14 +168,16 @@ fun ManualPage(jump: String? = null) {
 
 @Composable
 private fun mdStyle(size: Int = 15, weight: FontWeight = FontWeight.Normal, color: Color = MiuixTheme.colorScheme.onSurface) =
-    TextStyle(fontSize = size.sp, lineHeight = (size * 1.6f).sp, fontWeight = weight, color = color)
+    persConfig().textStyle(size.toFloat(), PERS_CAT_AUTO, weight.weight, color)
+        .copy(lineHeight = persFontSize(size * 1.6f, PERS_CAT_GENERAL))
 
 @Composable
 private fun MdText(s: String, onLink: (String) -> Unit, style: TextStyle, modifier: Modifier = Modifier) {
     val primary = MiuixTheme.colorScheme.primary
     val codeBg = MiuixTheme.colorScheme.surfaceContainerHigh
     val cur by rememberUpdatedState(onLink)   // 换内容后锚点表会变，链接回调总用最新的
-    val a = remember(s, primary, codeBg) { Md.inline(s, primary, codeBg) { cur(it) } }
+    val cfg = persConfig()
+    val a = remember(s, primary, codeBg, cfg) { Md.inline(s, primary, codeBg, cfg) { cur(it) } }
     BasicText(a, modifier, style = style)
 }
 
@@ -192,12 +194,12 @@ private fun MdBlock(b: Md.Block, onLink: (String) -> Unit, depth: Int) {
         }
         is Md.Block.Para -> MdText(b.text, onLink, mdStyle(), Modifier.padding(vertical = 4.dp))
         is Md.Block.Hr -> Box(Modifier.padding(vertical = 14.dp).fillMaxWidth().height(1.dp).background(cs.dividerLine))
-        is Md.Block.Code -> Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(cs.surfaceContainerHigh)
+        is Md.Block.Code -> Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(persShape()).background(cs.surfaceContainerHigh)
             .horizontalScroll(rememberScrollState()).padding(12.dp)) {
-            BasicText(b.text, style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 19.sp, color = cs.onSurface))
+            BasicText(b.text, style = persConfig().textStyle(14f, PERS_CAT_DESC, color = cs.onSurface).copy(lineHeight = persFontSize(19f, PERS_CAT_DESC)))
         }
         is Md.Block.Quote -> Row(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(IntrinsicSize.Min)
-            .clip(RoundedCornerShape(6.dp)).background(cs.surfaceContainer)) {
+            .clip(persShape()).background(cs.surfaceContainer)) {
             Box(Modifier.width(4.dp).fillMaxHeight().background(cs.primary.copy(alpha = 0.6f)))
             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                 b.blocks.forEach { MdBlock(it, onLink, depth) }
@@ -229,7 +231,7 @@ private fun MdTable(t: Md.Block.Table, onLink: (String) -> Unit) {
         val w = (listOf(t.header) + t.rows).maxOf { r -> Md.visualLen(r.getOrElse(c) { "" }) }
         (w * 7.5f + 24f).coerceIn(64f, 260f).dp
     }
-    Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(cs.surfaceContainer)
+    Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(persShape()).background(cs.surfaceContainer)
         .horizontalScroll(rememberScrollState())) {
         Column {
             (listOf(t.header) + t.rows).forEachIndexed { ri, r ->
@@ -369,11 +371,11 @@ internal object Md {
     }
 
     // 行内：粗体（两个星号）、斜体（单星号或下划线）、行内代码、[文字](链接)、尖括号自动链接
-    fun inline(s: String, link: Color, codeBg: Color, onLink: (String) -> Unit): AnnotatedString = buildAnnotatedString {
-        appendInline(s, link, codeBg, onLink)
+    fun inline(s: String, link: Color, codeBg: Color, cfg: PersConfig = PersConfig(), onLink: (String) -> Unit): AnnotatedString = buildAnnotatedString {
+        appendInline(s, link, codeBg, cfg, onLink)
     }
 
-    private fun AnnotatedString.Builder.appendInline(s: String, link: Color, codeBg: Color, onLink: (String) -> Unit) {
+    private fun AnnotatedString.Builder.appendInline(s: String, link: Color, codeBg: Color, cfg: PersConfig, onLink: (String) -> Unit) {
         var i = 0
         val plain = StringBuilder()
         fun flushPlain() { if (plain.isNotEmpty()) { append(plain.toString()); plain.clear() } }
@@ -385,7 +387,7 @@ internal object Md {
                     val end = s.indexOf('`', i + 1)
                     if (end < 0) { plain.append(c); i++ } else {
                         flushPlain()
-                        withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = codeBg, fontSize = 14.sp)) { append(" ${s.substring(i + 1, end)} ") }
+                        withStyle(SpanStyle(fontFamily = cfg.fontFamilyValue(), background = codeBg, fontSize = cfg.scaledSp(14f).sp)) { append(" ${s.substring(i + 1, end)} ") }
                         i = end + 1
                     }
                 }
@@ -394,7 +396,7 @@ internal object Md {
                     val end = s.indexOf(mark, i + 2)
                     if (end < 0) { plain.append(mark); i += 2 } else {
                         flushPlain()
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { appendInline(s.substring(i + 2, end), link, codeBg, onLink) }
+                        withStyle(SpanStyle(fontWeight = FontWeight(cfg.effectiveWeight(700)))) { appendInline(s.substring(i + 2, end), link, codeBg, cfg, onLink) }
                         i = end + 2
                     }
                 }
@@ -402,7 +404,7 @@ internal object Md {
                     val end = s.indexOf(c, i + 1)
                     if (end < 0 || end == i + 1) { plain.append(c); i++ } else {
                         flushPlain()
-                        withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { appendInline(s.substring(i + 1, end), link, codeBg, onLink) }
+                        withStyle(SpanStyle(fontStyle = cfg.fontStyleValue())) { appendInline(s.substring(i + 1, end), link, codeBg, cfg, onLink) }
                         i = end + 1
                     }
                 }
@@ -413,7 +415,7 @@ internal object Md {
                         if (pEnd > 0) {
                             flushPlain()
                             val url = s.substring(close + 2, pEnd).trim().substringBefore(' ')
-                            linkSpan(url, link, onLink) { appendInline(s.substring(i + 1, close), link, codeBg, onLink) }
+                            linkSpan(url, link, onLink) { appendInline(s.substring(i + 1, close), link, codeBg, cfg, onLink) }
                             i = pEnd + 1
                         } else { plain.append(c); i++ }
                     } else { plain.append(c); i++ }
