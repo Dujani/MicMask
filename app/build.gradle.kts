@@ -19,8 +19,8 @@ android {
         applicationId = "com.taocrypt.micmask"
         minSdk = 26
         targetSdk = 34
-        versionCode = 211
-        versionName = "2.1.4-alpha.13-es.6"
+        versionCode = 212
+        versionName = "2.1.4-alpha.13-es.7"
         // Beacon 后台（公告 / 推荐位 / 匿名统计 / 反馈）：CI 从 Secrets 注入，源码与本地构建为空 → SDK 关闭
         fun env(k: String) = (System.getenv(k) ?: "").replace("\\", "").replace("\"", "")
         buildConfigField("String", "BEACON_URL", "\"${env("BEACON_URL")}\"")
@@ -187,6 +187,12 @@ dependencies {
     // Su AAR declara minSdk 28: en Android 8/8.1 el motor se marca no
     // disponible en PocketProvider y el manifiesto usa overrideLibrary.
     implementation("com.google.mediapipe:tasks-audio:1.4.0")
+
+    // Traducción local (fase 7): ML Kit Translate + Language ID (Google),
+    // seleccionable junto a Opus-MT abierto. Paquetes de idioma ~30 MB se
+    // descargan de un toque desde Google y luego funcionan sin internet.
+    implementation("com.google.mlkit:translate:17.0.3")
+    implementation("com.google.mlkit:language-id:17.0.6")
 
     testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")

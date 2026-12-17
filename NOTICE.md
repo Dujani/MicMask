@@ -375,3 +375,17 @@ Android; se usa el multilingüe genérico con etiqueta de español. La salida
 ONNX no lleva la marca de agua Perth del paquete Python de Resemble AI;
 úsese con responsabilidad y sin suplantar a nadie. Detalle y fuentes en
 docs/tts-fase-c.md.
+
+## Traducción local (fase 7)
+
+- **ML Kit Translate / Language ID** (Google, `com.google.mlkit:translate:17.0.3`,
+  `com.google.mlkit:language-id:17.0.6`): SDK propietario de Google bajo sus
+  términos; los paquetes de idioma los descarga Google de un toque y luego
+  funcionan sin internet. Es uno de los dos motores seleccionables.
+- **Opus-MT** (Helsinki-NLP, Universidad de Helsinki; Apache-2.0 / CC BY 4.0
+  según la ficha del modelo): pesos ONNX int8 de Xenova
+  (`Xenova/opus-mt-es-en`, `Xenova/opus-mt-en-es`, revisiones fijadas),
+  descargables y verificados con SHA-256; no van en la APK ni en el repo.
+- **Whisper** (OpenAI, MIT): modelo base multilingüe int8 exportado por
+  sherpa-onnx (`csukuangfj/sherpa-onnx-whisper-base`, revisión fijada),
+  descargable y verificado con SHA-256. Detalle en docs/traduccion-local.md.

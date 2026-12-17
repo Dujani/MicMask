@@ -3998,6 +3998,179 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         sendOrArm(done.file, _tts2.value.text.ifBlank { done.file.nameWithoutExtension })
     }
 
+    // ---------------------------------------------------------------- Traducción local (fase 7)
+    // Frase grabada o escrita → Whisper (si es voz) → motor elegido por el
+    // usuario (ML Kit u Opus-MT, ambos seleccionables) → texto traducido que
+    // se lee con el flujo texto→voz clonada existente (escuchar/exportar/
+    // enviar al micrófono). Por frases, con tiempo medido; no es tiempo real.
+
+    data class TranslateState(
+        val engine: String = "mlkit",
+        val srcLang: String = "auto",
+        val dstLang: String = "en",
+        val inputText: String = "",
+        val recognized: String = "",
+        val detectedLang: String = "",
+        val translated: String = "",
+        val whisperInstalled: Boolean = false,
+        val opusInstalled: Boolean = false,
+        val mlkitInstalled: Boolean = false,
+        val busy: String = "",
+        val downloadProgress: Float = -1f,
+        val elapsedMs: Long = -1L,
+        val error: String = "",
+    )
+
+    private val _translate = MutableStateFlow(
+        TranslateState(
+            engine = prefs.getString("tr_engine", "mlkit") ?: "mlkit",
+            srcLang = prefs.getString("tr_src", "auto") ?: "auto",
+            dstLang = prefs.getString("tr_dst", "en") ?: "en",
+        )
+    )
+    val translate: StateFlow<TranslateState> = _translate.asStateFlow()
+    @Volatile private var trCancel = false
+
+    fun trRefresh() {
+        val st = _translate.value
+        val src = if (st.srcLang == "auto") "es" else st.srcLang
+        _translate.value = st.copy(
+            whisperInstalled = com.taocrypt.micmask.translate.TranslateEngine.whisperInstalled(ctx),
+            opusInstalled = com.taocrypt.micmask.translate.TranslateEngine.opusInstalled(ctx, src, st.dstLang),
+        )
+        viewModelScope.launch(Dispatchers.IO) {
+            val ok = runCatching {
+                com.taocrypt.micmask.translate.TranslateEngine.mlkitInstalled(src, st.dstLang)
+            }.getOrDefault(false)
+            _translate.value = _translate.value.copy(mlkitInstalled = ok)
+        }
+    }
+
+    fun trSetEngine(id: String) {
+        prefs.edit().putString("tr_engine", id).apply()
+        _translate.value = _translate.value.copy(engine = id, error = "")
+        trRefresh()
+    }
+
+    fun trSetSrc(code: String) {
+        prefs.edit().putString("tr_src", code).apply()
+        _translate.value = _translate.value.copy(srcLang = code, error = "")
+        trRefresh()
+    }
+
+    fun trSetDst(code: String) {
+        prefs.edit().putString("tr_dst", code).apply()
+        _translate.value = _translate.value.copy(dstLang = code, error = "")
+        trRefresh()
+    }
+
+    fun trSetInput(v: String) { _translate.value = _translate.value.copy(inputText = v.take(1000)) }
+    fun trCancel() { trCancel = true }
+
+    /** Descarga de un toque del paquete que falte según el motor elegido. */
+    fun trDownload(kind: String) {
+        val st = _translate.value
+        if (st.busy.isNotEmpty()) return
+        val src = if (st.srcLang == "auto") "es" else st.srcLang
+        trCancel = false
+        _translate.value = st.copy(busy = "download", downloadProgress = 0f, error = "")
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val eng = com.taocrypt.micmask.translate.TranslateEngine
+                when (kind) {
+                    "whisper" -> eng.downloadWhisper(ctx, { p ->
+                        _translate.value = _translate.value.copy(downloadProgress = p)
+                    }, { trCancel })
+                    "opus" -> eng.downloadOpus(ctx, src, st.dstLang, { p ->
+                        _translate.value = _translate.value.copy(downloadProgress = p)
+                    }, { trCancel })
+                    else -> {
+                        // ML Kit no da porcentaje: progreso indeterminado honesto.
+                        _translate.value = _translate.value.copy(downloadProgress = -1f)
+                        eng.downloadMlkit(src, st.dstLang)
+                    }
+                }
+                _translate.value = _translate.value.copy(busy = "", downloadProgress = -1f)
+                toast(tr("Paquete descargado y verificado."))
+                trRefresh()
+            } catch (t: java.util.concurrent.CancellationException) {
+                _translate.value = _translate.value.copy(busy = "", downloadProgress = -1f)
+            } catch (t: Throwable) {
+                L.e("Traducción descarga falló", t)
+                _translate.value = _translate.value.copy(
+                    busy = "", downloadProgress = -1f,
+                    error = t.message ?: tr("No se pudo descargar el paquete."),
+                )
+            }
+        }
+    }
+
+    /**
+     * Traduce una frase: [samples16k] grabada (Whisper) o el texto escrito si
+     * es null. Al terminar deja el texto traducido listo y lo lee con la voz
+     * clonada mediante el flujo existente, si [speak] es true.
+     */
+    fun trTranslate(samples16k: FloatArray?, speak: Boolean = true) {
+        val st = _translate.value
+        if (st.busy.isNotEmpty()) return
+        if (samples16k == null && st.inputText.isBlank()) {
+            _translate.value = st.copy(error = tr("Escribe una frase o graba tu voz."))
+            return
+        }
+        trCancel = false
+        _translate.value = st.copy(busy = "translate", error = "", elapsedMs = -1L)
+        viewModelScope.launch(Dispatchers.Default) {
+            val t0 = System.currentTimeMillis()
+            try {
+                val eng = com.taocrypt.micmask.translate.TranslateEngine
+                var recognized = ""
+                var detected = ""
+                val text: String
+                if (samples16k != null) {
+                    val hint = if (st.srcLang == "auto") "" else st.srcLang
+                    val asr = eng.transcribe(ctx, samples16k, hint)
+                    recognized = asr.text
+                    detected = asr.lang
+                    text = asr.text
+                } else {
+                    text = st.inputText.trim()
+                }
+                if (trCancel) throw java.util.concurrent.CancellationException()
+                val src = when {
+                    st.srcLang != "auto" -> st.srcLang
+                    detected.isNotEmpty() -> detected
+                    st.engine == "mlkit" -> eng.detectLanguage(text).ifEmpty { "es" }
+                    else -> eng.guessEsEn(text)
+                }
+                if (src == st.dstLang) throw IllegalStateException(
+                    tr("El idioma de origen y destino es el mismo ({0}). Cambia el destino.", src),
+                )
+                val out = if (st.engine == "opus") {
+                    eng.translateOpus(ctx, text, src, st.dstLang) { trCancel }
+                } else {
+                    eng.translateMlkit(text, src, st.dstLang)
+                }
+                val ms = System.currentTimeMillis() - t0
+                L.i("Traducción ${st.engine} $src→${st.dstLang} en ${ms}ms")
+                _translate.value = _translate.value.copy(
+                    busy = "", recognized = recognized, detectedLang = src,
+                    translated = out, elapsedMs = ms,
+                )
+                if (speak) {
+                    tts2SetText(out)
+                    tts2Generate()
+                }
+            } catch (t: java.util.concurrent.CancellationException) {
+                _translate.value = _translate.value.copy(busy = "")
+            } catch (t: Throwable) {
+                L.e("Traducción falló", t)
+                _translate.value = _translate.value.copy(
+                    busy = "", error = t.message ?: tr("No se pudo traducir la frase."),
+                )
+            }
+        }
+    }
+
     fun repoInstalled(m: com.taocrypt.micmask.repo.ModelRepo.RModel): Boolean = com.taocrypt.micmask.repo.ModelRepo.installed(ctx, m)
     fun repoMissing(m: com.taocrypt.micmask.repo.ModelRepo.RModel): Int = com.taocrypt.micmask.repo.ModelRepo.missing(ctx, m).size
 
