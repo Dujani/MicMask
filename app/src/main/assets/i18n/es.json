@@ -3181,5 +3181,11 @@
   "界面：Hay clave ONLINE y el servidor propio no está disponible": "Hay clave ONLINE y el servidor propio no está disponible",
   "界面：Sin clave ONLINE ni servidor conectado: se usa LOCAL": "Sin clave ONLINE ni servidor conectado: se usa LOCAL",
   "界面：AUTOMÁTICO elige": "AUTOMÁTICO elige",
-  "界面：Elegido": "Elegido"
+  "界面：Elegido": "Elegido",
+  "界面：Llamada normal": "Llamada normal",
+  "界面：Regla de esta aplicación: LOCAL": "Regla de esta aplicación: LOCAL",
+  "界面：Regla de esta aplicación: ONLINE": "Regla de esta aplicación: ONLINE",
+  "界面：Regla de esta aplicación: NUBE": "Regla de esta aplicación: NUBE",
+  "界面：Automático por aplicación": "Automático por aplicación",
+  "界面：Prioridad": "Prioridad"
 }

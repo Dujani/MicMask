@@ -3181,5 +3181,11 @@
   "界面：Hay clave ONLINE y el servidor propio no está disponible": "ONLINE key present and own server unavailable",
   "界面：Sin clave ONLINE ni servidor conectado: se usa LOCAL": "No ONLINE key or connected server: using LOCAL",
   "界面：AUTOMÁTICO elige": "AUTOMATIC chooses",
-  "界面：Elegido": "Chosen"
+  "界面：Elegido": "Chosen",
+  "界面：Llamada normal": "Normal call",
+  "界面：Regla de esta aplicación: LOCAL": "This app's rule: LOCAL",
+  "界面：Regla de esta aplicación: ONLINE": "This app's rule: ONLINE",
+  "界面：Regla de esta aplicación: NUBE": "This app's rule: CLOUD",
+  "界面：Automático por aplicación": "Automatic per app",
+  "界面：Prioridad": "Priority"
 }

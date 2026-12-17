@@ -162,6 +162,46 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
             }
         }
 
+        // ---- AUTOMÁTICO por aplicación (llamada normal = destino propio) ----
+        SmallTitle(tr("界面：Automático por aplicación"))
+        Card(Modifier.fillMaxWidth().padding(Pad2)) {
+            Column(Modifier.padding(vertical = 8.dp)) {
+                var tick by remember { mutableStateOf(0) }
+                com.taocrypt.micmask.AutoAppRules.TARGETS.forEach { t ->
+                    val rule = remember(tick, t.id) { com.taocrypt.micmask.AutoAppRules.rule(ctx, t.id) }
+                    val prio = remember(tick, t.id) { com.taocrypt.micmask.AutoAppRules.priority(ctx, t.id) }
+                    val dec = com.taocrypt.micmask.AutoAppRules.decideFor(ctx, t.id,
+                        on.blocked, cl.consent || on.consent, on.hasKey, cl.mode, cl.host,
+                        cl.connected, cl.latencyMs)
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                        Text(if (t.label.startsWith("界面：")) tr(t.label) else t.label,
+                            fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        Text(tr("界面：Elegido") + ": " + dec.choice.name + " · " + tr(dec.reasonKey),
+                            fontSize = 14.sp, color = Dim)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(top = 4.dp)) {
+                            listOf(0 to tr("界面：AUTOMÁTICO"), 1 to "LOCAL", 2 to "ONLINE",
+                                3 to tr("界面：NUBE")).forEach { (v, label) ->
+                                Chip(label, rule == v) {
+                                    com.taocrypt.micmask.AutoAppRules.set(ctx, t.id, v, prio); tick++
+                                }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            modifier = Modifier.padding(top = 4.dp)) {
+                            Text(tr("界面：Prioridad"), fontSize = 14.sp, color = Dim)
+                            (1..5).forEach { p ->
+                                Chip("$p", prio == p) {
+                                    com.taocrypt.micmask.AutoAppRules.set(ctx, t.id, rule, p); tick++
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // ---- Bloqueo maestro de externos (el mismo de ONLINE) ----
         SmallTitle(tr("Servicios externos"))
         Card(Modifier.fillMaxWidth().padding(Pad2)) {
