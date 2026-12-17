@@ -222,7 +222,8 @@ private fun DesignCardBox(modifier: Modifier = Modifier, onClick: (() -> Unit)? 
     var m = modifier.clip(shape).designCardBackground()
         .border(designBorder(), persColors().contour.copy(alpha = 0.55f), shape)
     if (onClick != null) m = m.clickable { onClick() }
-    Box(m.padding(designStruct.cardPaddingDp.dp)) { content() }
+    // Columna, no Box: varias filas nunca se enciman (captura es.27).
+    Box(m.padding(designStruct.cardPaddingDp.dp)) { Column { content() } }
 }
 
 /** Cabecera común: logo hexagonal, MicMask AI Español, botón Normal/Avanzada y título de pestaña. */

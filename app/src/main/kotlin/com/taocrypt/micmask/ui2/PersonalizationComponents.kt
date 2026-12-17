@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -174,8 +175,14 @@ fun Card(
     m = m.border(persBorderWidth(),
         c.contour.copy(alpha = 0.45f + CurrentDesign.palette.glowAlpha * 0.6f), shape)
     if (onClick != null) m = m.clickable(role = Role.Button, onClick = onClick)
-    // No. 26: margen seguro por forma + margen pedido; nada pegado al recorte.
-    Box(m.padding(persSafeInset()).padding(insideMargin)) { content() }
+    // No. 28 (captura es.27): el contenido va en COLUMNA, nunca en Box.
+    // Box apila los hijos uno encima de otro: las tarjetas con varias
+    // filas (Ajustes del cambio de voz, Otro…) salían encimadas. La
+    // tarjeta crece en altura con su contenido, sin recortar ni encimar,
+    // en los 20 diseños y el actual. Margen seguro No. 26 conservado.
+    Box(m.padding(persSafeInset()).padding(insideMargin)) {
+        Column { content() }
+    }
 }
 
 @Composable
@@ -428,20 +435,26 @@ fun ArrowPreference(
 ) {
     val cfg = persConfig(); val c = persColors()
     Row(
-        modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.45f)
+        modifier.fillMaxWidth().heightIn(min = 56.dp).alpha(if (enabled) 1f else 0.45f)
             .clickable(enabled = enabled && onClick != null, role = Role.Button) { onClick?.invoke() }
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        // Texto con peso: crece en altura; la flecha reserva su espacio.
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title, style = cfg.textStyle(17f, PERS_CAT_GENERAL, 500, c.text), color = c.text,
                 textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-            if (!summary.isNullOrBlank()) Text(
-                summary, style = cfg.textStyle(14f, PERS_CAT_DESC, 400, c.muted), color = c.muted,
-                textAlign = TextAlign.Justify, modifier = Modifier.fillMaxWidth(),
-            )
+            if (!summary.isNullOrBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    summary, style = cfg.textStyle(14f, PERS_CAT_DESC, 400, c.muted), color = c.muted,
+                    textAlign = TextAlign.Justify, modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
-        Text("›", style = cfg.textStyle(24f, PERS_CAT_TITLE, 600, c.icon), color = c.icon)
+        Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) {
+            Text("›", style = cfg.textStyle(24f, PERS_CAT_TITLE, 600, c.icon), color = c.icon)
+        }
     }
 }
 
@@ -456,20 +469,25 @@ fun SwitchPreference(
 ) {
     val cfg = persConfig(); val c = persColors()
     Row(
-        modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.45f)
+        modifier.fillMaxWidth().heightIn(min = 56.dp).alpha(if (enabled) 1f else 0.45f)
             .clickable(enabled = enabled && onCheckedChange != null, role = Role.Switch) {
                 onCheckedChange?.invoke(!checked)
             }
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Texto con peso: crece en altura; el interruptor (52 dp) reserva
+        // su espacio a la derecha y nunca tapa título ni descripción.
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title, style = cfg.textStyle(17f, PERS_CAT_GENERAL, 500, c.text), color = c.text,
                 textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-            if (!summary.isNullOrBlank()) Text(
-                summary, style = cfg.textStyle(14f, PERS_CAT_DESC, 400, c.muted), color = c.muted,
-                textAlign = TextAlign.Justify, modifier = Modifier.fillMaxWidth(),
-            )
+            if (!summary.isNullOrBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    summary, style = cfg.textStyle(14f, PERS_CAT_DESC, 400, c.muted), color = c.muted,
+                    textAlign = TextAlign.Justify, modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
         Switch(checked, onCheckedChange, enabled = enabled)
     }

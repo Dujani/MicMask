@@ -326,5 +326,6 @@ private fun VoiceCard(onClick: (() -> Unit)? = null, content: @Composable () -> 
     var m = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
         .clip(shape).background(DesignCard).border(persBorderWidth(), persColors().contour.copy(alpha = 0.55f), shape)
     if (onClick != null) m = m.clickable { onClick() }
-    Box(m.padding(14.dp)) { content() }
+    // Columna, no Box: varias filas nunca se enciman (captura es.27).
+    Box(m.padding(14.dp)) { Column { content() } }
 }

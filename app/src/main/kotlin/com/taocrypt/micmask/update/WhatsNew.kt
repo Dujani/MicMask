@@ -59,6 +59,7 @@ object WhatsNew {
         "No. 27: corregido el cierre al abrir de la No. 26 (regex de mayúsculas incompatible con Android); la aplicación vuelve a abrir conservando datos y ajustes.",
         "No. 28: paquete oficial de 20 diseños numerados 01 a 20 en Apariencia → Diseños, clonados de las imágenes con colores medidos de los píxeles, fondo con patrón, héroe con onda, iconos, botón principal y tipografía de cada diseño en toda la interfaz, diálogos y panel flotante.",
         "No. 28: vista previa numerada de cada diseño dibujada por código con su geometría real, sin capturas de fondo; el diseño actual se conserva intacto.",
+        "No. 28: corregidas las tarjetas con varias filas encimadas (Ajustes del cambio de voz, Otro y demás): la tarjeta crece en altura con su contenido sin encimar ni recortar, en toda la interfaz y los 20 diseños.",
         "No. 28: corregida la detección automática de actualización: al abrir, cada 3 minutos y al volver a primer plano se detecta la versión nueva y sale el diálogo en la interfaz principal con Descargar y progreso 0–100, sin depender de la cuota de la API de GitHub.",
     )
     private val EN = listOf(
@@ -105,6 +106,7 @@ object WhatsNew {
         "No. 27: fixed the No. 26 crash on opening (uppercase regex incompatible with Android); the app opens again keeping data and settings.",
         "No. 28: official pack of 20 numbered designs 01 to 20 in Appearance → Designs, cloned from the images with pixel-measured colors, patterned background, waveform hero, icons, main button and typography of each design across the whole interface, dialogs and floating panel.",
         "No. 28: numbered preview of each design drawn in code with its real geometry, no screenshot backgrounds; the current design stays untouched.",
+        "No. 28: fixed multi-row cards overlapping (Voice change settings, Other and more): cards grow in height with their content without overlapping or clipping, across the whole interface and the 20 designs.",
         "No. 28: fixed automatic update detection: on opening, every 3 minutes and when returning to the foreground the new version is detected and the dialog appears on the main interface with Download and 0–100 progress, without depending on the GitHub API quota.",
     )
 }
