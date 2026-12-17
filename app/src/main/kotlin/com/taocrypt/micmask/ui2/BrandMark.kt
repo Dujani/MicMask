@@ -62,17 +62,27 @@ private fun Wordmark(text: String, color: Color, size: Dp, bg: Color? = null, ov
 @Composable
 private fun BrandSymbol(brand: String, size: Dp) {
     when (brand) {
-        // RedMagic: R angular roja de la marca gaming de nubia
-        "RedMagic" -> Canvas(Modifier.size(size * 0.52f)) {
+        // RedMagic: emblema oficial (garra/cresta roja simétrica, verificado contra el
+        // logotipo oficial 2026-12-17), no una letra R. Vector fiel dibujado en código.
+        "RedMagic" -> Canvas(Modifier.size(size * 0.62f)) {
             val w = this.size.width; val h = this.size.height
-            val red = Color(0xFFE60012)
-            val p = Path().apply {
-                moveTo(w * 0.18f, h); lineTo(w * 0.34f, 0f); lineTo(w * 0.82f, 0f)
-                lineTo(w * 0.62f, h * 0.52f); lineTo(w * 0.95f, h); lineTo(w * 0.62f, h)
-                lineTo(w * 0.42f, h * 0.55f); lineTo(w * 0.36f, h); close()
+            val red = Color(0xFFE72348)
+            fun poly(vararg pts: Pair<Float, Float>) = Path().apply {
+                pts.forEachIndexed { i, (x, y) ->
+                    if (i == 0) moveTo(w * x, h * y) else lineTo(w * x, h * y)
+                }
+                close()
             }
-            drawPath(p, red)
-            drawLine(Color.White, Offset(w * 0.42f, h * 0.30f), Offset(w * 0.66f, h * 0.30f), strokeWidth = h * 0.10f)
+            // Dos barras centrales altas que terminan en punta, con rombo central
+            drawPath(poly(0.37f to 0.04f, 0.455f to 0.13f, 0.455f to 0.36f, 0.50f to 0.43f,
+                0.455f to 0.50f, 0.455f to 0.68f, 0.415f to 0.97f, 0.37f to 0.68f), red)
+            drawPath(poly(0.63f to 0.04f, 0.545f to 0.13f, 0.545f to 0.36f, 0.50f to 0.43f,
+                0.545f to 0.50f, 0.545f to 0.68f, 0.585f to 0.97f, 0.63f to 0.68f), red)
+            // Garras laterales con corte tipo rayo
+            drawPath(poly(0.24f to 0.24f, 0.31f to 0.34f, 0.31f to 0.47f, 0.16f to 0.39f,
+                0.28f to 0.56f, 0.32f to 0.90f, 0.22f to 0.70f, 0.18f to 0.50f), red)
+            drawPath(poly(0.76f to 0.24f, 0.69f to 0.34f, 0.69f to 0.47f, 0.84f to 0.39f,
+                0.72f to 0.56f, 0.68f to 0.90f, 0.78f to 0.70f, 0.82f to 0.50f), red)
         }
         "Samsung" -> Wordmark("SAMSUNG", Color.White, size, bg = Color(0xFF1428A0), oval = true)
         "Xiaomi" -> Wordmark("MI", Color.White, size * 1.5f, bg = Color(0xFFFF6900))
