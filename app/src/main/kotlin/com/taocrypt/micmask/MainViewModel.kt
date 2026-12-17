@@ -2700,53 +2700,88 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val catalogTick = kotlinx.coroutines.flow.MutableStateFlow(0)
     @Volatile private var catalogCancel = false
 
-    /** Entradas del catálogo con estado real de cada almacén. */
+    /** Entradas del catálogo con estado real de cada almacén (No. 23:
+     *  por función, con peso/RAM/compatibilidad/procesador/licencia y
+     *  motores informativos o no viables con su causa, sin fingir). */
     fun catalogEntries(): List<com.taocrypt.micmask.models.CatalogEntry> {
         val E = com.taocrypt.micmask.models.ModelCatalog
+        val F = com.taocrypt.micmask.models.EngineCatalog.LOCAL_FUNCTIONS
+        fun entry(id: String, label: String, bytes: Long, downloaded: Boolean,
+                  function: String, ram: Int, compat: Int, processor: String,
+                  license: String, note: String = "", detail: String = "") =
+            com.taocrypt.micmask.models.CatalogEntry(id, label, bytes, downloaded, detail,
+                functionKey = function, ramMb = ram, compatPercent = compat,
+                processorKey = processor, license = license, noteKey = note)
         val list = ArrayList<com.taocrypt.micmask.models.CatalogEntry>()
-        list += com.taocrypt.micmask.models.CatalogEntry(
-            E.GPT_SOVITS, "GPT-SoVITS（文字转语音）",
-            _state.value.repoTtsSize.takeIf { it > 0 } ?: ttsModelBytes(),
-            _state.value.ttsReady)
-        list += com.taocrypt.micmask.models.CatalogEntry(
-            E.WHISPER, "Whisper（reconocimiento e idioma)",
-            com.taocrypt.micmask.translate.TranslateEngine.whisperBytes,
-            com.taocrypt.micmask.translate.TranslateEngine.whisperInstalled(ctx))
-        list += com.taocrypt.micmask.models.CatalogEntry(
-            E.ANALYSIS, "Paquete de análisis de voz (Whisper + CAM++)",
-            com.taocrypt.micmask.analysis.AnalysisPack.totalBytes, vaPackReady())
-        list += com.taocrypt.micmask.models.CatalogEntry(
-            E.BASE, "HuBERT + RMVPE（基础模型）",
-            com.taocrypt.micmask.repo.BaseModels.totalSize,
-            com.taocrypt.micmask.repo.BaseModels.missing(ctx).isEmpty())
-        list += com.taocrypt.micmask.models.CatalogEntry(
-            E.MEANVC2, "MeanVC2（提取音色）",
-            MeanVc2Store.pinnedTotal,
-            MeanVc2Store.ready(ctx) && MeanVc2Store.speakerReady(ctx))
-        val piper = com.taocrypt.micmask.tts.PiperProvider
-        // Sharvard masculino/femenino comparten archivos: una entrada por paquete distinto.
-        piper.voices(ctx).distinctBy { v -> v.files.map { it.name }.sorted().joinToString() }.forEach { v ->
+        // Informativos / incluidos / no viables (nunca ofrecen Descargar).
+        com.taocrypt.micmask.models.EngineCatalog.LOCAL_INFO.forEach { info ->
             list += com.taocrypt.micmask.models.CatalogEntry(
-                E.piper(v.id), v.labelKey, v.downloadBytes, piper.isInstalled(ctx, v), "Piper")
+                "info:" + info.id, info.name, 0, downloaded = false,
+                functionKey = info.functionKey, ramMb = info.ramMb,
+                compatPercent = info.compatPercent, processorKey = info.processorKey,
+                license = info.license, noteKey = info.noteKey,
+                stateKey = info.stateKey, downloadable = false)
+        }
+        list += entry(E.BASE, "HuBERT + RMVPE（基础模型）",
+            com.taocrypt.micmask.repo.BaseModels.totalSize,
+            com.taocrypt.micmask.repo.BaseModels.missing(ctx).isEmpty(),
+            F[0], 700, 95, "CPU/GPU/NPU", "MIT",
+            "Rasgos HuBERT y tono RMVPE para RVC en tiempo real.")
+        list += entry(E.MEANVC2, "MeanVC2（提取音色）", MeanVc2Store.pinnedTotal,
+            MeanVc2Store.ready(ctx) && MeanVc2Store.speakerReady(ctx),
+            F[0], 900, 90, "CPU/NPU", "Apache-2.0 / CC BY-SA 3.0",
+            "Clonación zero-shot desde 5–10 segundos de voz.")
+        list += entry(E.WHISPER, "Whisper（reconocimiento e idioma)",
+            com.taocrypt.micmask.translate.TranslateEngine.whisperBytes,
+            com.taocrypt.micmask.translate.TranslateEngine.whisperInstalled(ctx),
+            F[1], 500, 92, "CPU", "MIT",
+            "Reconocimiento e idioma local; compartido con traducción y análisis.")
+        list += entry(E.ANALYSIS, "Paquete de análisis de voz (Whisper + CAM++)",
+            com.taocrypt.micmask.analysis.AnalysisPack.totalBytes, vaPackReady(),
+            F[2], 600, 92, "CPU", "Apache-2.0",
+            "CAM++ de timbre; se usa junto a ECAPA, WeSpeaker y pyannote descargados.")
+        // Análisis uno por uno: ECAPA-TDNN, WeSpeaker ResNet, pyannote.
+        com.taocrypt.micmask.analysis.AnalysisModels.MODELS
+            .filter { it.id != com.taocrypt.micmask.analysis.AnalysisModels.Id.WHISPER }
+            .forEach { m ->
+                list += entry("analysis:" + m.id.name.lowercase(), m.name, m.sizeBytes,
+                    com.taocrypt.micmask.analysis.AnalysisModels.installed(ctx, m),
+                    if (m.id == com.taocrypt.micmask.analysis.AnalysisModels.Id.PYANNOTE) F[3] else F[2],
+                    250, 90, "CPU", "Apache-2.0 / MIT", m.purposeKey)
+            }
+        list += entry(E.GPT_SOVITS, "GPT-SoVITS（文字转语音）",
+            _state.value.repoTtsSize.takeIf { it > 0 } ?: ttsModelBytes(),
+            _state.value.ttsReady, F[5], 900, 70, "CPU", "MIT",
+            "Texto a voz; su frontend es chino/japonés, no la vía española principal.")
+        val piper = com.taocrypt.micmask.tts.PiperProvider
+        piper.voices(ctx).distinctBy { v -> v.files.map { it.name }.sorted().joinToString() }.forEach { v ->
+            list += entry(E.piper(v.id), v.labelKey, v.downloadBytes,
+                piper.isInstalled(ctx, v), F[5], 300, 95, "CPU", "MIT",
+                "Voz base española convertida a la voz clonada.", detail = "Piper")
         }
         val pocket = com.taocrypt.micmask.tts.PocketProvider
         pocket.voices(ctx).firstOrNull()?.let { v ->
-            list += com.taocrypt.micmask.models.CatalogEntry(
-                E.POCKET, pocket.labelKey, v.downloadBytes, pocket.isInstalled(ctx, v))
+            list += entry(E.POCKET, pocket.labelKey, v.downloadBytes,
+                pocket.isInstalled(ctx, v), F[5], 500, 85, "CPU", "—",
+                "Texto a voz en español en el dispositivo.")
         }
         val chatter = com.taocrypt.micmask.tts.ChatterboxProvider
         chatter.voices(ctx).firstOrNull()?.let { v ->
-            list += com.taocrypt.micmask.models.CatalogEntry(
-                E.CHATTERBOX, chatter.labelKey, com.taocrypt.micmask.tts.ChatterboxProvider.PACK_BYTES,
-                chatter.isInstalled(ctx, v))
+            list += entry(E.CHATTERBOX, chatter.labelKey,
+                com.taocrypt.micmask.tts.ChatterboxProvider.PACK_BYTES,
+                chatter.isInstalled(ctx, v), F[5], 1200, 75, "CPU", "MIT",
+                "Texto a voz de calidad; paquete pesado.")
         }
         for ((src, dst) in listOf("es" to "en", "en" to "es")) {
-            list += com.taocrypt.micmask.models.CatalogEntry(
-                E.opus(src, dst), "Opus-MT $src→$dst",
+            list += entry(E.opus(src, dst), "Opus-MT $src→$dst",
                 com.taocrypt.micmask.translate.TranslateEngine.opusBytes(src, dst),
-                com.taocrypt.micmask.translate.TranslateEngine.opusInstalled(ctx, src, dst))
+                com.taocrypt.micmask.translate.TranslateEngine.opusInstalled(ctx, src, dst),
+                F[1], 400, 88, "CPU", "Apache-2.0", "Traducción de texto local.")
         }
-        return E.sort(list)
+        // Orden por función del catálogo y, dentro, descargables primero.
+        return list.sortedWith(compareBy(
+            { F.indexOf(it.functionKey).let { i -> if (i >= 0) i else F.size } },
+            { if (it.downloadable) 0 else 1 }, { it.labelKey }))
     }
 
     /** Descarga una entrada del catálogo dentro de la app (solo si falta). */
@@ -2773,6 +2808,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 when {
                     id == com.taocrypt.micmask.models.ModelCatalog.WHISPER ->
                         com.taocrypt.micmask.translate.TranslateEngine.downloadWhisper(ctx, onP) { catalogCancel }
+                    id.startsWith("analysis:") -> {
+                        val m = com.taocrypt.micmask.analysis.AnalysisModels.MODELS.first {
+                            it.id.name.equals(id.removePrefix("analysis:"), ignoreCase = true) }
+                        com.taocrypt.micmask.analysis.AnalysisModels.download(ctx, m, onP) { catalogCancel }
+                    }
                     id.startsWith("opus:") -> {
                         val (src, dst) = id.removePrefix("opus:").split("-")
                         com.taocrypt.micmask.translate.TranslateEngine.downloadOpus(ctx, src, dst, onP) { catalogCancel }
@@ -4707,6 +4747,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val consent: Boolean = false,
         val hasDeepgramKey: Boolean = false,
         val hasOpenAiKey: Boolean = false,
+        /** Clave guardada por proveedor del catálogo No. 23. */
+        val providerKeys: Map<String, Boolean> = emptyMap(),
+        /** Confirmación expresa de uso de pago (nunca se pasa solo). */
+        val payConfirmed: Boolean = false,
+        val claudeModel: String = "claude-sonnet-4-5",
         val srcLang: String = "auto",
         val dstLang: String = "en",
         val feminine: Boolean = true,
@@ -4718,7 +4763,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val error: String = "",
         val elapsedMs: Long = -1L,
     ) {
-        val hasKey: Boolean get() = if (provider == "deepgram") hasDeepgramKey else hasOpenAiKey
+        val hasKey: Boolean get() = providerKeys[provider]
+            ?: if (provider == "deepgram") hasDeepgramKey else hasOpenAiKey
     }
 
     private val _online = MutableStateFlow(
@@ -4728,6 +4774,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             srcLang = prefs.getString("on_src", "auto") ?: "auto",
             dstLang = prefs.getString("on_dst", "en") ?: "en",
             feminine = prefs.getBoolean("on_feminine", true),
+            claudeModel = prefs.getString("on_claude_model", "claude-sonnet-4-5")
+                ?: "claude-sonnet-4-5",
         )
     )
     val online: StateFlow<OnlineState> = _online.asStateFlow()
@@ -4737,6 +4785,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _online.value = _online.value.copy(
             hasDeepgramKey = eng.hasKey(ctx, eng.DEEPGRAM),
             hasOpenAiKey = eng.hasKey(ctx, eng.OPENAI),
+            providerKeys = com.taocrypt.micmask.online.Providers.ALL
+                .associate { it.id to eng.hasKey(ctx, it.id) },
         )
     }
 
@@ -4753,6 +4803,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun onSetConsent(v: Boolean) { _online.value = _online.value.copy(consent = v) }
+    fun onSetPayConfirmed(v: Boolean) { _online.value = _online.value.copy(payConfirmed = v) }
+    fun onSetClaudeModel(model: String) {
+        prefs.edit().putString("on_claude_model", model).apply()
+        _online.value = _online.value.copy(claudeModel = model)
+    }
     fun onSetSrc(code: String) {
         prefs.edit().putString("on_src", code).apply()
         _online.value = _online.value.copy(srcLang = code, error = "")
@@ -4843,6 +4898,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val eng = com.taocrypt.micmask.online.OnlineEngine
+        // Puerta de pago: detenerse y preguntar antes de cobrar nada.
+        eng.payGateReason(st.provider, st.payConfirmed)?.let {
+            _online.value = st.copy(error = it); return
+        }
+        val prov = com.taocrypt.micmask.online.Providers.byId(st.provider)
+        if (!prov.phraseReady) {
+            _online.value = st.copy(error = tr(
+                "La tarjeta de {0} ya guarda tu clave cifrada y prueba la conexión; el envío de frase con este proveedor aún no está conectado en la aplicación, así que no se envió nada.",
+                prov.name))
+            return
+        }
+        if (st.provider == "claude" && samples16k != null) {
+            _online.value = st.copy(error = tr(
+                "Claude no reconoce voz: escribe o pega la transcripción y la analiza. Para reconocer usa Deepgram, OpenAI o Whisper local."))
+            return
+        }
         val key = eng.loadKey(ctx, st.provider)
         if (key == null) {
             _online.value = st.copy(error = tr("Primero guarda tu clave del proveedor."))
@@ -4863,6 +4934,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     text = recognized
                 } else {
                     text = st.inputText.trim()
+                }
+                if (st.provider == "claude") {
+                    _online.value = _online.value.copy(status = tr("Analizando con Claude…"))
+                    val analysis = eng.analyzeClaude(key, st.claudeModel, text)
+                    _online.value = _online.value.copy(
+                        busy = "", recognized = text, translated = analysis,
+                        elapsedMs = System.currentTimeMillis() - t0, status = "")
+                    return@launch
                 }
                 val src = if (st.srcLang != "auto") st.srcLang else {
                     val trEng = com.taocrypt.micmask.translate.TranslateEngine
@@ -5048,6 +5127,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val modelCount: Int = -1,
         val enginesText: String = "",
         val latencyMs: Long = -1L,
+        val modulesInstalled: Set<String> = emptySet(),
+        val ramText: String = "",
     ) {
         val host: String get() = if (mode == "rentado") hostRentado else hostCasa
         val port: Int get() = if (mode == "rentado") portRentado else portCasa
@@ -5196,6 +5277,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     else tr("Sin GPU (CPU)"),
                     enginesText = if (engines.isEmpty())
                     tr("Sin motores instalados en el servidor") else engines.joinToString(" · "),
+                    modulesInstalled = srv.modulesInstalled,
+                    ramText = if (srv.ramTotalBytes > 0)
+                        tr("RAM del servidor: {0} GB", "%.1f".format(srv.ramTotalBytes / 1073741824.0))
+                    else tr("RAM del servidor: sin medir"),
                     status = tr("Conexión correcta con tu servidor."),
                 )
             } catch (t: Throwable) {

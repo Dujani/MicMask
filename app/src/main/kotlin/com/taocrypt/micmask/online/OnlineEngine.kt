@@ -27,7 +27,8 @@ object OnlineEngine {
 
     const val DEEPGRAM = "deepgram"
     const val OPENAI = "openai"
-    val PROVIDERS = listOf(DEEPGRAM, OPENAI)
+    /** Proveedores seleccionables (catálogo completo en Providers). */
+    val PROVIDERS: List<String> get() = Providers.ALL.map { it.id }
 
     // Modelos vigentes (sin retirada anunciada al 2026-12-16):
     // Deepgram Nova-3 (reconocimiento) + Aura-2 (voz es/en).
@@ -169,7 +170,7 @@ object OnlineEngine {
 
     /** Mensaje claro en español según código HTTP del proveedor. */
     fun httpError(provider: String, code: Int): String {
-        val name = if (provider == DEEPGRAM) "Deepgram" else "OpenAI"
+        val name = Providers.byId(provider).name
         return when (code) {
             400 -> tr("{0} rechazó la petición (400). Revisa el idioma y la frase.", name)
             401, 403 -> tr("Clave de {0} no válida o sin permiso ({1}). Revísala en la consola del proveedor.", name, code)
@@ -210,8 +211,10 @@ object OnlineEngine {
             conn.requestMethod = method
             conn.connectTimeout = 20_000
             conn.readTimeout = 90_000
-            if (provider == DEEPGRAM) conn.setRequestProperty("Authorization", "Token $key")
-            else conn.setRequestProperty("Authorization", "Bearer $key")
+            val prov = Providers.byId(provider)
+            if (prov.authHeader.isNotEmpty() && prov.authHeader != "key")
+                conn.setRequestProperty(prov.authHeader, prov.authPrefix + key)
+            prov.extraHeaders.forEach { (k, v) -> conn.setRequestProperty(k, v) }
             if (contentType != null) conn.setRequestProperty("Content-Type", contentType)
             if (body != null) {
                 conn.doOutput = true
@@ -226,20 +229,54 @@ object OnlineEngine {
         } catch (e: java.io.IOException) {
             throw IllegalStateException(
                 tr("Sin conexión con {0}. Revisa internet e inténtalo de nuevo.",
-                    if (provider == DEEPGRAM) "Deepgram" else "OpenAI"),
+                    Providers.byId(provider).name),
             )
         } finally {
             conn.disconnect()
         }
     }
 
-    /** Prueba real de conexión/clave (no envía audio). */
+    /**
+     * Prueba real de conexión/clave con el GET seguro del proveedor (no
+     * envía audio ni debería gastar cuota). Si el proveedor no tiene GET
+     * seguro verificado, lo dice en vez de fingir la prueba.
+     */
     fun testConnection(provider: String, key: String) {
-        if (provider == DEEPGRAM) {
-            request(provider, key, "GET", "https://api.deepgram.com/v1/projects")
-        } else {
-            request(provider, key, "GET", "https://api.openai.com/v1/models")
-        }
+        val prov = Providers.byId(provider)
+        val url = prov.testUrl ?: throw IllegalStateException(
+            tr("{0} no tiene una prueba de conexión segura verificada; la clave se comprobará al primer uso con tu consentimiento.", prov.name))
+        request(provider, key, "GET", url)
+    }
+
+    /**
+     * Puerta de pago: sin confirmación expresa de uso de pago no se envía
+     * nada a un proveedor de pago. Nunca se pasa de gratuito a pago solo.
+     */
+    fun payGateReason(provider: String, payConfirmed: Boolean): String? =
+        if (payConfirmed) null else tr(
+            "Antes de usar {0} confirma el uso de pago: si se acabó lo gratuito, esto puede cobrar a tu cuenta. No se enviará nada sin tu confirmación.",
+            Providers.byId(provider).name)
+
+    /** Cuerpo de análisis auxiliar Claude (Messages API). */
+    fun claudeAnalyzeBody(model: String, text: String): String {
+        val sys = "Analiza esta transcripción de voz en español: acento probable " +
+            "(con cautela, es probable y no seguro), pronunciación descrita, " +
+            "expresividad y ajustes recomendados para clonación (tono, índice, " +
+            "protección de consonantes). Responde en español, breve y en lista."
+        return "{\"model\":\"$model\",\"max_tokens\":700,\"system\":\"" +
+            jsonEscape(sys) + "\",\"messages\":[{\"role\":\"user\",\"content\":\"" +
+            jsonEscape(text) + "\"}]}"
+    }
+
+    /** Análisis auxiliar con Claude: texto sí; no reconoce ni clona voz. */
+    fun analyzeClaude(key: String, model: String, text: String): String {
+        val resp = request(
+            "claude", key, "POST", "https://api.anthropic.com/v1/messages",
+            claudeAnalyzeBody(model, text).toByteArray(Charsets.UTF_8),
+            "application/json",
+        )
+        return extractJsonString(String(resp, Charsets.UTF_8), "text")?.trim()
+            ?: throw IllegalStateException(tr("Claude no devolvió el análisis."))
     }
 
     /** Reconoce una frase grabada. [srcLang] es/en o "auto". */

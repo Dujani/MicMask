@@ -10,7 +10,7 @@ class OnlineEngineTest {
 
     @Test
     fun ambosProveedoresSeleccionablesYModelosVigentes() {
-        assertEquals(listOf("deepgram", "openai"), OnlineEngine.PROVIDERS)
+        assertTrue(OnlineEngine.PROVIDERS.containsAll(listOf("deepgram", "openai", "claude")))
         assertEquals("nova-3", OnlineEngine.DEEPGRAM_STT_MODEL)
         // gpt-transcribe es el vigente; los gpt-4o-*-transcribe se retiran 2027-02-26.
         assertEquals("gpt-transcribe", OnlineEngine.OPENAI_STT_MODEL)

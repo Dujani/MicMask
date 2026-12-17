@@ -71,7 +71,7 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
         if (ok) msg = recorder.start() else vm.toast(tr("没有麦克风权限，无法录音"))
     }
     val busy = on.busy.isNotEmpty()
-    val providerName = if (on.provider == "deepgram") "Deepgram" else "OpenAI"
+    val providerName = com.taocrypt.micmask.online.Providers.byId(on.provider).name
 
     fun langName(code: String): String = when (code) {
         "auto" -> tr("Automático"); "es" -> tr("Español"); "en" -> tr("Inglés")
@@ -134,38 +134,64 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
             }
         }
 
-        // ---- Proveedor: ambos seleccionables ----
+        // ---- Catálogo de proveedores Online (No. 23) ----
         SmallTitle(tr("Proveedor ONLINE"))
-        Card(Modifier.fillMaxWidth().padding(Pad2)) {
-            Column(Modifier.padding(16.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.weight(1f)) {
-                        Chip("Deepgram", on.provider == "deepgram") { vm.onSetProvider("deepgram"); keyInput = "" }
+        Text(tr("Tarjetas con función real de su API, gratuito/cuota y precio orientativo. Tu clave se guarda cifrada por proveedor; antes de pagar, la aplicación se detiene y pregunta."),
+            Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontSize = 14.sp, color = Dim)
+        com.taocrypt.micmask.online.Providers.ALL.forEach { prov ->
+            Card(Modifier.fillMaxWidth().padding(Pad2)) {
+                Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(prov.name, fontSize = 17.sp,
+                                fontWeight = if (on.provider == prov.id) FontWeight.SemiBold else FontWeight.Normal)
+                            Text(tr(prov.functionKey), fontSize = 14.sp, color = Dim)
+                        }
+                        Text(
+                            if (on.providerKeys[prov.id] == true) tr("Con clave") else tr("Sin clave"),
+                            fontSize = 14.sp,
+                            color = if (on.providerKeys[prov.id] == true)
+                                MiuixTheme.colorScheme.primary else Dim)
                     }
-                    Box(Modifier.weight(1f)) {
-                        Chip("OpenAI", on.provider == "openai") { vm.onSetProvider("openai"); keyInput = "" }
+                    Text(tr(prov.freeKey), fontSize = 14.sp, color = Dim,
+                        modifier = Modifier.padding(top = 6.dp))
+                    Text(tr(prov.priceKey), fontSize = 14.sp, color = Dim)
+                    if (prov.noteKey.isNotEmpty())
+                        Text(tr(prov.noteKey), fontSize = 11.sp, color = Dim)
+                    if (prov.id == "claude") {
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            com.taocrypt.micmask.online.Providers.CLAUDE_MODELS.forEach { (id, label) ->
+                                Chip(label, on.claudeModel == id) { vm.onSetClaudeModel(id) }
+                            }
+                        }
                     }
-                }
-                Text(
-                    if (on.provider == "deepgram") {
-                        tr("Deepgram: reconocimiento Nova-3 (0,0043 USD/min grabado) y voz Aura-2 en español e inglés (0,030 USD/1000 caracteres). No traduce texto: la traducción se hace en el teléfono con ML Kit ya descargado. Crédito inicial de 200 USD según su página de precios.")
-                    } else {
-                        tr("OpenAI: reconocimiento gpt-transcribe (0,0045 USD/min) y traducción de texto gpt-4o-mini (0,15/0,60 USD por millón de tokens). Su lectura /audio/speech se retira el 2027-01-06, así que la lectura va por tu voz clonada local.")
-                    },
-                    Modifier.padding(top = 10.dp), fontSize = 14.sp, color = Dim,
-                )
-                if (on.provider == "deepgram") {
-                    Spacer(Modifier.height(10.dp))
-                    Text(tr("Voz base Aura-2"), fontSize = 14.sp, color = Dim)
-                    Row(
-                        Modifier.padding(top = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Chip(tr("Femenina"), on.feminine) { vm.onSetFeminine(true) }
-                        Chip(tr("Masculina"), !on.feminine) { vm.onSetFeminine(false) }
+                    if (prov.id == "deepgram" && on.provider == "deepgram") {
+                        Spacer(Modifier.height(8.dp))
+                        Text(tr("Voz base Aura-2"), fontSize = 14.sp, color = Dim)
+                        Row(Modifier.padding(top = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Chip(tr("Femenina"), on.feminine) { vm.onSetFeminine(true) }
+                            Chip(tr("Masculina"), !on.feminine) { vm.onSetFeminine(false) }
+                        }
                     }
+                    Spacer(Modifier.height(8.dp))
+                    TextButton(
+                        if (on.provider == prov.id) tr("Seleccionado") else tr("Seleccionar"),
+                        onClick = { vm.onSetProvider(prov.id); keyInput = "" },
+                        enabled = !busy && on.provider != prov.id,
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
                 }
             }
+        }
+        Card(Modifier.fillMaxWidth().padding(Pad2)) {
+            SwitchPreference(
+                checked = on.payConfirmed,
+                onCheckedChange = { vm.onSetPayConfirmed(it) },
+                title = tr("Confirmo el uso de pago"),
+                summary = tr("Sin esta confirmación no se envía nada a proveedores de pago. Si se acaba lo gratuito, la aplicación se detiene y pregunta; nunca pasa a pago sola."),
+            )
         }
 
         // ---- Clave del proveedor ----

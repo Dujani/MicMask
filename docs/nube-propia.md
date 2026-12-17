@@ -86,3 +86,17 @@ CPU, número de modelos en `data/models`, motores instalados y latencia
 medida de ida y vuelta. Sin conectar dice «no conectado · latencia: sin
 medir». Nada de esto se ha probado todavía contra un servidor real de
 Dujani: esa comprobación es suya, con su computadora o su VPS.
+
+## Módulos NUBE No. 23
+
+El servidor reporta en `/api/v1/status` los módulos instalados de verdad
+(detección de módulo Python o binario), GPU, RAM total/disponible y la
+aplicación mide la latencia. Módulos instalables uno por uno en tu Casa o
+Rentado: XTTS (licencia CPML no comercial), OpenVoice, GPT-SoVITS,
+CosyVoice, F5-TTS, Fish Speech, Spark-TTS, StyleTTS 2, MeloTTS, Seed-VC
+(experimental, repositorio archivado), SpeechBrain, NVIDIA NeMo/Riva,
+Praat (parselmouth), openSMILE, librosa, WhisperX, Montreal Forced Aligner,
+WORLD (pyworld), HiFi-GAN, BigVGAN y Vocos. Instala solo los que vayas a
+usar en tu servidor (pip/Docker según cada proyecto y su licencia); la
+aplicación muestra «Instalado» solo si el servidor lo detecta, «No
+instalado» si no, y «Sin servidor» cuando no hay servidor configurado.

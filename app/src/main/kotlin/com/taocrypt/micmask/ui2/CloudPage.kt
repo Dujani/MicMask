@@ -444,6 +444,45 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                 }
             }
 
+            // ---- Módulos NUBE uno por uno (No. 23) ----
+            SmallTitle(tr("Módulos de tu servidor"))
+            Card(Modifier.fillMaxWidth().padding(Pad2)) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        when {
+                            noServer -> tr("Sin servidor: los módulos se instalan uno por uno en tu Casa o Rentado con Docker; aquí se verá cuáles están instalados de verdad.")
+                            cl.connected -> tr("Conectado") + " · " + cl.gpuText +
+                                (if (cl.ramText.isNotEmpty()) " · " + cl.ramText else "") +
+                                " · " + tr("Latencia: {0} ms", cl.latencyMs)
+                            else -> tr("Configurado, sin conectar: prueba la conexión para ver módulos, GPU, RAM y latencia reales.")
+                        },
+                        fontSize = 14.sp, color = Dim,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    com.taocrypt.micmask.models.EngineCatalog.CLOUD_MODULES.forEach { m ->
+                        val installed = cl.connected && m.id in cl.modulesInstalled
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(m.name + " · " + tr(m.functionKey), fontSize = 14.sp)
+                                Text(tr(m.noteKey) + " · " + m.license,
+                                    fontSize = 11.sp, color = Dim)
+                            }
+                            Text(
+                                when {
+                                    noServer -> tr("Sin servidor")
+                                    !cl.connected -> tr("Sin comprobar")
+                                    installed -> tr("Instalado")
+                                    else -> tr("No instalado")
+                                },
+                                fontSize = 14.sp,
+                                color = if (installed) MiuixTheme.colorScheme.primary else Dim,
+                            )
+                        }
+                    }
+                }
+            }
+
             // ---- Idiomas ----
             SmallTitle(tr("Idiomas"))
             Card(Modifier.fillMaxWidth().padding(Pad2)) {

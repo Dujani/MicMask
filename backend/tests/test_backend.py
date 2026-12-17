@@ -74,3 +74,11 @@ def test_websocket_exige_token_y_responde_ping():
         assert ws.receive_json()["type"] == "pong"
         ws.send_json({"type": "start", "src": "es", "dst": "es"})
         assert ws.receive_json()["type"] == "ready"
+
+
+def test_status_modulos_nube_y_ram_reales():
+    r = client.get("/api/v1/status", headers=AUTH)
+    body = r.json()
+    assert len(body["modules"]) == 21
+    assert all("id" in m and isinstance(m["installed"], bool) for m in body["modules"])
+    assert "total_bytes" in body["ram"]

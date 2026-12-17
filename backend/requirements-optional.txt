@@ -5,3 +5,8 @@ faster-whisper>=1.0
 argostranslate>=1.9
 # La voz base Piper se instala como binario `piper` + un modelo .onnx de voz;
 # ver docs/nube-propia.md.
+# Módulos NUBE No. 23 (instalar uno por uno, revisando licencia y GPU):
+# librosa, praat-parselmouth, opensmile, pyworld, speechbrain, whisperx,
+# TTS (XTTS, licencia no comercial), melo-tts, f5-tts, vocos, bigvgan...
+# Cada motor pesado (CosyVoice, Fish Speech, Seed-VC, NeMo) se instala
+# según su propio proyecto; el servidor solo detecta y reporta estado.

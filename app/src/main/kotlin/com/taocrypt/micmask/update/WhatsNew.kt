@@ -41,6 +41,9 @@ object WhatsNew {
         "El diálogo de actualización ahora sale automáticamente en la interfaz principal al abrir, también el aviso del proyecto original.",
         "Preset con el icono de la marca detectada (RedMagic, Samsung, Xiaomi y demás) y nombre y modelo del teléfono.",
         "Icono principal más pequeño y en alta calidad: hexágono completo, mitad carmesí y mitad verde, sin fondo ni blanco.",
+        "Catálogo de motores No. 23: Local por función con peso, RAM, compatibilidad, procesador y licencia; descarga uno por uno y causa honesta de lo no viable.",
+        "Online No. 23: tarjetas de proveedores con API real, gratuito/cuota y precio, clave cifrada por proveedor, prueba de conexión y parada antes de pagar; Claude Sonnet/Opus/Haiku como análisis auxiliar.",
+        "NUBE No. 23: módulos de servidor uno por uno con estado real de instalación, GPU, RAM y latencia medida; sin servidor se dice sin servidor.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -68,5 +71,8 @@ object WhatsNew {
         "The update dialog now appears automatically on the main interface when opening, including the original-project notice.",
         "Preset with the detected brand icon (RedMagic, Samsung, Xiaomi and more) plus phone name and model.",
         "Smaller high-quality main icon: complete hexagon, half crimson and half green, no background or white.",
+        "No. 23 engine catalog: Local by function with size, RAM, compatibility, processor and license; one-by-one downloads and honest reasons for non-viable engines.",
+        "No. 23 Online: provider cards with real APIs, free tier/quota and price, encrypted key per provider, connection test and stop-before-paying; Claude Sonnet/Opus/Haiku as auxiliary analysis.",
+        "No. 23 CLOUD: server modules one by one with real installed state, GPU, RAM and measured latency; no server says no server.",
     )
 }

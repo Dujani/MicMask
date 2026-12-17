@@ -45,10 +45,16 @@ internal fun ModelCatalogSection(vm: MainViewModel, st: UiState) {
         vm.catalogEntries()
     }
     SmallTitle(tr("Catálogo de modelos"))
-    Card(Modifier.fillMaxWidth().padding(Pad2)) {
-        Column(Modifier.padding(vertical = 8.dp)) {
-            entries.forEachIndexed { i, e ->
-                if (i > 0) Spacer(Modifier.height(4.dp))
+    Text(tr("Motores locales por función: descarga uno por uno dentro de la aplicación, con progreso real y reanudación. Lo ya descargado y verificado no se vuelve a bajar; lo no viable dice su causa."),
+        Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontSize = 14.sp, color = Dim)
+    var lastFunction = ""
+    entries.forEach { e ->
+        if (e.functionKey.isNotEmpty() && e.functionKey != lastFunction) {
+            lastFunction = e.functionKey
+            SmallTitle(tr(e.functionKey))
+        }
+        Card(Modifier.fillMaxWidth().padding(Pad2)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 val downloading = catalogDlId == e.id ||
                     (e.id == com.taocrypt.micmask.models.ModelCatalog.GPT_SOVITS && st.dlId == "tts") ||
                     (e.id == com.taocrypt.micmask.models.ModelCatalog.BASE && st.dlId == "base") ||
@@ -60,15 +66,23 @@ internal fun ModelCatalogSection(vm: MainViewModel, st: UiState) {
                     st.dlId != null -> st.dlProgress
                     else -> -1f
                 }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(tr(e.labelKey), fontSize = 17.sp)
                         Text(
-                            (if (e.downloaded) tr("Descargado") else tr("No descargado")) +
+                            (if (e.stateKey.isNotEmpty()) tr(e.stateKey)
+                             else if (e.downloaded) tr("Descargado") else tr("No descargado")) +
                                 if (e.bytes > 0) " · " + tr("{0} MB", "%.0f".format(e.bytes / 1048576.0)) else "",
                             fontSize = 14.sp,
                             color = if (e.downloaded) MiuixTheme.colorScheme.primary else Dim)
+                        val meta = listOfNotNull(
+                            if (e.ramMb > 0) tr("RAM estimada {0} MB", e.ramMb) else null,
+                            if (e.compatPercent >= 0) tr("Compatibilidad {0}%", e.compatPercent) else null,
+                            e.processorKey.takeIf { it.isNotEmpty() },
+                            e.license.takeIf { it.isNotEmpty() && it != "—" },
+                        ).joinToString(" · ")
+                        if (meta.isNotEmpty()) Text(meta, fontSize = 11.sp, color = Dim)
+                        if (e.noteKey.isNotEmpty()) Text(tr(e.noteKey), fontSize = 11.sp, color = Dim)
                         if (downloading && progress >= 0f) {
                             Spacer(Modifier.height(4.dp))
                             LinearProgressIndicator(progress = progress)
@@ -84,8 +98,6 @@ internal fun ModelCatalogSection(vm: MainViewModel, st: UiState) {
                     }
                 }
             }
-            Text(tr("Todo se descarga dentro de la aplicación con progreso real; si se corta, se reanuda desde lo ya bajado. Lo ya descargado no se vuelve a bajar."),
-                fontSize = 11.sp, color = Dim, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         }
     }
 }

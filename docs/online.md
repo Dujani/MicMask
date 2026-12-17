@@ -45,3 +45,23 @@ externos, pegar la clave propia de cada proveedor, «Probar conexión»,
 consentir el envío, grabar una frase en español con destino inglés con
 Deepgram y repetir la misma con OpenAI, comparar texto, traducción, tiempo
 y voz; después bloquear externos y confirmar que ONLINE ya no envía nada.
+
+## Catálogo Online No. 23
+
+Tarjetas por proveedor con API pública real: ElevenLabs, Fish Audio,
+Cartesia, Microsoft Azure Speech, Google Cloud Speech, Resemble AI, PlayHT,
+Hume AI, Deepgram, OpenAI, AssemblyAI, Speechmatics, Gladia, Amazon
+Transcribe/Polly, Speechace, Behavioral Signals, Inworld AI y Anthropic
+Claude (Sonnet, Opus y Haiku como análisis auxiliar de texto; Claude por sí
+solo no reconoce, clona ni convierte voz). Cada tarjeta muestra función
+real, gratuito/cuota y precio orientativo verificado en páginas públicas el
+2026-12-17 (pueden cambiar); sin plan gratuito se dice tal cual y lo no
+verificado se marca. La clave de cada proveedor se guarda cifrada con el
+Keystore, la prueba de conexión usa un GET seguro cuando existe y, antes de
+usar un proveedor de pago, la aplicación se detiene y pide confirmación
+expresa: nunca pasa de gratuito a pago sola. El envío de frase está
+conectado para Deepgram, OpenAI y el análisis de texto de Claude; en el
+resto la tarjeta guarda la clave y prueba la conexión, y la aplicación dice
+que el envío aún no está conectado en vez de fingirlo. Azure, Google y
+Amazon necesitan además región/proyecto o firma AWS SigV4. Sin servicios
+sin API pública y sin Hermes.

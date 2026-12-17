@@ -30,7 +30,7 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 STARTED = time.time()
 LANGS = {"auto", "es", "en", "pt", "fr", "de", "it", "ja", "zh"}
 
@@ -268,6 +268,41 @@ def process_phrase(payload: PhraseIn) -> dict:
     }
 
 
+# Módulos NUBE instalables uno por uno (No. 23). El servidor detecta de
+# verdad qué hay instalado (módulo Python o binario); lo no instalado se
+# reporta como tal, nunca como disponible. Licencias en docs/nube-propia.md.
+CLOUD_MODULES = [
+    ("xtts", "TTS"), ("openvoice", "openvoice"), ("gpt-sovits", "gpt_sovits"),
+    ("cosyvoice", "cosyvoice"), ("f5-tts", "f5_tts"), ("fish-speech", "fish_speech"),
+    ("spark-tts", "sparktts"), ("styletts2", "styletts2"), ("melotts", "melo"),
+    ("seed-vc", "seed_vc"), ("speechbrain", "speechbrain"), ("nemo", "nemo"),
+    ("praat", "parselmouth"), ("opensmile", "opensmile"), ("librosa", "librosa"),
+    ("whisperx", "whisperx"), ("mfa", "montreal_forced_aligner"),
+    ("world", "pyworld"), ("hifigan", "hifigan"), ("bigvgan", "bigvgan"),
+    ("vocos", "vocos"),
+]
+
+
+def cloud_modules() -> list[dict]:
+    return [
+        {"id": mid, "installed": _module(detect) or shutil.which(detect) is not None}
+        for mid, detect in CLOUD_MODULES
+    ]
+
+
+def ram_info() -> dict:
+    total = available = None
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            if line.startswith("MemTotal:"):
+                total = int(line.split()[1]) * 1024
+            elif line.startswith("MemAvailable:"):
+                available = int(line.split()[1]) * 1024
+    except Exception:
+        pass
+    return {"total_bytes": total, "available_bytes": available}
+
+
 app = FastAPI(title="MicMask NUBE propia", version=VERSION)
 
 
@@ -287,6 +322,8 @@ def status(_token: str = Depends(require_token)) -> dict:
         "version": VERSION,
         "uptime_s": int(time.time() - STARTED),
         "gpu": gpu_info(),
+        "ram": ram_info(),
+        "modules": cloud_modules(),
         "engines": engines(),
         "models": models_list(),
         "limits": {"rate_per_min": RATE_PER_MIN, "max_audio_bytes": MAX_AUDIO_BYTES},

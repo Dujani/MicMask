@@ -104,6 +104,10 @@ object CloudEngine {
         val asr: Boolean,
         val translate: Boolean,
         val tts: Boolean,
+        /** Módulos NUBE instalados de verdad en el servidor (ids). */
+        val modulesInstalled: Set<String> = emptySet(),
+        /** RAM total del servidor en bytes (-1 = no informada). */
+        val ramTotalBytes: Long = -1L,
     )
 
     private fun jsonBool(json: String, field: String): Boolean {
@@ -128,7 +132,17 @@ object CloudEngine {
             asr = jsonBool(json.substringAfter("\"asr\"", ""), "available"),
             translate = jsonBool(json.substringAfter("\"translate\"", ""), "available"),
             tts = jsonBool(json.substringAfter("\"tts\"", ""), "available"),
+            modulesInstalled = parseModules(json),
+            ramTotalBytes = Regex("\"total_bytes\"\\s*:\\s*(\\d+)")
+                .find(json.substringAfter("\"ram\"", ""))?.groupValues?.get(1)?.toLongOrNull() ?: -1L,
         )
+    }
+
+    /** Ids de módulos con "installed": true en /api/v1/status. */
+    fun parseModules(json: String): Set<String> {
+        val part = json.substringAfter("\"modules\"", "")
+        return Regex("\"id\"\\s*:\\s*\"([^\"]+)\"\\s*,\\s*\"installed\"\\s*:\\s*true")
+            .findAll(part).map { it.groupValues[1] }.toSet()
     }
 
     /** Mensaje claro en español según código HTTP de tu servidor. */

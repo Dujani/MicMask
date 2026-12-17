@@ -17,9 +17,24 @@ data class CatalogEntry(
     val downloaded: Boolean,
     /** Detalle corto opcional (clave tr() o texto ya compuesto). */
     val detail: String = "",
+    /** No. 23: función del catálogo (clave tr()). */
+    val functionKey: String = "",
+    /** RAM estimada en MB (0 = no aplica). */
+    val ramMb: Int = 0,
+    /** Compatibilidad estimada 0–100 (-1 = no aplica). */
+    val compatPercent: Int = -1,
+    /** Procesador usable: CPU/GPU/NPU (clave tr() si lleva texto). */
+    val processorKey: String = "",
+    val license: String = "",
+    /** Nota o causa honesta (clave tr()). */
+    val noteKey: String = "",
+    /** Estado visible si no es Descargado/No descargado (clave tr()). */
+    val stateKey: String = "",
+    /** false = informativo o no viable: nunca ofrece Descargar. */
+    val downloadable: Boolean = true,
 ) {
     /** Descargar solo si falta; si ya está, no se re-descarga. */
-    val canDownload: Boolean get() = !downloaded
+    val canDownload: Boolean get() = downloadable && !downloaded
 }
 
 object ModelCatalog {
