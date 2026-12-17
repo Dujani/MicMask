@@ -47,7 +47,8 @@ class LiveFloatService : Service() {
             runCatching { ctx.startService(i) }.onFailure { L.w("LiveFloatService：${it.message}") }
         }
         private val MODES get() = listOf("AI", tr("普通"), tr("声卡"))
-        private const val ACCENT = 0xFF3482FF.toInt()
+        private const val ACCENT = 0xFFFF1F4D.toInt()
+        private const val ACCENT_GREEN = 0xFF00C853.toInt()
         private const val RING_OFF = 0x66FFFFFF
         val LOOK_KEYS = setOf("lf_ball_dp", "lf_ball_alpha", "lf_panel_scale", "lf_panel_alpha", "lf_autohide", "lf_panel_w", "lf_panel_h")
         private const val RING_BUSY = 0xFFFF9F0A.toInt()
@@ -84,6 +85,9 @@ class LiveFloatService : Service() {
     private lateinit var playBtn: TextView
     private lateinit var recRow: LinearLayout
     private lateinit var sfxRow: LinearLayout
+    private lateinit var quickRow: LinearLayout
+    private lateinit var compactBtn: TextView
+    private var compact = false
     /** 「音效包」小标题和上下间隔：音效包全部关闭（且没在放音效）时连同 sfxRow 一起隐藏，不留空白（2.1.1-alpha.27） */
     private val sfxHead = ArrayList<View>()
     private var lastSfxKey = ""
@@ -175,6 +179,9 @@ class LiveFloatService : Service() {
             addView(playBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = sdp(8); marginStart = sdp(6) })
         }
         sfxRow = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        quickRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        compact = p.getBoolean("lf_compact", false)
+        compactBtn = chip(tr(if (compact) "展开" else "界面：Compactar"), ACCENT, R1) { setCompact(!compact) }
         // 底栏：左下性能信息（可换行，占满剩余宽度），右下缩放工具 A− / A+ / ⤡
         // 启动/停止按钮已去掉：点正在运行的模式按钮即停止；「打开 App」「关闭」改为双击 / 长按悬浮球
         val tools = LinearLayout(this).apply {
@@ -193,6 +200,7 @@ class LiveFloatService : Service() {
             // after-211：模式行可横向滑动（窗口被拖窄时不再挤扁按钮）；默认宽 / 双击恢复仍按整行按钮宽度（fitDefaultWidth）
             addView(HorizontalScrollView(this@LiveFloatService).apply { isHorizontalScrollBarEnabled = false; isFillViewport = true
                 (modeRow.parent as? ViewGroup)?.removeView(modeRow); addView(modeRow) })
+            addView(space(6)); addView(HorizontalScrollView(this@LiveFloatService).apply { isHorizontalScrollBarEnabled = false; addView(quickRow) })
             addView(recRow)
             addView(space(8)); addView(HorizontalScrollView(this@LiveFloatService).apply { isHorizontalScrollBarEnabled = false; addView(presetRow) })
             addView(postWrap)
@@ -206,7 +214,11 @@ class LiveFloatService : Service() {
             orientation = LinearLayout.VERTICAL; visibility = View.GONE
             background = round(0xE61C1C1E.toInt(), 10); setPadding(sdp(12), sdp(10), sdp(12), sdp(10)); alpha = panelAlpha
             layoutParams = LinearLayout.LayoutParams(pw, ph).apply { topMargin = dp(6) }
-            addView(bodyScroll, scrollLp(ph))
+            addView(LinearLayout(this@LiveFloatService).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                addView(TextView(this@LiveFloatService).apply { text = tr("界面：Panel flotante"); setTextColor(Color.WHITE); textSize = 13f * ps; typeface = Typeface.DEFAULT_BOLD },
+                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(compactBtn) })
+            addView(space(6)); addView(bodyScroll, scrollLp(ph))
             addView(space(8)); addView(bottomWrap)
         }
         root = LinearLayout(this).apply {
@@ -419,10 +431,19 @@ class LiveFloatService : Service() {
         place(true)
     }
 
+    private fun setCompact(on: Boolean) {
+        compact = on
+        Prefs.main(applicationContext).edit().putBoolean("lf_compact", on).apply()
+        if (::compactBtn.isInitialized) compactBtn.text = tr(if (on) "展开" else "界面：Compactar")
+        bodyScroll?.visibility = if (on) View.GONE else View.VISIBLE
+        root?.post { place(false) }
+    }
+
     private fun setExpanded(on: Boolean) {
         expanded = on
         cancelHide(); if (peeked) { peeked = false; ball.alpha = ballAlpha }
         panel.visibility = if (on) View.VISIBLE else View.GONE
+        bodyScroll?.visibility = if (compact) View.GONE else View.VISIBLE
         panel.alpha = 0f; if (on) panel.animate().alpha(1f).setDuration(160).start()
         refresh(true)
         root?.post { place(false) }
@@ -503,30 +524,29 @@ class LiveFloatService : Service() {
         // 模式按钮
         modeRow.removeAllViews()
         recRow.visibility = if (speaker) View.VISIBLE else View.GONE
-        if (speaker) {
-            MODES.take(2).forEachIndexed { i, n ->
-                modeRow.addView(chip(n, if (mode == i) ACCENT else 0x33FFFFFF, R1) { if (vm == null) openApp() else vm.pickMode(i) })
-            }
-            paintRec(st)
-        } else MODES.forEachIndexed { i, n ->
-            // 声卡依赖 Shizuku 注入：未授权（外放模式）时不显示
-            if (i == 2 && !runCatching { com.taocrypt.micmask.inject.MicInjector.shizukuGranted() }.getOrDefault(false)) return@forEachIndexed
+        // Fase12: TODAS las opciones siempre visibles (IA/Básico/Tarjeta),
+        // también sin Shizuku: Tarjeta avisa en vez de desaparecer.
+        MODES.forEachIndexed { i, n ->
             val sel = st != null && mode == i
-            modeRow.addView(chip(if (on && sel) "■ $n" else n, if (on && sel) ACCENT else if (sel) 0x553482FF else 0x33FFFFFF, R1) {
-                if (vm == null) openApp() else vm.startMode(i)
+            modeRow.addView(chip(if (on && sel) "■ $n" else n, if (on && sel) ACCENT else if (sel) 0x55FF1F4D else 0x33FFFFFF, R1) {
+                if (vm == null) openApp() else if (speaker && i < 2) vm.pickMode(i) else vm.startMode(i)
             })
         }
-        if (!speaker) {
+        if (speaker) paintRec(st)
+        run {
             // 耳返（放在声卡后面）：只写「耳返」，颜色标识开关；戴耳机用，外放会啸叫
             val mon = st?.liveMonitor == true
-            modeRow.addView(chip(tr("耳返"), if (mon) ACCENT else 0x33FFFFFF, R1) { if (vm == null) openApp() else vm.requestLiveMonitor(!mon, fromFloat = true) })
+            modeRow.addView(chip(tr("耳返"), if (mon) ACCENT_GREEN else 0x33FFFFFF, R1) { if (vm == null) openApp() else vm.requestLiveMonitor(!mon, fromFloat = true) })
             // 降噪（通话录音源，带回声消除/降噪）：变声中切换会自动重启一次
             val aec = st?.liveAec == true
-            modeRow.addView(chip(tr("降噪"), if (aec) ACCENT else 0x33FFFFFF, R1) { if (vm == null) openApp() else vm.toggleLiveAecAnywhere() })
+            modeRow.addView(chip(tr("降噪"), if (aec) ACCENT_GREEN else 0x33FFFFFF, R1) { if (vm == null) openApp() else vm.toggleLiveAecAnywhere() })
             // round5：麦克风临时静音（只在注入变声中显示）：人声置零，音效包 / 本地音频照常送出；停止变声自动复位
-            if (on && MicInjector.liveOn) {
-                val muted = MicInjector.micMuted
-                modeRow.addView(chip(if (muted) tr("已静音") else tr("静音"), if (muted) MUTE_RED else 0x33FFFFFF, R1) { toggleMute() })
+            run {
+                val muted = on && MicInjector.liveOn && MicInjector.micMuted
+                modeRow.addView(chip(if (muted) tr("已静音") else tr("静音"), if (muted) MUTE_RED else 0x33FFFFFF, R1) {
+                    if (on && MicInjector.liveOn) toggleMute()
+                    else android.widget.Toast.makeText(applicationContext, tr("界面：Inicia el cambio de voz para silenciar"), android.widget.Toast.LENGTH_SHORT).show()
+                })
             }
             // after-211：AI 模式下「后期」按钮，点一下在 后期（无）→ 普通 → 声卡 之间循环，变声中即时生效
             if (mode == 0) {
@@ -536,6 +556,17 @@ class LiveFloatService : Service() {
             }
         }
         fitDefaultWidth()
+        quickRow.removeAllViews()
+        quickRow.addView(chip(if (on) "■ " + tr("界面：Detener") else "⏻ " + tr("界面：Iniciar"), if (on) MUTE_RED else ACCENT_GREEN, R1) {
+            if (vm == null) openApp() else vm.startMode(mode) })
+        val voiceName = st?.liveVoice?.takeIf { it.isNotEmpty() }?.let { vm?.voiceLabel(it) } ?: tr("界面：Sin voz")
+        quickRow.addView(chip(tr("界面：Voz activa") + ": " + voiceName, 0x33FFFFFF, R1) { openApp() })
+        quickRow.addView(chip(tr("界面：Monitorización"), if (st?.liveMonitor == true) ACCENT_GREEN else 0x33FFFFFF, R1) {
+            if (vm == null) openApp() else vm.requestLiveMonitor(st?.liveMonitor != true, fromFloat = true) })
+        quickRow.addView(chip(tr("界面：Presets por paquete"), 0x33FFFFFF, R1) { openApp() })
+        quickRow.addView(chip(tr("界面：Texto a voz clonada"), 0x33FFFFFF, R1) { openApp() })
+        quickRow.addView(chip(tr("Traducción local"), 0x33FFFFFF, R1) { openApp() })
+        quickRow.addView(chip(tr("界面：Entorno") + " LOCAL", 0x33FFFFFF, R1) { openApp() })
         // 语音包。round5：播放 / 停止只改按钮文字和颜色，不再整栏重建——以前每次开始 / 结束播放都 removeAllViews 重建，
         // 各分组的横向滚动和面板的纵向滚动都被重置回开头（用户看到的「播放后悬浮窗位置重置」）。素材 / 分组变化需要重建时也先记下滚动位置再恢复。
         val sk = "${st?.sounds?.joinToString(",") { it.id }}|${st?.packsOff}|${vm != null}"
@@ -620,13 +651,13 @@ class LiveFloatService : Service() {
             addView(chip(tr("■ 停止音效"), 0xFFE5484D.toInt()) { vm()?.stopSound() }) }
         sfxStop = stopWrap; sfxRow.addView(stopWrap)
         // 按分组展示：每组一个小标题 + 一行横向滚动
-        st.sounds.filter { it.pack !in st.packsOff }.groupBy { it.pack }.forEach { (pack, list) ->
+        st.sounds.groupBy { it.pack }.forEach { (pack, list) ->
             val title = when (pack) { SoundBoard.PACK_FX -> tr("预设音效"); SoundBoard.PACK_LOCAL -> tr("本地音频"); else -> pack }
             sfxRow.addView(TextView(this).apply { text = "▍$title"; setTextColor(0xFFBBBBBB.toInt()); textSize = 10.5f * ps; setPadding(0, sdp(4), 0, sdp(3)) })
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             list.forEach { so ->
-                val c = chip(so.name, 0x33FFFFFF, onLong = { vm()?.playSoundSpeaker(so.id) }) { vm()?.playSound(so.id) }
-                sfxChips[so.id] = c to so.name; row.addView(c)
+                val c = chip(SoundBoard.displayName(so.name), 0x33FFFFFF, onLong = { vm()?.playSoundSpeaker(so.id) }) { vm()?.playSound(so.id) }
+                sfxChips[so.id] = c to SoundBoard.displayName(so.name); row.addView(c)
             }
             val hs = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) }
             sfxScrolls[pack] = hs
@@ -646,7 +677,7 @@ class LiveFloatService : Service() {
         sfxStop?.visibility = if (playing != null) View.VISIBLE else View.GONE
         if (st != null) {
             // 音效包全部关闭：整栏（小标题 + 间隔 + 内容）隐藏；开任一包或正在放音效时恢复显示
-            val hide = st.sounds.isNotEmpty() && st.sounds.none { it.pack !in st.packsOff } && playing == null
+            val hide = false
             sfxHead.forEach { it.visibility = if (hide) View.GONE else View.VISIBLE }
             sfxRow.visibility = if (hide) View.GONE else View.VISIBLE
         }

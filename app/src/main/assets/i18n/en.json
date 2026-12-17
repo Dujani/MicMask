@@ -2778,5 +2778,9 @@
   "失败声": "Failure",
   "冷笑话声": "Bad joke",
   "乌鸦声": "Crow",
-  "界面：Preset {0}": "Preset {0}"
+  "界面：Preset {0}": "Preset {0}",
+  "界面：Compactar": "Compact",
+  "界面：Panel flotante": "Floating panel",
+  "界面：Presets por paquete": "Presets by package",
+  "界面：Inicia el cambio de voz para silenciar": "Start voice change to mute"
 }

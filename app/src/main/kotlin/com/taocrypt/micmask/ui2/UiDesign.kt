@@ -416,21 +416,21 @@ internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: 
         EnvSelector(vm, open)
         Spacer(Modifier.height(14.dp))
         DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text((if (connected) "● " + tr("界面：Conectado") else "● " + tr("界面：Sin conectar")) + " · " + tr("界面：Red local"),
                     fontSize = 13.sp, color = if (connected) DesignGreen else DesignRed)
-                Text(tr("界面：Vincular otro dispositivo"), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = DesignText,
+                Text(tr("界面：Vincular otro dispositivo"), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = DesignText, textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 8.dp))
                 Text(tr("界面：Muestra este código para conectar y transmitir tu voz en tiempo real"),
                     fontSize = 13.sp, color = DesignMuted, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(12.dp))
                 val qr = remember(ls.addrs, ls.code, ls.name) { runCatching { LinkHub.pairUri() }.getOrDefault("") }
-                if (qr.isNotEmpty()) QrImage(qr, Modifier.size(210.dp))
+                if (qr.isNotEmpty()) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { QrImage(qr, Modifier.size(210.dp)) }
                 else Text(tr("界面：Activa «Este teléfono recibe» para generar tu código real."), fontSize = 13.sp, color = DesignMuted)
                 if (ls.code.isNotEmpty()) {
                     Text(tr("界面：Código de vinculación"), fontSize = 12.sp, color = DesignMuted,
                         modifier = Modifier.padding(top = 10.dp))
-                    Text(ls.code, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = DesignGreen)
+                    Text(ls.code, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = DesignGreen, textAlign = TextAlign.Center)
                 }
             }
         }

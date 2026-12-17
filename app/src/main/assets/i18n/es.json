@@ -2778,5 +2778,9 @@
   "失败声": "Fracaso",
   "冷笑话声": "Chiste malo",
   "乌鸦声": "Cuervo",
-  "界面：Preset {0}": "Preset {0}"
+  "界面：Preset {0}": "Preset {0}",
+  "界面：Compactar": "Compactar",
+  "界面：Panel flotante": "Panel flotante",
+  "界面：Presets por paquete": "Presets por paquete",
+  "界面：Inicia el cambio de voz para silenciar": "Inicia el cambio de voz para silenciar"
 }
