@@ -299,8 +299,9 @@ internal object PersonalizationStore {
 }
 
 internal data class PersColors(
-    val bg: Color, val card: Color, val surface: Color, val text: Color, val muted: Color,
-    val accent: Color, val accentDark: Color, val icon: Color, val contour: Color,
+    val bg: Color, val bgEnd: Color, val card: Color, val surface: Color, val text: Color,
+    val muted: Color, val accent: Color, val accentDark: Color, val icon: Color,
+    val contour: Color, val glow: Color,
     val buttonBg: Color, val buttonText: Color, val light: Boolean,
 )
 
@@ -312,8 +313,11 @@ internal fun PersConfig.resolve(pal: DesignPalette): PersColors {
     val cardBase = persColor(card, pal.card)
     val accentC = persColor(accent, pal.primary)
     val textC = persColor(text, pal.text)
+    // No. 28: el degradado y el resplandor siguen al diseño salvo que el
+    // usuario haya fijado fondo/acento/icono en Personalización.
     return PersColors(
         bg = bgC,
+        bgEnd = if (bg == -1L) pal.bgEnd else lerp(bgC, accentC, 0.16f),
         card = cardBase.copy(alpha = cardAlpha / 100f),
         surface = cardBase.copy(alpha = surfaceAlpha / 100f),
         text = textC,
@@ -322,6 +326,7 @@ internal fun PersConfig.resolve(pal: DesignPalette): PersColors {
         accentDark = if (accent == -1L) pal.primaryDark else lerp(accentC, Color.Black, 0.55f),
         icon = persColor(icon, pal.secondary),
         contour = persColor(contour, pal.primary),
+        glow = if (icon == -1L && accent == -1L) pal.glow else persColor(icon, accentC),
         buttonBg = persColor(buttonBg, accentC).copy(alpha = buttonBgAlpha / 100f),
         buttonText = persColor(buttonText, textC),
         light = bgC.luminance() >= 0.5f,
@@ -374,7 +379,7 @@ internal fun PersConfig.textStyle(sizeSp: Float, category: Int, baseWeight: Int 
         fontFamily = fontFamilyValue(),
         fontWeight = FontWeight(effectiveWeight(baseWeight)),
         fontStyle = fontStyleValue(),
-        letterSpacing = (letterSpacing / 100f).em,
+        letterSpacing = (letterSpacing / 100f + CurrentDesign.palette.letterSpacingEm).em,
         // No. 26: interlineado fijo para que ningún diseño encime líneas, y
         // alineación automática: descripciones justificadas, títulos y
         // botones centrados.
@@ -533,7 +538,7 @@ internal fun PersonalizationTheme(
     val cfg = config.normalized()
     val pal = CurrentDesign.palette
     val resolved = cfg.resolve(pal)
-    val colors = if (oled && cfg.bg == -1L && !pal.light) resolved.copy(bg = Color.Black) else resolved
+    val colors = if (oled && cfg.bg == -1L && !pal.light) resolved.copy(bg = Color.Black, bgEnd = Color.Black) else resolved
     val baseScheme = MiuixTheme.colorScheme
     val scheme = baseScheme.copy(
         background = colors.bg,
@@ -603,6 +608,11 @@ internal data class PersAndroidColors(
     val config: PersConfig, val bg: Int, val card: Int, val surface: Int, val text: Int,
     val muted: Int, val accent: Int, val accentDark: Int, val icon: Int, val contour: Int,
     val buttonBg: Int, val buttonText: Int, val designBorderDp: Float = 1.5f,
+    // No. 28: degradado, resplandor y geometría del diseño para el flotante.
+    val bgEnd: Int = bg, val glow: Int = icon,
+    val iconShape: DesignIconShape = DesignIconShape.HEXAGON,
+    val heroShape: DesignIconShape = DesignIconShape.HEXAGON,
+    val glowAlpha: Float = 0.28f, val designNumber: Int = 0,
 ) {
     fun borderDp(scale: Float = 1f): Float = designBorderDp * scale * config.borderScale / 100f
 }
@@ -619,9 +629,13 @@ internal fun personalizationAndroid(ctx: Context, section: PersSection): PersAnd
         val b = (color.blue * 255f).roundToInt().coerceIn(0, 255)
         return (a shl 24) or (r shl 16) or (g shl 8) or b
     }
+    val pal = CurrentDesign.palette
     return PersAndroidColors(cfg, argb(c.bg), argb(c.card), argb(c.surface), argb(c.text),
         argb(c.muted), argb(c.accent), argb(c.accentDark), argb(c.icon), argb(c.contour),
-        argb(c.buttonBg), argb(c.buttonText), CurrentDesign.palette.structure.borderDp)
+        argb(c.buttonBg), argb(c.buttonText), pal.structure.borderDp,
+        bgEnd = argb(c.bgEnd), glow = argb(c.glow),
+        iconShape = pal.structure.iconShape, heroShape = pal.hero,
+        glowAlpha = pal.glowAlpha, designNumber = pal.number)
 }
 
 internal fun PersConfig.androidTypeface(baseBold: Boolean = false): android.graphics.Typeface {
@@ -630,10 +644,15 @@ internal fun PersConfig.androidTypeface(baseBold: Boolean = false): android.grap
         2 -> android.graphics.Typeface.SERIF
         3 -> android.graphics.Typeface.MONOSPACE
         4 -> android.graphics.Typeface.create("cursive", android.graphics.Typeface.NORMAL)
-        else -> android.graphics.Typeface.DEFAULT
+        else -> when (CurrentDesign.palette.typeface) {
+            DesignTypeface.SERIF -> android.graphics.Typeface.SERIF
+            DesignTypeface.MONO -> android.graphics.Typeface.MONOSPACE
+            else -> android.graphics.Typeface.DEFAULT
+        }
     }
     val weight = effectiveWeight(if (baseBold) 700 else 400)
-    val italic = fontStyle == 1 || fontStyle == 3
+    val italic = fontStyle == 1 || fontStyle == 3 ||
+        (fontStyle == 0 && CurrentDesign.palette.typeface == DesignTypeface.ITALIC_SANS)
     return if (android.os.Build.VERSION.SDK_INT >= 28) {
         android.graphics.Typeface.create(family, weight, italic)
     } else {

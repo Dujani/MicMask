@@ -57,6 +57,8 @@ object WhatsNew {
         "No. 26: la descarga de modelos muestra porcentaje, MB descargados y totales, velocidad y tiempo restante, con partes en paralelo.",
         "No. 26: la vista previa de Personalización funciona de verdad: barra, interruptor y botones responden con su estado visible.",
         "No. 27: corregido el cierre al abrir de la No. 26 (regex de mayúsculas incompatible con Android); la aplicación vuelve a abrir conservando datos y ajustes.",
+        "No. 28: paquete oficial de 20 diseños numerados 01 a 20 en Apariencia → Diseños, clonados de las imágenes con colores medidos de los píxeles, fondo con patrón, héroe con onda, iconos, botón principal y tipografía de cada diseño en toda la interfaz, diálogos y panel flotante.",
+        "No. 28: vista previa numerada de cada diseño dibujada por código con su geometría real, sin capturas de fondo; el diseño actual se conserva intacto.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -100,5 +102,7 @@ object WhatsNew {
         "No. 26: model downloads show percent, downloaded and total MB, speed and remaining time, with parallel parts.",
         "No. 26: the Personalization preview really works: slider, switch and buttons respond with visible state.",
         "No. 27: fixed the No. 26 crash on opening (uppercase regex incompatible with Android); the app opens again keeping data and settings.",
+        "No. 28: official pack of 20 numbered designs 01 to 20 in Appearance → Designs, cloned from the images with pixel-measured colors, patterned background, waveform hero, icons, main button and typography of each design across the whole interface, dialogs and floating panel.",
+        "No. 28: numbered preview of each design drawn in code with its real geometry, no screenshot backgrounds; the current design stays untouched.",
     )
 }

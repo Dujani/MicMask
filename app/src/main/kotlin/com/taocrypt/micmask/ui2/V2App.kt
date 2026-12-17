@@ -303,7 +303,8 @@ fun V2App(vm: MainViewModel) {
         ) { stack ->
             val page = stack.lastOrNull()
             PersonalizationScope(persSectionFor(page, mainPage)) {
-            Box(Modifier.fillMaxSize().background(persColors().bg)) {
+            Box(Modifier.fillMaxSize()) {
+                DesignBackdrop(Modifier.fillMaxSize())
                 when (page) {
                     "tts2" -> SubPage(tr("克隆语音朗读"), { goBack(page) }, underScroll = true) { Tts2Page(vm, st) }
                     "tts" -> SubPage(tr("文字转语音"), { goBack(page) }, underScroll = true) { TtsPage(vm, st) }
@@ -678,6 +679,7 @@ private fun MainTabs(vm: MainViewModel, st: UiState, ui: UiPrefs, page0: Int, on
     val navItems = Tabs.map { ChromeNavItem(it.icon, it.title) }
     Scaffold(
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0),
+        containerColor = Color.Transparent,
     ) { _ ->
         Box(Modifier.fillMaxSize().yieldEdgeToSystemBack()) {
             HorizontalPager(pager, Modifier.fillMaxSize()
@@ -695,6 +697,7 @@ private fun MainTabs(vm: MainViewModel, st: UiState, ui: UiPrefs, page0: Int, on
                         val sc = 1f - off * 0.06f
                         scaleX = sc; scaleY = sc
                     }, topBar = { },
+                    containerColor = Color.Transparent,
                     contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0)) { pad ->
                     PersonalizationScope(persSectionFor(null, page)) {
                     val bottom = if (wide) 32.dp else 150.dp
@@ -788,7 +791,8 @@ private fun MainTabs(vm: MainViewModel, st: UiState, ui: UiPrefs, page0: Int, on
                 )
             } else {
                 Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                    .background(persColors().surface)) {
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(persColors().surface, persColors().bgEnd)))) {
                     DesignBottomBar(pager.targetPage) { i -> tabTap(i) }
                 }
             }
@@ -805,7 +809,7 @@ private fun MainTabs(vm: MainViewModel, st: UiState, ui: UiPrefs, page0: Int, on
 @Composable
 private fun SubPage(title: String, onBack: () -> Unit, underScroll: Boolean = false, content: @Composable () -> Unit) {
     if (!LocalChrome.current.topBar) {
-        Scaffold(topBar = {
+        Scaffold(containerColor = Color.Transparent, topBar = {
             SmallTopAppBar(title = title, navigationIcon = {
                 IconButton(onClick = onBack, modifier = Modifier.padding(start = 12.dp)) { Icon(MiuixIcons.Back, tr("返回")) }
             })
@@ -825,7 +829,7 @@ private fun SubPage(title: String, onBack: () -> Unit, underScroll: Boolean = fa
             }
         }
     }
-    Scaffold(topBar = {
+    Scaffold(containerColor = Color.Transparent, topBar = {
         ChromeTopBar(title = title, hazeState = haze, scrollBehavior = null, large = false,
             contentScrolled = { scrolledPx < -1f }, onBack = onBack)
     }) { pad ->
@@ -3085,32 +3089,21 @@ private fun ThemePage(ui: UiPrefs, open: (String) -> Unit) {
         DesignPalettes.forEachIndexed { i, pal ->
             Card(Modifier.fillMaxWidth().padding(PagePad)) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // Vista previa: miniatura de la interfaz con la paleta
-                    Column(Modifier.width(76.dp).clip(persShape())
-                        .background(pal.bg).border(1.5.dp, pal.primary, persShape())
-                        .padding(7.dp)) {
-                        Row {
-                            Box(Modifier.size(14.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                                .border(2.dp, pal.primary, androidx.compose.foundation.shape.CircleShape)
-                                .background(pal.secondary))
-                            Spacer(Modifier.width(5.dp))
-                            Column {
-                                Box(Modifier.width(34.dp).height(6.dp).background(pal.text))
-                                Spacer(Modifier.height(3.dp))
-                                Box(Modifier.width(22.dp).height(4.dp).background(pal.secondary))
-                            }
-                        }
-                        Spacer(Modifier.height(7.dp))
-                        Box(Modifier.fillMaxWidth().height(16.dp)
-                            .clip(persShape())
-                            .background(pal.card).border(1.dp, pal.primary, persShape()))
-                        Spacer(Modifier.height(5.dp))
-                        Box(Modifier.fillMaxWidth().height(10.dp)
-                            .clip(persShape()).background(pal.primary))
+                    // No. 28: vista previa modular numerada con la geometría
+                    // real del diseño (fondo/patrón, héroe con onda, iconos
+                    // y botón principal), dibujada por código, sin captura.
+                    Box(Modifier.width(76.dp).height(118.dp).clip(persShape())
+                        .border(1.5.dp, pal.primary, persShape())) {
+                        DesignPreviewThumbnail(pal, Modifier.fillMaxSize())
+                        if (pal.numberLabel.isNotEmpty()) Text(pal.numberLabel,
+                            fontSize = persFontSize(11f, PERS_CAT_BUTTON),
+                            fontWeight = persFontWeight(FontWeight.Bold), color = pal.secondary,
+                            modifier = Modifier.align(Alignment.TopStart).padding(5.dp))
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(tr(pal.name), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold))
+                        Text((if (pal.numberLabel.isEmpty()) "" else pal.numberLabel + " · ") + tr(pal.name),
+                            fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold))
                         Text(tr(pal.desc), fontSize = persFontSize(14f), color = Summary)
                     }
                     if (CurrentDesign.index == i) Text(tr("界面：Actual"), fontSize = persFontSize(14f),

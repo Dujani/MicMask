@@ -151,8 +151,10 @@ class LiveFloatService : Service() {
         cornerRadius = dp(pers.config.androidCornerDp(r.toFloat()).toInt()).toFloat()
         setStroke(dp(pers.borderDp(1.5f).toInt().coerceAtLeast(1)), stroke)
     }
-    private fun roundSurface(r: Int) = GradientDrawable().apply {
-        setColor(pers.surface)
+    private fun roundSurface(r: Int) = GradientDrawable(
+        // No. 28: superficie flotante con el degradado del diseño aplicado.
+        GradientDrawable.Orientation.TL_BR,
+        intArrayOf(pers.surface, pers.bgEnd)).apply {
         cornerRadius = dp(pers.config.androidCornerDp(r.toFloat()).toInt()).toFloat()
         setStroke(dp(pers.borderDp().toInt().coerceAtLeast(1)), pers.contour)
     }

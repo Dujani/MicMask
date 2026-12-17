@@ -111,7 +111,7 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
 
     val voices = catalog?.voices.orEmpty()
     LazyColumn(
-        Modifier.fillMaxSize().background(DesignBg).navigationBarsPadding(),
+        Modifier.fillMaxSize().navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item { com.taocrypt.micmask.ui2.chrome.ChromeTopSpacer() }

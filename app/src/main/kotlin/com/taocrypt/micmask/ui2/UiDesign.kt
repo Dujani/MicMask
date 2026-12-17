@@ -122,10 +122,8 @@ private fun designShape(): Shape = persShape()
 /** Fondo de tarjeta: degradado del diseño o color de Personalización, con su transparencia. */
 @Composable
 private fun Modifier.designCardBackground(): Modifier {
-    val cfg = persConfig(); val c = persColors()
-    return if (designStruct.gradient) background(Brush.verticalGradient(listOf(
-        c.card, c.accentDark.copy(alpha = (if (c.light) 0.65f else 0.55f) * cfg.cardAlpha / 100f))))
-    else background(c.card)
+    val brush = designCardBrush()
+    return if (brush != null) background(brush) else background(persColors().card)
 }
 
 @Composable
@@ -213,7 +211,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDesignIconOutli
 internal fun HexIcon(icon: ImageVector, desc: String?, size: androidx.compose.ui.unit.Dp = 52.dp, tint: Color? = null) {
     val c = persColors(); val iconShape = persIconShape(); val borderFactor = persConfig().borderScale / 100f
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(size)) { drawDesignIconOutline(c.contour, 0.28f, iconShape = iconShape, borderFactor = borderFactor) }
+        Canvas(Modifier.size(size)) { drawDesignIconOutline(c.contour, CurrentDesign.palette.glowAlpha, iconShape = iconShape, borderFactor = borderFactor) }
         Icon(icon, desc, tint = tint ?: c.icon, modifier = Modifier.size(size * 0.46f))
     }
 }
@@ -232,7 +230,7 @@ private fun DesignCardBox(modifier: Modifier = Modifier, onClick: (() -> Unit)? 
 internal fun DesignHeader(page: Int, mode: UiMode, onToggleMode: () -> Unit, status: String, statusSub: String) {
     val titles = listOf(tr("界面：Cambiar voz"), tr("界面：Transmitir"), tr("界面：Voz"), tr("界面：Ajustes"))
     val kickers = listOf(tr("界面：VOZ EN TIEMPO REAL"), tr("界面：VOZ EN TIEMPO REAL"), tr("界面：BIBLIOTECA Y HERRAMIENTAS"), tr("界面：CONFIGURACIÓN"))
-    Column(Modifier.fillMaxWidth().background(DesignBg).padding(horizontal = 16.dp, vertical = 10.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(R.drawable.float_logo), null, Modifier.size(52.dp))
             Spacer(Modifier.widthMod(10.dp))
@@ -349,7 +347,7 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
             " shizuku=" + (if (st.speakerMode) "no-autorizado" else "activo") +
             " enVivo=" + mine + " latencia=" + st.livePerf.ifEmpty { "sin medir" }) }
     }
-    Column(Modifier.fillMaxWidth().background(DesignBg).padding(bottom = 14.dp)) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
         EnvSelector(vm, open)
         Spacer(Modifier.heightMod(16.dp))
         if (mode == UiMode.NORMAL) {
@@ -366,16 +364,29 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                         else -> { vm.toast(tr("界面：Iniciando cambio de voz…")); vm.startMode(0) }
                     }
                 }, contentAlignment = Alignment.Center) {
-                    val pc = persColors(); val pIconShape = persIconShape(); val pBorder = persConfig().borderScale / 100f
+                    val pc = persColors(); val pBorder = persConfig().borderScale / 100f
+                    // No. 28: héroe con la forma de la imagen del diseño
+                    // (hexágono/octógono/círculo…), doble contorno con
+                    // resplandor y onda detrás, como en el paquete oficial.
+                    val heroShape = if (persConfig().shape == 0) CurrentDesign.palette.hero
+                        else persIconShape()
                     Canvas(Modifier.size(168.dp)) {
                         val r = size.minDimension / 2f - 4f
                         val c = Offset(size.width / 2f, size.height / 2f)
-                        val path = designIconPath(pIconShape, c, r)
-                        drawPath(path, pc.buttonBg)
-                        drawPath(path, (if (mine) pc.icon else pc.contour).copy(alpha = 0.30f),
-                            style = Stroke(width = 10f * designStruct.borderDp * pBorder))
+                        val path = designOutlinePath(heroShape, c, r)
+                        val inner = designOutlinePath(heroShape, c, r * 0.86f)
+                        drawPath(path, Brush.radialGradient(
+                            listOf(pc.accentDark.copy(alpha = 0.55f), pc.card.copy(alpha = 0.25f)),
+                            center = c, radius = r))
+                        drawWaveBars(c, size.width * 0.78f, size.height * 0.30f,
+                            pc.glow.copy(alpha = 0.35f))
+                        drawPath(path, (if (mine) pc.icon else pc.contour)
+                            .copy(alpha = CurrentDesign.palette.glowAlpha),
+                            style = Stroke(width = 12f * designStruct.borderDp * pBorder))
                         drawPath(path, if (mine) pc.icon else pc.contour,
                             style = Stroke(width = 3f * designStruct.borderDp * pBorder))
+                        drawPath(inner, pc.glow.copy(alpha = 0.55f),
+                            style = Stroke(width = 1.6f * designStruct.borderDp * pBorder))
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Outlined.PowerSettingsNew, null, tint = if (mine) DesignGreen else DesignText, modifier = Modifier.size(34.dp))
@@ -520,7 +531,7 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
 internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: (String) -> Unit) {
     val ls by LinkHub.state.collectAsStateWithLifecycle()
     val connected = ls.rxPeer != null || ls.txOn
-    Column(Modifier.fillMaxWidth().background(DesignBg).padding(bottom = 14.dp)) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
         EnvSelector(vm, open)
         Spacer(Modifier.heightMod(14.dp))
         DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
@@ -622,7 +633,7 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) vm.importModelFiles(uris)
     }
-    Column(Modifier.fillMaxWidth().background(DesignBg).padding(bottom = 14.dp)) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
         DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp), onClick = { picker.launch(arrayOf("*/*")) }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 HexIcon(Icons.Outlined.Folder, null, 52.dp)
@@ -753,7 +764,7 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
 @Composable
 internal fun DesignSettingsPage(vm: MainViewModel, st: UiState, mode: UiMode, open: (String) -> Unit, goTab: (Int) -> Unit) {
     val on by vm.online.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxWidth().background(DesignBg).padding(bottom = 14.dp)) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
         DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 HexIcon(Icons.Outlined.Lock, null, 52.dp)

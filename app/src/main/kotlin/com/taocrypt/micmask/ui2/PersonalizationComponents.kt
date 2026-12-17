@@ -66,6 +66,37 @@ private fun isPrimaryColors(colors: Any?): Boolean =
     colors != null && (colors == ButtonDefaults.textButtonColorsPrimary() ||
         colors == ButtonDefaults.buttonColorsPrimary())
 
+/**
+ * No. 28: degradado de tarjeta del diseño (tarjeta → acento oscuro en
+ * diagonal, con el material marcando la intensidad). En el diseño 0 y en
+ * materiales mate/pastel sin degradado se conserva el color plano.
+ */
+@Composable
+internal fun designCardBrush(): Brush? {
+    val cfg = persConfig(); val c = persColors(); val pal = CurrentDesign.palette
+    if (pal.number == 0 || !pal.structure.gradient) return null
+    val endAlpha = (when (pal.material) {
+        DesignMaterial.NEON_GLASS -> 0.62f
+        DesignMaterial.GLASS, DesignMaterial.PEARL -> 0.45f
+        DesignMaterial.METAL, DesignMaterial.CARBON -> 0.55f
+        else -> 0.50f
+    }) * cfg.cardAlpha / 100f
+    return Brush.linearGradient(listOf(
+        c.card,
+        androidx.compose.ui.graphics.lerp(c.card, c.accentDark, 0.45f)
+            .copy(alpha = cfg.cardAlpha / 100f),
+        c.accentDark.copy(alpha = if (c.light) endAlpha * 0.7f else endAlpha),
+    ))
+}
+
+/** Degradado acento → secundario del botón principal (forma CTA del diseño). */
+@Composable
+internal fun designAccentBrush(alpha: Float = 1f): Brush {
+    val c = persColors()
+    return Brush.horizontalGradient(listOf(
+        c.accent.copy(alpha = alpha), c.glow.copy(alpha = alpha)))
+}
+
 @Composable
 fun TextButton(
     text: String,
@@ -82,10 +113,13 @@ fun TextButton(
     val primary = isPrimaryColors(colors)
     val contour = if (primary) c.accent else c.contour
     val fg = if (cfg.buttonText != -1L) c.buttonText else if (primary) c.accent else c.text
+    val primaryBrush = if (primary && cfg.buttonBgAlpha == 0 && CurrentDesign.palette.number != 0)
+        designAccentBrush(0.16f) else null
     Box(
         modifier.defaultMinSize(minWidth = minWidth, minHeight = minHeight)
             .alpha(if (enabled) 1f else 0.45f)
-            .clip(shape).background(c.buttonBg)
+            .clip(shape)
+            .then(if (primaryBrush != null) Modifier.background(primaryBrush) else Modifier.background(c.buttonBg))
             .border(persBorderWidth(if (primary) 1.5f else 1f), contour, shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(insideMargin),
@@ -135,13 +169,10 @@ fun Card(
 ) {
     val cfg = persConfig(); val c = persColors(); val shape = persShape()
     var m = modifier.clip(shape)
-    m = if (CurrentDesign.palette.structure.gradient) {
-        m.background(Brush.verticalGradient(listOf(
-            c.card,
-            c.accentDark.copy(alpha = (if (c.light) 0.65f else 0.55f) * cfg.cardAlpha / 100f),
-        )))
-    } else m.background(c.card)
-    m = m.border(persBorderWidth(), c.contour.copy(alpha = 0.55f), shape)
+    val brush = designCardBrush()
+    m = if (brush != null) m.background(brush) else m.background(c.card)
+    m = m.border(persBorderWidth(),
+        c.contour.copy(alpha = 0.45f + CurrentDesign.palette.glowAlpha * 0.6f), shape)
     if (onClick != null) m = m.clickable(role = Role.Button, onClick = onClick)
     // No. 26: margen seguro por forma + margen pedido; nada pegado al recorte.
     Box(m.padding(persSafeInset()).padding(insideMargin)) { content() }
@@ -204,8 +235,9 @@ fun WindowDialog(
         val c = persColors(); val shape = persShape()
         MiuixWindowDialog(show = true, title = title, summary = summary, onDismissRequest = onDismissRequest) {
             Box(
-                Modifier.clip(shape).background(c.surface)
-                    .border(persBorderWidth(), c.contour.copy(alpha = 0.7f), shape)
+                Modifier.clip(shape)
+                    .background(Brush.linearGradient(listOf(c.surface, c.bgEnd)))
+                    .border(persBorderWidth(1.25f), c.contour.copy(alpha = 0.75f), shape)
                     .padding(12.dp)
             ) { Column { content() } }
         }
@@ -271,7 +303,8 @@ fun Switch(
     ) {
         Box(
             Modifier.size(24.dp).clip(shape)
-                .background(if (checked) c.accent else c.muted)
+                .then(if (checked) Modifier.background(designAccentBrush())
+                      else Modifier.background(c.muted))
                 .border(persBorderWidth(), if (checked) c.accent else c.contour, shape)
         )
     }
@@ -349,7 +382,8 @@ fun Slider(
                 .border(persBorderWidth(), c.contour.copy(alpha = 0.65f), shape)
         )
         Box(
-            Modifier.fillMaxWidth(fraction).height(6.dp).clip(shape).background(c.accent)
+            Modifier.fillMaxWidth(fraction).height(6.dp).clip(shape)
+                .background(designAccentBrush())
         )
         Box(
             Modifier.offset(x = (maxWidth - 24.dp) * fraction).size(24.dp).clip(shape)
@@ -366,7 +400,7 @@ fun LinearProgressIndicator(progress: Float? = null, modifier: Modifier = Modifi
             .border(persBorderWidth(), c.contour.copy(alpha = 0.55f), shape)
     ) {
         if (progress != null) {
-            Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().clip(shape).background(c.accent))
+            Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().clip(shape).background(designAccentBrush()))
         } else {
             val t = rememberInfiniteTransition(label = "persProgress")
             val x by t.animateFloat(
@@ -377,7 +411,7 @@ fun LinearProgressIndicator(progress: Float? = null, modifier: Modifier = Modifi
             BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight()) {
                 Box(
                     Modifier.offset(x = maxWidth * x).fillMaxWidth(0.35f).fillMaxHeight()
-                        .clip(shape).background(c.accent)
+                        .clip(shape).background(designAccentBrush())
                 )
             }
         }

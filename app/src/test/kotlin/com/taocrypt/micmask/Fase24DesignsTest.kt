@@ -49,7 +49,8 @@ class Fase24DesignsTest {
 
         val militar = DesignPalettes[10].structure
         assertEquals(DesignCardShape.SHARP, militar.cardShape)
-        assertEquals(DesignIconShape.SQUARE, militar.iconShape)
+        // No. 28: en la imagen táctica los iconos van en hexágono.
+        assertEquals(DesignIconShape.HEXAGON, militar.iconShape)
         assertEquals(DesignNavShape.SHARP_BAR, militar.navShape)
         assertFalse(militar.gradient)
 
@@ -65,7 +66,8 @@ class Fase24DesignsTest {
         val ejecutivo = DesignPalettes[17].structure
         assertFalse(ejecutivo.gradient)
         assertTrue(ejecutivo.titleWeight <= 700)
-        assertTrue(ejecutivo.cornerDp <= 8f)
+        // No. 28: tarjetas biseladas como en la imagen ejecutiva.
+        assertTrue(ejecutivo.cornerDp <= 16f)
     }
 
     @Test fun variedadRealDeFormas() {

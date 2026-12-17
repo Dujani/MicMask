@@ -6,6 +6,12 @@
 
 ## [未发布]
 
+## [2.1.4-alpha.13-es.28] - 2026-12-17
+
+- No. 28: paquete oficial de 20 diseños numerados 01 a 20 en Apariencia → Diseños, clonados de las imágenes con colores medidos de los píxeles, fondo con patrón, héroe con onda, iconos, botón principal y tipografía de cada diseño en toda la interfaz, diálogos y panel flotante.
+- Vista previa numerada de cada diseño dibujada por código con su geometría real, sin capturas de fondo; el diseño actual se conserva intacto y Personalización sigue mandando si se fijan colores o letra.
+- Sin verificar en el dispositivo: pendiente la comprobación diseño por diseño en el teléfono.
+
 ## [2.1.4-alpha.13-es.16] - 2026-12-17
 
 - Análisis de voz en Extraer timbre: paquete descargable opcional (Whisper reutilizado + CAM++ oficial de sherpa-onnx fijado por tamaño y SHA-256), idioma, acento probable top-3 corregible (heurística honesta, sin modelo de acento), timbre, tono, ritmo, perfil guardable/activable/exportable en ZIP y similitud A/B. Sin verificar en el dispositivo.
