@@ -2429,7 +2429,69 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     fun vaLocalModels() = com.taocrypt.micmask.analysis.LocalAnalysisModels.list(ctx)
-    fun vaImportLocalModel(uri: android.net.Uri) {
+    val vaLocalReport = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    private var vaPendingUri: android.net.Uri? = null
+    fun vaImportLocalModel(uri: android.net.Uri) { vaPendingUri = uri; vaInspectLocalModel(uri) }
+    /** Inspecciona formato/compatibilidad ANTES de activar nada. */
+    fun vaInspectLocalModel(uri: android.net.Uri) {
+        if (vaJob?.isActive == true) return
+        vaMsg.value = null
+        vaJob = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                vaStage.value = tr("Analizando IA local…")
+                val name = queryName(uri) ?: "modelo"
+                val head = ctx.contentResolver.openInputStream(uri)?.use { it.readNBytes(16) } ?: ByteArray(0)
+                val size = querySize(uri)
+                val format = com.taocrypt.micmask.analysis.LocalAiInspect.detectFormat(head, name)
+                var kind: com.taocrypt.micmask.analysis.LocalAnalysisModels.Kind? = null
+                if (format == "ONNX" || format == "ZIP") {
+                    // Prueba real: importar a temporal e inspeccionar sesión ONNX.
+                    val tmp = java.io.File(ctx.cacheDir, "va-inspect").apply { mkdirs() }
+                    val f = java.io.File(tmp, name)
+                    ctx.contentResolver.openInputStream(uri)?.use { ins -> f.outputStream().use { ins.copyTo(it) } }
+                    kind = com.taocrypt.micmask.analysis.LocalAnalysisModels.inspect(f)?.kind
+                    if (kind == null && format == "ZIP") {
+                        runCatching {
+                            java.util.zip.ZipFile(f).use { zip ->
+                                val e = zip.entries().asSequence().firstOrNull { it.name.endsWith(".onnx", true) }
+                                if (e != null) {
+                                    val g = java.io.File(tmp, java.io.File(e.name).name)
+                                    zip.getInputStream(e).use { ins -> g.outputStream().use { ins.copyTo(it) } }
+                                    kind = com.taocrypt.micmask.analysis.LocalAnalysisModels.inspect(g)?.kind
+                                }
+                            }
+                        }
+                    }
+                    tmp.deleteRecursively()
+                }
+                val r = com.taocrypt.micmask.analysis.LocalAiInspect.report(format, size, kind)
+                vaLocalReport.value = tr(
+                    "Formato: {0} · Peso: {1} · RAM estimada: {2} MB\nCompatibilidad con este teléfono y la app: {3}%\n{4}\nFunción: {5}\n{6}",
+                    r.format, com.taocrypt.micmask.SizeFmt.of(r.sizeBytes), r.ramEstimateMb(),
+                    r.compatPercent, tr(r.heatKey()), tr(r.functionKey), r.detail) +
+                    if (r.usable) "" else "\n" + tr("No se activará: no es usable en la app tal cual.")
+                if (!r.usable) vaPendingUri = null
+            } catch (t: Throwable) {
+                vaMsg.value = t.message ?: tr("Ese archivo no es un modelo compatible.")
+            } finally { vaStage.value = null }
+        }
+    }
+    fun vaActivateLocalModel() {
+        val uri = vaPendingUri ?: return
+        vaPendingUri = null; vaLocalReport.value = null
+        if (vaJob?.isActive == true) return
+        vaJob = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                vaStage.value = tr("Validando modelo local…")
+                val names = com.taocrypt.micmask.analysis.LocalAnalysisModels.import(ctx, uri)
+                vaMsg.value = tr("Modelo local agregado: {0}", names.joinToString(", "))
+            } catch (t: Throwable) {
+                vaMsg.value = t.message ?: tr("Ese archivo no es un modelo compatible.")
+            } finally { vaStage.value = null }
+        }
+    }
+    fun vaDismissLocalReport() { vaPendingUri = null; vaLocalReport.value = null }
+    fun vaImportLocalModelOld(uri: android.net.Uri) {
         if (vaJob?.isActive == true) return
         vaMsg.value = null
         vaJob = viewModelScope.launch(Dispatchers.IO) {

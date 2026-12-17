@@ -2921,5 +2921,18 @@
   "No se pudo leer el archivo elegido.": "No se pudo leer el archivo elegido.",
   "Ese archivo no es un modelo ONNX compatible de análisis o clonación de voz (embedding de hablante o segmentación). No se guardó nada.": "Ese archivo no es un modelo ONNX compatible de análisis o clonación de voz (embedding de hablante o segmentación). No se guardó nada.",
   "Agregar IA localmente": "Agregar IA localmente",
-  "Modelos recomendables: segmentación sherpa-onnx (pyannote), HuBERT/WavLM como rasgos, SenseVoice solo para emoción (sin español) y Whisper + ECAPA-TDNN para idioma y timbre. OpenVoice V2, Seed-VC, CosyVoice y XTTS clonan con más potencia, pero son de servidor o con licencia limitada: solo entran como paquete ONNX compatible o por servidor, no como descarga directa.": "Modelos recomendables: segmentación sherpa-onnx (pyannote), HuBERT/WavLM como rasgos, SenseVoice solo para emoción (sin español) y Whisper + ECAPA-TDNN para idioma y timbre. OpenVoice V2, Seed-VC, CosyVoice y XTTS clonan con más potencia, pero son de servidor o con licencia limitada: solo entran como paquete ONNX compatible o por servidor, no como descarga directa."
+  "Modelos recomendables: segmentación sherpa-onnx (pyannote), HuBERT/WavLM como rasgos, SenseVoice solo para emoción (sin español) y Whisper + ECAPA-TDNN para idioma y timbre. OpenVoice V2, Seed-VC, CosyVoice y XTTS clonan con más potencia, pero son de servidor o con licencia limitada: solo entran como paquete ONNX compatible o por servidor, no como descarga directa.": "Modelos recomendables: segmentación sherpa-onnx (pyannote), HuBERT/WavLM como rasgos, SenseVoice solo para emoción (sin español) y Whisper + ECAPA-TDNN para idioma y timbre. OpenVoice V2, Seed-VC, CosyVoice y XTTS clonan con más potencia, pero son de servidor o con licencia limitada: solo entran como paquete ONNX compatible o por servidor, no como descarga directa.",
+  "Analizando IA local…": "Analizando IA local…",
+  "IA local: compatibilidad": "IA local: compatibilidad",
+  "Formato: {0} · Peso: {1} · RAM estimada: {2} MB\nCompatibilidad con este teléfono y la app: {3}%\n{4}\nFunción: {5}\n{6}": "Formato: {0} · Peso: {1} · RAM estimada: {2} MB\nCompatibilidad con este teléfono y la app: {3}%\n{4}\nFunción: {5}\n{6}",
+  "No se activará: no es usable en la app tal cual.": "No se activará: no es usable en la app tal cual.",
+  "Ligero: no debería alentarlo ni calentarlo de forma notable.": "Ligero: no debería alentarlo ni calentarlo de forma notable.",
+  "Medio: puede alentarlo un poco y calentar en análisis largos (estimado).": "Medio: puede alentarlo un poco y calentar en análisis largos (estimado).",
+  "Pesado: probablemente lo alentará y calentará el teléfono en uso continuo (estimado).": "Pesado: probablemente lo alentará y calentará el teléfono en uso continuo (estimado).",
+  "Sin función conocida en la app": "Sin función conocida en la app",
+  "Paquete: se busca ONNX compatible dentro": "Paquete: se busca ONNX compatible dentro",
+  "Modelo RVC posible vía importador de voces": "Modelo RVC posible vía importador de voces",
+  "Sin motor en la app para este formato": "Sin motor en la app para este formato",
+  "Comprimido no descomprimible en la app": "Comprimido no descomprimible en la app",
+  "Formato no reconocido": "Formato no reconocido"
 }

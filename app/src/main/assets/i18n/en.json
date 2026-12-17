@@ -2921,5 +2921,18 @@
   "No se pudo leer el archivo elegido.": "The chosen file could not be read.",
   "Ese archivo no es un modelo ONNX compatible de análisis o clonación de voz (embedding de hablante o segmentación). No se guardó nada.": "That file is not a compatible ONNX voice analysis or cloning model (speaker embedding or segmentation). Nothing was saved.",
   "Agregar IA localmente": "Add AI locally",
-  "Modelos recomendables: segmentación sherpa-onnx (pyannote), HuBERT/WavLM como rasgos, SenseVoice solo para emoción (sin español) y Whisper + ECAPA-TDNN para idioma y timbre. OpenVoice V2, Seed-VC, CosyVoice y XTTS clonan con más potencia, pero son de servidor o con licencia limitada: solo entran como paquete ONNX compatible o por servidor, no como descarga directa.": "Recommended models: sherpa-onnx segmentation (pyannote), HuBERT/WavLM as features, SenseVoice for emotion only (no Spanish), and Whisper + ECAPA-TDNN for language and timbre. OpenVoice V2, Seed-VC, CosyVoice and XTTS clone more powerfully but are server-based or license-limited: they only come in as a compatible ONNX package or via server, not as a direct download."
+  "Modelos recomendables: segmentación sherpa-onnx (pyannote), HuBERT/WavLM como rasgos, SenseVoice solo para emoción (sin español) y Whisper + ECAPA-TDNN para idioma y timbre. OpenVoice V2, Seed-VC, CosyVoice y XTTS clonan con más potencia, pero son de servidor o con licencia limitada: solo entran como paquete ONNX compatible o por servidor, no como descarga directa.": "Recommended models: sherpa-onnx segmentation (pyannote), HuBERT/WavLM as features, SenseVoice for emotion only (no Spanish), and Whisper + ECAPA-TDNN for language and timbre. OpenVoice V2, Seed-VC, CosyVoice and XTTS clone more powerfully but are server-based or license-limited: they only come in as a compatible ONNX package or via server, not as a direct download.",
+  "Analizando IA local…": "Analyzing local AI…",
+  "IA local: compatibilidad": "Local AI: compatibility",
+  "Formato: {0} · Peso: {1} · RAM estimada: {2} MB\nCompatibilidad con este teléfono y la app: {3}%\n{4}\nFunción: {5}\n{6}": "Format: {0} · Size: {1} · Estimated RAM: {2} MB\nCompatibility with this phone and the app: {3}%\n{4}\nFunction: {5}\n{6}",
+  "No se activará: no es usable en la app tal cual.": "It will not be activated: it is not usable in the app as-is.",
+  "Ligero: no debería alentarlo ni calentarlo de forma notable.": "Light: should not noticeably slow or heat it.",
+  "Medio: puede alentarlo un poco y calentar en análisis largos (estimado).": "Medium: may slow it a little and heat during long analyses (estimated).",
+  "Pesado: probablemente lo alentará y calentará el teléfono en uso continuo (estimado).": "Heavy: will probably slow and heat the phone in continuous use (estimated).",
+  "Sin función conocida en la app": "No known function in the app",
+  "Paquete: se busca ONNX compatible dentro": "Package: a compatible ONNX is looked for inside",
+  "Modelo RVC posible vía importador de voces": "Possible RVC model via the voice importer",
+  "Sin motor en la app para este formato": "No engine in the app for this format",
+  "Comprimido no descomprimible en la app": "Archive the app cannot extract",
+  "Formato no reconocido": "Unrecognized format"
 }

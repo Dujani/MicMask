@@ -179,3 +179,56 @@ object LocalAnalysisModels {
 
     fun delete(local: Local): Boolean = local.file.delete()
 }
+
+/** Inspección previa de cualquier IA local antes de activarla (fase 17). */
+object LocalAiInspect {
+    data class Report(
+        val format: String, val sizeBytes: Long, val compatPercent: Int,
+        val usable: Boolean, val functionKey: String, val detail: String,
+    ) {
+        fun ramEstimateMb(): Long = (sizeBytes * 2 / (1024 * 1024)).coerceAtLeast(16)
+        fun heatKey(): String = when {
+            sizeBytes < 50L shl 20 -> "Ligero: no debería alentarlo ni calentarlo de forma notable."
+            sizeBytes < 300L shl 20 -> "Medio: puede alentarlo un poco y calentar en análisis largos (estimado)."
+            else -> "Pesado: probablemente lo alentará y calentará el teléfono en uso continuo (estimado)."
+        }
+    }
+
+    fun detectFormat(head: ByteArray, name: String): String = when {
+        head.size > 4 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte() -> "ZIP"
+        head.size > 4 && String(head, 0, 4) == "Rar!" -> "RAR"
+        head.size > 6 && head[0] == '7'.code.toByte() && head[1] == 'z'.code.toByte() -> "7z"
+        head.size > 2 && head[0] == 0x1f.toByte() && head[1] == 0x8b.toByte() -> "gzip/tar.gz"
+        head.size > 4 && String(head, 0, 4) == "GGUF" -> "GGUF"
+        head.size > 8 && String(head, 4, 4) == "TFL3" -> "TFLite"
+        name.endsWith(".safetensors", true) -> "Safetensors"
+        name.endsWith(".onnx", true) -> "ONNX"
+        name.endsWith(".pth", true) || name.endsWith(".pt", true) || name.endsWith(".ckpt", true) -> "PyTorch (pickle)"
+        name.endsWith(".bin", true) -> "BIN"
+        else -> "desconocido"
+    }
+
+    /** Compatibilidad honesta por formato: solo ONNX de embedding/segmentación corre en la app. */
+    fun report(format: String, sizeBytes: Long, onnxKind: LocalAnalysisModels.Kind?): Report = when {
+        format == "ONNX" && onnxKind == LocalAnalysisModels.Kind.EMBEDDING ->
+            Report(format, sizeBytes, 100, true, "Timbre de la voz (embedding de hablante)", "ONNX fbank 80")
+        format == "ONNX" && onnxKind == LocalAnalysisModels.Kind.SEGMENTATION ->
+            Report(format, sizeBytes, 100, true, "Segmentos de voz y solapamiento de hablantes", "ONNX onda")
+        format == "ONNX" ->
+            Report(format, sizeBytes, 40, false, "Sin función conocida en la app",
+                "ONNX válido pero su entrada no es embedding ni segmentación")
+        format == "ZIP" ->
+            Report(format, sizeBytes, 60, false, "Paquete: se busca ONNX compatible dentro",
+                "Si trae .pth+.index de RVC, impórtalo como voz en Descargar voces/Importar ZIP")
+        format == "PyTorch (pickle)" ->
+            Report(format, sizeBytes, 20, false, "Modelo RVC posible vía importador de voces",
+                "Nunca se ejecuta pickle; conversión solo con procedimiento seguro conocido")
+        format == "Safetensors" || format == "GGUF" || format == "TFLite" || format == "BIN" ->
+            Report(format, sizeBytes, 10, false, "Sin motor en la app para este formato",
+                "Necesita conversión a ONNX compatible fuera del teléfono o servidor")
+        format == "RAR" || format == "7z" || format == "gzip/tar.gz" ->
+            Report(format, sizeBytes, 30, false, "Comprimido no descomprimible en la app",
+                "Descomprímelo y agrega el ONNX, o usa ZIP")
+        else -> Report(format, sizeBytes, 0, false, "Formato no reconocido", "Cabecera no identificada")
+    }
+}

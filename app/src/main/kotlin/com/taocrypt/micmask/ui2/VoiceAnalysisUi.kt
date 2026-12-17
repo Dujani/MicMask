@@ -201,5 +201,19 @@ internal fun VoiceAnalysisCard(vm: MainViewModel) {
             }
         }
     }
+    val localReport by vm.vaLocalReport.collectAsStateWithLifecycle()
+    localReport?.let { report ->
+        top.yukonga.miuix.kmp.window.WindowDialog(show = true, title = tr("IA local: compatibilidad"),
+            onDismissRequest = { vm.vaDismissLocalReport() }) {
+            Column {
+                Text(report, fontSize = 14.sp)
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(tr("取消"), onClick = { vm.vaDismissLocalReport() }, modifier = Modifier.weight(1f))
+                    TextButton(tr("Activar"), onClick = { vm.vaActivateLocalModel() }, modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.textButtonColorsPrimary())
+                }
+            }
+        }
+    }
     LaunchedEffect(Unit) { vm.vaRefreshProfiles() }
 }
