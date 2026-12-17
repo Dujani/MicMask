@@ -3187,5 +3187,20 @@
   "界面：Regla de esta aplicación: ONLINE": "This app's rule: ONLINE",
   "界面：Regla de esta aplicación: NUBE": "This app's rule: CLOUD",
   "界面：Automático por aplicación": "Automatic per app",
-  "界面：Prioridad": "Priority"
+  "界面：Prioridad": "Priority",
+  "界面：Bloqueo manual de sesión": "Manual session lock",
+  "界面：Sin internet: se usa LOCAL": "No internet: using LOCAL",
+  "界面：Batería baja o calor: se usa LOCAL para no gastar más": "Low battery or heat: using LOCAL",
+  "界面：Prioridad privacidad: se usa LOCAL": "Privacy priority: using LOCAL",
+  "界面：Prioridad costo: LOCAL no gasta": "Cost priority: LOCAL is free",
+  "界面：Aprendido con esta voz: tu servidor respondió mejor": "Learned with this voice: your server responded best",
+  "界面：Aprendido con esta voz: ONLINE respondió mejor": "Learned with this voice: ONLINE responded best",
+  "界面：Límite de gasto alcanzado: se usa LOCAL": "Spend limit reached: using LOCAL",
+  "界面：Con datos móviles se evita ONLINE: se usa LOCAL": "On mobile data ONLINE is avoided: using LOCAL",
+  "界面：Calidad": "Quality",
+  "界面：Costo": "Cost",
+  "界面：Límite de gasto mensual (usos ONLINE)": "Monthly spend limit (ONLINE uses)",
+  "界面：Sin límite": "No limit",
+  "界面：Bloqueo manual de sesión en": "Manual session lock on",
+  "界面：Historial de decisiones": "Decision history"
 }

@@ -147,10 +147,29 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
         // ---- AUTOMÁTICO: elección real con motivo ----
         SmallTitle(tr("界面：AUTOMÁTICO"))
         Card(Modifier.fillMaxWidth().padding(Pad2)) {
-            val decision = com.taocrypt.micmask.AutoEnv.decide(
-                blocked = on.blocked, consent = cl.consent || on.consent,
-                hasOnlineKey = on.hasKey, cloudMode = cl.mode, cloudHost = cl.host,
-                cloudConnected = cl.connected, cloudLatencyMs = cl.latencyMs)
+            var autoTick by remember { mutableStateOf(0) }
+            val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java)
+            val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
+            val network = when {
+                caps == null -> "none"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                else -> "datos"
+            }
+            val batt = ctx.getSystemService(android.os.BatteryManager::class.java)
+                ?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: 100
+            val decision = remember(autoTick, on.blocked, cl.consent, on.consent, on.hasKey,
+                cl.mode, cl.host, cl.connected, cl.latencyMs) {
+                com.taocrypt.micmask.AutoEnv.decide(
+                    blocked = on.blocked, consent = cl.consent || on.consent,
+                    hasOnlineKey = on.hasKey, cloudMode = cl.mode, cloudHost = cl.host,
+                    cloudConnected = cl.connected, cloudLatencyMs = cl.latencyMs,
+                    priority = com.taocrypt.micmask.AutoEnv.priority(ctx),
+                    spendLimit = com.taocrypt.micmask.AutoEnv.spendLimit(ctx),
+                    network = network, batteryLow = batt in 0..15,
+                    learned = com.taocrypt.micmask.AutoEnv.learned(ctx, st.liveVoice),
+                    hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))
+                    .also { com.taocrypt.micmask.AutoEnv.record(ctx, it) }
+            }
             Column(Modifier.padding(16.dp)) {
                 Text(tr("界面：Elegido") + ": " + when (decision.choice) {
                     com.taocrypt.micmask.AutoEnv.Choice.LOCAL -> "LOCAL"
@@ -159,6 +178,46 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                 }, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Text(tr(decision.reasonKey), fontSize = 14.sp, color = Dim,
                     modifier = Modifier.padding(top = 4.dp))
+                Text(tr("界面：Prioridad"), fontSize = 14.sp, color = Dim,
+                    modifier = Modifier.padding(top = 8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(0 to tr("界面：Privacidad"), 1 to tr("界面：Latencia"),
+                        2 to tr("界面：Calidad"), 3 to tr("界面：Costo")).forEach { (v, label) ->
+                        Chip(label, com.taocrypt.micmask.AutoEnv.priority(ctx) == v) {
+                            com.taocrypt.micmask.AutoEnv.setPriority(ctx, v); autoTick++ }
+                    }
+                }
+                Text(tr("界面：Límite de gasto mensual (usos ONLINE)"), fontSize = 14.sp, color = Dim,
+                    modifier = Modifier.padding(top = 8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(0 to tr("界面：Sin límite"), 50 to "50", 200 to "200", 1000 to "1000")
+                        .forEach { (v, label) ->
+                            Chip(label, com.taocrypt.micmask.AutoEnv.spendLimit(ctx) == v) {
+                                com.taocrypt.micmask.AutoEnv.setSpendLimit(ctx, v); autoTick++ }
+                        }
+                }
+                Text(tr("界面：Bloqueo manual de sesión en"), fontSize = 14.sp, color = Dim,
+                    modifier = Modifier.padding(top = 8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Chip(tr("界面：Apagada"), com.taocrypt.micmask.AutoEnv.sessionLock == null) {
+                        com.taocrypt.micmask.AutoEnv.sessionLock = null; autoTick++ }
+                    com.taocrypt.micmask.AutoEnv.Choice.entries.forEach { c ->
+                        Chip(c.name, com.taocrypt.micmask.AutoEnv.sessionLock == c) {
+                            com.taocrypt.micmask.AutoEnv.sessionLock = c; autoTick++ }
+                    }
+                }
+                val hist = remember(autoTick) { com.taocrypt.micmask.AutoEnv.history(ctx) }
+                if (hist.isNotEmpty()) {
+                    Text(tr("界面：Historial de decisiones"), fontSize = 14.sp, color = Dim,
+                        modifier = Modifier.padding(top = 8.dp))
+                    hist.take(5).forEach { line ->
+                        val parts = line.split("|", limit = 3)
+                        Text(java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US)
+                            .format(java.util.Date(parts[0].toLongOrNull() ?: 0L)) +
+                            " · " + parts.getOrElse(1) { "" } + " · " +
+                            tr(parts.getOrElse(2) { "" }), fontSize = 11.sp, color = Dim)
+                    }
+                }
             }
         }
 
