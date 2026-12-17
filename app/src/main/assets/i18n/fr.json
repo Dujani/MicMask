@@ -3202,5 +3202,17 @@
   "界面：Límite de gasto mensual (usos ONLINE)": "Monthly spend limit (ONLINE uses)",
   "界面：Sin límite": "No limit",
   "界面：Bloqueo manual de sesión en": "Manual session lock on",
-  "界面：Historial de decisiones": "Decision history"
+  "界面：Historial de decisiones": "Decision history",
+  "界面：Perfiles": "Profiles",
+  "界面：Juego": "Game",
+  "界面：Llamada": "Call",
+  "界面：Transmisión": "Streaming",
+  "界面：Estadísticas": "Statistics",
+  "界面：Restablecer aprendizaje": "Reset learning",
+  "界面：Aprendizaje restablecido": "Learning reset",
+  "界面：Descarga sugerida": "Suggested download",
+  "界面：Faltan modelos base para LOCAL": "Base models missing for LOCAL",
+  "界面：Usos ONLINE este mes": "ONLINE uses this month",
+  "界面：Fallos": "Failures",
+  "界面：Cambió a": "Changed to"
 }

@@ -81,6 +81,17 @@ object AutoEnv {
         if (voice.isBlank()) return
         ctx.getSharedPreferences("ui", 0).edit().putString("auto_learn_$voice", choice.name).apply()
     }
+    fun resetLearning(ctx: Context) {
+        val sp = ctx.getSharedPreferences("ui", 0)
+        val e = sp.edit()
+        sp.all.keys.filter { it.startsWith("auto_learn_") }.forEach { e.remove(it) }
+        e.apply()
+    }
+    fun onlineUses(ctx: Context) = ctx.getSharedPreferences("ui", 0).getInt("auto_online_uses", 0)
+    fun countOnlineUse(ctx: Context) {
+        val sp = ctx.getSharedPreferences("ui", 0)
+        sp.edit().putInt("auto_online_uses", onlineUses(ctx) + 1).apply()
+    }
     fun learned(ctx: Context, voice: String): Choice? =
         ctx.getSharedPreferences("ui", 0).getString("auto_learn_$voice", null)
             ?.let { runCatching { Choice.valueOf(it) }.getOrNull() }

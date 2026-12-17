@@ -168,7 +168,13 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                     network = network, batteryLow = batt in 0..15,
                     learned = com.taocrypt.micmask.AutoEnv.learned(ctx, st.liveVoice),
                     hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))
-                    .also { com.taocrypt.micmask.AutoEnv.record(ctx, it) }
+                    .also { d ->
+                        val prev = com.taocrypt.micmask.AutoEnv.history(ctx).firstOrNull()
+                            ?.split("|")?.getOrNull(1)
+                        com.taocrypt.micmask.AutoEnv.record(ctx, d)
+                        if (prev != null && prev != d.choice.name)
+                            vm.toast(tr("界面：Cambió a") + " " + d.choice.name + ": " + tr(d.reasonKey))
+                    }
             }
             Column(Modifier.padding(16.dp)) {
                 Text(tr("界面：Elegido") + ": " + when (decision.choice) {
@@ -206,7 +212,33 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                             com.taocrypt.micmask.AutoEnv.sessionLock = c; autoTick++ }
                     }
                 }
-                val hist = remember(autoTick) { com.taocrypt.micmask.AutoEnv.history(ctx) }
+                Text(tr("界面：Perfiles"), fontSize = 14.sp, color = Dim,
+                    modifier = Modifier.padding(top = 8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Chip(tr("界面：Juego"), false) {
+                        com.taocrypt.micmask.AutoEnv.setPriority(ctx, 1)
+                        com.taocrypt.micmask.AutoAppRules.set(ctx, "cod", 1, 5); autoTick++ }
+                    Chip(tr("界面：Llamada"), false) {
+                        com.taocrypt.micmask.AutoEnv.setPriority(ctx, 0)
+                        com.taocrypt.micmask.AutoAppRules.set(ctx, "llamada_normal", 1, 5); autoTick++ }
+                    Chip(tr("界面：Transmisión"), false) {
+                        com.taocrypt.micmask.AutoEnv.setPriority(ctx, 2); autoTick++ }
+                }
+                val histAll = remember(autoTick) { com.taocrypt.micmask.AutoEnv.history(ctx) }
+                Text(tr("界面：Estadísticas") + ": LOCAL " +
+                    histAll.count { it.contains("|LOCAL|") } + " · ONLINE " +
+                    histAll.count { it.contains("|ONLINE|") } + " · " + tr("界面：NUBE") + " " +
+                    histAll.count { it.contains("|NUBE|") } + " · " +
+                    tr("界面：Usos ONLINE este mes") + " " +
+                    com.taocrypt.micmask.AutoEnv.onlineUses(ctx) +
+                    if (cl.latencyMs >= 0) " · " + cl.latencyMs + " ms" else "",
+                    fontSize = 11.sp, color = Dim, modifier = Modifier.padding(top = 8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(tr("界面：Restablecer aprendizaje"), onClick = {
+                        com.taocrypt.micmask.AutoEnv.resetLearning(ctx)
+                        vm.toast(tr("界面：Aprendizaje restablecido")); autoTick++ })
+                }
+                val hist = histAll
                 if (hist.isNotEmpty()) {
                     Text(tr("界面：Historial de decisiones"), fontSize = 14.sp, color = Dim,
                         modifier = Modifier.padding(top = 8.dp))
