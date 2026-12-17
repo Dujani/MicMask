@@ -110,6 +110,14 @@ object Updater {
     fun setAutoCheck(ctx: Context, on: Boolean) = Prefs.main(ctx).edit().putBoolean("upd_auto", on).apply()
     private fun skipped(ctx: Context) = Prefs.main(ctx).getString("upd_skip", "")
     fun skip(ctx: Context, tag: String) { Prefs.main(ctx).edit().putString("upd_skip", tag).apply(); dialog.value = false }
+    /** Fase 22: «Más tarde» en esta sesión; no reabrir el diálogo de esa versión hasta la próxima apertura. */
+    @Volatile var dismissedTag: String? = null
+    fun later(tag: String) { dismissedTag = tag; dialog.value = false }
+    /** Decisión pura: mostrar automáticamente al abrir si no se saltó ni se pospuso esta sesión. */
+    fun shouldAutoShow(tag: String, skipped: String?, dismissed: String?): Boolean =
+        tag.isNotBlank() && tag != skipped && tag != dismissed
+    fun shouldAutoShow(ctx: Context, tag: String): Boolean =
+        shouldAutoShow(tag, skipped(ctx), dismissedTag)
 
     /** 用户输入的镜像 → https://host[/path]，不合法返回 null */
     fun normalizeMirror(input: String): String? {
@@ -314,7 +322,7 @@ object Updater {
                 if (isNewer(r.tag, BuildConfig.VERSION_NAME)) {
                     L.i("更新：发现 ${r.tag}${if (r.forces()) "（强制）" else ""}")
                     if (r.forces()) forced.value = r
-                    dialog.value = true // al abrir: anunciar; descargar solo si Dujani acepta en el diálogo
+                    if (r.forces() || shouldAutoShow(ctx, r.tag)) dialog.value = true // al abrir, en la interfaz principal; descargar solo si acepta
                     State.Newer(r)
                 } else State.Latest(r.tag)
             } catch (e: Exception) {

@@ -98,13 +98,14 @@ import kotlin.math.sin
 // Negro grafito, bordes rojo suave, TODOS los iconos verdes en contorno hexagonal sin fondo,
 // tarjetas de esquinas recortadas. Valores de ejemplo de las imágenes NO se copian: datos
 // reales o «sin medir»; funciones inexistentes «En preparación» con la misma tarjeta.
-internal val DesignBg = Color(0xFF0B0B0D)
-internal val DesignCard = Color(0xFF151114)
-internal val DesignRed = Color(0xFFFF1F4D) // carmesí neón
-internal val DesignRedDark = Color(0xFF7A0E26)
-internal val DesignGreen = Color(0xFF00FF9D) // verde neón
-internal val DesignText = Color(0xFFF2EDEA)
-internal val DesignMuted = Color(0xFFB9A8A4)
+// Fase 22: colores del diseño elegido en Temas → Diseño (getters sobre estado Compose)
+internal val DesignBg get() = CurrentDesign.palette.bg
+internal val DesignCard get() = CurrentDesign.palette.card
+internal val DesignRed get() = CurrentDesign.palette.primary
+internal val DesignRedDark get() = CurrentDesign.palette.primaryDark
+internal val DesignGreen get() = CurrentDesign.palette.secondary
+internal val DesignText get() = CurrentDesign.palette.text
+internal val DesignMuted get() = CurrentDesign.palette.muted
 
 private fun cutShape() = RoundedCornerShape(topStart = 4.dp, topEnd = 16.dp, bottomEnd = 4.dp, bottomStart = 16.dp)
 

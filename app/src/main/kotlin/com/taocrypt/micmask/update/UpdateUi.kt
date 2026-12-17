@@ -87,7 +87,7 @@ fun UpdateDialog(liveOn: Boolean = false) {
     }
     if (r == null || !(show || forcedRel != null)) return
     val forced = r.forces()
-    val close = { if (!forced) Updater.dialog.value = false }
+    val close = { if (!forced) Updater.later(r.tag) }
     WindowDialog(show = true, title = tr("发现新版本 {0}", r.tag),
         summary = if (forced) tr("当前版本已停止支持，需要更新后才能继续使用") else tr("当前 v{0}", com.taocrypt.micmask.BuildConfig.VERSION_NAME),
         onDismissRequest = { close() }) {

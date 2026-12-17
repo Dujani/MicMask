@@ -216,6 +216,7 @@ private class UiPrefs(ctx: Context) {
     var rail by mutableStateOf(sp.getBoolean("rail", true))       // 宽屏侧栏（默认开）
     var squircle by mutableStateOf(sp.getBoolean("squircle", true))   // 连续曲率圆角（默认开）
     var saveBlur by mutableStateOf(sp.getBoolean("psblur", true))     // 省电模式时关闭模糊 / 玻璃（默认开）
+    init { CurrentDesign.load(ctx) }
     var advanced by mutableStateOf(sp.getBoolean("uimode_adv", false))  // false=Normal (imágenes 1-4) true=Avanzada (5-8)
     val uiMode: UiMode get() = UiModeLogic.fromStored(advanced)
     fun toggleUiMode() { advanced = UiModeLogic.toStored(UiModeLogic.toggle(uiMode)); sp.edit().putBoolean("uimode_adv", advanced).apply() }
@@ -330,6 +331,24 @@ fun V2App(vm: MainViewModel) {
                     else -> MainTabs(vm, st, ui, mainPage, { mainPage = it }) { openSub(it) }
                 }
             }
+        }
+        // Fase 22: al abrir, el diálogo de actualización sale en la interfaz principal
+        // (no solo en Acerca de). Si la comprobación de arranque falló, reintenta aquí;
+        // si hay versión nueva y no se pospuso en esta sesión, abre el diálogo.
+        val updState by com.taocrypt.micmask.update.Updater.state.collectAsStateWithLifecycle()
+        LaunchedEffect(Unit) {
+            kotlinx.coroutines.delay(2000)
+            val u = com.taocrypt.micmask.update.Updater.state.value
+            if (u is com.taocrypt.micmask.update.Updater.State.Idle ||
+                u is com.taocrypt.micmask.update.Updater.State.Fail)
+                com.taocrypt.micmask.update.Updater.check(ctx, silent = true)
+            com.taocrypt.micmask.update.UpstreamNotice.check(ctx)
+        }
+        LaunchedEffect(updState) {
+            val u = updState
+            if (u is com.taocrypt.micmask.update.Updater.State.Newer &&
+                com.taocrypt.micmask.update.Updater.shouldAutoShow(ctx, u.r.tag))
+                com.taocrypt.micmask.update.Updater.dialog.value = true
         }
         com.taocrypt.micmask.update.UpdateDialog(st.liveOn)
         com.taocrypt.micmask.update.UpstreamNoticeDialog()
@@ -3023,6 +3042,47 @@ private fun ThemePage(ui: UiPrefs) {
                 summary = tr("按壁纸或所选主色生成整套配色"))
             if (ui.monet) GlassDropdownPreference(items = KeyColors.map { it.first }, selectedIndex = ui.key, title = tr("主色"),
                 onSelectedIndexChange = { ui.key = it; ui.save() })
+        }
+        // Fase 22: Temas → Diseño, 21 diseños con vista previa, descripción y Aplicar
+        SmallTitle(tr("界面：Temas"))
+        Text(tr("界面：Diseño"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
+        DesignPalettes.forEachIndexed { i, pal ->
+            Card(Modifier.fillMaxWidth().padding(PagePad)) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // Vista previa: miniatura de la interfaz con la paleta
+                    Column(Modifier.width(76.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                        .background(pal.bg).border(1.5.dp, pal.primary, androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                        .padding(7.dp)) {
+                        Row {
+                            Box(Modifier.size(14.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                .border(2.dp, pal.primary, androidx.compose.foundation.shape.CircleShape)
+                                .background(pal.secondary))
+                            Spacer(Modifier.width(5.dp))
+                            Column {
+                                Box(Modifier.width(34.dp).height(6.dp).background(pal.text))
+                                Spacer(Modifier.height(3.dp))
+                                Box(Modifier.width(22.dp).height(4.dp).background(pal.secondary))
+                            }
+                        }
+                        Spacer(Modifier.height(7.dp))
+                        Box(Modifier.fillMaxWidth().height(16.dp)
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
+                            .background(pal.card).border(1.dp, pal.primary, androidx.compose.foundation.shape.RoundedCornerShape(4.dp)))
+                        Spacer(Modifier.height(5.dp))
+                        Box(Modifier.fillMaxWidth().height(10.dp)
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(5.dp)).background(pal.primary))
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(tr(pal.name), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        Text(tr(pal.desc), fontSize = 14.sp, color = Summary)
+                    }
+                    if (CurrentDesign.index == i) Text(tr("界面：Actual"), fontSize = 14.sp,
+                        color = pal.secondary, fontWeight = FontWeight.SemiBold)
+                    else TextButton(tr("界面：Aplicar"), onClick = { CurrentDesign.apply(ctx, i) })
+                }
+            }
         }
         SmallTitle(tr("顶栏"))
         Card(Modifier.fillMaxWidth().padding(PagePad)) {

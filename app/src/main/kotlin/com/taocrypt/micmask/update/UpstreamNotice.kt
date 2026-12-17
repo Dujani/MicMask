@@ -46,6 +46,7 @@ object UpstreamNotice {
     /** Fecha ISO de GitHub → yyyy-MM-dd para el diálogo. */
     fun dateOf(iso: String): String = iso.substringBefore('T').ifBlank { iso }
 
+    @Volatile private var laterTag: String? = null
     fun check(ctx: Context) {
         if (checking || notice.value != null) return
         checking = true
@@ -59,7 +60,7 @@ object UpstreamNotice {
                         Prefs.main(app).edit().putString(PREF_SEEN, latest.tag).apply()
                         L.i("Upstream Taocrypt/MicMask: base registrada ${latest.tag} (sin aviso la primera vez)")
                     }
-                    shouldShow(latest.tag, seen) -> {
+                    shouldShow(latest.tag, seen) && latest.tag != laterTag -> {
                         L.i("Upstream Taocrypt/MicMask: nueva versión ${latest.tag} (vista antes: $seen); solo aviso, no se instala")
                         notice.value = latest
                     }
@@ -80,7 +81,7 @@ object UpstreamNotice {
     }
 
     /** «Más tarde»: cierra por esta sesión; avisará en la próxima apertura. */
-    fun later() { notice.value = null }
+    fun later() { laterTag = notice.value?.tag; notice.value = null }
 
     private fun fetchLatest(): Notice? {
         val c = (URL(API_LIST).openConnection() as HttpURLConnection).apply {

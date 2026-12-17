@@ -1,0 +1,26 @@
+package com.taocrypt.micmask
+
+import com.taocrypt.micmask.ui2.DesignPalettes
+import com.taocrypt.micmask.update.Updater
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Fase 22: 21 diseños y diálogo de actualización automático en la interfaz principal. */
+class Fase22TemasTest {
+    @Test fun veintiunDisenosUnicos() {
+        assertEquals(21, DesignPalettes.size)
+        assertEquals(21, DesignPalettes.map { it.name }.toSet().size)
+        assertTrue(DesignPalettes.all { it.desc.isNotBlank() })
+        assertEquals(5, DesignPalettes.count { it.light })
+    }
+
+    @Test fun dialogoAutomaticoSalvoSaltadoOPospuesto() {
+        assertTrue(Updater.shouldAutoShow("v2.1.4-alpha.13-es.22", null, null))
+        assertFalse(Updater.shouldAutoShow("v2.1.4-alpha.13-es.22", "v2.1.4-alpha.13-es.22", null))
+        assertFalse(Updater.shouldAutoShow("v2.1.4-alpha.13-es.22", null, "v2.1.4-alpha.13-es.22"))
+        assertTrue(Updater.shouldAutoShow("v2.1.4-alpha.13-es.23", null, "v2.1.4-alpha.13-es.22"))
+        assertFalse(Updater.shouldAutoShow("", null, null))
+    }
+}

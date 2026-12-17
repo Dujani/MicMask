@@ -41,14 +41,16 @@ internal fun OledTheme(controller: ThemeController, oled: Boolean, content: @Com
         val black = Color.Black
         // Diseño Dujani 2026-12-16 (Normal/Avanzada): negro grafito, acento rojo suave,
         // verde para iconos/estados, en toda la interfaz, menús y submenús (tema oscuro).
-        val colors = if (base.background.luminance() < 0.5f) base.copy(
-            background = if (oled) black else Color(0xFF0B0B0D), surface = Color(0xFF100D10),
-            surfaceContainer = Color(0xFF151114),
-            surfaceContainerHigh = Color(0xFF1E171B), surfaceContainerHighest = Color(0xFF282027),
-            primary = Color(0xFFFF1F4D), onPrimary = Color(0xFFF7ECEA),
-            secondaryContainer = Color(0xFF06301F), onSecondaryContainer = Color(0xFFD8F5E8),
-            onSurface = Color(0xFFF2EDEA), onBackground = Color(0xFFF2EDEA),
-            onSurfaceVariantSummary = Color(0xFFB9A8A4), dividerLine = Color(0xFF8A1230)) else base
+        // Fase 22: paleta del diseño elegido (Temas → Diseño) en toda la app y diálogos.
+        val pal = CurrentDesign.palette
+        val colors = base.copy(
+            background = if (oled && !pal.light) black else pal.bg, surface = pal.card,
+            surfaceContainer = pal.card,
+            surfaceContainerHigh = pal.card, surfaceContainerHighest = pal.card,
+            primary = pal.primary, onPrimary = if (pal.primary.luminance() > 0.5f) Color(0xFF141414) else Color(0xFFF7ECEA),
+            secondaryContainer = pal.primaryDark, onSecondaryContainer = pal.text,
+            onSurface = pal.text, onBackground = pal.text,
+            onSurfaceVariantSummary = pal.muted, dividerLine = pal.primary)
         // Corrección Dujani 2026-12-16 22:39: barras y botones 20 % más compactos que es.11
         // (densidad 0,96 → 0,768 = 0,96×0,80) y letra uniforme de verdad:
         // textos y botones 17 sp (como «Modo de huella de voz» y «Toca una tarjeta…»),
@@ -87,6 +89,7 @@ internal fun OledTheme(controller: ThemeController, oled: Boolean, content: @Com
  */
 @Composable
 fun MicMaskTheme(ctx: Context, content: @Composable () -> Unit) {
+    remember { CurrentDesign.load(ctx) }
     val sp = remember { ctx.getSharedPreferences("ui", 0) }
     val mode = sp.getInt("mode", 0); val monet = sp.getBoolean("monet", true); val key = sp.getInt("key", 0); val oled = sp.getBoolean("oled", false)
     val controller = remember(mode, monet, key) { micMaskThemeController(mode, monet, key) }

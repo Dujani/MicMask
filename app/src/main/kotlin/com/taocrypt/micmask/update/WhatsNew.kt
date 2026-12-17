@@ -37,6 +37,9 @@ object WhatsNew {
         "GPU real con QNN (libQnnGpu.so opcional, ~2 MB): vocoder, HuBERT y RMVPE; NPU QNN HTP y CPU NEON/ORT como antes.",
         "Métricas reales cada 1 s (CPU proceso/sistema, GPU/NPU si el sistema los expone, temperaturas) en Rendimiento y en Cambiar voz; lo no expuesto se muestra sin medir.",
         "Opciones de latencia extrema Automático/Manual/Apagado con ganancia, coste y estado real; protección de calidad y latencia por etapa en el panel.",
+        "Temas → Diseño No. 22: 21 diseños completos con vista previa, descripción y Aplicar, guardados y aplicados a toda la aplicación.",
+        "El diálogo de actualización ahora sale automáticamente en la interfaz principal al abrir, también el aviso del proyecto original.",
+        "Icono principal más pequeño y en alta calidad: hexágono completo, mitad carmesí y mitad verde, sin fondo ni blanco.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -60,5 +63,8 @@ object WhatsNew {
         "Real GPU via QNN (optional libQnnGpu.so, ~2 MB): vocoder, HuBERT and RMVPE; QNN HTP NPU and CPU NEON/ORT as before.",
         "Real 1 s metrics (process/system CPU, GPU/NPU if exposed, temperatures) in Performance and the voice-change card; unexposed values show as not measured.",
         "Extreme-latency options Automatic/Manual/Off with gain, cost and real state; quality protection and per-stage latency in the panel.",
+        "Themes → Design No. 22: 21 complete designs with preview, description and Apply, saved and applied across the whole app.",
+        "The update dialog now appears automatically on the main interface when opening, including the original-project notice.",
+        "Smaller high-quality main icon: complete hexagon, half crimson and half green, no background or white.",
     )
 }
