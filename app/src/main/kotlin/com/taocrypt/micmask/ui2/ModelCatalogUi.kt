@@ -120,7 +120,9 @@ internal fun ResourcesPage(vm: MainViewModel, st: UiState, open: (String) -> Uni
                     cl.host.isBlank() -> tr("界面：Sin servidor")
                     else -> tr("界面：Configurado, sin conectar")
                 }, "cloud")
-                env(tr("界面：AUTOMÁTICO"), tr("界面：En preparación"), null)
+                env(tr("界面：AUTOMÁTICO"), tr(com.taocrypt.micmask.AutoEnv.decide(
+                    on.blocked, cl.consent || on.consent, on.hasKey, cl.mode, cl.host,
+                    cl.connected, cl.latencyMs).reasonKey), "cloud")
             }
         }
         ModelCatalogSection(vm, st)

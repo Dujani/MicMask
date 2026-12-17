@@ -21,6 +21,19 @@ class Fase22TemasTest {
         assertEquals("SM-S928B", DeviceBrand.modelName("SM-S928B"))
     }
 
+    @Test fun automaticoPrivacidadPrimero() {
+        assertEquals(AutoEnv.Choice.LOCAL,
+            AutoEnv.decide(true, true, true, "casa", "h", true, 100).choice)
+        assertEquals(AutoEnv.Choice.LOCAL,
+            AutoEnv.decide(false, false, true, "casa", "h", true, 100).choice)
+        assertEquals(AutoEnv.Choice.NUBE,
+            AutoEnv.decide(false, true, true, "casa", "h", true, 100).choice)
+        assertEquals(AutoEnv.Choice.ONLINE,
+            AutoEnv.decide(false, true, true, "sin-servidor", "", false, -1).choice)
+        assertEquals(AutoEnv.Choice.LOCAL,
+            AutoEnv.decide(false, true, false, "sin-servidor", "", false, -1).choice)
+    }
+
     @Test fun dialogoAutomaticoSalvoSaltadoOPospuesto() {
         assertTrue(Updater.shouldAutoShow("v2.1.4-alpha.13-es.22", null, null))
         assertFalse(Updater.shouldAutoShow("v2.1.4-alpha.13-es.22", "v2.1.4-alpha.13-es.22", null))

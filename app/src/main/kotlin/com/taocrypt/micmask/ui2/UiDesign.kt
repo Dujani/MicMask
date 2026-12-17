@@ -196,7 +196,7 @@ private fun EnvSelector(vm: MainViewModel, open: (String) -> Unit) {
             Row(Modifier.weight(1f).clip(cutShape())
                 .background(if (enabled) DesignGreen.copy(alpha = 0.22f) else Color.Transparent)
                 .border(if (enabled) 1.5.dp else 0.dp, if (enabled) DesignGreen else Color.Transparent, cutShape())
-                .clickable { if (i == 1) open("online") else if (i == 2) open("cloud") else if (!enabled) vm.toast(tr("界面：En preparación: este entorno aún no está implementado")) }
+                .clickable { if (i == 1) open("online") else if (i == 2 || i == 3) open("cloud") else if (!enabled) vm.toast(tr("界面：En preparación: este entorno aún no está implementado")) }
                 .padding(vertical = 6.dp), horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(icons[i], null, tint = DesignGreen, modifier = Modifier.size(16.dp))

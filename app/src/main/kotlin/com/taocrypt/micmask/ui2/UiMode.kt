@@ -9,5 +9,5 @@ object UiModeLogic {
     fun toStored(mode: UiMode): Boolean = mode == UiMode.ADVANCED
     fun toggle(mode: UiMode): UiMode = if (mode == UiMode.NORMAL) UiMode.ADVANCED else UiMode.NORMAL
     /** Entornos: LOCAL, ONLINE y NUBE implementados; AUTOMÁTICO honesto «En preparación». */
-    fun environmentEnabled(index: Int): Boolean = index in 0..2
+    fun environmentEnabled(index: Int): Boolean = index in 0..3
 }

@@ -3174,5 +3174,12 @@
   "界面：Fusionar": "Fusionar",
   "界面：Reemplazar": "Reemplazar",
   "界面：Copia automática creada": "Copia automática creada",
-  "界面：Toca hacer copia de seguridad": "Toca hacer copia de seguridad"
+  "界面：Toca hacer copia de seguridad": "Toca hacer copia de seguridad",
+  "界面：Bloqueo maestro activo: todo queda en el teléfono": "Bloqueo maestro activo: todo queda en el teléfono",
+  "界面：Sin consentimiento para enviar fuera: se usa LOCAL": "Sin consentimiento para enviar fuera: se usa LOCAL",
+  "界面：Tu servidor está conectado: más privado que ONLINE y sin coste por uso": "Tu servidor está conectado: más privado que ONLINE y sin coste por uso",
+  "界面：Hay clave ONLINE y el servidor propio no está disponible": "Hay clave ONLINE y el servidor propio no está disponible",
+  "界面：Sin clave ONLINE ni servidor conectado: se usa LOCAL": "Sin clave ONLINE ni servidor conectado: se usa LOCAL",
+  "界面：AUTOMÁTICO elige": "AUTOMÁTICO elige",
+  "界面：Elegido": "Elegido"
 }

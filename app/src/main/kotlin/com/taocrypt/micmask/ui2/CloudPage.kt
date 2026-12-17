@@ -144,6 +144,24 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
             Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 14.sp, color = Dim,
         )
 
+        // ---- AUTOMÁTICO: elección real con motivo ----
+        SmallTitle(tr("界面：AUTOMÁTICO"))
+        Card(Modifier.fillMaxWidth().padding(Pad2)) {
+            val decision = com.taocrypt.micmask.AutoEnv.decide(
+                blocked = on.blocked, consent = cl.consent || on.consent,
+                hasOnlineKey = on.hasKey, cloudMode = cl.mode, cloudHost = cl.host,
+                cloudConnected = cl.connected, cloudLatencyMs = cl.latencyMs)
+            Column(Modifier.padding(16.dp)) {
+                Text(tr("界面：Elegido") + ": " + when (decision.choice) {
+                    com.taocrypt.micmask.AutoEnv.Choice.LOCAL -> "LOCAL"
+                    com.taocrypt.micmask.AutoEnv.Choice.ONLINE -> "ONLINE"
+                    com.taocrypt.micmask.AutoEnv.Choice.NUBE -> tr("界面：NUBE")
+                }, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr(decision.reasonKey), fontSize = 14.sp, color = Dim,
+                    modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+
         // ---- Bloqueo maestro de externos (el mismo de ONLINE) ----
         SmallTitle(tr("Servicios externos"))
         Card(Modifier.fillMaxWidth().padding(Pad2)) {
