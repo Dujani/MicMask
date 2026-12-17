@@ -71,6 +71,7 @@ object VoiceAnalysis {
                 var e0 = 0.0
                 for (i in 0 until win - maxLag) { val v = samples16k[start + i].toDouble(); e0 += v * v }
                 if (e0 > 0) {
+                    val corrs = DoubleArray(maxLag + 1)
                     for (lag in minLag..maxLag) {
                         var num = 0.0; var e1 = 0.0
                         for (i in 0 until win - maxLag) {
@@ -79,10 +80,19 @@ object VoiceAnalysis {
                             num += a * b; e1 += b * b
                         }
                         val corr = if (e1 > 0) num / sqrt(e0 * e1) else 0.0
+                        corrs[lag] = corr
                         if (corr > bestCorr) { bestCorr = corr; bestLag = lag }
                     }
-                    // Subarmónico: si el doble de lag correlaciona casi igual, es el periodo real.
-                    if (bestLag > 0 && bestCorr > 0.55) f0s += sampleRate.toFloat() / bestLag
+                    // Octava: el doble del periodo correlaciona casi igual que el
+                    // periodo real; se elige el lag más corto que casi iguala al
+                    // mejor (≥90 %) para no caer a la mitad de la frecuencia.
+                    if (bestLag > 0 && bestCorr > 0.55) {
+                        var chosen = bestLag
+                        for (lag in minLag..bestLag) {
+                            if (corrs[lag] >= bestCorr * 0.9) { chosen = lag; break }
+                        }
+                        f0s += sampleRate.toFloat() / chosen
+                    }
                 }
             }
             start += hop
@@ -121,11 +131,22 @@ object VoiceAnalysis {
             for (k in -2..2) { val j = f + k; if (j in 0 until frames) { s += env[j]; n++ } }
             s / n
         }
-        var syllables = 0; var lastPeak = -100
+        // Candidatas: picos de envolvente (voz continua) y arranques de tramo
+        // con voz tras silencio (ráfagas de envolvente plana no dan picos).
+        // Se fusionan las que caen a <90 ms para no contar doble.
+        val candidates = ArrayList<Int>()
         for (f in 2 until frames - 2) {
-            if (!voiced[f] || f - lastPeak < 9) continue
+            if (!voiced[f]) continue
             if (sm[f] >= sm[f - 1] && sm[f] >= sm[f + 1] && sm[f] > sm[f - 2] && sm[f] > sm[f + 2] &&
-                sm[f] > thresh * 1.6f) { syllables++; lastPeak = f }
+                sm[f] > thresh * 1.6f) candidates += f
+        }
+        for (f in 0 until frames) {
+            if (voiced[f] && (f == 0 || !voiced[f - 1])) candidates += f
+        }
+        candidates.sort()
+        var syllables = 0; var lastCounted = -100
+        for (f in candidates) {
+            if (f - lastCounted >= 9) { syllables++; lastCounted = f }
         }
         // Pausas internas ≥250 ms.
         val first = voiced.indexOfFirst { it }; val last = voiced.indexOfLast { it }
