@@ -334,6 +334,211 @@ private fun BigSlider(title: String, desc: String, value: Float, icon: ImageVect
     }
 }
 
+
+/**
+ * No. 31 vía A: distribución de Cambiar voz reconstruida desde las
+ * referencias 01–30 (medidas en la hoja de contacto de los dos ZIP):
+ * cabecera → héroe grande con onda y forma del diseño → selector de
+ * 4 modos → tarjetas de acceso/efecto → sliders → monitor → CTA ancho
+ * → navegación. En 01–04, 06 y 11 la referencia pone el selector de
+ * modo primero y el CTA como héroe; en el resto manda el héroe.
+ * Solo cambia la distribución visual: Iniciar/Detener, modos, Shizuku,
+ * Monitorización, Preset, Efectos, SoundBoard, Índice, Protección y
+ * Tono son las acciones reales de siempre, con datos reales o
+ * «sin medir». El diseño 0 conserva su distribución actual intacta.
+ */
+@Composable
+private fun RefHero(vm: MainViewModel, st: UiState, mine: Boolean, onStart: () -> Unit) {
+    val pc = persColors(); val pal = CurrentDesign.palette
+    DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.clip(designShape()).border(designBorder(), DesignGreen.copy(alpha = 0.7f), designShape())
+                    .padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(DesignGreen))
+                    Spacer(Modifier.widthMod(6.dp))
+                    Text(if (mine) tr("界面：EN VIVO") else tr("界面：EN ESPERA"),
+                        fontSize = persFontSize(11f), color = DesignGreen, maxLines = 1)
+                }
+                Spacer(Modifier.weight(1f))
+                Text(tr("界面：Latencia") + ": " + if (st.livePerf.isNotEmpty()) st.livePerf else tr("界面：sin medir"),
+                    fontSize = persFontSize(11f), color = DesignMuted, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis)
+            }
+            Box(Modifier.size(196.dp).clickable { onStart() }, contentAlignment = Alignment.Center) {
+                val heroShape = if (persConfig().shape == 0) pal.hero else persIconShape()
+                val pBorder = persConfig().borderScale / 100f
+                Canvas(Modifier.size(196.dp)) {
+                    val r = size.minDimension / 2f - 6f
+                    val c = Offset(size.width / 2f, size.height / 2f)
+                    drawWaveBars(c, size.width * 1.9f, size.height * 0.42f, pc.glow.copy(alpha = 0.5f))
+                    val path = designOutlinePath(heroShape, c, r * 0.72f)
+                    val inner = designOutlinePath(heroShape, c, r * 0.60f)
+                    drawPath(path, Brush.radialGradient(
+                        listOf(pc.accentDark.copy(alpha = 0.65f), pc.card.copy(alpha = 0.3f)),
+                        center = c, radius = r))
+                    drawPath(path, (if (mine) pc.icon else pc.contour).copy(alpha = pal.glowAlpha),
+                        style = Stroke(width = 14f * designStruct.borderDp * pBorder))
+                    drawPath(path, if (mine) pc.icon else pc.contour,
+                        style = Stroke(width = 3.2f * designStruct.borderDp * pBorder))
+                    drawPath(inner, pc.glow.copy(alpha = 0.6f),
+                        style = Stroke(width = 1.8f * designStruct.borderDp * pBorder))
+                }
+                Icon(Icons.Outlined.Mic, null, tint = if (mine) DesignGreen else DesignText,
+                    modifier = Modifier.size(56.dp))
+            }
+            Text(if (st.liveVoice.isEmpty()) tr("界面：Sin voz") else vm.voiceLabel(st.liveVoice),
+                fontSize = persFontSize(24f), fontWeight = persFontWeight(FontWeight(designStruct.titleWeight)),
+                color = DesignText, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center)
+            Text(tr("界面：Voz activa") + " · RVC · RMVPE", fontSize = persFontSize(11f),
+                color = DesignGreen, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun RefEnvSelector(vm: MainViewModel, open: (String) -> Unit) {
+    val labels = listOf("LOCAL", "ONLINE", tr("界面：NUBE"), tr("界面：AUTOMÁTICO"))
+    val icons = listOf(Icons.Outlined.PhoneAndroid, Icons.Outlined.Public,
+        Icons.Outlined.Cloud, Icons.Outlined.AutoAwesome)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        labels.forEachIndexed { i, label ->
+            val enabled = UiModeLogic.environmentEnabled(i)
+            val pc = persColors()
+            Column(Modifier.weight(1f).clip(designShape())
+                .background(if (i == 0) Brush.horizontalGradient(listOf(pc.accent, pc.glow))
+                    else Brush.horizontalGradient(listOf(pc.card, pc.card)))
+                .border(designBorder(if (i == 0) 1.5f else 1f),
+                    if (i == 0) pc.glow else pc.contour.copy(alpha = 0.55f), designShape())
+                .clickable { if (i == 1) open("online") else if (i == 2 || i == 3) open("cloud")
+                    else if (!enabled) vm.toast(tr("界面：En preparación: este entorno aún no está implementado")) }
+                .padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(icons[i], null, tint = if (i == 0) DesignText else DesignGreen,
+                    modifier = Modifier.size(26.dp))
+                Spacer(Modifier.heightMod(4.dp))
+                Text(label, fontSize = persFontSize(11f, PERS_CAT_BUTTON),
+                    fontWeight = persFontWeight(FontWeight.SemiBold),
+                    color = if (enabled || i == 0) DesignText else DesignMuted,
+                    maxLines = 1, softWrap = false)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RefSliders(vm: MainViewModel, st: UiState) {
+    DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Column {
+            @Composable fun row(label: String, valueText: String, v: Float,
+                                range: ClosedFloatingPointRange<Float>, on: (Float) -> Unit) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, fontSize = persFontSize(14f), color = DesignText,
+                        modifier = Modifier.widthMod(92.dp), maxLines = 1)
+                    Box(Modifier.weight(1f)) { Slider(value = v, onValueChange = on, valueRange = range) }
+                    Text(valueText, fontSize = persFontSize(14f),
+                        fontWeight = persFontWeight(FontWeight.Bold), color = DesignGreen,
+                        modifier = Modifier.widthMod(52.dp), textAlign = TextAlign.End, maxLines = 1)
+                }
+            }
+            row(tr("界面：Índice"), "${(st.indexRate * 100).toInt()}%",
+                st.indexRate.coerceIn(0f, 1f), 0f..1f) { vm.setIndexRate(it) }
+            row(tr("界面：Protección"), "${(st.protect * 100).toInt()}%",
+                st.protect.coerceIn(0f, 1f), 0f..1f) { vm.setProtect(it) }
+            row(tr("界面：Tono"), "%+.1f".format(st.aiSemis),
+                st.aiSemis.coerceIn(-24f, 24f), -24f..24f) { vm.setAiSemis(it) }
+        }
+    }
+}
+
+@Composable
+private fun RefMonitor(vm: MainViewModel, st: UiState, mine: Boolean) {
+    DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HexIcon(Icons.Outlined.Memory, null, 44.dp)
+                Spacer(Modifier.widthMod(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("NPU · " + tr("界面：Monitorización"), fontSize = persFontSize(17f),
+                        fontWeight = persFontWeight(FontWeight.SemiBold), color = DesignText, maxLines = 1)
+                    Text(if (vm.aiHubNpu()) "Snapdragon" else tr("界面：Sin usar"),
+                        fontSize = persFontSize(11f), color = DesignMuted, maxLines = 1)
+                }
+                Text(if (mine) "● " + tr("界面：EN VIVO") else tr("界面：EN ESPERA"),
+                    fontSize = persFontSize(11f), color = DesignGreen, maxLines = 1)
+            }
+            if (mine) PerfMetricsLine()
+            Text("⚡ " + tr("界面：Latencia") + ": " +
+                if (st.livePerf.isNotEmpty()) st.livePerf else tr("界面：sin medir"),
+                fontSize = persFontSize(14f), color = DesignRed, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+}
+
+@Composable
+private fun RefCta(mine: Boolean, onStart: () -> Unit) {
+    val pc = persColors()
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(designShape())
+        .background(Brush.horizontalGradient(listOf(pc.accentDark, pc.accent, pc.glow)))
+        .border(designBorder(1.5f), pc.glow, designShape())
+        .clickable { onStart() }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Mic, null, tint = DesignText, modifier = Modifier.size(30.dp))
+                Spacer(Modifier.widthMod(10.dp))
+                Text(if (mine) tr("界面：Detener") else tr("界面：Iniciar"),
+                    fontSize = persFontSize(28f, PERS_CAT_BUTTON),
+                    fontWeight = persFontWeight(FontWeight.Bold), color = DesignText)
+            }
+            Text(if (mine) tr("界面：Cambio de voz activo") else tr("界面：Activar cambio de voz"),
+                fontSize = persFontSize(11f), color = DesignText)
+        }
+    }
+}
+
+@Composable
+private fun ReferenceVoicePage(vm: MainViewModel, st: UiState, open: (String) -> Unit,
+                               goTab: (Int) -> Unit, mine: Boolean) {
+    val onStart: () -> Unit = {
+        when {
+            mine -> vm.startMode(0)
+            st.liveVoice.isEmpty() -> { vm.toast(tr("界面：Primero descarga o importa una voz en la pestaña Voz")); goTab(2) }
+            else -> { vm.toast(tr("界面：Iniciando cambio de voz…")); vm.startMode(0) }
+        }
+    }
+    val modeFirst = CurrentDesign.palette.number in setOf(1, 2, 3, 4, 6, 11)
+    Column(Modifier.fillMaxWidth().padding(bottom = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (modeFirst) {
+            RefEnvSelector(vm, open)
+        } else {
+            RefHero(vm, st, mine, onStart)
+            RefEnvSelector(vm, open)
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            AccessTile(Icons.Outlined.WaterDrop, "Shizuku", on = !st.speakerMode, modifier = Modifier.weight(1f)) {
+                vm.toast(if (st.speakerMode) tr("界面：Shizuku no autorizado: modo normal") else tr("界面：Shizuku activo"))
+            }
+            AccessTile(Icons.Outlined.Headphones, tr("界面：Monitorización"), on = st.liveMonitor, modifier = Modifier.weight(1f)) {
+                vm.requestLiveMonitor(!st.liveMonitor)
+            }
+            AccessTileContent(tr("界面：Preset {0}", com.taocrypt.micmask.DeviceBrand.currentBrand()),
+                sub = com.taocrypt.micmask.DeviceBrand.currentModelName(), modifier = Modifier.weight(1f),
+                onClick = { vm.applyRedMagicPreset() }) {
+                BrandHexIcon(com.taocrypt.micmask.DeviceBrand.currentBrand(), 44.dp)
+            }
+            AccessTile(Icons.Outlined.AutoAwesome, tr("界面：Efectos"), modifier = Modifier.weight(1f)) { vm.setVoiceTab(1) }
+            AccessTile(Icons.Outlined.GraphicEq, "SoundBoard", modifier = Modifier.weight(1f)) { goTab(2) }
+        }
+        RefSliders(vm, st)
+        RefMonitor(vm, st, mine)
+        RefCta(mine, onStart)
+    }
+}
+
 /** Imagen 1 (Normal) y 5 (Avanzada): Cambiar voz. */
 @Composable
 internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open: (String) -> Unit, goTab: (Int) -> Unit) {
@@ -347,6 +552,10 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
             " motor=RVC/RMVPE npu=" + (if (vm.aiHubNpu()) "si" else "no") +
             " shizuku=" + (if (st.speakerMode) "no-autorizado" else "activo") +
             " enVivo=" + mine + " latencia=" + st.livePerf.ifEmpty { "sin medir" }) }
+    }
+    if (mode == UiMode.NORMAL && CurrentDesign.palette.number in 1..30) {
+        ReferenceVoicePage(vm, st, open, goTab, mine)
+        return
     }
     Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
         EnvSelector(vm, open)

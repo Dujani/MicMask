@@ -64,6 +64,8 @@ object WhatsNew {
         "No. 28: descargas de modelos simultáneas en Catálogo y Recursos, varias a la vez con cola y progreso independiente de porcentaje, MB, velocidad y tiempo; en el mismo sitio que Descargar aparece Cancelar, que detiene esa descarga y elimina su parcial sin residuos.",
         "No. 29: 10 diseños nuevos con fondo negro puro numerados 21 a 30 en Apariencia → Diseños, con vista previa, descripción y Aplicar/Actual, aplicados a toda la interfaz, diálogos y panel flotante.",
         "No. 30: capturas visuales en CI con emulador efímero: cada diseño 21 a 30 se captura y se compara contra su imagen con SSIM, PSNR y diferencia de color por regiones, con informe y corrección en bucle.",
+        "No. 31: distribución de Cambiar voz reconstruida tal cual las referencias de los diseños 01 a 30: héroe con onda, selector de modo, tarjetas, sliders, monitor y botón ancho, con las mismas funciones reales.",
+        "No. 31: capturas visuales en CI de los 30 diseños con comparación SSIM, PSNR y Delta E por regiones contra cada referencia.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -114,5 +116,7 @@ object WhatsNew {
         "No. 28: simultaneous model downloads in Catalog and Resources, several at once with a queue and independent percent, MB, speed and time progress; Cancel appears in the same place as Download, stops that download and removes its partial file with no leftovers.",
         "No. 29: 10 new pure-black designs numbered 21 to 30 in Appearance → Designs, with preview, description and Apply/Current, applied across the whole interface, dialogs and floating panel.",
         "No. 30: visual CI screenshots on an ephemeral emulator: designs 21 to 30 captured and compared against their reference with SSIM, PSNR and per-region color difference, with report and correction loop.",
+        "No. 31: voice-change layout rebuilt from the design 01 to 30 references: waveform hero, mode selector, cards, sliders, monitor and wide button, with the same real functions.",
+        "No. 31: visual CI screenshots of all 30 designs compared with SSIM, PSNR and per-region Delta E against each reference.",
     )
 }
