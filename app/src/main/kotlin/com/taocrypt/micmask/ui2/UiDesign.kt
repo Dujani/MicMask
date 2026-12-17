@@ -434,11 +434,12 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                     }
                     // Onda solo con nivel real de grabación; sin datos, estado vacío honesto
                     if (st.recLevel > 0f) {
+                        val waveColor = DesignGreen
                         Canvas(Modifier.fillMaxWidth().heightMod(90.dp).padding(top = 8.dp)) {
                             val n = 48; val w = size.width / n
                             for (i in 0 until n) {
                                 val h = (st.recLevel * (0.35f + 0.65f * kotlin.math.abs(sin(i * 0.7f)))) * size.height
-                                drawLine(DesignGreen, Offset(i * w + w / 2, (size.height - h) / 2),
+                                drawLine(waveColor, Offset(i * w + w / 2, (size.height - h) / 2),
                                     Offset(i * w + w / 2, (size.height + h) / 2), strokeWidth = w * 0.55f)
                             }
                         }

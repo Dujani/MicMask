@@ -543,7 +543,7 @@ internal fun PersonalizationTheme(
         LocalPersOled provides oled,
         LocalPersBaseDensity provides baseDensity,
         LocalDensity provides density,
-        androidx.compose.ui.text.LocalTextStyle provides cfg.textStyle(17f, PERS_CAT_GENERAL, color = colors.text),
+        androidx.compose.material3.LocalTextStyle provides cfg.textStyle(17f, PERS_CAT_GENERAL, color = colors.text),
     ) {
         MiuixTheme(colors = scheme, textStyles = styles, content = content)
     }
@@ -553,13 +553,13 @@ internal fun PersonalizationTheme(
 internal fun PersonalizationScope(section: PersSection, content: @Composable () -> Unit) {
     val ctx = LocalContext.current
     remember(ctx) { PersonalizationStore.load(ctx); CurrentDesign.load(ctx); true }
-    PersonalizationTheme(PersonalizationStore.effective(section), section, content)
+    PersonalizationTheme(PersonalizationStore.effective(section), section, content = content)
 }
 
 /** Vista previa de un apartado sin cambiar el ámbito real que lo rodea. */
 @Composable
 internal fun PersonalizationPreviewScope(config: PersConfig, content: @Composable () -> Unit) {
-    PersonalizationTheme(config, LocalPersSection.current, content)
+    PersonalizationTheme(config, LocalPersSection.current, content = content)
 }
 
 /** Colores Android (ARGB) para paneles flotantes con Views/Canvas. */

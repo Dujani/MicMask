@@ -101,7 +101,8 @@ private val inlineMd = Regex("""\*\*(.+?)\*\*|\[([^\]]+)]\((https?://[^)\s]+)\)"
 @Composable
 private fun md(src: String): AnnotatedString {
     val link = TextLinkStyles(SpanStyle(color = MiuixTheme.colorScheme.primary))
-    return remember(src, link) {
+    val boldWeight = persFontWeight(FontWeight.Bold)
+    return remember(src, link, boldWeight) {
         buildAnnotatedString {
             src.lines().forEachIndexed { i, raw ->
                 if (i > 0) append('\n')
@@ -116,12 +117,12 @@ private fun md(src: String): AnnotatedString {
                 for (m in inlineMd.findAll(l)) {
                     append(l.substring(pos, m.range.first))
                     val bold = m.groups[1]?.value
-                    if (bold != null) withStyle(SpanStyle(fontWeight = persFontWeight(FontWeight.Bold))) { append(bold) }
+                    if (bold != null) withStyle(SpanStyle(fontWeight = boldWeight)) { append(bold) }
                     else withLink(LinkAnnotation.Url(m.groupValues[3], link)) { append(m.groupValues[2]) }
                     pos = m.range.last + 1
                 }
                 append(l.substring(pos))
-                if (head) addStyle(SpanStyle(fontWeight = persFontWeight(FontWeight.Bold)), start, length)
+                if (head) addStyle(SpanStyle(fontWeight = boldWeight), start, length)
             }
         }
     }
