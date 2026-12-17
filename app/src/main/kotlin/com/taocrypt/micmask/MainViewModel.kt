@@ -1727,6 +1727,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         inj.tuneMic = aiMic()
         inj.tuneBtLazy = btLazy()
         inj.tuneFirstSpeechGuard = aiFirstSpeechGuard()
+        inj.tunePerfOptions = perfOptionsPacked(); inj.tuneQualityGuard = qualityGuard().v
         inj.tuneAec = aecMode()
         inj.tuneCallRecycle = callRecycle()
         syncVp()
@@ -2009,9 +2010,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun aiTuneVoc(): Int {
         val vocoder = aiVocoder()
         val fused = aiFusedNeon() && rvcCanUseNeon(vocoder)
-        return vocoder or (if (aiHubNpu()) 4 else 0) or (if (aiF0Fcpe() && FcpeStore.ready(ctx)) LiveRvc.FCPE_FLAG else 0) or
+        val base = vocoder or (if (aiHubNpu()) 4 else 0) or (if (aiF0Fcpe() && FcpeStore.ready(ctx)) LiveRvc.FCPE_FLAG else 0) or
             (if (fused) LiveRvc.FUSED_NEON_FLAG else 0)
+        return ComputeMode.pack(base, computeMode())
     }
+    // ---- Fase 21: selector CPU/GPU/NPU/Automático + opciones de latencia extrema
+    fun computeMode(): ComputeMode = ComputeMode.of(prefs.getInt("perf_compute_mode", 0))
+    fun setComputeMode(m: ComputeMode) {
+        if (m == computeMode()) return
+        prefs.edit().putInt("perf_compute_mode", m.v).apply()
+        com.taocrypt.micmask.inject.MicInjector.tuneVoc = aiTuneVoc()
+        L.i("UI 计算模式 → $m（声码器设置=${aiVocoder()} HuBERT开关=${aiHubNpu()}）")
+        commitAiTune()
+    }
+    fun qualityGuard(): QualityGuard = QualityGuard.of(prefs.getInt("perf_quality_guard", 0))
+    fun setQualityGuard(g: QualityGuard) {
+        prefs.edit().putInt("perf_quality_guard", g.v).apply()
+        com.taocrypt.micmask.inject.MicInjector.tuneQualityGuard = g.v
+        L.i("UI 音质保护 → $g")
+        commitAiTune()
+    }
+    fun perfOptionMode(id: String): OptionMode =
+        OptionMode.of(prefs.getInt("perf_opt_$id", LatencyOptions.byId(id)?.defaultMode?.v ?: 0))
+    fun setPerfOptionMode(id: String, m: OptionMode) {
+        prefs.edit().putInt("perf_opt_$id", m.v).apply()
+        com.taocrypt.micmask.inject.MicInjector.tunePerfOptions = perfOptionsPacked()
+        L.i("UI 延迟选项 $id → $m")
+        commitAiTune()
+    }
+    fun perfOptionsPacked(): Int = LatencyOptions.pack(LatencyOptions.ALL.associate { it.id to perfOptionMode(it.id) })
+    /** Benchmark guardado por modelo (p95 por motor) de la última medición real. */
+    fun perfBenchFor(voice: String): List<BenchResult> =
+        ModelBenchStore.decode(ctx.getSharedPreferences("live", 0).getString("perf_bench_$voice", null))
+    /** ¿Backend GPU de QNN descargado? */
+    fun gpuInstalled(): Boolean = npuArch()?.let { arch ->
+        QnnPack.appDirs(ctx, arch, allowInternal = true).any { QnnPack.gpuInstalled(it) }
+    } ?: false
     fun aiFusedNeon() = prefs.getBoolean("ai_fused_neon", false)
     fun setAiFusedNeon(on: Boolean) {
         prefs.edit().putBoolean("ai_fused_neon", on).apply()
@@ -2888,7 +2922,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val primary = QnnPack.appDir(ctx, arch)
             val fallback = if (com.taocrypt.micmask.inject.MicInjector.privMode) QnnPack.fallbackDir(ctx.filesDir, arch) else null
             val ok = runCatching {
-                val dir = QnnPack.download(primary, arch, fallback = fallback, recreate = { ctx.getExternalFilesDir(null) }, storageState = { android.os.Environment.getExternalStorageState() }) { p ->
+                val dir = QnnPack.download(primary, arch, fallback = fallback, recreate = { ctx.getExternalFilesDir(null) }, storageState = { android.os.Environment.getExternalStorageState() },
+                    includeGpu = computeMode() == ComputeMode.GPU || computeMode() == ComputeMode.AUTO) { p ->
                     npuProgress.value = tr("下载中 {0}%（{1} / {2} MB，{3}）", (p.done * 100 / maxOf(1, p.total)).toInt(), p.done shr 20, p.total shr 20, p.mirror)
                 }
                 // 下载结束后目录被外部删掉（清理软件等）：不算成功
@@ -3792,7 +3827,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // 用「全自动」测：档位自动、声码器各方式都测，装了 NPU 组件就连 HuBERT 也试 NPU；测完把最快的配置存下来
             // 档位 / 声码器只对这次测速临时指定（liveBench 参数），不改全局 tune 参数
             val inj = com.taocrypt.micmask.inject.MicInjector
-            val raw = runCatching { inj.liveBench(ctx, ModelStore.liveNames(ctx), tier = 0, voc = if (npuInstalled()) 4 else 0) }.getOrElse { "失败：${it.message}" }
+            val raw = runCatching { inj.liveBench(ctx, ModelStore.liveNames(ctx), tier = 0,
+                voc = ComputeMode.pack(if (npuInstalled()) 4 else 0, computeMode())) }.getOrElse { "失败：${it.message}" }
             val r = raw.substringBefore('§')
             L.i("UI 性能测试结果：$raw")
             val voice = _state.value.liveVoice
@@ -3804,9 +3840,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return@Thread
             }
             val kind = parts[0]; val hub = parts[1]
+            // Fase 21: guardar el benchmark p95 por motor de este modelo para mostrarlo en Rendimiento
+            parts.firstOrNull { it.startsWith("bench=") }?.removePrefix("bench=")?.takeIf { it.isNotEmpty() }?.let { enc ->
+                ctx.getSharedPreferences("live", 0).edit().putString("perf_bench_$voice", enc).apply()
+                L.i("UI 性能测试：已保存模型 $voice 的引擎测速 $enc")
+            }
+            if (kind == "GPU") {
+                // GPU no es un valor del ajuste histórico del vocoder: se guarda como modo de cálculo
+                prefs.edit().putInt("perf_compute_mode", ComputeMode.GPU.v).apply()
+                L.i("UI 性能测试：最快引擎是 GPU，计算模式设为 GPU")
+            }
             // phone15：NPU/NEON 是「试跑出错」才落到 ORT 时，不把 ORT 钉成设置，留「自动」（每次开变声重新测速选最快，出错的那次不影响下次）
             val trialFailed = parts.getOrNull(2) == "fail" && kind == "ORT"
-            val v = when (kind) { "NEON" -> 2; "NPU" -> 3; else -> if (trialFailed) 0 else 1 }
+            val v = when (kind) { "NEON" -> 2; "NPU" -> 3; "GPU" -> 0; else -> if (trialFailed) 0 else 1 }
             if (trialFailed) L.w("UI 性能测试：拆分声码器试跑出错，声码器保持「自动」而不是钉成 ORT 整图")
             prefs.edit().putString("ai_vocoder", when (v) { 2 -> "neon16"; 3 -> "npu"; 0 -> "auto"; else -> "ort" }).putBoolean("ai_hubert_npu", hub == "1").apply()
             setAiTune(tier = 0)

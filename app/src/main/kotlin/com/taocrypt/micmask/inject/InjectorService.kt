@@ -1991,6 +1991,9 @@ class InjectorService : Binder {
     @Volatile private var tuneFormantAlgo = 0
     /** 首句缓冲保护（PR #9，实验）：追加在共振峰算法之后（旧版 App 不传 → 关）；只在骁龙生效，即时生效 */
     @Volatile private var tuneFirstSpeechGuard = false
+    /** Fase 21: opciones de latencia extrema + protección de calidad */
+    @Volatile private var tunePerfOptions: Int = com.taocrypt.micmask.LatencyOptions.pack(emptyMap())
+    @Volatile private var tuneQualityGuard: Int = 0
     private val firstSpeechGuardOn get() = CpuPin.qualcomm && tuneFirstSpeechGuard
     @Volatile private var tunePl = false
     @Volatile private var tuneDnIn = false
@@ -2132,6 +2135,11 @@ class InjectorService : Binder {
                                 val fg = d.dataAvail() >= 4 && d.readInt() != 0
                                 if (fg != tuneFirstSpeechGuard) slog('I', "首句缓冲保护 → ${if (fg) "开" else "关"}${if (fg && !CpuPin.qualcomm) "（非骁龙，不生效）" else ""}")
                                 tuneFirstSpeechGuard = fg
+                                // Fase 21: opciones de latencia extrema + protección de calidad (tras primera frase)
+                                if (d.dataAvail() >= 8) {
+                                    tunePerfOptions = d.readInt(); tuneQualityGuard = d.readInt().coerceIn(0, 1)
+                                    slog('I', "延迟选项 packed=$tunePerfOptions 音质保护=${if (tuneQualityGuard == 1) "手动" else "自动"} 计算模式=${com.taocrypt.micmask.ComputeMode.unpack(tuneVoc)}")
+                                }
                             }
                         }
                     }
@@ -2141,7 +2149,8 @@ class InjectorService : Binder {
         }
         engine?.voiceprint(vpEffective(), tuneVpThr, tuneVpEmb)
         val plChanged = engine?.let { it.phaseLock != tunePl } ?: false
-        engine?.let { it.rmsFollow = tuneRms; it.formant = tuneFormant; it.formantAlgo = tuneFormantAlgo; it.phaseLock = tunePl; it.denoiseIn = tuneDnIn; it.denoiseOut = tuneDnOut; it.protectFirstSpeech = firstSpeechGuardOn }
+        engine?.let { it.rmsFollow = tuneRms; it.formant = tuneFormant; it.formantAlgo = tuneFormantAlgo; it.phaseLock = tunePl; it.denoiseIn = tuneDnIn; it.denoiseOut = tuneDnOut; it.protectFirstSpeech = firstSpeechGuardOn
+            it.perfOptionsPacked = tunePerfOptions; it.qualityGuard = com.taocrypt.micmask.QualityGuard.of(tuneQualityGuard) }
         slog('I', "音色参数：响度跟随=$tuneRms 共振峰=$tuneFormant 共振峰算法=${com.taocrypt.micmask.LiveRvc.formantAlgoLabel(tuneFormantAlgo)} 相位锁定=$tunePl 输入降噪=$tuneDnIn 输出降噪=$tuneDnOut 后期=${postFxLabel(fxPostSrc)}" +
             if (CpuPin.qualcomm) " 首句缓冲保护=${if (tuneFirstSpeechGuard) "开" else "关"}" else "")
         engine?.indexRate = tuneIdx; engine?.protect = tuneProtect; engine?.adpfTight = tuneAdpf
@@ -2243,6 +2252,7 @@ class InjectorService : Binder {
         return LiveRvc { n -> resolve(n)?.takeIf(File::isFile) }.also {
             it.tune(tuneTier, tuneGate, tuneFeat, tuneSyn)
             it.pinBig = tunePin; it.indexRate = tuneIdx; it.protect = tuneProtect; it.adpfTight = tuneAdpf; it.setVocoder(tuneVoc)
+            it.perfOptionsPacked = tunePerfOptions; it.qualityGuard = com.taocrypt.micmask.QualityGuard.of(tuneQualityGuard)
             it.schedPr3 = schedPr3; it.backlogMode = tuneBacklog; it.npuGreyNeon = tuneNpuGrey
             it.rmsFollow = tuneRms; it.formant = tuneFormant; it.formantAlgo = tuneFormantAlgo; it.phaseLock = tunePl; it.denoiseIn = tuneDnIn; it.denoiseOut = tuneDnOut
             it.voiceprint(vpEffective(), tuneVpThr, tuneVpEmb)

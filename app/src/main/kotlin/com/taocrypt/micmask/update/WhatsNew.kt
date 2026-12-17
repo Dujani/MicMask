@@ -33,6 +33,10 @@ object WhatsNew {
         "Icono No. 19 sin fondo ni contornos blancos.",
         "Publicación de versiones en el repositorio de este fork.",
         "Multidioma No. 20: automático según el idioma del teléfono, selector manual y README en español.",
+        "Latencia No. 21: selector Automático/CPU/GPU/NPU en Rendimiento, con benchmark real p95 por modelo y fallback honesto.",
+        "GPU real con QNN (libQnnGpu.so opcional, ~2 MB): vocoder, HuBERT y RMVPE; NPU QNN HTP y CPU NEON/ORT como antes.",
+        "Métricas reales cada 1 s (CPU proceso/sistema, GPU/NPU si el sistema los expone, temperaturas) en Rendimiento y en Cambiar voz; lo no expuesto se muestra sin medir.",
+        "Opciones de latencia extrema Automático/Manual/Apagado con ganancia, coste y estado real; protección de calidad y latencia por etapa en el panel.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -52,5 +56,9 @@ object WhatsNew {
         "No. 19 icon with no background or white outlines.",
         "Releases published in this fork repository.",
         "No. 20 multilingual UI: automatic phone language, manual selector and Spanish README.",
+        "No. 21 latency: Automatic/CPU/GPU/NPU selector in Performance, with real per-model p95 benchmark and honest fallback.",
+        "Real GPU via QNN (optional libQnnGpu.so, ~2 MB): vocoder, HuBERT and RMVPE; QNN HTP NPU and CPU NEON/ORT as before.",
+        "Real 1 s metrics (process/system CPU, GPU/NPU if exposed, temperatures) in Performance and the voice-change card; unexposed values show as not measured.",
+        "Extreme-latency options Automatic/Manual/Off with gain, cost and real state; quality protection and per-stage latency in the panel.",
     )
 }

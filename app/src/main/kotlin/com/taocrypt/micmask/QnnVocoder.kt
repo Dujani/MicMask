@@ -29,6 +29,12 @@ import java.nio.FloatBuffer
  *  - 结论写进 .json（rule=[RULE]），同一进程内同一缓存只判一次，不来回切。
  *  - 旧规则（无 rule 字段）落在灰区的「不可用」结论按新规则重判一次（需重新生成上下文，约 5–9 秒，只此一次）。
  */
+/** Backend QNN: HTP (NPU, libQnnHtp.so) o GPU (Adreno, libQnnGpu.so, fase 21). */
+enum class QnnBackend(val lib: String, val tag: String) {
+    HTP("libQnnHtp.so", "qnn"), GPU("libQnnGpu.so", "qnngpu");
+    val isGpu get() = this == GPU
+}
+
 object QnnVocoder {
     private const val CHECK_SNR_DB = 20.0
     private const val FAIL_SNR_DB = 15.0
@@ -45,6 +51,10 @@ object QnnVocoder {
     }
 
     @Volatile private var loadedDir: String? = null
+    /** libQnnGpu.so precargada en este proceso (fase 21) */
+    @Volatile var gpuLoaded: Boolean = false
+        private set
+    fun gpuAvailable(dir: File): Boolean = QnnPack.gpuInstalled(dir)
 
     /** 本线程最近一次 [open] 因校验 SNR 不够而返回 null 时的 SNR（其他原因或通过时为 null）。调用方据此判断灰区（rt-overload） */
     private val rejectSnr = ThreadLocal<Double?>()
@@ -70,6 +80,10 @@ object QnnVocoder {
             } else L.i("QNN：libcdsprpc.so 已从 ${sys.path} 加载")
         }
         val stubs = dir.listFiles()?.map { it.name }?.filter { Regex("libQnnHtpV\\d+Stub\\.so").matches(it) }.orEmpty()
+        // Fase 21: backend GPU opcional; si está descargado se precarga, si falla no se cae el NPU
+        val gpuLib = File(dir, QnnBackend.GPU.lib).takeIf { it.isFile }
+        if (gpuLib != null) runCatching { System.load(gpuLib.absolutePath); gpuLoaded = true }
+            .onFailure { L.w("QNN GPU 库预加载失败（GPU 引擎不可用，NPU 不受影响）：${it.message}") }
         for (n in listOf("libQnnSystem.so") + stubs + listOf("libQnnHtp.so", "libQnnHtpPrepare.so")) {
             val f = File(dir, n)
             if (!f.isFile) continue
@@ -311,17 +325,22 @@ object QnnVocoder {
         override fun close() { runCatching { s.close() } }
     }
 
-    private fun qnnOpts(dir: File, gen: File?): OrtSession.SessionOptions = OrtSession.SessionOptions().apply {
+    private fun qnnOpts(dir: File, gen: File?, backend: QnnBackend = QnnBackend.HTP): OrtSession.SessionOptions = OrtSession.SessionOptions().apply {
         setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
         setIntraOpNumThreads(1); setInterOpNumThreads(1)
-        addQnn(mapOf(
-            "backend_path" to File(dir, "libQnnHtp.so").absolutePath,
-            "htp_performance_mode" to "burst",
-            "enable_htp_fp16_precision" to "1",
-            "htp_graph_finalization_optimization_mode" to "3",
-        ))
+        if (backend.isGpu) {
+            // QNN GPU (Adreno): sin opciones HTP ni caché de contexto; el grafo dec se compila al abrir
+            addQnn(mapOf("backend_path" to File(dir, backend.lib).absolutePath))
+        } else {
+            addQnn(mapOf(
+                "backend_path" to File(dir, backend.lib).absolutePath,
+                "htp_performance_mode" to "burst",
+                "enable_htp_fp16_precision" to "1",
+                "htp_graph_finalization_optimization_mode" to "3",
+            ))
+        }
         addConfigEntry("session.disable_cpu_ep_fallback", "1")
-        if (gen != null) {
+        if (gen != null && !backend.isGpu) {
             addConfigEntry("ep.context_enable", "1")
             addConfigEntry("ep.context_file_path", gen.absolutePath)
             addConfigEntry("ep.context_embed_mode", "1")
@@ -334,11 +353,12 @@ object QnnVocoder {
      * ref = fp32 参考实现（原生声码器），用于首次校验；为 null 时跳过校验。
      */
     fun open(env: OrtEnvironment, dir: File, split: NeonVocoder.Split, t: Int, samples: List<Triple<FloatArray, FloatArray, FloatArray?>>?,
-             ref: ((FloatArray, Int, FloatArray, FloatArray?) -> FloatArray)?): Dec? {
+             ref: ((FloatArray, Int, FloatArray, FloatArray?) -> FloatArray)?, backend: QnnBackend = QnnBackend.HTP): Dec? {
         rejectSnr.set(null)
         val arch = QnnPack.deviceArch() ?: return null
+        if (backend.isGpu && !gpuAvailable(dir)) { L.w("QNN GPU 声码器：还没下载 libQnnGpu.so"); return null }
         val stem = split.blob.name.removeSuffix(".mmvoc")
-        val base = File(split.blob.parentFile, "$stem.qnn${t}_${arch}_${QnnPack.VERSION}")
+        val base = File(split.blob.parentFile, "$stem.${backend.tag}${t}_${arch}_${QnnPack.VERSION}")
         val ctx = File(base.path + ".ctx.onnx"); val meta = File(base.path + ".json")
         val mj = if (meta.isFile) runCatching { org.json.JSONObject(meta.readText()) }.getOrNull() else null
         val prevOk: Boolean? = mj?.optBoolean("ok", true)
@@ -355,11 +375,24 @@ object QnnVocoder {
         val hasCond = split.cond != null
         val t0 = System.nanoTime()
         var genMs = 0L
-        if (!ctx.isFile || ctx.length() == 0L) {
+        // GPU: no hay caché de contexto; se guarda el grafo dec y la sesión se crea directa sobre él
+        val graphFile = if (backend.isGpu) File(base.path + ".dec.onnx") else ctx
+        if (backend.isGpu) {
+            if (!graphFile.isFile || graphFile.length() == 0L) {
+                try { writeGraph(parse(split.blob, weights = true), t, hasCond, graphFile) }
+                catch (e: Throwable) {
+                    graphFile.delete()
+                    L.e("QNN GPU 声码器：写 dec 图失败", e)
+                    meta.writeText(org.json.JSONObject().put("ok", false).put("why", "写图失败：${e.message?.take(160)}").toString())
+                    return null
+                }
+                genMs = (System.nanoTime() - t0) / 1_000_000
+            }
+        } else if (!ctx.isFile || ctx.length() == 0L) {
             val g = File(base.path + ".dec.onnx")
             try {
                 writeGraph(parse(split.blob, weights = true), t, hasCond, g)
-                env.createSession(g.absolutePath, qnnOpts(dir, ctx)).close()
+                env.createSession(g.absolutePath, qnnOpts(dir, ctx, backend)).close()
             } catch (e: Throwable) {
                 ctx.delete()
                 L.e("NPU 声码器：生成 QNN 上下文失败", e)
@@ -369,13 +402,13 @@ object QnnVocoder {
             genMs = (System.nanoTime() - t0) / 1_000_000
             L.i("NPU 声码器：已生成 QNN 上下文 ${ctx.name}（${ctx.length() shr 10} KB，${genMs}ms）")
         }
-        val sp = parse(split.blob, weights = false)   // 运行只要结构，权重已在 QNN 上下文里
+        val sp = parse(split.blob, weights = false)   // 运行只要结构，权重已在 QNN 上下文/图里
         val t1 = System.nanoTime()
-        val s = try { env.createSession(ctx.absolutePath, qnnOpts(dir, null)) } catch (e: Throwable) {
-            L.e("NPU 声码器：从缓存加载失败，删缓存下次重建", e); ctx.delete(); return null
+        val s = try { env.createSession(graphFile.absolutePath, qnnOpts(dir, null, backend)) } catch (e: Throwable) {
+            L.e("${if (backend.isGpu) "QNN GPU" else "NPU"} 声码器：加载失败，删缓存下次重建", e); graphFile.delete(); return null
         }
         val loadMs = (System.nanoTime() - t1) / 1_000_000
-        val dec = Dec(env, s, sp, t, hasCond, "QNN HTP fp16 $arch · T=$t · 加载 ${loadMs}ms${if (genMs > 0) " · 首次编译 ${genMs}ms" else ""}")
+        val dec = Dec(env, s, sp, t, hasCond, "${if (backend.isGpu) "QNN GPU" else "QNN HTP fp16"} $arch · T=$t · 加载 ${loadMs}ms${if (genMs > 0) " · 首次编译 ${genMs}ms" else ""}")
         if (!samples.isNullOrEmpty() && ref != null && (!meta.isFile || recheck) && verdicts[base.path] == null) {
             val each = ArrayList<String>()
             val snr = runCatching {
@@ -397,7 +430,7 @@ object QnnVocoder {
             meta.writeText(org.json.JSONObject().put("ok", ok).put("why", why).put("snr", snr).put("rule", RULE)
                 .put("arch", arch).put("qnn", QnnPack.VERSION).toString())
             verdicts[base.path] = ok
-            if (!ok) { dec.close(); ctx.delete(); rejectSnr.set(snr); return null }
+            if (!ok) { dec.close(); ctx.delete(); if (backend.isGpu) File(base.path + ".dec.onnx").delete(); rejectSnr.set(snr); return null }
         }
         verdicts.putIfAbsent(base.path, true)
         return dec

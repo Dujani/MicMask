@@ -870,6 +870,8 @@ private fun HeroCard(vm: MainViewModel, st: UiState, mode: Int) {
                     }
                 }
             } else if (st.liveMsg.isNotEmpty() && (mine || !st.liveOn)) Text(st.liveMsg, fontSize = 14.sp, color = fg2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // Fase 21: métricas reales en la tarjeta Cambiar voz (CPU/GPU/NPU/temperatura, 1 s)
+            if (ai && mine) PerfMetricsLine()
             Button(
                 onClick = { vm.startMode(mode) },
                 enabled = !otherMode && !st.liveBenching,
@@ -1221,6 +1223,9 @@ private fun AiAdvanced(vm: MainViewModel, st: UiState) {
         fontSize = 14.sp, color = Summary)
     }
     // 绑大核 / ADPF 两个开关 alpha.31 起移到「实验功能 → 调度诊断」（与调度方式、积压处理放在一起，骁龙/天玑默认不同）
+
+    // Fase 21: selector CPU/GPU/NPU/Automático, métricas reales y opciones de latencia extrema
+    PerfSection(vm, st)
 
     // ② 音质与音色：静音门限、检索比例最常用；检索条数上限只影响之后的导入，放最后
     AdvGroupTitle(tr("音质与音色"), tr("像不像原音色、吞字和底噪；多数可在变声中直接调"))

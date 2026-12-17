@@ -42,7 +42,13 @@ object QnnPack {
         "libQnnHtpV79Stub.so" to "9954e242900de0b40cc7a13c1d28696a3e867aa7584a00afaff8191a12f002eb",
         "libQnnHtpV81Skel.so" to "62b289888051553ae9d8d9eb3e37c3db0dc020dffe13e447176d72ec24d134e7",
         "libQnnHtpV81Stub.so" to "2428bc53fe0c1108ab2a0aef784c294755d69caaccbf4f15a7ecedd585a3f62e",
+        // Fase 21: backend GPU (Adreno) del mismo AAR oficial; descarga opcional
+        "libQnnGpu.so" to "b6f5526f9d110c17342dd20be495cdd887e1761aa3ea0bf2e5479f76744d76f2",
     )
+    /** Backend GPU de QNN (libQnnGpu.so, mismo qnn-runtime): opcional, solo si el usuario elige GPU/Automático con GPU */
+    const val GPU_FILE = "libQnnGpu.so"
+    const val GPU_ZSIZE = 1992538L
+    const val GPU_USIZE = 6366528L
     /** 压缩后大小（字节，用于显示下载量） */
     private val ZSIZE = mapOf(
         "libQnnHtp.so" to 982010L, "libQnnHtpPrepare.so" to 33969994L, "libQnnSystem.so" to 967800L,
@@ -68,8 +74,13 @@ object QnnPack {
     fun deviceArch(): String? = archOf(deviceSoc())
     fun verified(arch: String) = arch == "V75"
 
-    fun files(arch: String) = listOf("libQnnSystem.so", "libQnnHtp${arch}Stub.so", "libQnnHtpV${arch.removePrefix("V")}Skel.so", "libQnnHtp.so", "libQnnHtpPrepare.so")
-    fun downloadBytes(arch: String) = (ZSIZE["libQnnHtp.so"]!! + ZSIZE["libQnnHtpPrepare.so"]!! + ZSIZE["libQnnSystem.so"]!! + (ZSIZE[arch] ?: 0L))
+    fun files(arch: String, includeGpu: Boolean = false) = listOf("libQnnSystem.so", "libQnnHtp${arch}Stub.so", "libQnnHtpV${arch.removePrefix("V")}Skel.so", "libQnnHtp.so", "libQnnHtpPrepare.so") +
+        if (includeGpu) listOf(GPU_FILE) else emptyList()
+    fun downloadBytes(arch: String, includeGpu: Boolean = false) = (ZSIZE["libQnnHtp.so"]!! + ZSIZE["libQnnHtpPrepare.so"]!! + ZSIZE["libQnnSystem.so"]!! + (ZSIZE[arch] ?: 0L)) +
+        if (includeGpu) GPU_ZSIZE else 0L
+    /** ¿Está el backend GPU descargado y con el tamaño esperado en dir? (el hash se verifica al descargar/copiar) */
+    fun gpuInstalled(dir: File): Boolean = File(dir, GPU_FILE).let { it.isFile && it.length() == GPU_USIZE }
+    fun gpuSha256(): String = SHA256.getValue(GPU_FILE)
     fun dirName(arch: String) = "qnn-$VERSION-$arch"
     private const val MARK = "ok.txt"
 
@@ -161,7 +172,7 @@ object QnnPack {
      * 下载并安装到 dir。可断点续传（每个库的压缩数据先写 .part）；任一镜像失败自动换下一个（目录类错误除外，直接终止）。
      * [recreate]：目录建不出时让系统重建外部目录；[storageState]：外部存储状态（日志用）。
      */
-    fun download(primary: File, arch: String, fallback: File? = null, recreate: () -> Unit = {}, storageState: () -> String = { "?" }, onProgress: (Progress) -> Unit): File {
+    fun download(primary: File, arch: String, fallback: File? = null, recreate: () -> Unit = {}, storageState: () -> String = { "?" }, includeGpu: Boolean = false, onProgress: (Progress) -> Unit): File {
         cancel = false
         com.taocrypt.micmask.repo.DownloadNetHint.begin()
         L.i("QNN 下载：开始，${dirState(primary, runCatching(storageState).getOrDefault("?"))}")
@@ -177,7 +188,7 @@ object QnnPack {
             try {
                 val url = "$base/$PATH"
                 val entries = centralDir(url)
-                val want = files(arch)
+                val want = files(arch, includeGpu || gpuInstalled(dir))
                 val total = want.sumOf { n -> entries[n]?.csize ?: throw IllegalStateException("官方包里没有 $n") }
                 var doneBefore = 0L
                 for (n in want) {
@@ -383,11 +394,24 @@ object QnnPack {
     fun shellDir(pkg: String?, root: String = SHELL_ROOT, appFilesDir: File? = null): File? {
         val arch = deviceArch() ?: return null
         val dst = File(root, dirName(arch))
-        if (installed(dst, arch)) return dst
+        if (installed(dst, arch)) {
+            // Fase 21: si la app ya descargó el backend GPU y aún no está en el lado shell, copiarlo solo
+            if (!gpuInstalled(dst)) {
+                val src = installedDir(shellSources(pkg, arch, appFilesDir), arch)
+                if (src != null && gpuInstalled(src)) runCatching {
+                    val o = File(dst, GPU_FILE)
+                    File(src, GPU_FILE).copyTo(o, overwrite = true)
+                    if (sha256(o) != SHA256[GPU_FILE]) { o.delete(); throw SecurityException("$GPU_FILE 复制后校验不符") }
+                    o.setReadable(true, false)
+                    L.i("QNN GPU 库已从 ${src.path} 复制到 ${dst.path}")
+                }.onFailure { L.e("QNN GPU 库复制失败", it) }
+            }
+            return dst
+        }
         val src = installedDir(shellSources(pkg, arch, appFilesDir), arch) ?: return null
         return runCatching {
             dst.deleteRecursively(); dst.mkdirs()
-            for (n in files(arch)) {
+            for (n in files(arch, gpuInstalled(src))) {
                 val o = File(dst, n)
                 File(src, n).copyTo(o, overwrite = true)
                 if (sha256(o) != SHA256[n]) throw SecurityException("$n 复制后校验不符")

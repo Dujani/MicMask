@@ -185,10 +185,13 @@ object QnnHubert {
         "QNN 分区 $ep 个，CPU 节点 ${ops.values.sum()} 个${if (ops.isNotEmpty()) "（" + ops.entries.sortedByDescending { it.value }.take(8).joinToString(" ") { "${it.key}×${it.value}" } + "）" else ""}"
     }.getOrElse { "读取失败：${it.javaClass.simpleName}" }
 
-    fun open(env: OrtEnvironment, dir: File, src: File, n: Int, ref: OrtSession, outName: String): OrtSession? {
+    fun open(env: OrtEnvironment, dir: File, src: File, n: Int, ref: OrtSession, outName: String,
+             backend: QnnBackend = QnnBackend.HTP): OrtSession? {
         val arch = QnnPack.deviceArch() ?: return null
-        knownBad(src)?.let { L.w("NPU HuBERT：本机不支持（之前判定：$it），跳过，用 CPU"); return null }
-        val base = File(src.parentFile, src.name.removeSuffix(".onnx") + ".qnn${n}_${arch}_${QnnPack.VERSION}")
+        if (backend.isGpu && !QnnPack.gpuInstalled(dir)) { L.w("QNN GPU HuBERT：还没下载 libQnnGpu.so"); return null }
+        // El veredicto "no usable" histórico es del HTP; no debe bloquear la GPU (fase 21)
+        if (!backend.isGpu) knownBad(src)?.let { L.w("NPU HuBERT：本机不支持（之前判定：$it），跳过，用 CPU"); return null }
+        val base = File(src.parentFile, src.name.removeSuffix(".onnx") + ".${backend.tag}${n}_${arch}_${QnnPack.VERSION}")
         val ctx = File(base.path + ".ctx.onnx"); val meta = File(base.path + ".json")
         if (meta.isFile && runCatching { !org.json.JSONObject(meta.readText()).optBoolean("ok", true) }.getOrDefault(false)) {
             L.w("NPU HuBERT：之前判定不可用（${runCatching { org.json.JSONObject(meta.readText()).optString("why") }.getOrNull()}）"); return null
@@ -199,19 +202,22 @@ object QnnHubert {
             return null
         }
         val t0 = System.nanoTime(); var genMs = 0L
-        if (!ctx.isFile || ctx.length() == 0L) {
+        // GPU: sin caché de contexto; se guarda el grafo reescrito y la sesión va directa sobre él
+        val graphFile = if (backend.isGpu) File(base.path + ".dq.onnx") else ctx
+        if (!graphFile.isFile || graphFile.length() == 0L) {
             val g = File(base.path + ".dq.onnx")
             try {
                 val c = rewrite(src, g)
-                L.i("NPU HuBERT：已改写 $c 个动态量化矩阵乘（${g.length() shr 20} MB，${(System.nanoTime() - t0) / 1_000_000}ms）")
-                env.createSession(g.absolutePath, opts(dir, ctx, n)).close()
-            } catch (e: Throwable) { ctx.delete(); return fail("生成 QNN 上下文失败", e) } finally { g.delete() }
+                L.i("${if (backend.isGpu) "QNN GPU" else "NPU"} HuBERT：已改写 $c 个动态量化矩阵乘（${g.length() shr 20} MB，${(System.nanoTime() - t0) / 1_000_000}ms）")
+                if (!backend.isGpu) env.createSession(g.absolutePath, opts(dir, ctx, n, backend)).close()
+            } catch (e: Throwable) { ctx.delete(); if (backend.isGpu) g.delete(); return fail("生成 QNN 上下文失败", e) }
+            finally { if (!backend.isGpu) g.delete() }
             genMs = (System.nanoTime() - t0) / 1_000_000
-            L.i("NPU HuBERT：已生成 QNN 上下文 ${ctx.name}（${ctx.length() shr 10} KB，${genMs}ms）；${ctxSummary(ctx)}")
+            if (!backend.isGpu) L.i("NPU HuBERT：已生成 QNN 上下文 ${ctx.name}（${ctx.length() shr 10} KB，${genMs}ms）；${ctxSummary(ctx)}")
         }
         val t1 = System.nanoTime()
-        val s = try { env.createSession(ctx.absolutePath, opts(dir, null, n)) } catch (e: Throwable) {
-            L.e("NPU HuBERT：从缓存加载失败，删缓存下次重建", e); ctx.delete(); return null
+        val s = try { env.createSession(graphFile.absolutePath, opts(dir, null, n, backend)) } catch (e: Throwable) {
+            L.e("${if (backend.isGpu) "QNN GPU" else "NPU"} HuBERT：加载失败，删缓存下次重建", e); graphFile.delete(); return null
         }
         L.i("NPU HuBERT：加载 ${(System.nanoTime() - t1) / 1_000_000}ms${if (genMs > 0) " · 首次编译 ${genMs}ms" else ""}")
         if (!meta.isFile) {
@@ -225,13 +231,13 @@ object QnnHubert {
                     sum += ab / kotlin.math.sqrt(aa * b2 + 1e-30); m++
                 }
                 sum / maxOf(m, 1)
-            }.onFailure { L.e("NPU HuBERT 校验出错 ${qnnErrName(it.message)}", it); markBad(src, "校验出错：${qnnErrName(it.message).ifEmpty { it.message ?: it.javaClass.simpleName }}") }.getOrNull()
+            }.onFailure { L.e("${if (backend.isGpu) "QNN GPU" else "NPU"} HuBERT 校验出错 ${qnnErrName(it.message)}", it); if (!backend.isGpu) markBad(src, "校验出错：${qnnErrName(it.message).ifEmpty { it.message ?: it.javaClass.simpleName }}") }.getOrNull()
             if (cos == null || cos.isNaN()) { s.close(); return null }
             val ok = cos >= CHECK_COS
             val why = "与 CPU 版平均余弦相似度 ${"%.4f".format(cos)}（阈值 $CHECK_COS）"
             L.i("NPU HuBERT 校验：$why → ${if (ok) "通过" else "不通过"}")
             meta.writeText(org.json.JSONObject().put("ok", ok).put("why", why).toString())
-            if (!ok) { s.close(); ctx.delete(); return null }
+            if (!ok) { s.close(); graphFile.delete(); return null }
         }
         return s
     }
@@ -250,18 +256,19 @@ object QnnHubert {
         }
     }
 
-    private fun opts(dir: File, gen: File?, n: Int): OrtSession.SessionOptions = OrtSession.SessionOptions().apply {
+    private fun opts(dir: File, gen: File?, n: Int, backend: QnnBackend = QnnBackend.HTP): OrtSession.SessionOptions = OrtSession.SessionOptions().apply {
         setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
         setIntraOpNumThreads(2); setInterOpNumThreads(1)
         setSymbolicDimensionValue("T", n.toLong())
-        addQnn(mapOf(
-            "backend_path" to File(dir, "libQnnHtp.so").absolutePath,
+        if (backend.isGpu) addQnn(mapOf("backend_path" to File(dir, backend.lib).absolutePath))
+        else addQnn(mapOf(
+            "backend_path" to File(dir, backend.lib).absolutePath,
             "htp_performance_mode" to "burst",
             "enable_htp_fp16_precision" to "1",
             "htp_graph_finalization_optimization_mode" to "3",
         ))
         // 个别算子 HTP 不支持时允许留在 CPU（生成的上下文模型里会是 EPContext + CPU 节点）
-        if (gen != null) {
+        if (gen != null && !backend.isGpu) {
             addConfigEntry("ep.context_enable", "1")
             addConfigEntry("ep.context_file_path", gen.absolutePath)
             addConfigEntry("ep.context_embed_mode", "1")

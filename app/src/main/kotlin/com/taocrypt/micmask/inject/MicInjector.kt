@@ -1309,7 +1309,10 @@ object MicInjector {
         val est = blk + lag + ob.toLong() + fmLat
         latFeed(blk, est, rtf, p, kv)
         perfLine = tr("延迟约 {0} ms · 实时率 {1}", est, "%.2f".format(rtf)) + (if (rtf > 0.9f) " ⚠" else "") + slowTail
+        // Fase 21: motor real (vocoder + características) y latencia por etapa en el panel
+        val stages = com.taocrypt.micmask.StageLatency.parse(kv["perf"].orEmpty())
         perfDetail = listOf(
+            if (stages.engine.isNotEmpty()) tr("引擎 声码器 {0} · 特征 {1}", stages.engine, stages.featureEngine.ifEmpty { "CPU" }) else "",
             if (pending != null) tr("至混音器待播 {0} ms · 阶段负载 {1} ms（{2}×块长）", pending / 48, work, "%.2f".format(rtf))
             else tr("阶段负载 {0} ms · 块长 {1} ms", work, blk),
             tr("特征 {0} / {1} ms（中位/p95）", feat, p["fp95"]),
@@ -1516,6 +1519,9 @@ object MicInjector {
     @Volatile var tuneBtLazy = false
     /** 首句缓冲保护（PR #9，实验，默认关；只对骁龙生效） */
     @Volatile var tuneFirstSpeechGuard = false
+    /** Fase 21: opciones de latencia extrema empaquetadas + protección de calidad (0 auto/1 manual) */
+    @Volatile var tunePerfOptions: Int = com.taocrypt.micmask.LatencyOptions.pack(emptyMap())
+    @Volatile var tuneQualityGuard: Int = 0
     private fun writeTune(d: android.os.Parcel, tier: Int = tuneTier, voc: Int = tuneVoc, feat: Int = tuneFeat, syn: Int = tuneSyn) { d.writeInt(tier); d.writeFloat(tuneGate); d.writeInt(feat); d.writeInt(syn); d.writeInt(if (tunePin) 1 else 0); d.writeFloat(tuneIdx); d.writeInt(voc); d.writeFloat(tuneRms); d.writeFloat(tuneFormant); d.writeInt(if (tunePl) 1 else 0); d.writeInt(if (tuneDnIn) 1 else 0); d.writeInt(if (tuneDnOut) 1 else 0); d.writeInt(tuneMic)
         // 声纹门限（追加在末尾，旧版 shell 读到 tuneMic 就停，兼容）
         val e = tuneVpEmb
@@ -1538,6 +1544,8 @@ object MicInjector {
         d.writeInt(tuneFormantAlgo)
         // 首句缓冲保护（PR #9，实验）：追加在共振峰算法之后；旧版 shell 读完共振峰算法就停，忽略此字段（= 关）
         d.writeInt(if (tuneFirstSpeechGuard) 1 else 0)
+        // Fase 21: opciones de latencia extrema + protección de calidad, tras la protección de primera frase
+        d.writeInt(tunePerfOptions); d.writeInt(tuneQualityGuard)
     }
     /** 变声中录入声纹门限的进度 / 结果（TX_VP_ENROLL 应答）；state 见 InjectorService.TX_VP_ENROLL */
     class VpEnroll(val state: Int, val sec: Int, val levelDb: Float, val err: Int, val detail: String,
