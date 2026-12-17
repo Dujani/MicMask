@@ -9,4 +9,5 @@
     <!-- 文件变声结果分享 -->
     <external-files-path name="output" path="output/" />
     <files-path name="output_int" path="output/" />
+    <files-path name="backups" path="backups/" />
 </paths>

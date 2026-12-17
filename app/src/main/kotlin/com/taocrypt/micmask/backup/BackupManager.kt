@@ -89,14 +89,14 @@ object BackupManager {
      *    本机已有同名键但类型不同的跳过（防读取时 ClassCastException）。
      *  - 目录：manifest 列出的根整体覆盖：删本机该根下的用户文件（预设音效等排除项保留），再拷暂存的文件。
      */
-    fun apply(ctx: Context, u: BackupCodec.Unpacked) {
+    fun apply(ctx: Context, u: BackupCodec.Unpacked, merge: Boolean = false) {
         val t0 = System.currentTimeMillis()
         var keys = 0; var skipped = 0
         for ((name, map) in u.prefs) {
             val sp = ctx.getSharedPreferences(name, 0)
             val cur = sp.all
             val e = sp.edit()
-            for (k in cur.keys) if (BackupCodec.keepPrefKey(name, k)) e.remove(k)
+            if (!merge) for (k in cur.keys) if (BackupCodec.keepPrefKey(name, k)) e.remove(k)
             for ((k, v) in map) {
                 val old = cur[k]
                 if (old != null && !sameType(old, v)) { skipped++; continue }
@@ -115,7 +115,7 @@ object BackupManager {
         for (r in roots) {
             val dst = rootDir(ctx, r) ?: continue
             dst.mkdirs()
-            for ((rel, f) in listRoot(dst)) if (BackupCodec.keepFile(r, rel)) f.delete()
+            if (!merge) for ((rel, f) in listRoot(dst)) if (BackupCodec.keepFile(r, rel)) f.delete()
             val src = File(u.staging, r)
             for (rel in u.files[r].orEmpty()) {
                 val s = File(src, rel); val d = File(dst, rel)

@@ -338,6 +338,16 @@ fun V2App(vm: MainViewModel) {
         // si hay versión nueva y no se pospuso en esta sesión, abre el diálogo.
         val updState by com.taocrypt.micmask.update.Updater.state.collectAsStateWithLifecycle()
         LaunchedEffect(Unit) {
+            // Copia automática / recordatorio al abrir (fase 22)
+            runCatching {
+                if (com.taocrypt.micmask.backup.BackupPlus.due(ctx)) {
+                    if (ctx.getSharedPreferences("ui", 0).getBoolean("bk_reminder", false))
+                        android.widget.Toast.makeText(ctx, tr("界面：Toca hacer copia de seguridad"),
+                            android.widget.Toast.LENGTH_LONG).show()
+                    else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        com.taocrypt.micmask.backup.BackupPlus.create(ctx, true, "", "local") }
+                }
+            }
             kotlinx.coroutines.delay(2000)
             val u = com.taocrypt.micmask.update.Updater.state.value
             if (u is com.taocrypt.micmask.update.Updater.State.Idle ||
