@@ -113,3 +113,37 @@ class FocusGateFallback(private val drops: Int = EchoPolicy.FOCUS_DROPS_FOR_GATE
         return Act.NONE
     }
 }
+
+/**
+ * No. 34 anti-feedback monitorización: sin auriculares la ganancia de
+ * monitor se limita (segura) y si el nivel sube de forma sostenida
+ * (realimentación micrófono→altavoz→micrófono) baja sola hasta cortar.
+ * No promete cero eco por altavoz: con auriculares no hay realimentación.
+ */
+class AntiFeedback {
+    var gain: Float = 1f; private set
+    var cuts: Int = 0; private set
+    private var hotFrames = 0
+    private var lastRms = 0f
+    private var rising = 0
+
+    /** Ganancia segura según ruta: altavoz 0.35, auriculares 1.0. */
+    fun safeGain(speaker: Boolean): Float = if (speaker) 0.35f else 1f
+
+    /** Alimenta RMS de cada trama; devuelve ganancia a aplicar. */
+    fun step(rms: Float, speaker: Boolean): Float {
+        if (!speaker) { gain = 1f; hotFrames = 0; rising = 0; lastRms = rms; return gain }
+        if (gain > safeGain(true)) gain = safeGain(true)
+        if (rms > 0.85f) hotFrames++ else hotFrames = 0
+        if (rms > lastRms + 0.05f && rms > 0.6f) rising++ else rising = 0
+        lastRms = rms
+        if (hotFrames >= 3 || rising >= 4) {
+            gain = (gain * 0.5f).coerceAtLeast(0.05f); cuts++
+            hotFrames = 0; rising = 0
+        } else if (rms < 0.3f && gain < safeGain(true)) {
+            gain = (gain * 1.02f).coerceAtMost(safeGain(true)) // recuperación lenta
+        }
+        return gain
+    }
+    fun reset() { gain = 1f; hotFrames = 0; rising = 0; lastRms = 0f }
+}

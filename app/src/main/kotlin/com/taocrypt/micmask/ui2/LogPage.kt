@@ -135,8 +135,6 @@ fun LogPage(vm: MainViewModel) {
                 Row(Modifier.clip(persShape()).background(if (on) l.color.copy(alpha = 0.18f) else chipBg)
                     .clickable { levels = if (on) levels - l.c else levels + l.c }
                     .padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(8.dp).clip(persShape()).background(if (on) l.color else summary.copy(alpha = 0.4f)))
-                    Spacer(Modifier.width(5.dp))
                     Text("${l.name} ${counts[l.c] ?: 0}", fontSize = persFontSize(14f), color = if (on) l.color else summary,
                         fontWeight = if (on) persFontWeight(FontWeight.SemiBold) else persFontWeight(FontWeight.Normal))
                 }

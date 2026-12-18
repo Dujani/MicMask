@@ -815,7 +815,7 @@ internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: 
                 Column { HexIcon(Icons.Outlined.CloudUpload, null, 52.dp)
                     Text(tr("界面：Este teléfono recibe"), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold), color = DesignText)
                     Text(tr("界面：Recibe la voz de otro dispositivo"), fontSize = persFontSize(14f), color = DesignMuted)
-                    if (ls.rxWant) Box(Modifier.padding(top = 4.dp).size(7.dp).clip(persShape()).background(DesignGreen)) } }
+                    } }
         }
         Spacer(Modifier.heightMod(12.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

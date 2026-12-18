@@ -2891,6 +2891,9 @@ class InjectorService : Binder {
     }
 
     private val monBuf = ShortArray(SR / 100)
+    /** No. 34 anti-feedback: ganancia segura altavoz + corte por realimentación. */
+    private val antiFeedback = AntiFeedback()
+    private val monScaled = ShortArray(SR / 100)
 
     // ------------------------------------------------------------ 软件回声消除（AEC3，一期：参考 = 本进程的耳返 / 录制预览）
     /**
@@ -3036,13 +3039,27 @@ class InjectorService : Binder {
                 aecAlign.writeZeros(zw); pre -= zw
             }
             val off = monQ.skip.coerceIn(0, n)
-            val w = t.write(mono, off, n - off, AudioTrack.WRITE_NON_BLOCKING)
+            // No. 34: ruta altavoz -> ganancia segura y anti-feedback.
+            val routed = if (Build.VERSION.SDK_INT >= 24)
+                runCatching { t.routedDevice?.type }.getOrNull() else null
+            val speaker = routed == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER ||
+                routed == android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE || routed == 24
+            var rms = 0.0
+            for (i in off until n) { val v = mono[i] / 32768.0; rms += v * v }
+            rms = if (n > off) kotlin.math.sqrt(rms / (n - off)) else 0.0
+            val g = antiFeedback.step(rms.toFloat(), speaker)
+            val src = if (g < 0.999f) {
+                for (i in off until n) monScaled[i] =
+                    (mono[i] * g).toInt().coerceIn(-32768, 32767).toShort()
+                monScaled
+            } else mono
+            val w = t.write(src, off, n - off, AudioTrack.WRITE_NON_BLOCKING)
             if (w < 0) setMonitor(false)
             else {
                 // 2.1.1-alpha.6：软件 AEC 的参考只记实际写进耳返的样本（缓冲满时没写进去的不会外放，以前照记 n 个，参考与真实外放逐渐错位）
                 if (w < n - off) { aecMonDrop += (n - off - w).toLong(); aecMonPartial++ }
                 // 不论 AEC 开没开都记（记的是这个 AudioTrack 的帧号，排队和对齐都靠它）
-                if (w > 0) aecAlign.write(mono, off, w)
+                if (w > 0) aecAlign.write(src, off, w)
             }
         }
         val done = synchronized(capLock) {
