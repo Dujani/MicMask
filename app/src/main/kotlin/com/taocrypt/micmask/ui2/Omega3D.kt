@@ -15,11 +15,14 @@ import com.taocrypt.micmask.VisualCi
 import io.github.sceneview.FrameRatePolicy
 import io.github.sceneview.RenderQuality
 import io.github.sceneview.SceneView
+import io.github.sceneview.SurfaceType
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberEnvironment
+import io.github.sceneview.rememberEnvironmentLoader
 import kotlin.math.sin
 
 /**
@@ -45,6 +48,7 @@ internal fun Omega3DHero(
     modifier: Modifier = Modifier,
 ) {
     val engine = rememberEngine()
+    val environmentLoader = rememberEnvironmentLoader(engine)
     val cameraNode = rememberCameraNode(engine) {
         position = Position(0f, 0.15f, 4.6f)
     }
@@ -61,6 +65,9 @@ internal fun Omega3DHero(
         engine = engine,
         cameraNode = cameraNode,
         cameraManipulator = null,
+        surfaceType = SurfaceType.TextureSurface,
+        environmentLoader = environmentLoader,
+        environment = rememberEnvironment(environmentLoader, isOpaque = false),
         isOpaque = false,
         autoCenterContent = false,
         autoFitContent = false,
