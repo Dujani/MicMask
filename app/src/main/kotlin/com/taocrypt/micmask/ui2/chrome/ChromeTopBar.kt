@@ -111,7 +111,7 @@ fun ChromeTopBar(
                     .graphicsLayer { alpha = band() }
                     .then(
                         if (hazeState != null) Modifier.hazeEffect(hazeState) {
-                            blurEffect { style = omegaStyle }
+                            style = omegaStyle
                             backgroundColor = surface
                             blurRadius = BandBlurRadius
                             noiseFactor = 0f
@@ -179,7 +179,7 @@ fun ChromeBackButton(onClick: () -> Unit, hazeState: HazeState?, modifier: Modif
             .clip(persShape())
             .then(
                 if (hazeState != null) Modifier.hazeEffect(hazeState) {
-                    blurEffect { style = omegaStyle }
+                    style = omegaStyle
                     backgroundColor = surface
                     blurRadius = 16.dp
                     tints = listOf(HazeTint(tint))

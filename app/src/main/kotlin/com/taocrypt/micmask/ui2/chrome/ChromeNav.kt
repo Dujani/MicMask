@@ -108,7 +108,7 @@ internal fun Modifier.softGlassSurface(hazeState: HazeState?, shape: Shape, elev
         .clip(shape)
         .then(
             if (hazeState != null) Modifier.hazeEffect(hazeState) {
-                blurEffect { style = omegaStyle }
+                style = omegaStyle
                 backgroundColor = surface
                 blurRadius = blur
                 noiseFactor = 0.03f

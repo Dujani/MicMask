@@ -4,14 +4,18 @@ import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.BlendMode
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.airbnb.lottie.compose.LottieAnimation
+import com.airbnb.lottie.LottieProperty
 import com.airbnb.lottie.compose.LottieCompositionSpec
+import com.airbnb.lottie.compose.rememberLottieDynamicProperties
+import com.airbnb.lottie.compose.rememberLottieDynamicProperty
 import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import com.airbnb.lottie.compose.rememberLottieComposition
@@ -113,10 +117,17 @@ internal fun OmegaLottieWave(
         restartOnPlay = false,
         speed = if (omegaQuality() == OmegaQuality.REDUCED) 0.72f else 1f,
     )
+    val dynamicProperties = rememberLottieDynamicProperties(
+        rememberLottieDynamicProperty(
+            property = LottieProperty.COLOR_FILTER,
+            value = { PorterDuffColorFilter(tint.toArgb(), PorterDuff.Mode.SRC_IN) },
+            keyPath = arrayOf("**"),
+        ),
+    )
     LottieAnimation(
         composition = composition,
         progress = { if (VisualCi.active) 0.35f else progress },
         modifier = modifier,
-        colorFilter = ColorFilter.tint(tint, BlendMode.SrcIn),
+        dynamicProperties = dynamicProperties,
     )
 }
