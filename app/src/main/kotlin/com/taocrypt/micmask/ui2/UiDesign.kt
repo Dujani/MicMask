@@ -403,8 +403,8 @@ private fun RefHero(vm: MainViewModel, st: UiState, mine: Boolean, onStart: () -
                 // hexagonal, núcleo y onda PBR renderizados en vivo.
                 Omega3DHero(
                     active = live,
-                    primary = pc.primary,
-                    secondary = pc.secondary,
+                    primary = pc.accent,
+                    secondary = pc.glow,
                     modifier = Modifier.size(128.dp),
                 )
                 val heroShape = if (persConfig().shape == 0) pal.hero else persIconShape()
