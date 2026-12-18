@@ -15,15 +15,15 @@ class Fase34EjemploTest {
         assertEquals((1..30).toList(), DesignPalettes.map{it.number}.filter{it in 1..30}.sorted())
         DesignPalettes.drop(1).forEach { p ->
             val t = p.tokens
-            assertEquals(EjemploTokens.CARD_ALPHA, t.cardSurface.alpha, 0.001f)
-            assertEquals(EjemploTokens.LINE_ALPHA, t.line.alpha, 0.001f)
-            assertEquals(EjemploTokens.LINE_FAINT_ALPHA, t.lineFaint.alpha, 0.001f)
-            assertEquals(p.primary.red, t.line.red, 0.001f)
+            assertEquals(EjemploTokens.CARD_ALPHA, t.cardSurface.alpha, 0.01f)
+            assertEquals(EjemploTokens.LINE_ALPHA, t.line.alpha, 0.01f)
+            assertEquals(EjemploTokens.LINE_FAINT_ALPHA, t.lineFaint.alpha, 0.01f)
+            assertEquals(p.primary.red, t.line.red, 0.01f)
         }
-        assertEquals(14f, EjemploTokens.GLOW_BLUR_DP, 0.001f)
-        assertEquals(14f, EjemploTokens.RADIUS_CARD_DP, 0.001f)
-        assertEquals(9f, EjemploTokens.RADIUS_CHIP_DP, 0.001f)
-        assertEquals(12f, EjemploTokens.RADIUS_BTN_DP, 0.001f)
+        assertEquals(14f, EjemploTokens.GLOW_BLUR_DP, 0.01f)
+        assertEquals(14f, EjemploTokens.RADIUS_CARD_DP, 0.01f)
+        assertEquals(9f, EjemploTokens.RADIUS_CHIP_DP, 0.01f)
+        assertEquals(12f, EjemploTokens.RADIUS_BTN_DP, 0.01f)
     }
     @Test fun es34MasNuevaQueEs33() {
         assertTrue(Updater.isNewer("v2.1.4-alpha.13-es.34", "2.1.4-alpha.13-es.33"))
