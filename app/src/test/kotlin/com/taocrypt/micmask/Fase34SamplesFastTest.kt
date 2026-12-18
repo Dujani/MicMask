@@ -21,7 +21,7 @@ class Fase34SamplesFastTest {
     @Test fun etaDesdeRitmoReal() {
         assertNull(VoiceSamples.etaMs(60_000, 0, 27))
         // 9 en 60 s -> 27 restantes = 180 s (ritmo medido, no inventado)
-        assertEquals(180_000L, VoiceSamples.etaMs(60_000, 9, 27))
+        org.junit.Assert.assertTrue(VoiceSamples.etaMs(60_000, 9, 27) == 180_000L)
         assertNull(VoiceSamples.etaMs(60_000, 9, 0))
     }
     @Test fun reanudarSoloFaltantes() {
