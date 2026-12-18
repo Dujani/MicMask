@@ -93,6 +93,22 @@ class UpdaterDetectionTest {
         assertFalse(Updater.shouldCheck(120_000L, last, Updater.MIN_INTERVAL_MS, auto = true, busy = false))
     }
 
+    @Test fun saltoDeNumerosSiempreLaMasReciente() {
+        // 35 → 40 y 37 → 38: no se exige el número siguiente.
+        assertTrue(Updater.isNewerRelease("v2.1.4-alpha.13-es.40", 245, "2.1.4-alpha.13-es.35", 240))
+        assertTrue(Updater.isNewerRelease("v2.1.4-alpha.13-es.38", 243, "2.1.4-alpha.13-es.37", 242))
+        assertFalse(Updater.isNewerRelease("v2.1.4-alpha.13-es.38", 243, "2.1.4-alpha.13-es.38", 243))
+        assertFalse(Updater.isNewerRelease("v2.1.4-alpha.13-es.37", 242, "2.1.4-alpha.13-es.38", 243))
+        // Sin versionCode en la release manda la etiqueta mayor, también con salto.
+        assertTrue(Updater.isNewerRelease("v2.1.4-alpha.13-es.40", 0, "2.1.4-alpha.13-es.35", 240))
+        // Atom desordenado: gana la mayor, no la primera ni la siguiente.
+        assertEquals("v2.1.4-alpha.13-es.40", Updater.bestTag(listOf(
+            "v2.1.4-alpha.13-es.36", "v2.1.4-alpha.13-es.40", "v2.1.4-alpha.13-es.38"), beta = true))
+        // Diálogo una vez por versión mayor: posponer la 38 no silencia la 40.
+        assertFalse(Updater.shouldAutoShow("v2.1.4-alpha.13-es.38", skipped = "", dismissed = "v2.1.4-alpha.13-es.38"))
+        assertTrue(Updater.shouldAutoShow("v2.1.4-alpha.13-es.40", skipped = "", dismissed = "v2.1.4-alpha.13-es.38"))
+    }
+
     @Test fun progresoDescarga0a100() {
         assertEquals(0, Updater.percent(0, 76_021_746))
         assertEquals(50, Updater.percent(38_010_873, 76_021_746))

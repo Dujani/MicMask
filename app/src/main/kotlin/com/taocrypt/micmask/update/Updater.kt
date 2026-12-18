@@ -92,7 +92,7 @@ object Updater {
 
     // ---------------------------------------------------------------- 数据
     data class Asset(val name: String, val url: String, val size: Long)
-    data class Release(val tag: String, val notes: String, val pageUrl: String, val assets: List<Asset>, val minVersion: String?) {
+    data class Release(val tag: String, val notes: String, val pageUrl: String, val assets: List<Asset>, val minVersion: String?, val versionCode: Int = 0) {
         val version get() = tag.removePrefix("v").removePrefix("V")
         fun forces(current: String = BuildConfig.VERSION_NAME) = minVersion != null && isNewer(minVersion, current)
         fun apk(): Asset? = assets.firstOrNull { it.name.endsWith(".apk") && it.name.contains("arm64") } ?: assets.firstOrNull { it.name.endsWith(".apk") }
@@ -189,6 +189,12 @@ object Updater {
         return false
     }
 
+    /** No. 39: siempre la más reciente, aunque salte números (35→40,
+     *  37→38). Manda el versionCode mayor; sin versionCode en la release
+     *  manda la etiqueta mayor. Nunca exige el número siguiente. */
+    fun isNewerRelease(remoteTag: String, remoteCode: Int, localTag: String, localCode: Int): Boolean =
+        if (remoteCode > 0 && localCode > 0) remoteCode > localCode else isNewer(remoteTag, localTag)
+
     /** Progreso de descarga 0–100 para el diálogo; sin total conocido, 0. */
     fun percent(got: Long, total: Long): Int =
         if (total <= 0) 0 else ((got.coerceIn(0, total) * 100) / total).toInt()
@@ -237,7 +243,7 @@ object Updater {
         val min = j.optString("min_supported_version").takeIf { it.isNotBlank() && it != "null" }?.removePrefix("v")
         return Release(tag, stripMin(notes), if (tag.isEmpty()) RELEASES else "$RELEASES/tag/$tag",
             (0 until arr.length()).map { arr.getJSONObject(it) }.map { Asset(it.optString("name"), it.optString("url"), it.optLong("size")) },
-            min ?: parseMin(notes))
+            min ?: parseMin(notes), j.optInt("versionCode", j.optInt("version_code", 0)))
     }
 
     /** 并发跑 [blocks]，返回第一个非 null 结果 */
@@ -269,17 +275,17 @@ object Updater {
     }
 
     private suspend fun fetchRelease(ctx: Context): Release {
-        val beta = betaChannel(ctx)
+        val beta = true // No. 39: sin excepción, la más reciente del fork (todas son pre-release es.N)
         val noStable = Exception(tr("还没有发布稳定版，可在设置里切到测试版"))
         var last: Exception = Exception(tr("网络不通"))
         // 1) Atom de releases (incluye pre-releases, sin cuota de API) →
         //    update.json real de la etiqueta más nueva del canal.
         try {
-            val tag = bestTag(parseAtomTags(getText(RELEASES_ATOM, 8000)), beta)
+            val tag = bestTag(parseAtomTags(getText("$RELEASES_ATOM?_=${System.currentTimeMillis()}", 8000)), beta)
             if (tag != null) {
                 for (m in userMirrors(ctx) + listOf<String?>(null)) {
                     try {
-                        val r = fromUpdateJson(JSONObject(getText(mirrorUrl(m, updateJsonUrl(tag)), 6000)))
+                        val r = fromUpdateJson(JSONObject(getText(mirrorUrl(m, updateJsonUrl(tag)) + "?_=" + System.currentTimeMillis(), 6000)))
                         if (r.tag.isNotEmpty()) return r
                     } catch (e: Exception) { last = e }
                 }
@@ -407,7 +413,7 @@ object Updater {
         scope.launch {
             try {
                 val r = fetchRelease(ctx.applicationContext)
-                if (isNewer(r.tag, BuildConfig.VERSION_NAME)) {
+                if (isNewerRelease(r.tag, r.versionCode, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)) {
                     L.i("更新：发现 ${r.tag}${if (r.forces()) "（强制）" else ""}")
                     if (r.forces()) forced.value = r
                     if (shouldAutoShow(ctx, r.tag, forced = r.forces())) dialog.value = true // en la interfaz principal; descargar solo si acepta
