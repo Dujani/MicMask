@@ -375,11 +375,19 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                 }
             }
             status?.let { Text(it, fontSize = persFontSize(14f), color = Dim) }
+            remember(samples, voice) { if (voice.isBlank()) null else VoiceSamples.calibration(ctx, voice) }?.let { cal ->
+                Text(tr("界面：Calibración A/B: índice {0}, protección {1}, claridad {2}/5, referencia {3}. Tonos recomendados: -8 a +8.",
+                    "%.2f".format(cal.indexRate), "%.2f".format(cal.protect),
+                    "%.1f".format(cal.clarity), cal.referenceSource),
+                    fontSize = persFontSize(14f), color = Dim,
+                    textAlign = TextAlign.Justify, modifier = Modifier.fillMaxWidth())
+            }
 
             // ---- reproductor
             val selInfo = samples[selected]
             Spacer(Modifier.height(2.dp))
-            Text(keyLabel(selected) + (selInfo?.quality?.let { " · " + "%.1f/5".format(it.score) } ?: ""),
+            Text(keyLabel(selected) + (selInfo?.quality?.let { " · " + "%.1f/5".format(it.score) +
+                " · " + tr("界面：Claridad {0}/5", "%.1f".format(it.clarity)) } ?: ""),
                 fontWeight = persFontWeight(FontWeight.SemiBold))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(
@@ -475,7 +483,8 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                                                     checked = if (key in checked) checked - key else checked + key
                                                 },
                                             )
-                                            Text(pitchLabel(pitch) + if (key == best) " ★" else "",
+                                            Text(pitchLabel(pitch) + if (key == best) " ★" else "" +
+                                                if (VoiceSamples.recommendedPitch(pitch)) "" else " ·",
                                                 fontWeight = persFontWeight(FontWeight.SemiBold),
                                                 fontSize = persFontSize(16f, PERS_CAT_BUTTON),
                                                 textAlign = TextAlign.Center)

@@ -5,8 +5,17 @@ import com.taocrypt.micmask.AudioIo
 import com.taocrypt.micmask.L
 import com.taocrypt.micmask.ModelStore
 import com.taocrypt.micmask.VcEngine
+import com.taocrypt.micmask.Prefs
+import com.taocrypt.micmask.VoiceCfg
 import com.taocrypt.micmask.tr
+import com.taocrypt.micmask.tts.ChatterboxProvider
+import com.taocrypt.micmask.tts.PiperProvider
+import com.taocrypt.micmask.tts.PocketProvider
+import com.taocrypt.micmask.tts.SystemTtsProvider
+import com.taocrypt.micmask.tts.TtsProvider
+import micmask.core.Resampler
 import micmask.core.RvcConfig
+import micmask.core.RvcPipeline
 import micmask.core.Wav
 import java.io.File
 import kotlin.math.PI
@@ -59,7 +68,12 @@ object VoiceSamples {
         val clipRatio: Float,      // fracción de muestras en recorte (|x| >= 0.999)
         val silenceRatio: Float,   // fracción de tramas de 20 ms bajo -50 dBFS
         val envelopeCorr: Float,   // correlación de envolvente con la referencia (0..1)
+        val clarity: Float = 0f,   // inteligibilidad estimada 0..5 (No. 35, no es escucha humana)
     )
+
+    /** Calibración elegida por A/B para esta voz (No. 35). */
+    data class Calibration(val indexRate: Float, val protect: Float, val overlapFrames: Int,
+                           val clarity: Float, val referenceSource: String)
 
     class Cancelled : RuntimeException("voice samples cancelled")
 
@@ -85,7 +99,7 @@ object VoiceSamples {
             .joinToString("").trim('.').ifEmpty { "_" }
 
     fun cacheDir(ctx: Context, voice: String): File =
-        File(File(ctx.filesDir, "voice-samples"), sanitizeVoice(voice))
+        File(File(ctx.filesDir, "voice-samples-v2"), sanitizeVoice(voice))
 
     private fun pitchToken(pitch: Int) = if (pitch < 0) "m${-pitch}" else "p$pitch"
 
@@ -100,11 +114,25 @@ object VoiceSamples {
     /** Borra toda la caché de samples de una voz (para cuando se elimina la voz). */
     fun deleteForVoice(ctx: Context, voice: String): Boolean {
         if (voice.isBlank()) return false
-        val dir = cacheDir(ctx, voice)
-        if (!dir.exists()) return false
-        val ok = dir.deleteRecursively()
-        L.i("samples: borrada caché de voz $voice (${dir.absolutePath}) ok=$ok")
-        return ok
+        // v2 (No. 35) + v1 distorsionada: borrar ambas sin residuos.
+        val dirs = listOf(cacheDir(ctx, voice),
+            File(File(ctx.filesDir, "voice-samples"), sanitizeVoice(voice)))
+        var ok = true; var existed = false
+        for (dir in dirs) if (dir.exists()) { existed = true; ok = dir.deleteRecursively() && ok }
+        L.i("samples: borrada caché de voz $voice ok=$ok")
+        return existed && ok
+    }
+
+    /** Resumen A/B guardado junto a la caché v2, o null si aún no se calibró. */
+    fun calibration(ctx: Context, voice: String): Calibration? = runCatching {
+        val p = File(cacheDir(ctx, voice), "calibration.txt").readText().trim().split(Regex("\\s+"), limit = 5)
+        if (p.size < 5) null else Calibration(p[0].toFloat(), p[1].toFloat(), p[2].toInt(), p[3].toFloat(), p[4])
+    }.getOrNull()
+
+    private fun writeCalibration(ctx: Context, voice: String, c: Calibration) {
+        runCatching { File(cacheDir(ctx, voice), "calibration.txt").writeText(
+            "%.3f %.3f %d %.3f %s\n".format(java.util.Locale.US, c.indexRate, c.protect,
+                c.overlapFrames, c.clarity, c.referenceSource)) }
     }
 
     /**
@@ -136,15 +164,15 @@ object VoiceSamples {
 
     private fun readQuality(wav: File): Quality? = runCatching {
         val p = qualityFile(wav).readText().trim().split(Regex("\\s+")).map { it.toFloat() }
-        if (p.size < 5) null else Quality(p[0], p[1], p[2], p[3], p[4])
+        if (p.size < 5) null else Quality(p[0], p[1], p[2], p[3], p[4], p.getOrElse(5) { 0f })
     }.getOrNull()
 
     private fun writeQuality(wav: File, q: Quality) {
         runCatching {
             qualityFile(wav).writeText(
                 // Locale.US fijo: con coma decimal el lateral no se podría releer.
-                "%.3f %.2f %.5f %.4f %.4f\n".format(java.util.Locale.US,
-                    q.score, q.rmsDb, q.clipRatio, q.silenceRatio, q.envelopeCorr)
+                "%.3f %.2f %.5f %.4f %.4f %.3f\n".format(java.util.Locale.US,
+                    q.score, q.rmsDb, q.clipRatio, q.silenceRatio, q.envelopeCorr, q.clarity)
             )
         }
     }
@@ -222,24 +250,56 @@ object VoiceSamples {
         try {
             ModelStore.ensureExtractedFromAssets(ctx)
             engine.load(withIndex = hasIndex) { L.i("samples: $it") }
-            // Una sola carga de sesiones y un solo análisis por referencia (4),
-            // reutilizado en sus 9 tonos: antes HuBERT+índice+RMVPE iban 36 veces.
-            for ((group, keys) in missing.groupBy { it.kind to it.sex }) {
+            // No. 35 A/B: 3 calibraciones solo en el primer grupo/tono 0.
+            // La elegida se reutiliza en los 36; análisis 4 grupos + 2 extra de
+            // calibración, nunca 36 análisis (velocidad No. 34 conservada).
+            val groups = missing.groupBy { it.kind to it.sex }
+            val refs = LinkedHashMap<Pair<Kind, Sex>, Pair<FloatArray, String>>()
+            for (g in groups.keys) refs[g] = referenceFor(ctx, g.first, g.second, isCancelled)
+            val prefs = Prefs.main(ctx)
+            val own = if (prefs.getBoolean(VoiceCfg.KEY_ENABLED, false))
+                VoiceCfg.decode(prefs.getString(VoiceCfg.key(voice), null)) else null
+            val userIndex = own?.index ?: prefs.getFloat("indexRate", prefs.getFloat("ai_index", 0.3f))
+            val userProtect = own?.protect ?: prefs.getFloat("protect", prefs.getFloat("ai_protect", 0.33f))
+            val candidates = calibrationCandidates(userIndex, userProtect, hasIndex)
+            val firstGroup = groups.keys.first()
+            val (firstRef, firstSource) = refs[firstGroup]!!
+            var chosen = candidates.first(); var chosenClarity = -1f
+            var firstPrep: RvcPipeline.Prepared? = null
+            for (cand in candidates) {
                 if (isCancelled()) throw Cancelled()
-                val ref = reference(group.first, group.second)
-                val refPre = AudioIo.preprocess16k(ref.copyOf())
-                val baseCfg = RvcConfig(outSampleRate = OUT_SR, pitchShift = 0f,
-                    indexRate = if (hasIndex) 0.3f else 0f, protect = 0.33f, sid = 0,
-                    overlapFrames = 64, topK = 8, seed = 4242L)
-                val prep = engine.prepare(refPre, baseCfg) { _, _ ->
+                val cfg = RvcConfig(outSampleRate = OUT_SR, pitchShift = 0f,
+                    indexRate = cand.indexRate, protect = cand.protect, sid = 0,
+                    overlapFrames = cand.overlapFrames, topK = 8, seed = 4242L)
+                val prep = engine.prepare(normalizeReference(firstRef), cfg) { _, _ ->
                     if (isCancelled()) throw Cancelled() }
+                val probe = cleanOutput(engine.convertPrepared(prep, cfg) { _, _ ->
+                    if (isCancelled()) throw Cancelled() })
+                val clarity = clarityOf(probe, OUT_SR, firstRef, REF_SR)
+                L.i("samples A/B $voice idx=${cand.indexRate} protect=${cand.protect} " +
+                    "overlap=${cand.overlapFrames} claridad=${"%.2f".format(clarity)}/5 ref=$firstSource")
+                if (clarity > chosenClarity) {
+                    chosenClarity = clarity; chosen = cand; firstPrep = prep
+                }
+            }
+            writeCalibration(ctx, voice, Calibration(chosen.indexRate, chosen.protect,
+                chosen.overlapFrames, chosenClarity.coerceAtLeast(0f), firstSource))
+            for ((group, keys) in groups) {
+                if (isCancelled()) throw Cancelled()
+                val (ref, _) = refs[group]!!
+                val baseCfg = RvcConfig(outSampleRate = OUT_SR, pitchShift = 0f,
+                    indexRate = chosen.indexRate, protect = chosen.protect, sid = 0,
+                    overlapFrames = chosen.overlapFrames, topK = 8, seed = 4242L)
+                val prep = if (group == firstGroup && firstPrep != null) firstPrep
+                    else engine.prepare(normalizeReference(ref), baseCfg) { _, _ ->
+                        if (isCancelled()) throw Cancelled() }
                 for (key in keys) {
                     if (isCancelled()) throw Cancelled()
                     onProgress(done, TOTAL, key, eta())
                     val cfg = baseCfg.copy(pitchShift = key.pitch.toFloat(),
                         seed = 4242L + KEYS.indexOf(key))
-                    val out = engine.convertPrepared(prep, cfg) { _, _ ->
-                        if (isCancelled()) throw Cancelled() }
+                    val out = cleanOutput(engine.convertPrepared(prep, cfg) { _, _ ->
+                        if (isCancelled()) throw Cancelled() })
                     if (out.isEmpty()) throw IllegalStateException(
                         tr("界面：La conversión devolvió audio vacío para el tono {0}.", key.pitch))
                     val q = qualityOf(out, OUT_SR, ref, REF_SR)
@@ -248,15 +308,15 @@ object VoiceSamples {
                     val dst = fileFor(ctx, voice, key)
                     val tmp = File(dir, dst.name + ".part")
                     try {
-                        Wav.write(tmp, out, OUT_SR, peak = min(0.95f, peak))
+                        Wav.write(tmp, out, OUT_SR, peak = min(0.89f, peak))
                         if (dst.exists()) dst.delete()
                         if (!tmp.renameTo(dst)) { tmp.copyTo(dst, overwrite = true); tmp.delete() }
                     } catch (t: Throwable) { tmp.delete(); throw t }
                     writeQuality(dst, q)
                     generated++; done++
                     L.i("samples: $voice ${dst.name} calidad=${"%.2f".format(q.score)}/5 " +
-                        "hechos=$done/$TOTAL etaMs=${eta()}")
-                    onSample(key) // visible/reproducible en cuanto termina
+                        "claridad=${"%.2f".format(q.clarity)}/5 hechos=$done/$TOTAL etaMs=${eta()}")
+                    onSample(key)
                     onProgress(done, TOTAL, key, eta())
                 }
             }
@@ -290,13 +350,147 @@ object VoiceSamples {
         val envRef = envelope(reference, referenceSr)
         val silenceRatio = silenceOf(envOut)
         val corr = envelopeCorrelation(envOut, envRef)
-        if (rms < 1e-4) return Quality(0f, rmsDb, clipRatio, silenceRatio, corr)
+        if (rms < 1e-4) return Quality(0f, rmsDb, clipRatio, silenceRatio, corr, 0f)
         val level = (1.0 - abs(rmsDb + 16f) / 18.0).coerceIn(0.0, 1.0)
         val clip = (1.0 - clipRatio * 20.0).coerceIn(0.0, 1.0)
         val excessSilence = max(0f, silenceRatio - silenceOf(envRef) - 0.05f)
         val silence = (1.0 - excessSilence * 2.5).coerceIn(0.0, 1.0)
-        val score = 5.0 * (0.30 * level + 0.25 * clip + 0.20 * silence + 0.25 * corr)
-        return Quality(score.toFloat().coerceIn(0f, 5f), rmsDb, clipRatio, silenceRatio, corr)
+        val clarity = clarityOf(converted, convertedSr, reference, referenceSr)
+        // La claridad manda: una señal con buen nivel pero distorsionada ya no
+        // puede salir con 4.5/5 como en el vídeo de Toji.
+        val score = 5.0 * (0.18 * level + 0.17 * clip + 0.15 * silence + 0.20 * corr) +
+            0.30 * clarity
+        return Quality(score.toFloat().coerceIn(0f, 5f), rmsDb, clipRatio, silenceRatio, corr, clarity)
+    }
+
+
+    /** Candidatos A/B: ajuste del usuario, claridad y timbre. Sin índice, índice 0. */
+    fun calibrationCandidates(userIndex: Float, userProtect: Float, hasIndex: Boolean): List<Calibration> {
+        fun c(i: Float, p: Float) = Calibration(
+            if (hasIndex) i.coerceIn(0f, 1f) else 0f, p.coerceIn(0f, 0.5f), 96, 0f, "")
+        return listOf(c(userIndex, userProtect), c(0.18f, 0.42f), c(0.45f, 0.25f))
+            .distinctBy { "%.3f/%.3f".format(java.util.Locale.US, it.indexRate, it.protect) }
+    }
+
+    /** Tonos útiles recomendados; las 9 opciones siguen disponibles. */
+    fun recommendedPitch(pitch: Int): Boolean = abs(pitch) <= 8
+
+    /** Normaliza por RMS (-18 dBFS) con techo de pico 0.80, sin aplastar a 0.95. */
+    fun normalizeReference(x: FloatArray): FloatArray {
+        if (x.isEmpty()) return x
+        val out = x.copyOf(); var mean = 0.0
+        for (v in out) mean += v; mean /= out.size
+        var sum = 0.0; var peak = 1e-9
+        for (i in out.indices) { out[i] = (out[i] - mean).toFloat()
+            sum += out[i].toDouble() * out[i]; peak = max(peak, abs(out[i]).toDouble()) }
+        val rms = sqrt(sum / out.size)
+        val gain = min(0.126 / max(rms, 1e-9), 0.80 / peak)
+        for (i in out.indices) out[i] = (out[i] * gain).toFloat()
+        return out
+    }
+
+    /** Quita DC, limita suave y funde extremos: sin recorte duro al guardar. */
+    fun cleanOutput(x: FloatArray): FloatArray {
+        if (x.isEmpty()) return x
+        val out = x.copyOf(); var mean = 0.0
+        for (v in out) mean += v; mean /= out.size
+        var peak = 1e-9
+        for (i in out.indices) { out[i] = (out[i] - mean).toFloat(); peak = max(peak, abs(out[i]).toDouble()) }
+        val gain = if (peak > 0.89) 0.89 / peak else 1.0
+        val fade = min(out.size / 2, OUT_SR / 200)
+        for (i in out.indices) {
+            var g = gain
+            if (fade > 0 && i < fade) g *= i.toDouble() / fade
+            if (fade > 0 && i >= out.size - fade) g *= (out.size - 1 - i).toDouble() / fade
+            out[i] = (out[i] * g).toFloat()
+        }
+        return out
+    }
+
+    /**
+     * Inteligibilidad estimada 0..5, honesta: no escucha ni transcribe.
+     * Penaliza recorte, silencios extra, envolvente que no sigue la referencia,
+     * discontinuidades (clics/saltos) y energía fuera de la banda de voz
+     * 300-3400 Hz (DFT por tramas). Sirve para elegir A/B, no promete parecido.
+     */
+    fun clarityOf(converted: FloatArray, convertedSr: Int, reference: FloatArray, referenceSr: Int): Float {
+        if (converted.isEmpty() || reference.isEmpty() || convertedSr <= 0) return 0f
+        var sum = 0.0; var clipped = 0; var jumps = 0; var prev = 0f
+        for ((i, v) in converted.withIndex()) {
+            sum += v.toDouble() * v; if (abs(v) >= 0.999f) clipped++
+            if (i > 0 && abs(v - prev) > 0.45f) jumps++; prev = v
+        }
+        val rms = sqrt(sum / converted.size)
+        if (rms < 1e-4) return 0f
+        val envOut = envelope(converted, convertedSr); val envRef = envelope(reference, referenceSr)
+        val corr = envelopeCorrelation(envOut, envRef)
+        val excessSilence = max(0f, silenceOf(envOut) - silenceOf(envRef) - 0.05f)
+        val clip = (1.0 - clipped.toDouble() / converted.size * 20).coerceIn(0.0, 1.0)
+        val silence = (1.0 - excessSilence * 2.5).coerceIn(0.0, 1.0)
+        val jumpRate = jumps.toDouble() / max(1, converted.size / convertedSr)
+        val smooth = (1.0 - jumpRate / 40.0).coerceIn(0.0, 1.0)
+        val band = voiceBandRatio(converted, convertedSr)
+        val bandScore = ((band - 0.35) / 0.55).coerceIn(0.0, 1.0)
+        return (5.0 * (0.30 * corr + 0.20 * clip + 0.15 * silence + 0.15 * smooth + 0.20 * bandScore))
+            .toFloat().coerceIn(0f, 5f)
+    }
+
+    /** Fracción de energía espectral en 300-3400 Hz (tramas Hann de 512). */
+    fun voiceBandRatio(x: FloatArray, sampleRate: Int): Float {
+        val n = 512; if (x.size < n || sampleRate <= 0) return 0f
+        var inBand = 0.0; var total = 0.0; var frames = 0
+        var start = 0
+        while (start + n <= x.size && frames < 24) {
+            for (bin in 1 until n / 2) {
+                var re = 0.0; var im = 0.0
+                val w = 2 * PI * bin / n
+                for (i in 0 until n) {
+                    val hann = 0.5 - 0.5 * kotlin.math.cos(2 * PI * i / (n - 1))
+                    val v = x[start + i] * hann
+                    re += v * kotlin.math.cos(w * i); im -= v * sin(w * i)
+                }
+                val e = re * re + im * im; total += e
+                val hz = bin.toDouble() * sampleRate / n
+                if (hz in 300.0..3400.0) inBand += e
+            }
+            frames++; start += max(n, x.size / 24)
+        }
+        return if (total <= 0) 0f else (inBand / total).toFloat().coerceIn(0f, 1f)
+    }
+
+    /**
+     * Referencia hablada real con el mejor TTS ya instalado (Piper por sexo,
+     * Pocket femenina, Chatterbox, sistema español sin red); cantada y último
+     * recurso: sintetizada mejorada. No descarga nada por sorpresa.
+     */
+    private fun referenceFor(ctx: Context, kind: Kind, sex: Sex,
+                             isCancelled: () -> Boolean): Pair<FloatArray, String> {
+        if (kind == Kind.SPEAKING) {
+            val phrase = listOf("Hola, esta es mi voz. Hablo claro, con calma y buena pronunciación.")
+            val providers: List<Pair<TtsProvider, String>> = listOf(
+                PiperProvider to "Piper", PocketProvider to "Pocket",
+                ChatterboxProvider to "Chatterbox", SystemTtsProvider to "Sistema")
+            for ((provider, name) in providers) {
+                val voice = runCatching {
+                    if (provider == SystemTtsProvider) SystemTtsProvider.ensureInit(ctx)
+                    provider.voices(ctx).filter { v ->
+                        v.languageTag.startsWith("es") && provider.isInstalled(ctx, v) &&
+                            (v.gender.isBlank() || v.gender == sex.name.lowercase()) &&
+                            !v.labelKey.contains("red", ignoreCase = true)
+                    }.sortedByDescending { it.gender == sex.name.lowercase() }.firstOrNull()
+                }.getOrNull() ?: continue
+                val audio = runCatching {
+                    provider.synthesize(ctx, voice, phrase, 0.95f, { _, _, _ -> }, isCancelled)
+                }.onFailure { L.w("samples: TTS $name no disponible: ${it.message}") }.getOrNull()
+                if (audio != null && audio.samples.size > audio.sampleRate / 2) {
+                    val at16 = if (audio.sampleRate == REF_SR) audio.samples
+                        else Resampler.convert(audio.samples, audio.sampleRate, REF_SR)
+                    L.i("samples: referencia hablada $name/${voice.id}")
+                    return normalizeReference(at16) to name
+                }
+            }
+        }
+        return normalizeReference(reference(kind, sex)) to "Sintetizada"
     }
 
     /** Envolvente RMS por tramas de 20 ms. */
@@ -368,7 +562,7 @@ object VoiceSamples {
             Kind.SINGING -> singingSegs(base)
         }
         return render(segs, formantScale = if (sex == Sex.MALE) 1.0 else 1.15,
-            attackSec = if (kind == Kind.SPEAKING) 0.015 else 0.06)
+            attackSec = if (kind == Kind.SPEAKING) 0.025 else 0.08)
     }
 
     /** «Ho-la, es-ta es mi voz» abstracto: vocales + ruido consonántico + pausas. */
@@ -377,11 +571,11 @@ object VoiceSamples {
             Seg(dur, base * from, base * to, v, amp = 1.0, noise = noise)
         return listOf(
             Seg(0.06, 0.0, 0.0, amp = 0.0),
-            syl('o', 1.00, 1.06, 0.24, noise = 0.10),
-            syl('a', 1.08, 0.98, 0.30, noise = 0.35),
+            syl('o', 1.00, 1.06, 0.24, noise = 0.05),
+            syl('a', 1.08, 0.98, 0.30, noise = 0.16),
             Seg(0.16, 0.0, 0.0, amp = 0.0),
-            syl('e', 1.04, 1.10, 0.22, noise = 0.45),
-            syl('a', 1.12, 1.02, 0.26, noise = 0.40),
+            syl('e', 1.04, 1.10, 0.22, noise = 0.10),
+            syl('a', 1.12, 1.02, 0.26, noise = 0.18),
             Seg(0.10, 0.0, 0.0, amp = 0.0),
             syl('e', 1.00, 1.04, 0.20, noise = 0.20),
             syl('i', 1.10, 1.14, 0.24, noise = 0.45),
@@ -399,7 +593,7 @@ object VoiceSamples {
         notes.forEachIndexed { i, semis ->
             val f = base * 2.0.pow(semis / 12.0)
             val last = i == notes.lastIndex
-            out += Seg(if (last) 0.62 else 0.40, f, f, vowels[i], amp = 1.0, noise = 0.02, vibrato = true)
+            out += Seg(if (last) 0.62 else 0.40, f, f, vowels[i], amp = 1.0, noise = 0.005, vibrato = true)
         }
         out += Seg(0.06, 0.0, 0.0, amp = 0.0)
         return out
@@ -438,7 +632,7 @@ object VoiceSamples {
                             val d = ln(f / formants[k]) / 0.35
                             g += weights[k] * exp(-0.5 * d * d)
                         }
-                        v += g / h.toDouble().pow(0.7) * sin(h * phase)
+                        v += g / h.toDouble().pow(1.05) * sin(h * phase)
                     }
                     v *= 0.30 * seg.amp
                 }
@@ -455,7 +649,7 @@ object VoiceSamples {
         // Normaliza a pico 0.8 para que HuBERT/RMVPE reciban nivel sano.
         var peak = 1e-9f
         for (s in out) if (abs(s) > peak) peak = abs(s)
-        val gain = 0.8f / peak
+        val gain = 0.65f / peak
         for (i in out.indices) out[i] *= gain
         return out
     }

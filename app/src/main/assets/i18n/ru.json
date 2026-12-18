@@ -3569,5 +3569,7 @@
   "Modelos detectados vía API el {0}.": "Modelos detectados vía API el {0}.",
   "Modelos conocidos; al guardar tu clave se detectan los disponibles de verdad.": "Modelos conocidos; al guardar tu clave se detectan los disponibles de verdad.",
   "界面：Altavoz": "Altavoz",
-  "界面：quedan ~{0}": "осталось ~{0}"
+  "界面：quedan ~{0}": "осталось ~{0}",
+  "界面：Calibración A/B: índice {0}, protección {1}, claridad {2}/5, referencia {3}. Tonos recomendados: -8 a +8.": "Калибровка A/B: индекс {0}, защита {1}, чёткость {2}/5, эталон {3}. Рекомендуемые тона: от -8 до +8.",
+  "界面：Claridad {0}/5": "Чёткость {0}/5"
 }

@@ -68,6 +68,8 @@ object WhatsNew {
         "No. 31: capturas visuales en CI de los 30 diseños con comparación SSIM, PSNR y Delta E por regiones contra cada referencia.",
         "No. 32: diseños reales 01 a 30 calcados de las imágenes: fondo y tarjeta oscurecidos al color dominante medido, relieve con sombra de acento, borde degradado y brillo interior, con medición SSIM/Delta E en CI.",
         "No. 33: distribución de cada referencia 01 a 30 reconstruida pantalla por pantalla: héroe con onda en los 30 diseños, cuadrícula de accesos 3x2, sliders, monitor, botón ancho y fila de estado con datos reales, conservando funciones.",
+        "No. 34: ejemplo aplicado a diseños 1 a 30, equipo Online multi-proveedor, claves por coma, modelos Claude dinámicos, sin puntitos, botón ALTAVOZ anti-eco y samples rápidos.",
+        "No. 35: samples con referencia TTS clara si está instalada, calibración A/B por voz de índice/protección/solape, claridad medida y caché nueva sin reutilizar samples distorsionados.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -122,5 +124,7 @@ object WhatsNew {
         "No. 31: visual CI screenshots of all 30 designs compared with SSIM, PSNR and per-region Delta E against each reference.",
         "No. 32: real designs 01 to 30 traced from the reference images: background and card darkened to the measured dominant color, relief with accent shadow, gradient border and inner highlight, measured with SSIM/Delta E in CI.",
         "No. 33: layout of every reference 01 to 30 rebuilt screen by screen: waveform hero in all 30 designs, 3x2 access grid, sliders, monitor, wide button and real-data status row, keeping all functions.",
+        "No. 34: example applied to designs 1 to 30, multi-provider Online team, comma-separated keys, dynamic Claude models, no selection dots, SPEAKER anti-echo button and fast samples.",
+        "No. 35: samples with a clear TTS reference when installed, per-voice A/B calibration of index/protection/overlap, measured clarity and a new cache that does not reuse distorted samples.",
     )
 }
