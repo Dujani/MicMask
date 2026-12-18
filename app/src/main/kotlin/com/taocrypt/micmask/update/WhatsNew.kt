@@ -78,6 +78,9 @@ object WhatsNew {
         "No. 41: 1. Criterio 1:1 — Descripción: diseños 1 a 30 pantalla por pantalla con la misma distribución de cada referencia, datos de la referencia solo en capturas de comparación de CI y bucle de captura, superposición y corrección con SSIM y Delta E medidos y reportados con honestidad, sin afirmar 1:1 si la medición no lo demuestra.",
         "No. 41: 2. Caché de resultados — Descripción: samples y voz generada se guardan con huella de voz, texto exacto, ajustes, modelo y modo; pedir exactamente lo mismo se entrega al instante sin reprocesar y con la misma calidad, y se puede vaciar en Ajustes con su tamaño real.",
         "No. 41: 3. Aviso honesto Calidad/Velocidad — Descripción: antes de una generación larga se muestra el tiempo y gasto estimado y se elige Calidad, más fiel en consonantes y naturalidad pero más lenta, o Velocidad, menos pasos, antes y con menos gasto, algo más plana; las generaciones cortas no se bloquean.",
+        "No. 42: 1. OMEGA 300 Visual Only — Descripción: diseños 01 a 30 con motores visuales externos compatibles integrados físicamente en la APK y manifiesto de dependencias; funciones, datos, API y lógica intactos.",
+        "No. 42: 2. Cristal y animación reales — Descripción: Haze Materials en navegación, barra superior y desplegables, Miuix Blur para vidrio líquido y Lottie local para la onda del héroe, sin descargas posteriores.",
+        "No. 42: 3. Material por diseño — Descripción: perfiles de cristal, metal, carbono, pastel, perla, madera y mate con textura, reflejos, bisel, relieve y fondo 2.5D, medidos en CI con SSIM y Delta E honestos.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -142,5 +145,8 @@ object WhatsNew {
         "No. 41: 1. 1:1 criterion — Description: designs 1 to 30 screen by screen with the same layout as each reference, reference data only in CI comparison captures, and a capture, overlay and correction loop with honestly measured and reported SSIM and Delta E, without claiming 1:1 if measurement does not prove it.",
         "No. 41: 2. Result cache — Description: samples and generated voice are stored with a fingerprint of voice, exact text, settings, model and mode; asking for exactly the same is delivered instantly without reprocessing and with the same quality, and it can be cleared in Settings with its real size.",
         "No. 41: 3. Honest Quality/Speed notice — Description: before a long generation the estimated time and cost are shown and you choose Quality, more faithful in consonants and naturalness but slower, or Speed, fewer steps, sooner and cheaper, somewhat flatter; short generations are not blocked.",
+        "No. 42: 1. OMEGA 300 Visual Only — Description: designs 01 to 30 with compatible external visual engines physically embedded in the APK and a dependency manifest; functions, data, APIs and logic unchanged.",
+        "No. 42: 2. Real glass and animation — Description: Haze Materials in navigation, top bar and dropdowns, Miuix Blur for liquid glass and local Lottie for the hero waveform, with no post-install downloads.",
+        "No. 42: 3. Material per design — Description: glass, metal, carbon, pastel, pearl, wood and matte profiles with texture, reflections, bevel, relief and a 2.5D background, measured in CI with honest SSIM and Delta E.",
     )
 }

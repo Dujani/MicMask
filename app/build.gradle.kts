@@ -19,8 +19,8 @@ android {
         applicationId = "com.taocrypt.micmask"
         minSdk = 26
         targetSdk = 34
-        versionCode = 246
-        versionName = "2.1.4-alpha.13-es.41"
+        versionCode = 247
+        versionName = "2.1.4-alpha.13-es.42"
         // Beacon 后台（公告 / 推荐位 / 匿名统计 / 反馈）：CI 从 Secrets 注入，源码与本地构建为空 → SDK 关闭
         fun env(k: String) = (System.getenv(k) ?: "").replace("\\", "").replace("\"", "")
         buildConfigField("String", "BEACON_URL", "\"${env("BEACON_URL")}\"")
@@ -138,6 +138,13 @@ dependencies {
     // 柔光玻璃底栏 / 宽屏侧栏 / 模糊顶栏 / 下拉面板的背景模糊（Apache-2.0）：Android 12+ 走 RenderEffect 真模糊，更低版本退化为半透明底色。
     // 1.7.3 与 NetPilot 同版本；要求 Compose UI 1.12（miuix 0.9.4 已带）、Kotlin stdlib 2.3.20+、minSdk 23（本项目 26）。许可见 NOTICE.md
     implementation("dev.chrisbanes.haze:haze:1.7.3")
+    // No. 42 OMEGA 300: presets de material cristal del mismo motor Haze
+    // (Apache-2.0), usados de verdad en navegación, top bar y desplegables.
+    implementation("dev.chrisbanes.haze:haze-materials:1.7.3")
+    // No. 42 OMEGA 300: motor externo de animación vectorial Lottie
+    // (Apache-2.0), composición local res/raw/omega_wave.json en el héroe
+    // de los diseños 01–30; sin red ni descarga posterior.
+    implementation("com.airbnb.android:lottie-compose:6.7.1")
     // 录音 / 合成两页要用到 Mic、Stop、GraphicEq 这些不在 icons-core 里的图标
     implementation("androidx.compose.material:material-icons-extended")
 

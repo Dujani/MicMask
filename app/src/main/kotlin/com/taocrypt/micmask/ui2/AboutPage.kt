@@ -134,6 +134,7 @@ object AboutLinks {
         // 组内顺序 Haze → Miuix → NetPilot（uiround3：随 OS3 动态背景删除移除 MiuixExample）
         tr("界面组件") to listOf(
             Triple("Haze", tr("柔光玻璃、模糊顶栏与下拉面板的背景模糊（Apache-2.0）"), "https://github.com/chrisbanes/haze"),
+            Triple("Lottie", tr("OMEGA 300 视觉引擎：玻璃模糊、液态玻璃与英雄波形动画（Apache-2.0）"), "https://github.com/airbnb/lottie-android"),
             Triple("Miuix", tr("界面组件库；连续曲率圆角用其 miuix-squircle（Apache-2.0）"), "https://github.com/compose-miuix-ui/miuix"),
             Triple("NetPilot", tr("模糊顶栏、玻璃返回按钮、柔光玻璃底栏、宽屏侧栏、下拉弹窗、按钮弹簧动画与省电时关闭模糊的设计参考（Apache-2.0）"), "https://github.com/katiusu/NetPilot"),
         ),

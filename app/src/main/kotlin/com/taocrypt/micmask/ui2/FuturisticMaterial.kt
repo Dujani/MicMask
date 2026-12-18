@@ -44,11 +44,8 @@ internal fun futuristicGlow(pal: DesignPalette): Float =
     if (pal.light) maxOf(pal.glowAlpha, 0.30f) else maxOf(pal.glowAlpha, 0.48f)
 
 /** Reflejo de cristal según material: cristal/metal brillan más. */
-private fun sheenAlpha(pal: DesignPalette): Float = when (pal.material) {
-    DesignMaterial.NEON_GLASS, DesignMaterial.GLASS, DesignMaterial.PEARL -> 0.20f
-    DesignMaterial.METAL, DesignMaterial.CARBON -> 0.16f
-    else -> 0.12f
-}
+private fun sheenAlpha(pal: DesignPalette): Float =
+    omegaMaterialProfile(pal.material).sheenAlpha
 
 /**
  * Gradiente multicapa de superficie: luz superior (blanco/acento),
@@ -92,13 +89,14 @@ internal fun futuristicBorderBrush(selected: Boolean = false): Brush {
 internal fun DrawScope.drawFuturisticTexture(c: PersColors, pal: DesignPalette, selected: Boolean = false) {
     val w = size.width; val h = size.height
     if (w <= 0f || h <= 0f) return
-    val glow = futuristicGlow(pal)
+    val glow = futuristicGlow(pal) * omegaMaterialProfile(pal.material).glowBoost
+    val profile = omegaMaterialProfile(pal.material)
     // Micro-hexágonos de cristal.
-    val hexLine = c.glow.copy(alpha = if (c.light) 0.07f else 0.10f + glow * 0.08f)
+    val hexLine = c.glow.copy(alpha = (if (c.light) 0.07f else 0.10f + glow * 0.08f) * profile.textureAlpha)
     // No. 40 rendimiento: hexágonos algo mayores y textura cacheada en
     // bitmap (abajo) para que el material no cause ANR al iniciar; el
     // aspecto cristal/metal se conserva.
-    val r = min(w, h).coerceIn(34f, 92f) / 2.4f
+    val r = min(w, h).coerceIn(34f, 92f) / 2.4f * profile.hexScale
     val dx = r * 1.732f; val dy = r * 1.5f
     var row = 0; var y = -r
     while (y < h + r) {
@@ -117,7 +115,7 @@ internal fun DrawScope.drawFuturisticTexture(c: PersColors, pal: DesignPalette, 
         y += dy; row++
     }
     // Vetas de metal cepillado.
-    val vein = (if (c.light) Color.White else c.glow).copy(alpha = 0.06f)
+    val vein = (if (c.light) Color.White else c.glow).copy(alpha = 0.06f * profile.textureAlpha)
     var vy = 3f
     while (vy < h) { drawLine(vein, Offset(0f, vy), Offset(w, vy), strokeWidth = 1f); vy += 13f }
     // Reflejos diagonales de cristal (banda ancha + filo brillante).
@@ -146,9 +144,9 @@ internal fun DrawScope.drawFuturisticTexture(c: PersColors, pal: DesignPalette, 
         center = Offset(w * 0.95f, h), radius = w * 0.75f))
     // Bisel: luz arriba/izquierda, sombra abajo/derecha.
     val inset = 2.2f
-    drawLine(Color.White.copy(alpha = if (c.light) 0.65f else 0.42f),
+    drawLine(Color.White.copy(alpha = profile.bevelAlpha * if (c.light) 1.25f else 1f),
         Offset(inset, inset), Offset(w - inset, inset), strokeWidth = 2.2f)
-    drawLine(Color.White.copy(alpha = if (c.light) 0.40f else 0.22f),
+    drawLine(Color.White.copy(alpha = profile.bevelAlpha * 0.62f),
         Offset(inset, inset), Offset(inset, h - inset), strokeWidth = 2.2f)
     drawLine(Color.Black.copy(alpha = if (c.light) 0.18f else 0.55f),
         Offset(inset, h - inset), Offset(w - inset, h - inset), strokeWidth = 2.6f)

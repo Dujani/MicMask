@@ -209,7 +209,7 @@ MicMask 改为：共享通道放在 `/dev/micmask`（专用 SELinux 类型 `micm
 
 ### Haze（Apache-2.0）
 
-[chrisbanes/haze](https://github.com/chrisbanes/haze) `dev.chrisbanes.haze:haze:1.7.3`（Copyright 2024 Christopher Banes and the Haze project contributors）以 Maven 依赖引入，用于柔光玻璃底栏、宽屏侧栏、模糊顶栏和下拉面板的背景模糊（Android 12+ 为 RenderEffect 模糊，更低版本为半透明底色）。Apache-2.0 全文见 notices/Apache-2.0.txt。
+[chrisbanes/haze](https://github.com/chrisbanes/haze) `dev.chrisbanes.haze:haze:1.7.3` + `dev.chrisbanes.haze:haze-materials:1.7.3`（Copyright 2024 Christopher Banes and the Haze project contributors）以 Maven 依赖引入，用于柔光玻璃底栏、宽屏侧栏、模糊顶栏和下拉面板的背景模糊（Android 12+ 为 RenderEffect 模糊，更低版本为半透明底色）。Apache-2.0 全文见 notices/Apache-2.0.txt。
 
 ### 界面外壳：模糊顶栏、柔光玻璃底栏、宽屏侧栏、玻璃下拉选择、按钮弹簧（Apache-2.0，部分改编）
 
@@ -298,7 +298,8 @@ VB-CABLE A+B、C+D 不可分发，MicMask 不附带。VB-CABLE 不是 GPL 软件
 | ShadowHook v2.0.1：进程内供音的 inline hook（静态链进模块的 libmicmask_zyg.so，另带 libshadowhook_nothing.so） | MIT |
 | zygisk-module-sample `zygisk.hpp`：Zygisk API 头文件 | ISC |
 | AndroidX / Jetpack Compose | Apache-2.0 |
-| Haze `dev.chrisbanes.haze:haze:1.7.3`：背景模糊 | Apache-2.0 |
+| Haze `dev.chrisbanes.haze:haze:1.7.3` + `haze-materials:1.7.3`：背景模糊与玻璃材质预设 | Apache-2.0 |
+| Lottie Compose `com.airbnb.android:lottie-compose:6.7.1`：英雄波形矢量动画（本地 `res/raw/omega_wave.json`） | Apache-2.0 |
 | Miuix (compose-miuix-ui)：界面组件库；ui2/glass 液态玻璃组件基于其示例工程；miuix-squircle 连续曲率圆角 | Apache-2.0 |
 | Miuix 0.9.5 miuix-glass / miuix-ui（compose-miuix-ui）：ui2/chrome 中改编的底带曲线、弹簧参数、按压缩放公式等（见上文） | Apache-2.0 |
 | NetPilot（katiusu）：ui2/chrome 模糊顶栏、柔光玻璃底栏、宽屏侧栏、玻璃下拉选择、省电时关闭模糊的设计参考，宽屏判定条件 | Apache-2.0 |

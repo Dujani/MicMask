@@ -6,6 +6,7 @@
 // 模糊由 chrisbanes/haze（Apache-2.0）实现：Android 12+ 真模糊，更低版本退化为半透明渐变遮罩。MicMask 以 GPL-3.0 发布。
 package com.taocrypt.micmask.ui2.chrome
 
+import com.taocrypt.micmask.ui2.omegaHazeStyle
 import com.taocrypt.micmask.ui2.persShape
 
 import androidx.compose.animation.core.LinearEasing
@@ -96,6 +97,7 @@ fun ChromeTopBar(
     } else {
         { fade }
     }
+    val omegaStyle = omegaHazeStyle(surface, strong = true)
     val fadeBrush = remember(surface) { bandFadeBrush(surface) }
     val scrimBrush = remember(surface) { bandScrimBrush(surface) }
     val nav: @Composable () -> Unit = {
@@ -109,6 +111,7 @@ fun ChromeTopBar(
                     .graphicsLayer { alpha = band() }
                     .then(
                         if (hazeState != null) Modifier.hazeEffect(hazeState) {
+                            blurEffect { style = omegaStyle }
                             backgroundColor = surface
                             blurRadius = BandBlurRadius
                             noiseFactor = 0f
@@ -166,6 +169,7 @@ fun ChromeBackButton(onClick: () -> Unit, hazeState: HazeState?, modifier: Modif
     val tint = com.taocrypt.micmask.ui2.persColors().buttonBg
     val fallback = com.taocrypt.micmask.ui2.persColors().buttonBg
     val stroke = SoftGlass.stroke()
+    val omegaStyle = omegaHazeStyle(surface)
     val src = remember { MutableInteractionSource() }
     Box(
         modifier
@@ -175,6 +179,7 @@ fun ChromeBackButton(onClick: () -> Unit, hazeState: HazeState?, modifier: Modif
             .clip(persShape())
             .then(
                 if (hazeState != null) Modifier.hazeEffect(hazeState) {
+                    blurEffect { style = omegaStyle }
                     backgroundColor = surface
                     blurRadius = 16.dp
                     tints = listOf(HazeTint(tint))

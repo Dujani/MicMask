@@ -7,6 +7,7 @@
 // 其余为 MicMask 自写，以 GPL-3.0 发布。
 package com.taocrypt.micmask.ui2.chrome
 
+import com.taocrypt.micmask.ui2.omegaHazeStyle
 import com.taocrypt.micmask.ui2.persShape
 import com.taocrypt.micmask.ui2.PERS_CAT_DESC
 import com.taocrypt.micmask.ui2.persFontSize
@@ -99,11 +100,15 @@ internal fun Modifier.softGlassSurface(hazeState: HazeState?, shape: Shape, elev
     val surface = com.taocrypt.micmask.ui2.persColors().surface
     val fallback = SoftGlass.fallback()
     val stroke = SoftGlass.stroke()
+    // No. 42 OMEGA 300: preset de cristal Haze Materials (motor externo),
+    // adaptado a la superficie real; blur/tinte de Personalización mandan.
+    val omegaStyle = omegaHazeStyle(surface, strong = blur >= 28.dp)
     return this
         .shadow(elevation, shape, clip = false, ambientColor = SoftGlass.ShadowAmbient, spotColor = SoftGlass.ShadowSpot)
         .clip(shape)
         .then(
             if (hazeState != null) Modifier.hazeEffect(hazeState) {
+                blurEffect { style = omegaStyle }
                 backgroundColor = surface
                 blurRadius = blur
                 noiseFactor = 0.03f

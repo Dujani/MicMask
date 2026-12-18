@@ -3624,5 +3624,6 @@
   "界面：Vaciar caché de resultados": "Clear result cache",
   "界面：Se borran {0} resultados guardados ({1}). La próxima vez habrá que generarlos otra vez. No se borran voces, modelos ni samples originales descargados.": "{0} stored results ({1}) will be deleted. Next time they will have to be generated again. Voices, models and downloaded original samples are not deleted.",
   "界面：Vaciar": "Clear",
-  "界面：Caché vaciada: {0} MB liberados.": "Cache cleared: {0} MB freed."
+  "界面：Caché vaciada: {0} MB liberados.": "Cache cleared: {0} MB freed.",
+  "OMEGA 300 视觉引擎：玻璃模糊、液态玻璃与英雄波形动画（Apache-2.0）": "Motores visuais OMEGA 300: desfoque de vidro, vidro líquido e animação da onda principal (Apache-2.0)"
 }

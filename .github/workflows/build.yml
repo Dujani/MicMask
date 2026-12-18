@@ -104,6 +104,8 @@ jobs:
           VER=${{ steps.ver.outputs.version }}
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk dist/MicMask-$VER-android-arm64-v8a.apk
+          # No. 42 OMEGA 300: integración física verificada en el paquete final
+          python3 tools/omega_verify_apk.py dist/MicMask-$VER-android-arm64-v8a.apk
           # 系统权限 + 进程内供音模块（Magisk/KernelSU/APatch）：不含 APK，刷入时复制手机上已装的 MicMask；
           # Zygisk loader / 后端 / ShadowHook 辅助库用同一个 NDK 编译，缺了直接失败（MM_REQUIRE_ZYGISK=1）
           ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" MM_REQUIRE_ZYGISK=1 bash tools/magisk-module/build.sh

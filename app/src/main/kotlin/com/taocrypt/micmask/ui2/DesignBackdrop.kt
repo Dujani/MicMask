@@ -116,6 +116,26 @@ internal fun DrawScope.drawDesignBackdrop(pal: DesignPalette, c: PersColors) {
         drawCircle((if (it % 3 == 0) c.accent else c.glow).copy(alpha = 0.10f + rnd() * 0.30f),
             radius = 1.2f + rnd() * 2.6f, center = Offset(px, py))
     }
+    // No. 42 OMEGA 300: suelo en perspectiva 2.5D y horizonte de luz en
+    // los diseños 01–30 (sin motor 3D: las referencias son interfaces
+    // 2D/2.5D, sin objetos/cámara 3D reales). El diseño 0 no cambia.
+    if (pal.number > 0) {
+        val horizon = size.height * 0.78f
+        val floor = c.glow.copy(alpha = if (c.light) 0.10f else 0.16f)
+        drawLine(floor, Offset(0f, horizon), Offset(size.width, horizon), strokeWidth = 1.6f)
+        for (i in -6..6) {
+            drawLine(floor, Offset(size.width / 2f + i * size.width * 0.035f, horizon),
+                Offset(size.width / 2f + i * size.width * 0.22f, size.height), strokeWidth = 1.1f)
+        }
+        for (i in 1..5) {
+            val y = horizon + (size.height - horizon) * (i * i) / 25f
+            drawLine(floor.copy(alpha = floor.alpha * (1f - i * 0.11f)),
+                Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+        }
+        drawRect(Brush.radialGradient(
+            listOf(c.accent.copy(alpha = glow * 0.28f), Color.Transparent),
+            center = Offset(size.width / 2f, horizon), radius = size.width * 0.72f))
+    }
     // Viñeta suave: oscurece bordes en oscuros, aclara en claros.
     drawRect(Brush.radialGradient(
         listOf(Color.Transparent, (if (c.light) Color.White else Color.Black).copy(alpha = 0.30f)),

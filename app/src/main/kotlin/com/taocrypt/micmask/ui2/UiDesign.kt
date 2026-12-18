@@ -391,12 +391,19 @@ private fun RefHero(vm: MainViewModel, st: UiState, mine: Boolean, onStart: () -
                     overflow = TextOverflow.Ellipsis)
             }
             Box(Modifier.size(128.dp).clickable { onStart() }, contentAlignment = Alignment.Center) {
+                // No. 42 OMEGA 300: onda/anillos vectoriales renderizados por
+                // Lottie (motor externo local); el contorno sigue siendo el
+                // héroe medido de cada diseño y el toque conserva Iniciar.
+                OmegaLottieWave(
+                    active = live,
+                    tint = pc.glow.copy(alpha = if (live) 0.72f else 0.42f),
+                    modifier = Modifier.size(128.dp).alpha(0.82f),
+                )
                 val heroShape = if (persConfig().shape == 0) pal.hero else persIconShape()
                 val pBorder = persConfig().borderScale / 100f
                 Canvas(Modifier.size(128.dp)) {
                     val r = size.minDimension / 2f - 6f
                     val c = Offset(size.width / 2f, size.height / 2f)
-                    drawWaveBars(c, size.width * 1.9f, size.height * 0.42f, pc.glow.copy(alpha = 0.5f))
                     val path = designOutlinePath(heroShape, c, r * 0.72f)
                     val inner = designOutlinePath(heroShape, c, r * 0.60f)
                     drawPath(path, Brush.radialGradient(
