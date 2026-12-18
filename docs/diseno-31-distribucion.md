@@ -19,6 +19,6 @@ SSIM/PSNR/MAE/RMSE/DeltaE LAB por regiones. Línea base (antes de la
 reconstrucción, corrida 50185297605): SSIM medio 0,1973, DeltaE medio
 32,47, clase E en los 30; las capturas 01–04 y 07 salieron en la
 pantalla de carga blanca (media RGB ≈241 en la 01), corregida la
-espera hasta ver INICIAR/DETENER en la interfaz real. El 100 % solo
+espera mínima de 8 s hasta la interfaz real. El 100 % solo
 se afirma con SSIM=1 y DeltaE=0 medidos; la comprobación en el
 RedMagic sigue siendo la prueba final.
