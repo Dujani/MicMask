@@ -3549,5 +3549,15 @@
   "界面：Platino Negro": "Platinum Black",
   "界面：Negro puro con blanco platino y gris titanio.": "Pure black with platinum white and titanium gray.",
   "界面：Menta Zafiro Negro": "Mint Sapphire Black",
-  "界面：Negro puro con verde menta y azul zafiro.": "Pure black with mint green and sapphire blue."
+  "界面：Negro puro con verde menta y azul zafiro.": "Pure black with mint green and sapphire blue.",
+  "Equipo: {0}": "Equipo: {0}",
+  "envío no conectado: no se envía nada": "envío no conectado: no se envía nada",
+  "Principal": "Principal",
+  "Apoyo": "Apoyo",
+  "Equipo de proveedores": "Equipo de proveedores",
+  "Sin equipo: se usa solo el proveedor seleccionado.": "Sin equipo: se usa solo el proveedor seleccionado.",
+  "Varios proveedores se ayudan: reconocimiento principal y de apoyo se comparan A/B (acuerdo, latencia y coste estimado) y si el principal falla manda el apoyo. Solo se ejecuta lo conectado con tu clave, consentimiento y confirmación de pago; lo no conectado se declara y no se envía nada.": "Varios proveedores se ayudan: reconocimiento principal y de apoyo se comparan A/B (acuerdo, latencia y coste estimado) y si el principal falla manda el apoyo. Solo se ejecuta lo conectado con tu clave, consentimiento y confirmación de pago; lo no conectado se declara y no se envía nada.",
+  "Reconocimiento": "Reconocimiento",
+  "Análisis": "Análisis",
+  "TTS/clonación": "TTS/clonación"
 }
