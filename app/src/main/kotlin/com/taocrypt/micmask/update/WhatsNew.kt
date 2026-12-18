@@ -70,6 +70,7 @@ object WhatsNew {
         "No. 33: distribución de cada referencia 01 a 30 reconstruida pantalla por pantalla: héroe con onda en los 30 diseños, cuadrícula de accesos 3x2, sliders, monitor, botón ancho y fila de estado con datos reales, conservando funciones.",
         "No. 34: ejemplo aplicado a diseños 1 a 30, equipo Online multi-proveedor, claves por coma, modelos Claude dinámicos, sin puntitos, botón ALTAVOZ anti-eco y samples rápidos.",
         "No. 35: samples con referencia TTS clara si está instalada, calibración A/B por voz de índice/protección/solape, claridad medida y caché nueva sin reutilizar samples distorsionados.",
+        "No. 36: samples como voice-models: se generan con el modelo y el índice propios de la voz activa a 48 kHz, sin efectos extra; antes usaban un modelo genérico y sonaban robotizados. Caché nueva.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -126,5 +127,6 @@ object WhatsNew {
         "No. 33: layout of every reference 01 to 30 rebuilt screen by screen: waveform hero in all 30 designs, 3x2 access grid, sliders, monitor, wide button and real-data status row, keeping all functions.",
         "No. 34: example applied to designs 1 to 30, multi-provider Online team, comma-separated keys, dynamic Claude models, no selection dots, SPEAKER anti-echo button and fast samples.",
         "No. 35: samples with a clear TTS reference when installed, per-voice A/B calibration of index/protection/overlap, measured clarity and a new cache that does not reuse distorted samples.",
+        "No. 36: samples like voice-models: generated with the active voice own model and index at 48 kHz, no extra effects; before they used a generic model and sounded robotic. New cache.",
     )
 }

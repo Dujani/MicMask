@@ -297,8 +297,7 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
             // repara solo lo faltante/dañado y verifica, Descargar reinstala
             // limpio; si Corregir falla la verificación se ofrece Descargar.
             val quickMissing = remember(availability, st.dlId, baseTick) {
-                com.taocrypt.micmask.repo.BaseModels.missing(ctx).map { it.name } +
-                    listOfNotNull(ModelStore.NET_G.takeIf { ModelStore.locate(ctx, it) == null })
+                com.taocrypt.micmask.repo.BaseModels.missing(ctx).map { it.name }
             }
             val baseBusy = st.dlId == "base-repair" || st.dlId == "base-reinstall"
             fun afterBase(ok: Boolean, reinstall: Boolean) {

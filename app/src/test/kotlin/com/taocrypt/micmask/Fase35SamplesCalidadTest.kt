@@ -15,7 +15,7 @@ class Fase35SamplesCalidadTest {
     @Test fun candidatosAbIncluyenUsuarioClaridadYTimbre() {
         val c = VoiceSamples.calibrationCandidates(0.3f, 0.33f, true)
         assertEquals(3, c.size)
-        assertTrue(c.all { it.overlapFrames == 96 })
+        assertTrue(c.all { it.overlapFrames == 5 }) // No.36: crossfade 50 ms LiveRvc
         assertEquals(0.18f, c[1].indexRate, 0.001f)
         assertEquals(0.42f, c[1].protect, 0.001f)
         assertTrue(VoiceSamples.calibrationCandidates(0.3f, 0.33f, false).all { it.indexRate == 0f })

@@ -4,7 +4,7 @@ import android.content.Context
 import com.taocrypt.micmask.AudioIo
 import com.taocrypt.micmask.L
 import com.taocrypt.micmask.ModelStore
-import com.taocrypt.micmask.VcEngine
+import com.taocrypt.micmask.LiveRvc
 import com.taocrypt.micmask.Prefs
 import com.taocrypt.micmask.VoiceCfg
 import com.taocrypt.micmask.tr
@@ -14,8 +14,6 @@ import com.taocrypt.micmask.tts.PocketProvider
 import com.taocrypt.micmask.tts.SystemTtsProvider
 import com.taocrypt.micmask.tts.TtsProvider
 import micmask.core.Resampler
-import micmask.core.RvcConfig
-import micmask.core.RvcPipeline
 import micmask.core.Wav
 import java.io.File
 import kotlin.math.PI
@@ -38,14 +36,19 @@ import kotlin.math.sqrt
  *    propio teléfono (armónicos ponderados por formantes vocálicos, contorno de
  *    f0, vibrato al cantar, ráfagas de ruido consonántico). Se documenta así en
  *    la interfaz.
- *  - Cada referencia se convierte con un [VcEngine] propio (mismo camino que
- *    MainViewModel.loadEngine/convert: [ModelStore.candidateDirs] +
- *    [RvcConfig] con pitchShift = tono) y se guarda como WAV 40 kHz.
- *  - Ojo honesto: [VcEngine] carga el modelo de conversión de archivos
- *    ([ModelStore.NET_G] + HuBERT + RMVPE); si faltan esos modelos base, o la
- *    voz activa no es RVC (MeanVC2) o no tiene archivos de voz, [check]
- *    devuelve el motivo y no se genera ni se simula ningún sample.
- *  - Caché por voz+tipo+sexo+tono en filesDir/voice-samples/<voz>/, con la
+ *  - No. 36 (causa de la robotización): antes se convertía con [ModelStore.NET_G]
+ *    + [ModelStore.INDEX], el sintetizador/índice GENÉRICOS de archivo (otra
+ *    voz), no con el modelo de la voz activa; por eso Toji sonaba robotizado
+ *    en la app y natural en voice-models (servidor: modelo+índice propios).
+ *    Ahora cada referencia se convierte con [LiveRvc.offline] y
+ *    [ModelStore.engineLocate] de ESTA voz (su sintetizador stream 48 kHz y su
+ *    índice propios, HuBERT+RMVPE), mismo camino que texto→voz clonada, y se
+ *    guarda como WAV 48 kHz. Sin FX extra: formante/RMS/phase-lock/denoise
+ *    apagados y vocoder ORT de grafo completo (sin NEON fp16 ni NPU).
+ *  - Si faltan HuBERT/RMVPE, o la voz activa no es RVC (MeanVC2) o no tiene
+ *    sintetizador propio, [check] devuelve el motivo y no se genera ni se
+ *    simula ningún sample. Ya NO se exige el NET_G genérico.
+ *  - Caché v3 por voz+tipo+sexo+tono en filesDir/voice-samples-v3/<voz>/, con la
  *    calidad medida en un archivo lateral .q junto a cada WAV.
  *  - La calidad /5 se mide de la señal convertida real (RMS, recorte,
  *    silencios y correlación de envolvente con la referencia), fórmula pura en
@@ -58,7 +61,7 @@ object VoiceSamples {
 
     data class SampleKey(val kind: Kind, val sex: Sex, val pitch: Int)
 
-    /** Un sample en caché: archivo WAV 40 kHz + calidad medida (null si aún no se pudo medir). */
+    /** Un sample en caché: archivo WAV 48 kHz + calidad medida (null si aún no se pudo medir). */
     data class SampleInfo(val key: SampleKey, val file: File, val quality: Quality?, val durationMs: Long)
 
     /** Medidas reales de la señal convertida y nota resultante sobre 5. */
@@ -83,7 +86,7 @@ object VoiceSamples {
 
     val PITCHES = listOf(-16, -12, -8, -4, 0, 4, 8, 12, 16)
     const val REF_SR = 16000
-    const val OUT_SR = 40000
+    const val OUT_SR = 48000 // LiveRvc.SR: sintetizador propio de la voz, sin remuestreo de salida
 
     /** Los 36 clips en orden canónico: hablado M/F, cantado M/F, tono ascendente. */
     val KEYS: List<SampleKey> = Kind.entries.flatMap { k ->
@@ -99,7 +102,7 @@ object VoiceSamples {
             .joinToString("").trim('.').ifEmpty { "_" }
 
     fun cacheDir(ctx: Context, voice: String): File =
-        File(File(ctx.filesDir, "voice-samples-v2"), sanitizeVoice(voice))
+        File(File(ctx.filesDir, "voice-samples-v3"), sanitizeVoice(voice))
 
     private fun pitchToken(pitch: Int) = if (pitch < 0) "m${-pitch}" else "p$pitch"
 
@@ -114,8 +117,9 @@ object VoiceSamples {
     /** Borra toda la caché de samples de una voz (para cuando se elimina la voz). */
     fun deleteForVoice(ctx: Context, voice: String): Boolean {
         if (voice.isBlank()) return false
-        // v2 (No. 35) + v1 distorsionada: borrar ambas sin residuos.
+        // v3 (No. 36, modelo propio) + v2/v1 robotizadas: borrar todas sin residuos.
         val dirs = listOf(cacheDir(ctx, voice),
+            File(File(ctx.filesDir, "voice-samples-v2"), sanitizeVoice(voice)),
             File(File(ctx.filesDir, "voice-samples"), sanitizeVoice(voice)))
         var ok = true; var existed = false
         for (dir in dirs) if (dir.exists()) { existed = true; ok = dir.deleteRecursively() && ok }
@@ -123,7 +127,7 @@ object VoiceSamples {
         return existed && ok
     }
 
-    /** Resumen A/B guardado junto a la caché v2, o null si aún no se calibró. */
+    /** Resumen A/B guardado junto a la caché v3, o null si aún no se calibró. */
     fun calibration(ctx: Context, voice: String): Calibration? = runCatching {
         val p = File(cacheDir(ctx, voice), "calibration.txt").readText().trim().split(Regex("\\s+"), limit = 5)
         if (p.size < 5) null else Calibration(p[0].toFloat(), p[1].toFloat(), p[2].toInt(), p[3].toFloat(), p[4])
@@ -147,7 +151,7 @@ object VoiceSamples {
             val f = fileFor(ctx, voice, key)
             if (!f.isFile || f.length() <= 44) continue
             var q = readQuality(f)
-            // WAV propio: cabecera 44 B, PCM16 mono 40 kHz.
+            // WAV propio: cabecera 44 B, PCM16 mono 48 kHz.
             var durMs = (f.length() - 44) / 2 * 1000L / OUT_SR
             if (q == null) {
                 runCatching {
@@ -195,7 +199,7 @@ object VoiceSamples {
             tr("界面：La voz activa es de huella vocal (MeanVC2), no RVC: los samples por tono necesitan una voz RVC."))
         if (ModelStore.voiceFiles(ctx, voice).none { it.name.endsWith(".onnx") }) return Availability(false,
             tr("界面：La voz activa no tiene modelo RVC instalado; no se pueden generar samples."))
-        val missing = listOf(ModelStore.HUBERT, ModelStore.RMVPE, ModelStore.NET_G)
+        val missing = listOf(ModelStore.HUBERT, ModelStore.RMVPE)
             .filter { ModelStore.locate(ctx, it) == null }
         if (missing.isNotEmpty()) return Availability(false,
             tr("界面：Faltan modelos base para convertir ({0}); descarga HuBERT, RMVPE y el modelo de conversión y vuelve.", missing.joinToString(", ")))
@@ -208,8 +212,8 @@ object VoiceSamples {
      * Genera los samples que falten de [voice] (los cacheados se respetan).
      * Bloqueante: llamar fuera del hilo principal. [onProgress] recibe
      * (hechos, 36, clave en curso) y [isCancelled] se consulta entre clips y
-     * dentro de cada conversión (vía el callback de progreso de VcEngine, igual
-     * que la cancelación de conversión de archivos de MainViewModel).
+     * entre clips (cada conversión dura segundos; la cancelación no corta
+     * un clip a medias para no dejar el motor en mal estado).
      */
     /** Orden útil: tono 0 primero en cada grupo, luego ±4, ±8, ±12, ±16. */
     fun generationOrder(missing: List<SampleKey>): List<SampleKey> =
@@ -242,44 +246,63 @@ object VoiceSamples {
         val already = done
         onProgress(done, TOTAL, null, null)
         if (missing.isEmpty()) return GenResult(0, already, TOTAL)
-        val hasIndex = ModelStore.locate(ctx, ModelStore.INDEX) != null
-        val engine = VcEngine(ModelStore.candidateDirs(ctx))
+        // No. 36: índice PROPIO de la voz, no el genérico de archivo.
+        val hasIndex = ModelStore.hasIndex(ctx, voice)
+        // Motor de la voz activa (su sintetizador stream + su índice), igual
+        // que texto→voz clonada; antes VcEngine usaba NET_G/INDEX genéricos.
+        val engine = LiveRvc { canon -> ModelStore.engineLocate(ctx, voice, canon) }
         var generated = 0
         val tStart = System.currentTimeMillis()
         fun eta() = etaMs(System.currentTimeMillis() - tStart, generated, TOTAL - done)
+        // Misma entrada para A/B y para los 36: referencia normalizada a 48 kHz.
+        fun toPcm48(ref16: FloatArray): ShortArray {
+            val at48 = Resampler.convert(normalizeReference(ref16), REF_SR, OUT_SR)
+            return ShortArray(at48.size) { i -> (at48[i].coerceIn(-1f, 1f) * 32767f).toInt().toShort() }
+        }
+        fun convert(pcm48: ShortArray, pitch: Int, cand: Calibration): FloatArray {
+            if (isCancelled()) throw Cancelled()
+            engine.semis = pitch.toFloat()
+            engine.indexRate = cand.indexRate
+            engine.protect = cand.protect
+            val conv = engine.offline(pcm48) { }
+            return cleanOutput(FloatArray(conv.size) { conv[it] / 32768f })
+        }
         try {
             ModelStore.ensureExtractedFromAssets(ctx)
-            engine.load(withIndex = hasIndex) { L.i("samples: $it") }
-            // No. 35 A/B: 3 calibraciones solo en el primer grupo/tono 0.
-            // La elegida se reutiliza en los 36; análisis 4 grupos + 2 extra de
-            // calibración, nunca 36 análisis (velocidad No. 34 conservada).
+            engine.pickCache = File(ctx.filesDir, "pick_samples_${sanitizeVoice(voice)}.txt")
+            // Paridad servidor: sin FX extra y vocoder ORT de grafo completo
+            // (1), sin NEON fp16/NPU ni HuBERT en NPU; puerta de silencio al
+            // mínimo para no recortar la frase, denoise apagado.
+            engine.setVocoder(1)
+            engine.rmsFollow = 0f; engine.formant = 0f; engine.phaseLock = false
+            engine.denoiseIn = false; engine.denoiseOut = false
+            engine.setGate(-80f)
+            engine.load({ L.i("samples: $it") })
+            L.i("samples No.36 voz=$voice modeloPropio=true indicePropio=$hasIndex sr=$OUT_SR vocoder=ORT")
+            // A/B mismo input/settings: solo cambian índice/protección del
+            // candidato, en tono 0 del primer grupo; la sonda ganadora se
+            // reutiliza como ese sample (no se convierte dos veces).
             val groups = missing.groupBy { it.kind to it.sex }
             val refs = LinkedHashMap<Pair<Kind, Sex>, Pair<FloatArray, String>>()
             for (g in groups.keys) refs[g] = referenceFor(ctx, g.first, g.second, isCancelled)
             val prefs = Prefs.main(ctx)
             val own = if (prefs.getBoolean(VoiceCfg.KEY_ENABLED, false))
                 VoiceCfg.decode(prefs.getString(VoiceCfg.key(voice), null)) else null
-            val userIndex = own?.index ?: prefs.getFloat("indexRate", prefs.getFloat("ai_index", 0.3f))
-            val userProtect = own?.protect ?: prefs.getFloat("protect", prefs.getFloat("ai_protect", 0.33f))
+            val userIndex = own?.index ?: prefs.getFloat("ai_index", 0.3f)
+            val userProtect = own?.protect ?: prefs.getFloat("ai_protect", 0.33f)
             val candidates = calibrationCandidates(userIndex, userProtect, hasIndex)
             val firstGroup = groups.keys.first()
             val (firstRef, firstSource) = refs[firstGroup]!!
+            val firstPcm = toPcm48(firstRef)
             var chosen = candidates.first(); var chosenClarity = -1f
-            var firstPrep: RvcPipeline.Prepared? = null
+            var chosenProbe: FloatArray? = null
             for (cand in candidates) {
-                if (isCancelled()) throw Cancelled()
-                val cfg = RvcConfig(outSampleRate = OUT_SR, pitchShift = 0f,
-                    indexRate = cand.indexRate, protect = cand.protect, sid = 0,
-                    overlapFrames = cand.overlapFrames, topK = 8, seed = 4242L)
-                val prep = engine.prepare(normalizeReference(firstRef), cfg) { _, _ ->
-                    if (isCancelled()) throw Cancelled() }
-                val probe = cleanOutput(engine.convertPrepared(prep, cfg) { _, _ ->
-                    if (isCancelled()) throw Cancelled() })
+                val probe = convert(firstPcm, 0, cand)
                 val clarity = clarityOf(probe, OUT_SR, firstRef, REF_SR)
                 L.i("samples A/B $voice idx=${cand.indexRate} protect=${cand.protect} " +
-                    "overlap=${cand.overlapFrames} claridad=${"%.2f".format(clarity)}/5 ref=$firstSource")
+                    "claridad=${"%.2f".format(clarity)}/5 ref=$firstSource")
                 if (clarity > chosenClarity) {
-                    chosenClarity = clarity; chosen = cand; firstPrep = prep
+                    chosenClarity = clarity; chosen = cand; chosenProbe = probe
                 }
             }
             writeCalibration(ctx, voice, Calibration(chosen.indexRate, chosen.protect,
@@ -287,19 +310,12 @@ object VoiceSamples {
             for ((group, keys) in groups) {
                 if (isCancelled()) throw Cancelled()
                 val (ref, _) = refs[group]!!
-                val baseCfg = RvcConfig(outSampleRate = OUT_SR, pitchShift = 0f,
-                    indexRate = chosen.indexRate, protect = chosen.protect, sid = 0,
-                    overlapFrames = chosen.overlapFrames, topK = 8, seed = 4242L)
-                val prep = if (group == firstGroup && firstPrep != null) firstPrep
-                    else engine.prepare(normalizeReference(ref), baseCfg) { _, _ ->
-                        if (isCancelled()) throw Cancelled() }
+                val pcm = if (group == firstGroup) firstPcm else toPcm48(ref)
                 for (key in keys) {
                     if (isCancelled()) throw Cancelled()
                     onProgress(done, TOTAL, key, eta())
-                    val cfg = baseCfg.copy(pitchShift = key.pitch.toFloat(),
-                        seed = 4242L + KEYS.indexOf(key))
-                    val out = cleanOutput(engine.convertPrepared(prep, cfg) { _, _ ->
-                        if (isCancelled()) throw Cancelled() })
+                    val out = if (group == firstGroup && key.pitch == 0 && chosenProbe != null)
+                        chosenProbe!! else convert(pcm, key.pitch, chosen)
                     if (out.isEmpty()) throw IllegalStateException(
                         tr("界面：La conversión devolvió audio vacío para el tono {0}.", key.pitch))
                     val q = qualityOf(out, OUT_SR, ref, REF_SR)
@@ -321,7 +337,7 @@ object VoiceSamples {
                 }
             }
         } finally {
-            runCatching { engine.close() }
+            runCatching { engine.release() }
         }
         return GenResult(generated, already, TOTAL)
     }
@@ -367,7 +383,7 @@ object VoiceSamples {
     /** Candidatos A/B: ajuste del usuario, claridad y timbre. Sin índice, índice 0. */
     fun calibrationCandidates(userIndex: Float, userProtect: Float, hasIndex: Boolean): List<Calibration> {
         fun c(i: Float, p: Float) = Calibration(
-            if (hasIndex) i.coerceIn(0f, 1f) else 0f, p.coerceIn(0f, 0.5f), 96, 0f, "")
+            if (hasIndex) i.coerceIn(0f, 1f) else 0f, p.coerceIn(0f, 0.5f), 5, 0f, "") // 5 tramas = crossfade 50 ms de LiveRvc
         return listOf(c(userIndex, userProtect), c(0.18f, 0.42f), c(0.45f, 0.25f))
             .distinctBy { "%.3f/%.3f".format(java.util.Locale.US, it.indexRate, it.protect) }
     }
