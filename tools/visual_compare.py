@@ -65,9 +65,25 @@ def main():
             rows.append({"number": n, "error": "sin captura"}); continue
         ref = Image.open(ref_p).convert("RGB")
         cap = Image.open(cap_p).convert("RGB")
-        cap_small = cap.resize(ref.size, Image.LANCZOS)
-        a = np.asarray(cap_small).astype(np.float64)
-        b = np.asarray(ref).astype(np.float64)
+        # No. 41 criterio 1:1: normalizar sin deformar. Lienzo común
+        # 504x1120 (proporción de la captura 1008x2240); la referencia se
+        # recorta al centro a esa proporción en vez de estirarse (antes
+        # diseños como el 18 se deformaban un 56 % y el SSIM medía eso).
+        W, H = 504, 1120
+        rw, rh = ref.size
+        target = W / H
+        if rw / rh > target:
+            nw = int(rh * target); x0 = (rw - nw) // 2
+            ref = ref.crop((x0, 0, x0 + nw, rh))
+        else:
+            nh = int(rw / target); y0 = (rh - nh) // 2
+            ref = ref.crop((0, y0, rw, y0 + nh))
+        ref = ref.resize((W, H), Image.LANCZOS)
+        cap_small = cap.resize((W, H), Image.LANCZOS)
+        # Enmascarar barra de estado y gesto inferior: hora/batería de la
+        # lámina nunca coinciden con el emulador y no son diseño de la app.
+        a = np.asarray(cap_small).astype(np.float64)[45:H - 30]
+        b = np.asarray(ref).astype(np.float64)[45:H - 30]
         diff = a - b
         mae = float(np.abs(diff).mean()); rmse = float(np.sqrt((diff ** 2).mean()))
         psnr = float(20 * math.log10(255 / rmse)) if rmse > 0 else float("inf")
@@ -82,7 +98,7 @@ def main():
         Image.blend(cap_small, ref, 0.5).save(os.path.join(out_dir, f"superposicion-{n}.png"))
         Image.fromarray(np.clip(np.abs(diff) * 3, 0, 255).astype(np.uint8)).save(
             os.path.join(out_dir, f"diferencias-{n}.png"))
-        rows.append({"number": n, "capture_size": list(cap.size), "compare_size": list(ref.size),
+        rows.append({"number": n, "capture_size": list(cap.size), "compare_size": [504, 1120],
                      "ssim": round(s, 4), "psnr_db": round(psnr, 2), "mae": round(mae, 2),
                      "rmse": round(rmse, 2), "delta_e_mean": round(de, 2),
                      "delta_e_regions_4x6": regions, "class": classify(s, de)})
@@ -91,10 +107,11 @@ def main():
     report = {"designs": rows,
               "mean_ssim": round(float(np.mean([r["ssim"] for r in ok])), 4) if ok else None,
               "mean_delta_e": round(float(np.mean([r["delta_e_mean"] for r in ok])), 2) if ok else None,
-              "note": "Comparación a 504 px de ancho (referencias reducidas); captura 1008x2240. "
-                      "100% solo si SSIM=1 y DeltaE=0."}
+              "note": "No. 41: lienzo normalizado 504x1120 sin deformar (recorte central "
+                      "de la referencia), barra de estado y gesto enmascarados; "
+                      "captura 1008x2240. 100% solo si SSIM=1 y DeltaE=0."}
     json.dump(report, open(os.path.join(out_dir, "informe.json"), "w"), indent=2, ensure_ascii=False)
-    md = ["# No. 31 — Informe visual CI (diseños 1–30)", "",
+    md = ["# No. 41 — Informe visual CI (diseños 1–30)", "",
           "| N.º | SSIM | PSNR dB | MAE | RMSE | DeltaE | Clase |", "|---|---|---|---|---|---|---|"]
     for r in rows:
         md.append(f"| {r['number']} | {r.get('ssim','—')} | {r.get('psnr_db','—')} | {r.get('mae','—')} "

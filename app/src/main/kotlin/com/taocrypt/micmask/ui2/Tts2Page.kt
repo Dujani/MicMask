@@ -20,7 +20,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.taocrypt.micmask.AudioFormats
 import com.taocrypt.micmask.MainViewModel
+import com.taocrypt.micmask.gen.GenRoute
 import com.taocrypt.micmask.UiState
 import com.taocrypt.micmask.tr
 import com.taocrypt.micmask.tts.PiperProvider
@@ -76,6 +79,7 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
     }
     val installed = voice != null && (provider.id == "system" || voice.id in installedIds)
     val busy = !t2.flow.canStart()
+    var askMode by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 24.dp)) {
         com.taocrypt.micmask.ui2.chrome.ChromeTopSpacer()
@@ -278,7 +282,10 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
                         !installed -> tr("请先下载基础语音")
                         else -> tr("生成语音")
                     },
-                    onClick = { vm.tts2Generate() },
+                    onClick = {
+                        // No. 41: aviso solo si es largo y no está en caché.
+                        if (vm.tts2NeedsModeDialog()) askMode = true else vm.tts2Generate()
+                    },
                     enabled = !busy && t2.text.isNotBlank() && installed,
                     modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
@@ -344,5 +351,14 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
                 }
             }
         }
+    }
+    if (askMode) {
+        GenModeDialog(
+            route = GenRoute.TTS2,
+            units = t2.text.trim().length,
+            detail = tr("界面：Texto de {0} caracteres para tu voz clonada.", t2.text.trim().length),
+            onPick = { mode -> askMode = false; vm.tts2Generate(mode) },
+            onDismiss = { askMode = false },
+        )
     }
 }

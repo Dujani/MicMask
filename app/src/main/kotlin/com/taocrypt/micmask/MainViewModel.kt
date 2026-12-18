@@ -7,6 +7,10 @@ import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.taocrypt.micmask.gen.GenCache
+import com.taocrypt.micmask.gen.GenEstimate
+import com.taocrypt.micmask.gen.GenMode
+import com.taocrypt.micmask.gen.GenRoute
 import com.taocrypt.micmask.tts.canStart
 import micmask.core.RvcConfig
 import micmask.core.Wav
@@ -4687,11 +4691,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * Huella No. 41 de texto→voz clonada: voz destino y su modelo, texto
+     * exacto, proveedor y voz base, velocidad, ajustes de conversión y
+     * modo Calidad/Velocidad. Si algo cambia, no se reutiliza lo guardado.
+     */
+    private fun tts2Fingerprint(mode: GenMode): List<String>? {
+        val st = _tts2.value
+        val provider = tts2Provider()
+        val voice = tts2Voice() ?: return null
+        val targetVoice = if (st.convert) ModelStore.currentVoice(ctx) else null
+        val parts = mutableListOf(
+            "tts2-41", provider.id, voice.id, st.text.trim(),
+            "speed=${st.speed}", "convert=${st.convert}",
+            "target=${targetVoice ?: ""}", "mode=${mode.name}",
+            "voc=${(aiTuneVoc() and 3.inv()) or mode.vocoder}",
+            "tier=${mode.tier}", "index=${aiIndex()}", "protect=${aiProtect()}",
+            "semis=${prefs.getFloat("ai_semis", 0f)}", "rms=${aiRms()}",
+            "formant=${aiFormant()}/${aiFormantAlgo()}", "phase=${aiPhaseLock()}",
+        )
+        if (targetVoice != null) ModelStore.voiceFiles(ctx, targetVoice)
+            .sortedBy { it.name }
+            .forEach { parts += "${it.name}:${it.length()}:${it.lastModified()}" }
+        return parts
+    }
+
+    /** ¿Toca aviso honesto? Solo generación larga y sin acierto de caché. */
+    fun tts2NeedsModeDialog(): Boolean {
+        val st = _tts2.value
+        val text = st.text.trim()
+        if (!GenEstimate.isLong(GenRoute.TTS2, text.length)) return false
+        val mode = GenCache.rememberedMode(ctx)
+        val parts = tts2Fingerprint(mode) ?: return false
+        return GenCache.store(ctx).get(parts) == null
+    }
+
+    /**
      * Genera: texto → voz base → (opcional) conversión a la voz clonada activa.
      * No es tiempo real: tarda unos segundos por frase según el teléfono; el
      * tiempo medido se muestra al terminar, sin promesas.
+     * No. 41: si la huella ya está en caché se entrega al instante sin
+     * reprocesar; si no, se genera con el modo elegido y se guarda.
      */
-    fun tts2Generate() {
+    fun tts2Generate(mode: GenMode = GenCache.rememberedMode(ctx)) {
         val st = _tts2.value
         if (!st.flow.canStart()) return
         val text = st.text.trim()
@@ -4720,11 +4761,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 tr("实时变声正在运行；请先停止，以免通话或游戏卡顿。")))
             return
         }
+        GenCache.rememberMode(ctx, mode)
         tts2Cancel = false
         _tts2.value = st.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Synthesizing(0, 1, 0f))
         tts2Job = viewModelScope.launch(Dispatchers.Default) {
             val t0 = System.currentTimeMillis()
             try {
+                // Caché de resultados: exactamente lo mismo, al instante.
+                val cacheParts = tts2Fingerprint(mode)
+                val cachedFile = cacheParts?.let { GenCache.store(ctx).get(it) }
+                if (cachedFile != null) {
+                    val secs = runCatching {
+                        File(cachedFile.parentFile, cachedFile.name + ".sec")
+                            .readText().trim().toFloat()
+                    }.getOrDefault(0f)
+                    L.i("TTS2 caché: ${cachedFile.name} entregado sin reprocesar (modo=$mode)")
+                    _tts2.value = _tts2.value.copy(
+                        flow = com.taocrypt.micmask.tts.TtsFlowState.Done(
+                            cachedFile, secs, System.currentTimeMillis() - t0, st.convert))
+                    toast(tr("界面：Entregado desde la caché, sin reprocesar."))
+                    return@launch
+                }
                 val chunks = if (voice.languageTag.startsWith("es")) {
                     com.taocrypt.micmask.tts.SpanishText.prepare(text)
                 } else {
@@ -4748,8 +4805,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val e = LiveRvc { canon -> ModelStore.engineLocate(ctx, targetVoice, canon) }
                     try {
                         e.pickCache = File(ctx.filesDir, "pick_tts2_$targetVoice.txt")
-                        e.tune(tu.aiTier, tu.aiGate, tu.aiFeatTh, tu.aiSynTh)
-                        e.setVocoder(aiTuneVoc())
+                        // No. 41 modo: Calidad bloque estándar + vocoder ORT;
+                        // Velocidad bloque ahorrador + vocoder automático.
+                        e.tune(mode.tier, tu.aiGate, tu.aiFeatTh, tu.aiSynTh)
+                        e.setVocoder((aiTuneVoc() and 3.inv()) or mode.vocoder)
                         e.indexRate = aiIndex(); e.protect = aiProtect()
                         e.rmsFollow = aiRms(); e.formant = aiFormant(); e.formantAlgo = aiFormantAlgo()
                         e.phaseLock = aiPhaseLock()
@@ -4770,7 +4829,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     outSeconds = base.seconds
                 }
                 val ms = System.currentTimeMillis() - t0
-                L.i("TTS2 generado: ${outFile.name} ${"%.1f".format(outSeconds)}s en ${ms}ms (proveedor=${provider.id} voz=${voice.id} convertido=${st.convert})")
+                // Guardar en caché con su huella y ritmo real para el aviso.
+                if (cacheParts != null) {
+                    GenCache.store(ctx).put(cacheParts, outFile)?.let { cf ->
+                        runCatching {
+                            File(cf.parentFile, cf.name + ".sec").writeText(outSeconds.toString())
+                        }
+                    }
+                }
+                GenCache.recordRate(ctx, GenRoute.TTS2, mode, ms, text.length)
+                L.i("TTS2 generado: ${outFile.name} ${"%.1f".format(outSeconds)}s en ${ms}ms (proveedor=${provider.id} voz=${voice.id} convertido=${st.convert} modo=$mode)")
                 _tts2.value = _tts2.value.copy(
                     flow = com.taocrypt.micmask.tts.TtsFlowState.Done(outFile, outSeconds, ms, st.convert)
                 )
@@ -6737,7 +6805,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * ⚠️ AR 循环在真机上要跑几十秒到两分钟，**必须有进度回调**（见 runSynthesis 的
      * onStep）。早期版本没有回调，进度条一直卡在 30%，用户报的就是「卡死/闪退」。
      */
-    fun synthesizeTts() {
+    /** Huella No. 41 de GPT-SoVITS: texto, emoción, parámetros y modo. */
+    private fun gsvFingerprint(mode: GenMode): List<String> {
+        val s = _state.value
+        return listOf(
+            "gsv-41", s.ttsText.trim(), s.ttsEmotion,
+            "speed=${s.ttsSpeed}", "temp=${s.ttsTemperature}",
+            "topK=${s.ttsTopK}", "topP=${s.ttsTopP}",
+            "rep=${s.ttsRepetition}", "mode=${mode.name}",
+            "minSteps=${mode.gsvMinSteps}",
+        )
+    }
+
+    /** ¿Toca aviso honesto en GPT-SoVITS? Largo y sin acierto de caché. */
+    fun gsvNeedsModeDialog(): Boolean {
+        val text = _state.value.ttsText.trim()
+        if (!GenEstimate.isLong(GenRoute.GSV, text.length)) return false
+        val mode = GenCache.rememberedMode(ctx)
+        return GenCache.store(ctx).get(gsvFingerprint(mode)) == null
+    }
+
+    fun synthesizeTts(mode: GenMode = GenCache.rememberedMode(ctx)) {
         val s = _state.value
         if (s.ttsBusy) return
 
@@ -6761,6 +6849,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
         val emo = s.ttsEmotion
         val text = s.ttsText.trim()
+        GenCache.rememberMode(ctx, mode)
         _state.value = s.copy(
             ttsBusy = true, ttsLog = "", error = null, ttsResultFile = null,
             ttsStage = tr("加载引擎…"), ttsProgress = 0f,
@@ -6769,7 +6858,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
         viewModelScope.launch {
             try {
-                val out = withContext(Dispatchers.Default) { runSynthesis(text, emo) }
+                // Caché de resultados: exactamente lo mismo, sin reprocesar.
+                val cacheParts = gsvFingerprint(mode)
+                val cachedFile = withContext(Dispatchers.IO) {
+                    GenCache.store(ctx).get(cacheParts)
+                }
+                if (cachedFile != null) {
+                    val secs = runCatching {
+                        File(cachedFile.parentFile, cachedFile.name + ".sec")
+                            .readText().trim().toFloat()
+                    }.getOrDefault(0f)
+                    armQqPending(cachedFile)
+                    TtsLibrary.add(ctx, cachedFile, text, emo)
+                    refreshLibrary()
+                    _state.value = _state.value.copy(
+                        ttsBusy = false, ttsResultFile = cachedFile,
+                        ttsResultSeconds = secs, ttsElapsedMs = 0L,
+                        ttsStage = tr("完成"), ttsProgress = 1f,
+                        toast = tr("界面：Entregado desde la caché, sin reprocesar."))
+                    return@launch
+                }
+                val out = withContext(Dispatchers.Default) { runSynthesis(text, emo, mode) }
+                withContext(Dispatchers.IO) {
+                    GenCache.store(ctx).put(cacheParts, out.first)?.let { cf ->
+                        runCatching {
+                            File(cf.parentFile, cf.name + ".sec")
+                                .writeText(out.second.seconds.toString())
+                        }
+                    }
+                    GenCache.recordRate(ctx, GenRoute.GSV, mode, out.second.totalMs, text.length)
+                }
                 val (file, info) = out
                 // 合成成功即装载为「待发送」，QQ 录音时会自动外放它
                 armQqPending(file)
@@ -6803,7 +6921,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     )
 
     /** 真正的合成流程（后台线程）：G2P -> BERT -> encoder -> AR -> vits */
-    private fun runSynthesis(text: String, emo: String): Pair<File, SynthInfo> {
+    private fun runSynthesis(text: String, emo: String, mode: GenMode): Pair<File, SynthInfo> {
         val t0 = System.currentTimeMillis()
         val sb = StringBuilder()
 
@@ -6843,7 +6961,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             topK = _state.value.ttsTopK,
             topP = _state.value.ttsTopP,
             repetition = _state.value.ttsRepetition,
-            minSteps = 45,
+            // No. 41: Calidad más pasos mínimos AR; Velocidad menos.
+            minSteps = mode.gsvMinSteps,
             onStep = { step ->
                 // AR 长度未知，用「已跑步数」做渐进式进度（每步最多推进到 90%）
                 val p = (0.3f + 0.6f * (1f - kotlin.math.exp(-step / 60f))).coerceAtMost(0.9f)

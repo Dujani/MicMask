@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.taocrypt.micmask.MainViewModel
+import com.taocrypt.micmask.gen.GenRoute
 import com.taocrypt.micmask.RefFeatureStore
 import com.taocrypt.micmask.TtsLibrary
 import com.taocrypt.micmask.UiState
@@ -103,6 +104,7 @@ internal fun TtsPage(vm: MainViewModel, st: UiState) {
     LaunchedEffect(Unit) { vm.refreshTtsModels(); vm.refreshLibrary(); if (st.repoTtsSize == 0L && st.repoUrl.isNotBlank()) vm.refreshRepo() }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { vm.importTtsFiles(it) }
     var delOpen by remember { mutableStateOf(false) }
+    var askMode by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 24.dp)) {
         com.taocrypt.micmask.ui2.chrome.ChromeTopSpacer()
@@ -215,7 +217,10 @@ internal fun TtsPage(vm: MainViewModel, st: UiState) {
             Column(Modifier.padding(16.dp)) {
                 TextButton(
                     when { st.ttsBusy -> tr("合成中…"); !st.ttsReady -> tr("合成模型未就绪"); st.ttsText.isBlank() -> tr("请先输入文字"); else -> tr("开始合成") },
-                    onClick = { vm.synthesizeTts() }, enabled = !st.ttsBusy && st.ttsReady && st.ttsText.isNotBlank(),
+                    onClick = {
+                        // No. 41: aviso solo si es largo y no está en caché.
+                        if (vm.gsvNeedsModeDialog()) askMode = true else vm.synthesizeTts()
+                    }, enabled = !st.ttsBusy && st.ttsReady && st.ttsText.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.textButtonColorsPrimary())
                 if (st.ttsBusy) {
                     Spacer(Modifier.height(10.dp))
@@ -277,6 +282,15 @@ internal fun TtsPage(vm: MainViewModel, st: UiState) {
                     summary = tr("约 {0} MB，常用语音保留", "%.0f".format(delBytes / 1048576.0)), onClick = { delOpen = true })
             }
         }
+    }
+    if (askMode) {
+        GenModeDialog(
+            route = GenRoute.GSV,
+            units = st.ttsText.trim().length,
+            detail = tr("界面：Texto de {0} caracteres para sintetizar.", st.ttsText.trim().length),
+            onPick = { mode -> askMode = false; vm.synthesizeTts(mode) },
+            onDismiss = { askMode = false },
+        )
     }
     if (delOpen) {
         WindowDialog(show = true, title = tr("删除合成模型"), summary = tr("删除后文字转语音不可用，需要时可重新从仓库下载或导入。"), onDismissRequest = { delOpen = false }) {

@@ -7,6 +7,9 @@ import com.taocrypt.micmask.ModelStore
 import com.taocrypt.micmask.LiveRvc
 import com.taocrypt.micmask.Prefs
 import com.taocrypt.micmask.VoiceCfg
+import com.taocrypt.micmask.gen.GenCache
+import com.taocrypt.micmask.gen.GenMode
+import com.taocrypt.micmask.gen.GenRoute
 import com.taocrypt.micmask.tr
 import com.taocrypt.micmask.tts.ChatterboxProvider
 import com.taocrypt.micmask.tts.PiperProvider
@@ -101,16 +104,47 @@ object VoiceSamples {
         voice.map { if (it.isLetterOrDigit() || it == '.' || it == '-' || it == '_') it else '_' }
             .joinToString("").trim('.').ifEmpty { "_" }
 
-    fun cacheDir(ctx: Context, voice: String): File =
-        File(File(ctx.filesDir, "voice-samples-v3"), sanitizeVoice(voice))
+    /**
+     * No. 41: la caché de samples es por modo. Calidad conserva la ruta
+     * histórica v3 (lo ya generado se reutiliza); Velocidad va aparte
+     * porque su resultado es otro (menos pasos) y no debe pisarlo.
+     */
+    fun cacheDir(ctx: Context, voice: String, mode: GenMode = GenMode.QUALITY): File =
+        File(File(ctx.filesDir, "voice-samples-v3"),
+            sanitizeVoice(voice) + if (mode == GenMode.SPEED) "__speed" else "")
+
+    /**
+     * Huella de la caché de samples de esta voz y modo: archivos del
+     * modelo (nombre, tamaño y fecha), índice propio, ajustes del usuario
+     * y modo. Si algo cambia, la huella cambia y lo guardado se invalida
+     * en vez de reutilizarse como si fuera lo mismo.
+     */
+    fun fingerprint(ctx: Context, voice: String, mode: GenMode): String {
+        val prefs = Prefs.main(ctx)
+        val own = if (prefs.getBoolean(VoiceCfg.KEY_ENABLED, false))
+            VoiceCfg.decode(prefs.getString(VoiceCfg.key(voice), null)) else null
+        val parts = mutableListOf(
+            "samples-v3-41", voice, mode.name,
+            "index=${own?.index ?: prefs.getFloat("ai_index", 0.3f)}",
+            "protect=${own?.protect ?: prefs.getFloat("ai_protect", 0.33f)}",
+            "hasIndex=${ModelStore.hasIndex(ctx, voice)}",
+        )
+        ModelStore.voiceFiles(ctx, voice)
+            .sortedBy { it.name }
+            .forEach { parts += "${it.name}:${it.length()}:${it.lastModified()}" }
+        return GenCache.store(ctx).fingerprint(parts)
+    }
+
+    private fun fingerprintFile(ctx: Context, voice: String, mode: GenMode) =
+        File(cacheDir(ctx, voice, mode), "fingerprint.txt")
 
     private fun pitchToken(pitch: Int) = if (pitch < 0) "m${-pitch}" else "p$pitch"
 
     fun fileName(key: SampleKey): String =
         "${key.kind.name.lowercase()}_${key.sex.name.lowercase()}_${pitchToken(key.pitch)}.wav"
 
-    fun fileFor(ctx: Context, voice: String, key: SampleKey): File =
-        File(cacheDir(ctx, voice), fileName(key))
+    fun fileFor(ctx: Context, voice: String, key: SampleKey, mode: GenMode = GenMode.QUALITY): File =
+        File(cacheDir(ctx, voice, mode), fileName(key))
 
     private fun qualityFile(wav: File) = File(wav.parentFile, wav.name + ".q")
 
@@ -118,7 +152,7 @@ object VoiceSamples {
     fun deleteForVoice(ctx: Context, voice: String): Boolean {
         if (voice.isBlank()) return false
         // v3 (No. 36, modelo propio) + v2/v1 robotizadas: borrar todas sin residuos.
-        val dirs = listOf(cacheDir(ctx, voice),
+        val dirs = listOf(cacheDir(ctx, voice), cacheDir(ctx, voice, GenMode.SPEED),
             File(File(ctx.filesDir, "voice-samples-v2"), sanitizeVoice(voice)),
             File(File(ctx.filesDir, "voice-samples"), sanitizeVoice(voice)))
         var ok = true; var existed = false
@@ -128,13 +162,13 @@ object VoiceSamples {
     }
 
     /** Resumen A/B guardado junto a la caché v3, o null si aún no se calibró. */
-    fun calibration(ctx: Context, voice: String): Calibration? = runCatching {
-        val p = File(cacheDir(ctx, voice), "calibration.txt").readText().trim().split(Regex("\\s+"), limit = 5)
+    fun calibration(ctx: Context, voice: String, mode: GenMode = GenMode.QUALITY): Calibration? = runCatching {
+        val p = File(cacheDir(ctx, voice, mode), "calibration.txt").readText().trim().split(Regex("\\s+"), limit = 5)
         if (p.size < 5) null else Calibration(p[0].toFloat(), p[1].toFloat(), p[2].toInt(), p[3].toFloat(), p[4])
     }.getOrNull()
 
-    private fun writeCalibration(ctx: Context, voice: String, c: Calibration) {
-        runCatching { File(cacheDir(ctx, voice), "calibration.txt").writeText(
+    private fun writeCalibration(ctx: Context, voice: String, c: Calibration, mode: GenMode = GenMode.QUALITY) {
+        runCatching { File(cacheDir(ctx, voice, mode), "calibration.txt").writeText(
             "%.3f %.3f %d %.3f %s\n".format(java.util.Locale.US, c.indexRate, c.protect,
                 c.overlapFrames, c.clarity, c.referenceSource)) }
     }
@@ -144,11 +178,19 @@ object VoiceSamples {
      * mano) la calidad se vuelve a medir del WAV real contra su referencia y se
      * reescribe el lateral; nunca se inventa una nota.
      */
-    fun cached(ctx: Context, voice: String): Map<SampleKey, SampleInfo> {
+    fun cached(ctx: Context, voice: String, mode: GenMode = GenMode.QUALITY): Map<SampleKey, SampleInfo> {
         if (voice.isBlank()) return emptyMap()
+        // Huella distinta (modelo/ajustes/modo cambiados): lo guardado ya
+        // no es «exactamente lo mismo» y no se entrega como caché válida.
+        val stored = runCatching { fingerprintFile(ctx, voice, mode).readText().trim() }
+            .getOrNull()
+        if (stored != null && stored != fingerprint(ctx, voice, mode)) {
+            L.i("samples: huella distinta para $voice/$mode, caché invalidada")
+            return emptyMap()
+        }
         val out = LinkedHashMap<SampleKey, SampleInfo>()
         for (key in KEYS) {
-            val f = fileFor(ctx, voice, key)
+            val f = fileFor(ctx, voice, key, mode)
             if (!f.isFile || f.length() <= 44) continue
             var q = readQuality(f)
             // WAV propio: cabecera 44 B, PCM16 mono 48 kHz.
@@ -232,16 +274,28 @@ object VoiceSamples {
     fun generate(
         ctx: Context,
         voice: String,
+        mode: GenMode = GenMode.QUALITY,
         isCancelled: () -> Boolean = { false },
         onProgress: (done: Int, total: Int, current: SampleKey?, etaMs: Long?) -> Unit = { _, _, _, _ -> },
         onSample: (SampleKey) -> Unit = {},
     ): GenResult {
         val av = check(ctx, voice)
         if (!av.ready) throw IllegalStateException(av.reason)
-        val dir = cacheDir(ctx, voice).also { it.mkdirs() }
+        val dir = cacheDir(ctx, voice, mode).also { it.mkdirs() }
+        // Huella: si el modelo o los ajustes cambiaron desde que se guardó,
+        // se invalida todo lo de esta voz/modo y se genera de nuevo; si es
+        // la misma, lo cacheado se entrega sin reprocesar.
+        val fp = fingerprint(ctx, voice, mode)
+        val storedFp = runCatching { fingerprintFile(ctx, voice, mode).readText().trim() }
+            .getOrNull()
+        if (storedFp != null && storedFp != fp) {
+            L.i("samples: huella distinta para $voice/$mode, regenerando desde cero")
+            dir.listFiles()?.forEach { it.deleteRecursively() }
+        }
+        runCatching { fingerprintFile(ctx, voice, mode).writeText(fp) }
         // Reanudar: lo ya generado se conserva y no se regenera.
         val missing = generationOrder(KEYS.filter {
-            fileFor(ctx, voice, it).let { f -> !(f.isFile && f.length() > 44) } })
+            fileFor(ctx, voice, it, mode).let { f -> !(f.isFile && f.length() > 44) } })
         var done = TOTAL - missing.size
         val already = done
         onProgress(done, TOTAL, null, null)
@@ -270,10 +324,12 @@ object VoiceSamples {
         try {
             ModelStore.ensureExtractedFromAssets(ctx)
             engine.pickCache = File(ctx.filesDir, "pick_samples_${sanitizeVoice(voice)}.txt")
-            // Paridad servidor: sin FX extra y vocoder ORT de grafo completo
-            // (1), sin NEON fp16/NPU ni HuBERT en NPU; puerta de silencio al
-            // mínimo para no recortar la frase, denoise apagado.
-            engine.setVocoder(1)
+            // No. 41 modo: Calidad = vocoder ORT de grafo completo (1) y
+            // bloque estándar; Velocidad = vocoder automático (el más
+            // rápido medido en el teléfono) y bloque ahorrador 0,5 s.
+            // Sin FX extra en ambos; puerta al mínimo, denoise apagado.
+            engine.setVocoder(mode.vocoder)
+            engine.tune(mode.tier, -80f, LiveRvc.FEAT_THREADS, LiveRvc.SYN_THREADS)
             engine.rmsFollow = 0f; engine.formant = 0f; engine.phaseLock = false
             engine.denoiseIn = false; engine.denoiseOut = false
             engine.setGate(-80f)
@@ -290,7 +346,9 @@ object VoiceSamples {
                 VoiceCfg.decode(prefs.getString(VoiceCfg.key(voice), null)) else null
             val userIndex = own?.index ?: prefs.getFloat("ai_index", 0.3f)
             val userProtect = own?.protect ?: prefs.getFloat("ai_protect", 0.33f)
+            // Velocidad: un solo candidato, sin sondas A/B (menos pasos).
             val candidates = calibrationCandidates(userIndex, userProtect, hasIndex)
+                .take(mode.abCandidates)
             val firstGroup = groups.keys.first()
             val (firstRef, firstSource) = refs[firstGroup]!!
             val firstPcm = toPcm48(firstRef)
@@ -306,7 +364,7 @@ object VoiceSamples {
                 }
             }
             writeCalibration(ctx, voice, Calibration(chosen.indexRate, chosen.protect,
-                chosen.overlapFrames, chosenClarity.coerceAtLeast(0f), firstSource))
+                chosen.overlapFrames, chosenClarity.coerceAtLeast(0f), firstSource), mode)
             for ((group, keys) in groups) {
                 if (isCancelled()) throw Cancelled()
                 val (ref, _) = refs[group]!!
@@ -321,7 +379,7 @@ object VoiceSamples {
                     val q = qualityOf(out, OUT_SR, ref, REF_SR)
                     var peak = 1e-9f
                     for (v in out) if (abs(v) > peak) peak = abs(v)
-                    val dst = fileFor(ctx, voice, key)
+                    val dst = fileFor(ctx, voice, key, mode)
                     val tmp = File(dir, dst.name + ".part")
                     try {
                         Wav.write(tmp, out, OUT_SR, peak = min(0.89f, peak))
@@ -339,6 +397,9 @@ object VoiceSamples {
         } finally {
             runCatching { engine.release() }
         }
+        // Ritmo real medido para el aviso honesto de la próxima vez.
+        if (generated > 0) GenCache.recordRate(ctx, GenRoute.SAMPLES, mode,
+            System.currentTimeMillis() - tStart, generated)
         return GenResult(generated, already, TOTAL)
     }
 

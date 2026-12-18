@@ -37,6 +37,10 @@ import androidx.compose.ui.unit.sp
 import com.taocrypt.micmask.MainViewModel
 import com.taocrypt.micmask.ModelStore
 import com.taocrypt.micmask.UiState
+import com.taocrypt.micmask.gen.GenCache
+import com.taocrypt.micmask.gen.GenEstimate
+import com.taocrypt.micmask.gen.GenMode
+import com.taocrypt.micmask.gen.GenRoute
 import com.taocrypt.micmask.samples.VoiceSamples
 import com.taocrypt.micmask.tr
 import java.io.File
@@ -177,6 +181,10 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
         mutableStateOf<List<com.taocrypt.micmask.voicedl.RemoteVoice>>(emptyList())
     }
     var baseTick by remember { mutableIntStateOf(0) }
+    // No. 41: modo Calidad/Velocidad recordado y aviso antes de generar largo.
+    var genMode by remember { mutableStateOf(GenCache.rememberedMode(ctx)) }
+    var askMode by remember { mutableStateOf(false) }
+    var regenAll by remember { mutableStateOf(false) }
     var playOnSelect by rememberSaveable { mutableStateOf(true) }
     var multiSelect by rememberSaveable { mutableStateOf(false) }
 
@@ -213,20 +221,21 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
         player.play(items)
     }
 
-    fun startGeneration() {
+    fun startGeneration(mode: GenMode = genMode) {
         if (generating || voice.isBlank()) return
         val myVoice = voice
+        val myMode = mode
         val token = ++genToken
         generating = true; status = null
         genJob = scope.launch {
             suspend fun reload(): Map<VoiceSamples.SampleKey, VoiceSamples.SampleInfo> {
-                val c = withContext(Dispatchers.IO) { VoiceSamples.cached(ctx, myVoice) }
+                val c = withContext(Dispatchers.IO) { VoiceSamples.cached(ctx, myVoice, myMode) }
                 if (token == genToken) { samples = c; doneCount = c.size }
                 return c
             }
             try {
                 val r = withContext(Dispatchers.Default) {
-                    VoiceSamples.generate(ctx, myVoice, isCancelled = { !isActive },
+                    VoiceSamples.generate(ctx, myVoice, mode = myMode, isCancelled = { !isActive },
                         onProgress = { d, _, cur, eta ->
                             scope.launch(Dispatchers.Main) {
                                 if (token == genToken) { doneCount = d; currentGen = cur; etaMs = eta }
@@ -234,7 +243,7 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                         },
                         onSample = {
                             scope.launch {
-                                val c = withContext(Dispatchers.IO) { VoiceSamples.cached(ctx, myVoice) }
+                                val c = withContext(Dispatchers.IO) { VoiceSamples.cached(ctx, myVoice, myMode) }
                                 if (token == genToken) { samples = c; doneCount = c.size }
                             }
                         })
@@ -252,7 +261,7 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                 // Cambio de voz/salida (token viejo): no tocar el estado nuevo.
                 if (token == genToken) {
                     val c = withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
-                        VoiceSamples.cached(ctx, myVoice)
+                        VoiceSamples.cached(ctx, myVoice, myMode)
                     }
                     samples = c; doneCount = c.size
                     status = tr("界面：Generación cancelada. Quedan {0}/{1} samples en caché.", c.size, VoiceSamples.TOTAL)
@@ -266,6 +275,22 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                 if (token == genToken) { generating = false; currentGen = null; etaMs = null }
             }
         }
+    }
+
+    // No. 41 punto 6: si falta mucho, aviso honesto con Calidad/Velocidad;
+    // si falta poco, se genera directo con el modo recordado, sin bloquear.
+    fun requestGeneration(regen: Boolean = false) {
+        if (generating || voice.isBlank()) return
+        regenAll = regen
+        val missing = if (regen) VoiceSamples.TOTAL else VoiceSamples.TOTAL - samples.size
+        if (GenEstimate.isLong(GenRoute.SAMPLES, missing)) askMode = true
+        else if (regen) {
+            scope.launch {
+                withContext(Dispatchers.IO) { VoiceSamples.deleteForVoice(ctx, voice) }
+                samples = emptyMap(); doneCount = 0; checked = emptySet()
+                startGeneration(genMode)
+            }
+        } else startGeneration(genMode)
     }
 
     // Al usar una voz: carga su caché y genera lo que falte; al cambiar de voz
@@ -288,10 +313,17 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
         checked = emptySet()
         if (voice.isBlank()) { availability = VoiceSamples.check(ctx, voice); return@LaunchedEffect }
         val (cached, av) = withContext(Dispatchers.IO) {
-            VoiceSamples.cached(ctx, voice) to VoiceSamples.check(ctx, voice)
+            VoiceSamples.cached(ctx, voice, genMode) to VoiceSamples.check(ctx, voice)
         }
         samples = cached; availability = av; doneCount = cached.size
-        if (av.ready && cached.size < VoiceSamples.TOTAL) startGeneration()
+        // Generación larga: no arranca sola; el aviso Calidad/Velocidad
+        // sale al tocar Generar samples. Lo corto sigue automático.
+        if (av.ready && cached.size < VoiceSamples.TOTAL &&
+            !GenEstimate.isLong(GenRoute.SAMPLES, VoiceSamples.TOTAL - cached.size))
+            startGeneration(genMode)
+        else if (av.ready && cached.size < VoiceSamples.TOTAL)
+            status = tr("界面：Faltan {0} samples. Toca Generar samples y elige Calidad o Velocidad.",
+                VoiceSamples.TOTAL - cached.size)
         else if (av.ready) status = tr("界面：Samples listos: {0}/{1} en caché de esta voz.", cached.size, VoiceSamples.TOTAL)
     }
     DisposableEffect(Unit) {
@@ -432,13 +464,13 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                                 com.taocrypt.micmask.samples.OfficialSamples
                                     .downloadFor(ctx, src, voice)
                             }
-                            VoiceSamples.cached(ctx, voice) to VoiceSamples.check(ctx, voice)
+                            VoiceSamples.cached(ctx, voice, genMode) to VoiceSamples.check(ctx, voice)
                         }
                         officialFiles = withContext(Dispatchers.IO) {
                             com.taocrypt.micmask.samples.OfficialSamples.list(ctx, voice)
                         }
                         samples = cached; availability = av2; doneCount = cached.size
-                        if (av2.ready && cached.size < VoiceSamples.TOTAL) startGeneration()
+                        if (av2.ready && cached.size < VoiceSamples.TOTAL) requestGeneration()
                     }
                 }
             }
@@ -483,19 +515,14 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                 }
                 else -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (samples.size < VoiceSamples.TOTAL)
-                        TextButton(tr("界面：Generar samples"), onClick = { startGeneration() },
+                        TextButton(tr("界面：Generar samples"), onClick = { requestGeneration() },
                             modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
-                    TextButton(tr("界面：Regenerar todo"), onClick = {
-                        scope.launch {
-                            withContext(Dispatchers.IO) { VoiceSamples.deleteForVoice(ctx, voice) }
-                            samples = emptyMap(); doneCount = 0; checked = emptySet()
-                            startGeneration()
-                        }
-                    }, modifier = Modifier.weight(1f))
+                    TextButton(tr("界面：Regenerar todo"), onClick = { requestGeneration(regen = true) },
+                        modifier = Modifier.weight(1f))
                 }
             }
             status?.let { Text(it, fontSize = persFontSize(14f), color = Dim) }
-            remember(samples, voice) { if (voice.isBlank()) null else VoiceSamples.calibration(ctx, voice) }?.let { cal ->
+            remember(samples, voice, genMode) { if (voice.isBlank()) null else VoiceSamples.calibration(ctx, voice, genMode) }?.let { cal ->
                 Text(tr("界面：Calibración A/B: índice {0}, protección {1}, claridad {2}/5, referencia {3}. Tonos recomendados: -8 a +8.",
                     "%.2f".format(cal.indexRate), "%.2f".format(cal.protect),
                     "%.1f".format(cal.clarity), cal.referenceSource),
@@ -632,5 +659,30 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                 }
             }
         }
+    }
+    if (askMode) {
+        val missing = if (regenAll) VoiceSamples.TOTAL else VoiceSamples.TOTAL - samples.size
+        GenModeDialog(
+            route = GenRoute.SAMPLES,
+            units = missing,
+            detail = tr("界面：Faltan {0} de {1} samples de esta voz.", missing, VoiceSamples.TOTAL),
+            onPick = { mode ->
+                askMode = false
+                genMode = mode
+                GenCache.rememberMode(ctx, mode)
+                scope.launch {
+                    if (regenAll) {
+                        withContext(Dispatchers.IO) { VoiceSamples.deleteForVoice(ctx, voice) }
+                        samples = emptyMap(); doneCount = 0; checked = emptySet()
+                    } else {
+                        val c = withContext(Dispatchers.IO) { VoiceSamples.cached(ctx, voice, mode) }
+                        samples = c; doneCount = c.size
+                    }
+                    regenAll = false
+                    startGeneration(mode)
+                }
+            },
+            onDismiss = { askMode = false; regenAll = false },
+        )
     }
 }

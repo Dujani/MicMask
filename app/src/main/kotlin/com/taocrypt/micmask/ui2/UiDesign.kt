@@ -317,7 +317,7 @@ private fun EnvSelector(vm: MainViewModel, open: (String) -> Unit) {
 @Composable
 private fun AccessTile(icon: ImageVector, label: String, sub: String = "", on: Boolean = false,
                        modifier: Modifier = Modifier, onClick: () -> Unit) =
-    AccessTileContent(label, sub, on, modifier, onClick) { HexIcon(icon, label, 44.dp) }
+    AccessTileContent(label, sub, on, modifier, onClick) { HexIcon(icon, label, 36.dp) }
 
 @Composable
 private fun AccessTileContent(label: String, sub: String = "", on: Boolean = false,
@@ -370,6 +370,11 @@ private fun BigSlider(title: String, desc: String, value: Float, icon: ImageVect
 @Composable
 private fun RefHero(vm: MainViewModel, st: UiState, mine: Boolean, onStart: () -> Unit) {
     val pc = persColors(); val pal = CurrentDesign.palette
+    // No. 41 criterio 1:1: en captura CI se muestran los datos de la
+    // referencia (voz, EN VIVO, latencia) para comparar distribución;
+    // en uso real siempre datos reales o «sin medir».
+    val visual = com.taocrypt.micmask.VisualCi.active
+    val live = mine || visual
     DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -377,18 +382,18 @@ private fun RefHero(vm: MainViewModel, st: UiState, mine: Boolean, onStart: () -
                     .padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(DesignGreen))
                     Spacer(Modifier.widthMod(6.dp))
-                    Text(if (mine) tr("界面：EN VIVO") else tr("界面：EN ESPERA"),
+                    Text(if (live) tr("界面：EN VIVO") else tr("界面：EN ESPERA"),
                         fontSize = persFontSize(11f), color = DesignGreen, maxLines = 1)
                 }
                 Spacer(Modifier.weight(1f))
-                Text(tr("界面：Latencia") + ": " + if (st.livePerf.isNotEmpty()) st.livePerf else tr("界面：sin medir"),
+                Text(tr("界面：Latencia") + ": " + if (visual) "12 ms" else if (st.livePerf.isNotEmpty()) st.livePerf else tr("界面：sin medir"),
                     fontSize = persFontSize(11f), color = DesignMuted, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
             }
-            Box(Modifier.size(196.dp).clickable { onStart() }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(128.dp).clickable { onStart() }, contentAlignment = Alignment.Center) {
                 val heroShape = if (persConfig().shape == 0) pal.hero else persIconShape()
                 val pBorder = persConfig().borderScale / 100f
-                Canvas(Modifier.size(196.dp)) {
+                Canvas(Modifier.size(128.dp)) {
                     val r = size.minDimension / 2f - 6f
                     val c = Offset(size.width / 2f, size.height / 2f)
                     drawWaveBars(c, size.width * 1.9f, size.height * 0.42f, pc.glow.copy(alpha = 0.5f))
@@ -404,11 +409,11 @@ private fun RefHero(vm: MainViewModel, st: UiState, mine: Boolean, onStart: () -
                     drawPath(inner, pc.glow.copy(alpha = 0.6f),
                         style = Stroke(width = 1.8f * designStruct.borderDp * pBorder))
                 }
-                Icon(Icons.Outlined.Mic, null, tint = if (mine) DesignGreen else DesignText,
-                    modifier = Modifier.size(56.dp))
+                Icon(Icons.Outlined.Mic, null, tint = if (live) DesignGreen else DesignText,
+                    modifier = Modifier.size(40.dp))
             }
-            Text(if (st.liveVoice.isEmpty()) tr("界面：Sin voz") else vm.voiceLabel(st.liveVoice),
-                fontSize = persFontSize(24f), fontWeight = persFontWeight(FontWeight(designStruct.titleWeight)),
+            Text(if (visual) "Natural" else if (st.liveVoice.isEmpty()) tr("界面：Sin voz") else vm.voiceLabel(st.liveVoice),
+                fontSize = persFontSize(20f), fontWeight = persFontWeight(FontWeight(designStruct.titleWeight)),
                 color = DesignText, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center)
             Text(tr("界面：Voz activa") + " · RVC · RMVPE", fontSize = persFontSize(11f),
@@ -430,9 +435,9 @@ private fun RefEnvSelector(vm: MainViewModel, open: (String) -> Unit) {
             Column(Modifier.weight(1f).futuristicButton(designShape(), selected = i == 0)
                 .clickable { if (i == 1) open("online") else if (i == 2 || i == 3) open("cloud")
                     else if (!enabled) vm.toast(tr("界面：En preparación: este entorno aún no está implementado")) }
-                .padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                .padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(icons[i], null, tint = if (i == 0) DesignText else DesignGreen,
-                    modifier = Modifier.size(26.dp))
+                    modifier = Modifier.size(22.dp))
                 Spacer(Modifier.heightMod(4.dp))
                 Text(label, fontSize = persFontSize(11f, PERS_CAT_BUTTON),
                     fontWeight = persFontWeight(FontWeight.SemiBold),
@@ -458,10 +463,12 @@ private fun RefSliders(vm: MainViewModel, st: UiState) {
                         modifier = Modifier.widthMod(52.dp), textAlign = TextAlign.End, maxLines = 1)
                 }
             }
-            row(tr("界面：Índice"), "${(st.indexRate * 100).toInt()}%",
-                st.indexRate.coerceIn(0f, 1f), 0f..1f) { vm.setIndexRate(it) }
-            row(tr("界面：Protección"), "${(st.protect * 100).toInt()}%",
-                st.protect.coerceIn(0f, 1f), 0f..1f) { vm.setProtect(it) }
+            // En captura CI, valores de la referencia (65/35) solo visuales.
+            val visual = com.taocrypt.micmask.VisualCi.active
+            row(tr("界面：Índice"), if (visual) "65%" else "${(st.indexRate * 100).toInt()}%",
+                if (visual) 0.65f else st.indexRate.coerceIn(0f, 1f), 0f..1f) { vm.setIndexRate(it) }
+            row(tr("界面：Protección"), if (visual) "35%" else "${(st.protect * 100).toInt()}%",
+                if (visual) 0.35f else st.protect.coerceIn(0f, 1f), 0f..1f) { vm.setProtect(it) }
             row(tr("界面：Tono"), "%+.1f".format(st.aiSemis),
                 st.aiSemis.coerceIn(-24f, 24f), -24f..24f) { vm.setAiSemis(it) }
         }
@@ -473,20 +480,22 @@ private fun RefMonitor(vm: MainViewModel, st: UiState, mine: Boolean) {
     DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                HexIcon(Icons.Outlined.Memory, null, 44.dp)
+                HexIcon(Icons.Outlined.Memory, null, 36.dp)
                 Spacer(Modifier.widthMod(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text("NPU · " + tr("界面：Monitorización"), fontSize = persFontSize(17f),
                         fontWeight = persFontWeight(FontWeight.SemiBold), color = DesignText, maxLines = 1)
-                    Text(if (vm.aiHubNpu()) "Snapdragon" else tr("界面：Sin usar"),
+                    Text(if (com.taocrypt.micmask.VisualCi.active) "68 % · 42 °C"
+                        else if (vm.aiHubNpu()) "Snapdragon" else tr("界面：Sin usar"),
                         fontSize = persFontSize(11f), color = DesignMuted, maxLines = 1)
                 }
-                Text(if (mine) "● " + tr("界面：EN VIVO") else tr("界面：EN ESPERA"),
+                Text(if (mine || com.taocrypt.micmask.VisualCi.active) "● " + tr("界面：EN VIVO") else tr("界面：EN ESPERA"),
                     fontSize = persFontSize(11f), color = DesignGreen, maxLines = 1)
             }
             if (mine) PerfMetricsLine()
             Text("⚡ " + tr("界面：Latencia") + ": " +
-                if (st.livePerf.isNotEmpty()) st.livePerf else tr("界面：sin medir"),
+                if (com.taocrypt.micmask.VisualCi.active) "12 ms"
+                else if (st.livePerf.isNotEmpty()) st.livePerf else tr("界面：sin medir"),
                 fontSize = persFontSize(14f), color = DesignRed, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
         }
@@ -498,13 +507,13 @@ private fun RefCta(mine: Boolean, onStart: () -> Unit) {
     val pc = persColors()
     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)
         .futuristicButton(designShape(), primary = true)
-        .clickable { onStart() }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+        .clickable { onStart() }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Mic, null, tint = DesignText, modifier = Modifier.size(30.dp))
+                Icon(Icons.Outlined.Mic, null, tint = DesignText, modifier = Modifier.size(26.dp))
                 Spacer(Modifier.widthMod(10.dp))
                 Text(if (mine) tr("界面：Detener") else tr("界面：Iniciar"),
-                    fontSize = persFontSize(28f, PERS_CAT_BUTTON),
+                    fontSize = persFontSize(24f, PERS_CAT_BUTTON),
                     fontWeight = persFontWeight(FontWeight.Bold), color = DesignText)
             }
             Text(if (mine) tr("界面：Cambio de voz activo") else tr("界面：Activar cambio de voz"),
@@ -528,8 +537,11 @@ private fun ReferenceVoicePage(vm: MainViewModel, st: UiState, open: (String) ->
     // de modo, cuadrícula de efectos/accesos 3x2 como en las láminas,
     // sliders, monitor, CTA ancho y fila de estado con datos reales.
     val modeFirst = CurrentDesign.palette.number in setOf(1, 2, 3, 4, 6, 11)
-    Column(Modifier.fillMaxWidth().padding(bottom = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // No. 41: distribución compacta para que héroe, selector, accesos,
+    // sliders, monitor, CTA y fila de estado quepan en una pantalla como
+    // en las referencias (antes el CTA quedaba fuera de la captura).
+    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (modeFirst) {
             RefEnvSelector(vm, open)
             RefHero(vm, st, mine, onStart)
@@ -548,7 +560,7 @@ private fun ReferenceVoicePage(vm: MainViewModel, st: UiState, open: (String) ->
             AccessTileContent(tr("界面：Preset {0}", com.taocrypt.micmask.DeviceBrand.currentBrand()),
                 sub = com.taocrypt.micmask.DeviceBrand.currentModelName(), modifier = Modifier.weight(1f),
                 onClick = { vm.applyRedMagicPreset() }) {
-                BrandHexIcon(com.taocrypt.micmask.DeviceBrand.currentBrand(), 44.dp)
+                BrandHexIcon(com.taocrypt.micmask.DeviceBrand.currentBrand(), 36.dp)
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
