@@ -323,14 +323,22 @@ private fun AccessTile(icon: ImageVector, label: String, sub: String = "", on: B
 private fun AccessTileContent(label: String, sub: String = "", on: Boolean = false,
                        modifier: Modifier = Modifier, onClick: () -> Unit,
                        iconContent: @Composable () -> Unit) {
-    Column(modifier.clip(designShape()).border(designBorder(), persColors().contour.copy(alpha = 0.55f), designShape())
+    // No. 34: sin puntito de color; selección = borde y texto en acento.
+    Column(modifier.clip(designShape())
+        .border(designBorder(if (on) 1.5f else 1f),
+            if (on) DesignGreen else persColors().contour.copy(alpha = 0.55f), designShape())
         .designCardBackground().clickable { onClick() }.padding(vertical = designPad(8f, 0.5f), horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         iconContent()
         Spacer(Modifier.heightMod(4.dp))
-        Text(label, fontSize = persFontSize(11f, PERS_CAT_BUTTON), color = DesignText, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
-        if (sub.isNotEmpty()) Text(sub, fontSize = persFontSize(10f), color = DesignMuted, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
-        if (on) Box(Modifier.padding(top = 4.dp).size(7.dp).clip(persShape()).background(DesignGreen))
+        Text(label, fontSize = persFontSize(11f, PERS_CAT_BUTTON),
+            color = if (on) DesignGreen else DesignText,
+            fontWeight = if (on) persFontWeight(FontWeight.SemiBold)
+                else persFontWeight(FontWeight.Normal),
+            textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+        if (sub.isNotEmpty()) Text(sub, fontSize = persFontSize(10f),
+            color = if (on) DesignGreen else DesignMuted,
+            textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
     }
 }
 

@@ -3,6 +3,7 @@ package com.taocrypt.micmask.ui2
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -316,7 +317,7 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                 val onSurface2 = MiuixTheme.colorScheme.onSurface
                 Box(Modifier.fillMaxWidth().clip(persShape())
                     .background(MiuixTheme.colorScheme.secondaryContainer)
-                    .androidx.compose.foundation.border(1.5.dp,
+                    .border(1.5.dp,
                         MiuixTheme.colorScheme.primary, persShape())
                     .padding(horizontal = 12.dp, vertical = 12.dp)) {
                     androidx.compose.foundation.text.BasicTextField(

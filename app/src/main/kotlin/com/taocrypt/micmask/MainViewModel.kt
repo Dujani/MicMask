@@ -5200,7 +5200,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val eng = com.taocrypt.micmask.online.OnlineEngine
         val team = com.taocrypt.micmask.online.ProviderTeam
         val steps = team.plan(st.team) { eng.hasKey(ctx, it) }
-            .filter { it.role == team.Role.RECONOCIMIENTO }
+            .filter { it.role == com.taocrypt.micmask.online.ProviderTeam.Role.RECONOCIMIENTO }
         val runnable = steps.filter { it.runnable }
         if (runnable.size < 2) {
             val skipped = steps.filter { !it.runnable }
