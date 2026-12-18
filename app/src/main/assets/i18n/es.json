@@ -3604,5 +3604,15 @@
   "界面：Ficha exacta preseleccionada: {0}": "Ficha exacta preseleccionada: {0}",
   "界面：Varias fichas con ese nombre: elige una de la lista.": "Varias fichas con ese nombre: elige una de la lista.",
   "界面：No se encontró esa voz en las fuentes; no se borró nada.": "No se encontró esa voz en las fuentes; no se borró nada.",
-  "界面：PRESELECCIONADA": "PRESELECCIONADA"
+  "界面：PRESELECCIONADA": "PRESELECCIONADA",
+  "界面：Originales asignados a sus botones de tono: {0}. Toca un tono para oír el original; los huecos sin original suenan generados localmente y van etiquetados.": "Originales asignados a sus botones de tono: {0}. Toca un tono para oír el original; los huecos sin original suenan generados localmente y van etiquetados.",
+  "界面：Original de la fuente": "Original de la fuente",
+  "界面：Generado localmente": "Generado localmente",
+  "界面：Original": "Original",
+  "界面：Local {0}": "Local {0}",
+  "界面：Esa voz ya se está descargando o instalando; sigue su progreso arriba.": "Esa voz ya se está descargando o instalando; sigue su progreso arriba.",
+  "界面：Reproducir en voz alta al enviar está desactivado: actívalo para oírlo en este teléfono.": "Reproducir en voz alta al enviar está desactivado: actívalo para oírlo en este teléfono.",
+  "界面：Eliminar de audio local": "Eliminar de audio local",
+  "界面：「{0}» se eliminará de audio local: archivo, copia importada, tarjeta y registros, sin residuos. El archivo original externo no se toca: al importar solo se guardó una copia dentro de la aplicación.": "«{0}» se eliminará de audio local: archivo, copia importada, tarjeta y registros, sin residuos. El archivo original externo no se toca: al importar solo se guardó una copia dentro de la aplicación.",
+  "界面：Eliminado de audio local. El archivo original externo no se tocó: solo se borró la copia importada.": "Eliminado de audio local. El archivo original externo no se tocó: solo se borró la copia importada."
 }

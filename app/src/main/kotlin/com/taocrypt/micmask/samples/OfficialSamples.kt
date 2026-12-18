@@ -128,4 +128,74 @@ object OfficialSamples {
     /** Nombre comparable para vincular voz instalada ↔ ficha (sin símbolos). */
     fun normalizeName(name: String): String =
         name.lowercase().filter { it.isLetterOrDigit() }
+
+    private fun nameTokens(name: String): List<String> =
+        name.replace(Regex("(?<=[a-z0-9])(?=[A-Z])"), " ")
+            .lowercase().split(Regex("[^a-z0-9áéíóúñ]+"))
+            .filter { it.isNotBlank() && it !in setOf("rvc", "model", "modelo", "voice", "voz", "zip") }
+
+    /**
+     * Coincidencia instalada ↔ ficha (No. 40): TojiFushiguroLatino debe
+     * casar con «Toji Fushiguro Latino», «Toji Fushiguro (Latino) RVC» o
+     * títulos con sufijos, sin casar con un «Toji» suelto ni otra voz.
+     * 100 exacto normalizado; >=70 se considera la misma voz.
+     */
+    fun nameScore(installed: String, candidate: String): Int {
+        val a = normalizeName(installed); val b = normalizeName(candidate)
+        if (a.isBlank() || b.isBlank()) return 0
+        if (a == b) return 100
+        val (short, long) = if (a.length <= b.length) a to b else b to a
+        if (short.length >= 8 && long.contains(short) &&
+            short.length.toDouble() / long.length >= 0.45) return 92
+        val ta = nameTokens(installed).toSet(); val tb = nameTokens(candidate).toSet()
+        if (ta.isNotEmpty() && tb.isNotEmpty()) {
+            if (ta.all { it in tb } || (tb.size >= 2 && tb.all { it in ta })) return 88
+            val inter = ta.intersect(tb).size
+            val jaccard = inter.toDouble() / ta.union(tb).size
+            if (inter >= 2 && jaccard >= 0.6) return 70 + (jaccard * 15).toInt()
+        }
+        val prefix = a.commonPrefixWith(b).length
+        if (prefix >= 10 && prefix.toDouble() / maxOf(a.length, b.length) >= 0.7) return 75
+        return 0
+    }
+
+    fun matchesName(installed: String, candidate: String): Boolean =
+        nameScore(installed, candidate) >= 70
+
+    /**
+     * Asigna cada sample original a su botón de tono (No. 40): en
+     * voice-models `samples/` = masculina y `samples2/` = femenina, el
+     * tono va en el sufijo `.p-16`/`.p4` (sin sufijo = 0). Cantados solo
+     * si el nombre lo dice; si no, hablados. Sin tono legible se asigna
+     * en orden a los tonos libres de su grupo. Nunca se inventa un
+     * original: los huecos quedan para el generado local etiquetado.
+     */
+    fun assignToKeys(files: List<File>): Map<VoiceSamples.SampleKey, File> {
+        val out = LinkedHashMap<VoiceSamples.SampleKey, File>()
+        val sinTono = ArrayList<Pair<VoiceSamples.Kind, VoiceSamples.Sex>>()
+        val pendientes = ArrayList<File>()
+        for (f in files) {
+            val n = f.name.lowercase()
+            val sex = if ("samples2" in n || "sample2" in n || "female" in n ||
+                "femenin" in n || "woman" in n) VoiceSamples.Sex.FEMALE
+                else VoiceSamples.Sex.MALE
+            val kind = if ("sing" in n || "cant" in n) VoiceSamples.Kind.SINGING
+                else VoiceSamples.Kind.SPEAKING
+            val pitch = Regex("\.p([+-]?\d+)(?=\.|_)").find(n)?.groupValues?.get(1)?.toIntOrNull()
+                ?: Regex("pitch[_-]?([+-]?\d+)").find(n)?.groupValues?.get(1)?.toIntOrNull()
+                ?: Regex("_([+-]\d+)\.[a-z0-9]+$").find(n)?.groupValues?.get(1)?.toIntOrNull()
+                ?: if (Regex("\.p\d").containsMatchIn(n)) null else 0
+            if (pitch != null && pitch in VoiceSamples.PITCHES) {
+                out.putIfAbsent(VoiceSamples.SampleKey(kind, sex, pitch), f)
+            } else { sinTono += kind to sex; pendientes += f }
+        }
+        pendientes.forEachIndexed { i, f ->
+            val (kind, sex) = sinTono[i]
+            val libre = VoiceSamples.PITCHES.firstOrNull {
+                VoiceSamples.SampleKey(kind, sex, it) !in out
+            }
+            if (libre != null) out[VoiceSamples.SampleKey(kind, sex, libre)] = f
+        }
+        return out
+    }
 }

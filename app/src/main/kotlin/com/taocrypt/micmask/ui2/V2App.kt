@@ -2558,6 +2558,7 @@ private fun SfxSelBar(vm: MainViewModel, st: UiState, sel: Set<String>, all: Lis
 @Composable
 private fun SoundTiles(vm: MainViewModel, st: UiState, list: List<com.taocrypt.micmask.SoundBoard.Sound>) {
     var edit by remember { mutableStateOf<com.taocrypt.micmask.SoundBoard.Sound?>(null) }
+    var deleteAsk by remember { mutableStateOf<com.taocrypt.micmask.SoundBoard.Sound?>(null) }
     val primary = MiuixTheme.colorScheme.primary
     val sel = st.sfxSel
     val tiles = list.map { s ->
@@ -2570,13 +2571,40 @@ private fun SoundTiles(vm: MainViewModel, st: UiState, list: List<com.taocrypt.m
         } else
         Tile((if (prev) "▶ " else "") + com.taocrypt.micmask.SoundBoard.displayName(s.name), prev, sub = if (send) tr("送麦中") else "%d:%02d".format(d / 60, d % 60), onLong = { vm.sfxSelStart(s.id) },
             action = {
-                Text(if (send) tr("■ 停止") else tr("送麦"), Modifier.clip(persShape())
-                    .futuristicButton(persShape(), selected = true)
-                    .clickable { vm.playSound(s.id) }.padding(horizontal = 10.dp, vertical = 4.dp),
-                    fontSize = persFontSize(14f), color = if (send) MiuixTheme.colorScheme.error else persColors().accent)
+                Column(horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(if (send) tr("■ 停止") else tr("送麦"), Modifier.clip(persShape())
+                        .futuristicButton(persShape(), selected = true)
+                        .clickable { vm.playSound(s.id) }.padding(horizontal = 10.dp, vertical = 4.dp),
+                        fontSize = persFontSize(14f), color = if (send) MiuixTheme.colorScheme.error else persColors().accent)
+                    // No. 40: ELIMINAR debajo de ENVIAR AL MICRÓFONO en
+                    // cada tarjeta de audio local, con confirmación.
+                    if (s.pack == com.taocrypt.micmask.SoundBoard.PACK_LOCAL)
+                        Text(tr("界面：Eliminar"), Modifier.clip(persShape())
+                            .futuristicButton(persShape(), selected = false)
+                            .clickable { deleteAsk = s }.padding(horizontal = 10.dp, vertical = 4.dp),
+                            fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.error)
+                }
             }) { vm.previewSound(s.id) }
     }
     TileGroup(tiles, st.gridLayout)
+    deleteAsk?.let { s ->
+        WindowDialog(show = true, title = tr("界面：Eliminar de audio local"),
+            onDismissRequest = { deleteAsk = null }) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(tr("界面：「{0}» se eliminará de audio local: archivo, copia importada, tarjeta y registros, sin residuos. El archivo original externo no se toca: al importar solo se guardó una copia dentro de la aplicación.",
+                    com.taocrypt.micmask.SoundBoard.displayName(s.name)),
+                    fontSize = persFontSize(15f))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(tr("取消"), onClick = { deleteAsk = null }, modifier = Modifier.weight(1f))
+                    TextButton(tr("界面：Eliminar definitivamente"),
+                        onClick = { deleteAsk = null; vm.deleteLocalSound(s) },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.textButtonColorsPrimary())
+                }
+            }
+        }
+    }
     if (sel == null && (st.gridLayout || list.isNotEmpty())) Text(tr("长按进入多选（删除、重命名、移动到分组）"), Modifier.padding(horizontal = 24.dp), fontSize = persFontSize(11f), color = Summary)
     LaunchedEffect(st.sfxRename) { st.sfxRename?.let { id -> list.firstOrNull { it.id == id }?.let { edit = it; vm.sfxRenameDone() } } }
     edit?.let { s ->

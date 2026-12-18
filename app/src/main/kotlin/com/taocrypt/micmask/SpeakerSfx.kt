@@ -32,6 +32,9 @@ object SpeakerSfx {
 
     fun stopSfx() { sfx = null }
 
+    /** No. 40: el interruptor Repetir manda también sobre lo que ya suena. */
+    fun setLoop(loop: Boolean) { sfxLoop = loop }
+
     private fun newTrack(bufMs: Int): AudioTrack {
         val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()

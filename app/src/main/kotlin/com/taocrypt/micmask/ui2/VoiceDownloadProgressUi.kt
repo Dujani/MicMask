@@ -100,8 +100,7 @@ internal suspend fun installDownloadedVoice(
                 val newOnes = installed.filter { it !in voicesBefore }
                 val target = newOnes.singleOrNull()
                     ?: installed.firstOrNull {
-                        com.taocrypt.micmask.samples.OfficialSamples.normalizeName(it) ==
-                            com.taocrypt.micmask.samples.OfficialSamples.normalizeName(remote.name)
+                        com.taocrypt.micmask.samples.OfficialSamples.matchesName(it, remote.name)
                     }
                     ?: vm.state.value.liveVoice.takeIf { it.isNotBlank() }
                 if (target != null) {

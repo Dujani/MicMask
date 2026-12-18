@@ -135,6 +135,7 @@ class InjectorService : Binder {
         /** 语音包：fd(48k mono s16le) + gain + loop；22 停止 */
         const val TX_SFX_PLAY = 21
         const val TX_SFX_STOP = 22
+        const val TX_SFX_LOOP = 34
         /** 输出状态：距上次有人声输出的毫秒（-1=从未），输出缓冲毫秒 */
         const val TX_OUT_STATE = 23
         /** 实时 AI 高级参数：tier(int) gateDb(float) featThreads(int) synThreads(int) …（见 readTune；末尾可带声纹门限 on(int) thr(float) n(int) n×float，其后可带软件回声消除 aecMode(int 0关 1开)，再其后可带声纹聚焦 focus(int 0关 1开) printJson(String，可为 null)） */
@@ -735,6 +736,15 @@ class InjectorService : Binder {
                 }
                 TX_SFX_STOP -> {
                     sfx = null
+                    reply?.writeNoException()
+                    return true
+                }
+                TX_SFX_LOOP -> {
+                    // No. 40: Repetir al enviar manda sobre lo que ya suena:
+                    // apagarlo termina la pasada actual; encenderlo repite
+                    // hasta detener.
+                    sfxLoop = data.readInt() == 1
+                    slog('I', "语音包 循环=$sfxLoop")
                     reply?.writeNoException()
                     return true
                 }

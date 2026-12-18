@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -123,6 +124,12 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
         VoiceDownloads.enqueue(ctx, voice)
     }
 
+    val jobsNow by remember { VoiceDownloads.init(ctx).jobs }
+        .collectAsState()
+    val targetInstalling = targetName != null && jobsNow.any { j ->
+        j.unfinished && com.taocrypt.micmask.samples.OfficialSamples
+            .matchesName(targetName, j.voice.name)
+    }
     val voices = catalog?.voices.orEmpty()
     val exactMatches = remember(voices, targetName) {
         if (targetName == null) emptyList()
@@ -190,11 +197,12 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
                         fontSize = persFontSize(14f), color = DesignGreen)
                     if (!loading && targetChecked) Text(
                         when {
+                            targetInstalling -> tr("界面：Esa voz ya se está descargando o instalando; sigue su progreso arriba.")
                             exactMatches.size == 1 -> tr("界面：Ficha exacta preseleccionada: {0}", exactMatches[0].name)
                             exactMatches.size > 1 -> tr("界面：Varias fichas con ese nombre: elige una de la lista.")
                             else -> tr("界面：No se encontró esa voz en las fuentes; no se borró nada.")
                         }, fontSize = persFontSize(14f),
-                        color = if (exactMatches.isEmpty()) DesignRed else DesignMuted)
+                        color = if (exactMatches.isEmpty() && !targetInstalling) DesignRed else DesignMuted)
                 }
             }
         }

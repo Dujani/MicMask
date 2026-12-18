@@ -224,13 +224,17 @@ object VoiceDownloadNet {
         for (file in files) {
             val dst = File(dir, file.fileName)
             downloadOne(file, dst) { done, len ->
-                val total = knownTotal ?: len?.let { doneBefore + it }
+                // No. 40: con varios archivos y tamaños desconocidos el
+                // total del archivo actual hacía saltar a 100 en cada uno
+                // y parpadear; solo hay total si se conoce el conjunto o
+                // es un único archivo. Si no, bytes sin % inventado.
+                val total = knownTotal ?: if (files.size == 1) len else null
                 onProgress(doneBefore + done, total)
             }
             doneBefore += dst.length()
             out += dst
         }
-        onProgress(doneBefore, knownTotal ?: doneBefore)
+        onProgress(doneBefore, knownTotal ?: if (files.size == 1) doneBefore else null)
         return out
     }
 

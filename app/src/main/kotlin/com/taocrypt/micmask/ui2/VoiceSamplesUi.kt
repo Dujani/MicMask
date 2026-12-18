@@ -176,8 +176,6 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
     var officialCandidates by remember {
         mutableStateOf<List<com.taocrypt.micmask.voicedl.RemoteVoice>>(emptyList())
     }
-    var officialPlaying by remember { mutableStateOf<String?>(null) }
-    val officialPlayer = remember { arrayOfNulls<MediaPlayer>(1) }
     var baseTick by remember { mutableIntStateOf(0) }
     var playOnSelect by rememberSaveable { mutableStateOf(true) }
     var multiSelect by rememberSaveable { mutableStateOf(false) }
@@ -198,8 +196,15 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
         posMs = 0; durMs = 0
     }
 
+    // No. 40: cada original vive en su botón de tono; sin original en ese
+    // hueco suena el generado local, etiquetado como tal en el botón.
+    val officialByKey = remember(officialFiles) {
+        com.taocrypt.micmask.samples.OfficialSamples.assignToKeys(officialFiles)
+    }
     fun playKeys(keys: List<VoiceSamples.SampleKey>) {
-        val items = keys.mapNotNull { k -> samples[k]?.let { k to it.file } }
+        val items = keys.mapNotNull { k ->
+            officialByKey[k]?.let { k to it } ?: samples[k]?.let { k to it.file }
+        }
         if (items.isEmpty()) {
             vm.toast(if (generating) tr("界面：Ese sample aún se está generando…")
                      else tr("界面：Ese sample todavía no existe."))
@@ -271,8 +276,6 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
         samples = emptyMap(); doneCount = 0; availability = null
         officialFiles = emptyList(); officialOrigin = null; officialMsg = null
         officialCandidates = emptyList(); officialBusy = false; officialPct = null
-        runCatching { officialPlayer[0]?.release() }; officialPlayer[0] = null
-        officialPlaying = null
         if (voice.isNotBlank()) {
             val (of, oo) = withContext(Dispatchers.IO) {
                 com.taocrypt.micmask.samples.OfficialSamples.list(ctx, voice) to
@@ -325,40 +328,11 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                     Text(tr("界面：La fuente no expone samples originales; abajo quedan los generados localmente."),
                         fontSize = persFontSize(14f), color = Dim,
                         textAlign = TextAlign.Justify, modifier = Modifier.fillMaxWidth())
-                officialFiles.forEach { f ->
-                    Row(verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(f.name, fontSize = persFontSize(13f), modifier = Modifier.weight(1f))
-                        TextButton(
-                            if (officialPlaying == f.name) tr("界面：Detener") else tr("界面：Reproducir"),
-                            onClick = {
-                                runCatching { officialPlayer[0]?.release() }
-                                officialPlayer[0] = null
-                                if (officialPlaying == f.name) {
-                                    officialPlaying = null
-                                } else {
-                                    val mp = MediaPlayer()
-                                    runCatching {
-                                        mp.setAudioAttributes(AudioAttributes.Builder()
-                                            .setUsage(AudioAttributes.USAGE_MEDIA)
-                                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                                        mp.setDataSource(f.absolutePath)
-                                        mp.setOnCompletionListener {
-                                            runCatching { it.release() }
-                                            if (officialPlayer[0] === it) officialPlayer[0] = null
-                                            officialPlaying = null
-                                        }
-                                        mp.prepare(); mp.start()
-                                        officialPlayer[0] = mp; officialPlaying = f.name
-                                    }.onFailure {
-                                        runCatching { mp.release() }
-                                        vm.toast(tr("界面：No se pudo reproducir el sample: {0}",
-                                            it.message ?: ""))
-                                    }
-                                }
-                            })
-                    }
-                }
+                if (officialFiles.isNotEmpty())
+                    Text(tr("界面：Originales asignados a sus botones de tono: {0}. Toca un tono para oír el original; los huecos sin original suenan generados localmente y van etiquetados.",
+                        officialByKey.size),
+                        fontSize = persFontSize(14f), color = Dim,
+                        textAlign = TextAlign.Justify, modifier = Modifier.fillMaxWidth())
                 fun downloadOfficial(remote: com.taocrypt.micmask.voicedl.RemoteVoice) {
                     officialBusy = true; officialMsg = null; officialCandidates = emptyList()
                     scope.launch {
@@ -366,8 +340,10 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                             withContext(Dispatchers.IO) {
                                 com.taocrypt.micmask.samples.OfficialSamples.downloadFor(
                                     ctx, remote, voice) { done, total ->
-                                    officialPct = total?.takeIf { it > 0 }
-                                        ?.let { ((done * 100) / it).toInt().coerceIn(0, 100) }
+                                    val pct = total?.takeIf { it > 0 }
+                                        ?.let { ((done * 100) / it).toInt().coerceIn(0, 99) }
+                                    if (pct != null) officialPct =
+                                        maxOf(officialPct ?: 0, pct)
                                 }
                             }
                         }
@@ -402,12 +378,8 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                                         .fetchCatalog(voice).voices
                                 }
                             }.getOrDefault(emptyList())
-                            val norm = com.taocrypt.micmask.samples.OfficialSamples
-                                .normalizeName(voice)
-                            val exact = found.filter {
-                                com.taocrypt.micmask.samples.OfficialSamples
-                                    .normalizeName(it.name) == norm
-                            }
+                            val exact = com.taocrypt.micmask.voicedl
+                                .exactVoiceMatches(voice, found)
                             val pool = exact.ifEmpty { found }
                             when {
                                 pool.size == 1 -> downloadOfficial(pool[0])
@@ -533,8 +505,12 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
 
             // ---- reproductor
             val selInfo = samples[selected]
+            val selOfficial = officialByKey[selected]
             Spacer(Modifier.height(2.dp))
-            Text(keyLabel(selected) + (selInfo?.quality?.let { " · " + "%.1f/5".format(it.score) +
+            Text(keyLabel(selected) + " · " + if (selOfficial != null)
+                tr("界面：Original de la fuente")
+                else tr("界面：Generado localmente") +
+                (selInfo?.quality?.let { " · " + "%.1f/5".format(it.score) +
                 " · " + tr("界面：Claridad {0}/5", "%.1f".format(it.clarity)) } ?: ""),
                 fontWeight = persFontWeight(FontWeight.SemiBold))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -548,7 +524,7 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                         if (playingKey != null) { player.togglePause(); paused = !player.playing }
                         else playKeys(listOf(selected))
                     },
-                    enabled = playingKey != null || selInfo != null,
+                    enabled = playingKey != null || selInfo != null || selOfficial != null,
                     colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
                 if (playingKey != null)
@@ -605,6 +581,7 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                             rowPitches.forEach { pitch ->
                                 val key = VoiceSamples.SampleKey(kind, sex, pitch)
                                 val info = samples[key]
+                                val official = officialByKey[key]
                                 val isSel = key == selected
                                 val isPlaying = key == playingKey
                                 Box(
@@ -635,8 +612,10 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                                         Text(
                                             when {
                                                 isPlaying -> tr("界面：Sonando…")
-                                                info?.quality != null -> "%.1f/5".format(info.quality.score)
-                                                info != null -> tr("界面：Sin medir")
+                                                official != null -> tr("界面：Original")
+                                                info?.quality != null ->
+                                                    tr("界面：Local {0}", "%.1f/5".format(info.quality.score))
+                                                info != null -> tr("界面：Local")
                                                 generating -> tr("界面：Generando…")
                                                 else -> tr("界面：Pendiente")
                                             },

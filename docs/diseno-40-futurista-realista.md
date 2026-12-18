@@ -44,3 +44,22 @@ imágenes de referencia:
 5. Sin encimes: la navegación inferior va sobre fondo opaco (corregido
    en la No. 40 tras la captura del RedMagic con IA/Normal/Tarjeta
    transparentándose sobre los iconos).
+
+## Correcciones de capturas integradas en la No. 40
+
+1. **Progreso Descargar voces estable** — bytes/total monótonos, % que
+   nunca retrocede, 100 solo al terminar (descargando 99), sin total
+   inventado cuando varios archivos no publican tamaño.
+2. **Coincidencia de ficha** — `TojiFushiguroLatino` casa con títulos
+   con espacios/sufijos; si ya descarga/instala no sale «no encontrada».
+3. **Samples originales en botones de tono** — sin lista de nombres;
+   `samples/` masculina y `samples2/` femenina por tono `.p±n`, botón
+   etiquetado Original; huecos generados localmente etiquetados Local.
+4. **Repetir / voz alta reales** — persisten y mandan también sobre lo
+   que ya suena en paquete de sonidos, audio local y flotante; repetir
+   en bucle hasta detener; voz alta local solo si su interruptor está
+   activo (también en modo altavoz sin canal de micrófono).
+5. **Eliminar en audio local** — botón ELIMINAR debajo de ENVIAR AL
+   MICRÓFONO en cada tarjeta, confirmación, borra archivo/copia/
+   tarjeta/registros sin residuos; el original externo no se toca
+   porque al importar solo se guardó una copia, y se declara.

@@ -992,8 +992,8 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
                 com.taocrypt.micmask.samples.OfficialSamples.list(ctx38, v).size
             }
             val job38 = jobs38.firstOrNull { j ->
-                com.taocrypt.micmask.samples.OfficialSamples.normalizeName(j.voice.name) ==
-                    com.taocrypt.micmask.samples.OfficialSamples.normalizeName(v) && j.unfinished
+                com.taocrypt.micmask.samples.OfficialSamples.matchesName(v, j.voice.name) &&
+                    j.unfinished
             }
             DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 10.dp)) {
                 Column {
@@ -1112,10 +1112,9 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
                                         }
                                     }.getOrDefault(emptyList())
                                     redownloadBusy = false
-                                    val norm = com.taocrypt.micmask.samples.OfficialSamples.normalizeName(v)
-                                    val pick = found.firstOrNull {
-                                        com.taocrypt.micmask.samples.OfficialSamples.normalizeName(it.name) == norm
-                                    } ?: found.singleOrNull()
+                                    val pick = com.taocrypt.micmask.voicedl
+                                        .exactVoiceMatches(v, found).firstOrNull()
+                                        ?: found.singleOrNull()
                                     if (pick == null) {
                                         redownloadError = tr("界面：No se encontró esa voz en el enlace; no se borró nada. Revisa el enlace o elige la ficha en Descargar voces.")
                                     } else {

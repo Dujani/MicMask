@@ -51,10 +51,18 @@ data class VoiceDownloadJob(
     val errorInstalling: Boolean = false,
     /** Orden de encolado (estable entre restauraciones). */
     val seq: Long = 0L,
+    /** Mayor % mostrado: la barra nunca retrocede ni parpadea (No. 40). */
+    val peakPercent: Int = 0,
 ) {
     val percent: Int?
-        get() = totalBytes?.takeIf { it > 0 }
-            ?.let { ((doneBytes * 100) / it).toInt().coerceIn(0, 100) }
+        get() {
+            val raw = totalBytes?.takeIf { it > 0 }
+                ?.let { ((doneBytes * 100) / it).toInt().coerceIn(0, 100) }
+                ?: return peakPercent.takeIf { it > 0 }
+            // 100 solo al terminar de verdad; descargando/instalando, 99.
+            val capped = if (state == VoiceJobState.DONE) raw else minOf(raw, 99)
+            return maxOf(capped, minOf(peakPercent, if (state == VoiceJobState.DONE) 100 else 99))
+        }
     val pageUrl: String? get() = voice.pageUrl ?: voice.directUrl
     val unfinished: Boolean
         get() = state != VoiceJobState.DONE && state != VoiceJobState.ERROR
@@ -495,7 +503,15 @@ class VoiceDownloadQueue(
             if (entries[e.job.id] !== e || e.job.state != VoiceJobState.DOWNLOADING) return
             val now = System.currentTimeMillis()
             val pctBefore = e.job.percent
-            e.job = e.job.copy(doneBytes = done, totalBytes = total ?: e.job.totalBytes)
+            // Bytes y total monótonos: la fase de samples suma total y un
+            // reinicio de archivo no debe hacer retroceder la barra.
+            val doneMono = maxOf(e.job.doneBytes, done)
+            val totalMono = listOfNotNull(total, e.job.totalBytes).maxOrNull()
+                ?.let { maxOf(it, doneMono) }
+            e.job = e.job.copy(doneBytes = doneMono, totalBytes = totalMono)
+            e.job.percent?.let { pct ->
+                if (pct > e.job.peakPercent) e.job = e.job.copy(peakPercent = pct)
+            }
             // Publicar al cambiar el % o cada 250 ms (bytes en la barra);
             // persistir como mucho cada 2 s (el .part manda al restaurar).
             if (e.job.percent != pctBefore || now - lastPublishMs >= 250) {

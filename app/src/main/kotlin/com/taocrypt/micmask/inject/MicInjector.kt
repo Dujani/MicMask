@@ -1607,6 +1607,11 @@ object MicInjector {
 
     fun stopSfx() { runCatching { call(InjectorService.TX_SFX_STOP) { } } }
 
+    /** No. 40: aplica Repetir al sonido que ya se está enviando. */
+    fun setSfxLoop(loop: Boolean) {
+        runCatching { call(InjectorService.TX_SFX_LOOP, { it.writeInt(if (loop) 1 else 0) }) { } }
+    }
+
     /** round5：麦克风临时静音（注入进程把人声置零，注入通道、音效包 / 本地音频照常）。停止变声自动复位 */
     @Volatile var micMuted = false
     /** 内部重启变声时沿用的静音（下一次 startLive 成功后重新下发一次） */

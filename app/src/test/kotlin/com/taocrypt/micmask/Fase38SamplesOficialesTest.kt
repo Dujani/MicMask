@@ -12,6 +12,12 @@ import com.taocrypt.micmask.voicedl.parseCustomSource
 import com.taocrypt.micmask.voicedl.parseOfficialSampleLinks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
+import com.taocrypt.micmask.samples.OfficialSamples
+import com.taocrypt.micmask.samples.VoiceSamples
+import com.taocrypt.micmask.voicedl.VoiceDownloadJob
+import com.taocrypt.micmask.voicedl.VoiceJobState
+import java.io.File
 import org.junit.Test
 
 class Fase38SamplesOficialesTest {
@@ -65,5 +71,48 @@ class Fase38SamplesOficialesTest {
         assertEquals(listOf("1"), exactVoiceMatches("TojiFushiguroLatino", voices).map { it.id })
         assertEquals(2, exactVoiceMatches("Toji", voices + rv("4", "toji")).size)
         assertTrue(exactVoiceMatches("Inexistente", voices).isEmpty())
+    }
+
+    @Test fun coincidenciaTojiConEspaciosYSufijos() {
+        assertTrue(OfficialSamples.matchesName("TojiFushiguroLatino", "Toji Fushiguro Latino"))
+        assertTrue(OfficialSamples.matchesName("TojiFushiguroLatino", "Toji Fushiguro (Latino) RVC"))
+        assertTrue(OfficialSamples.matchesName("TojiFushiguroLatino", "Toji Fushiguro Español Latino"))
+        assertFalse(OfficialSamples.matchesName("TojiFushiguroLatino", "Toji"))
+        assertFalse(OfficialSamples.matchesName("TojiFushiguroLatino", "Canserbero"))
+        fun rv(id: String, name: String) = RemoteVoice(id, name, VoiceSource.VOICE_MODELS, "ZIP")
+        val m = exactVoiceMatches("TojiFushiguroLatino",
+            listOf(rv("1", "Toji Fushiguro (Latino) RVC"), rv("2", "Toji")))
+        assertEquals(listOf("1"), m.map { it.id })
+    }
+
+    @Test fun originalesAsignadosABotonesDeTono() {
+        val files = listOf(
+            File("samples_Toji.zipdownloadtrue.mp3"),
+            File("samples_Toji.zipdownloadtrue.p-16.mp3"),
+            File("samples_Toji.zipdownloadtrue.p4.mp3"),
+            File("samples2_Toji.zipdownloadtrue.mp3"),
+            File("samples2_Toji.zipdownloadtrue.p12.mp3"),
+        )
+        val map = OfficialSamples.assignToKeys(files)
+        assertEquals(5, map.size)
+        assertEquals("samples_Toji.zipdownloadtrue.mp3",
+            map[VoiceSamples.SampleKey(VoiceSamples.Kind.SPEAKING, VoiceSamples.Sex.MALE, 0)]?.name)
+        assertTrue(VoiceSamples.SampleKey(VoiceSamples.Kind.SPEAKING, VoiceSamples.Sex.MALE, -16) in map)
+        assertTrue(VoiceSamples.SampleKey(VoiceSamples.Kind.SPEAKING, VoiceSamples.Sex.MALE, 4) in map)
+        assertTrue(VoiceSamples.SampleKey(VoiceSamples.Kind.SPEAKING, VoiceSamples.Sex.FEMALE, 0) in map)
+        assertTrue(VoiceSamples.SampleKey(VoiceSamples.Kind.SPEAKING, VoiceSamples.Sex.FEMALE, 12) in map)
+        // Cantados sin original: hueco para generado local, no inventado.
+        assertFalse(map.keys.any { it.kind == VoiceSamples.Kind.SINGING })
+    }
+
+    @Test fun progresoNunca100AnticipadoNiRetrocede() {
+        fun rv() = RemoteVoice("1", "Toji", VoiceSource.VOICE_MODELS, "ZIP")
+        val downloading = VoiceDownloadJob("1", rv(), VoiceJobState.DOWNLOADING,
+            doneBytes = 100, totalBytes = 100)
+        assertEquals(99, downloading.percent)
+        val peak = downloading.copy(doneBytes = 10, totalBytes = 1000, peakPercent = 80)
+        assertEquals(80, peak.percent)
+        val done = downloading.copy(state = VoiceJobState.DONE)
+        assertEquals(100, done.percent)
     }
 }

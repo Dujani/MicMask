@@ -3705,14 +3705,68 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         refreshSounds()
     }
     fun deleteSound(s: SoundBoard.Sound) { if (_state.value.sfxPlaying == s.id) stopSound(); SoundBoard.delete(s); refreshSounds() }
+
+    /**
+     * No. 40: ELIMINAR en audio local. Borra la copia importada dentro de
+     * la app (archivo, parciales y registros de la tarjeta) sin residuos;
+     * el archivo original externo no se toca, porque al importar solo se
+     * guardó una copia decodificada.
+     */
+    fun deleteLocalSound(s: SoundBoard.Sound) {
+        if (s.pack != SoundBoard.PACK_LOCAL) return
+        if (_state.value.sfxPlaying == s.id) stopSound()
+        if (_state.value.sfxPreview == s.id) stopPreview()
+        val stem = s.file.nameWithoutExtension
+        s.file.parentFile?.listFiles()
+            ?.filter { it.nameWithoutExtension == stem || it.name.startsWith("$stem.") }
+            ?.forEach { runCatching { it.delete() } }
+        runCatching { s.file.delete() }
+        _state.value = _state.value.copy(
+            sounds = _state.value.sounds.filter { it.id != s.id },
+            sfxSel = _state.value.sfxSel?.minus(s.id),
+            toast = tr("界面：Eliminado de audio local. El archivo original externo no se tocó: solo se borró la copia importada."))
+        refreshSounds()
+        L.i("Audio local eliminado sin residuos: ${s.id} (original externo intacto)")
+    }
     fun renameSound(s: SoundBoard.Sound, n: String) { if (!SoundBoard.rename(s, n)) _state.value = _state.value.copy(toast = tr("重名或无法改名")); refreshSounds() }
     fun setSfxGain(v: Float) { _state.value = _state.value.copy(sfxGain = v); prefs.edit().putFloat("sfx_gain", v).apply() }
-    fun setSfxLoop(v: Boolean) { _state.value = _state.value.copy(sfxLoop = v); prefs.edit().putBoolean("sfx_loop", v).apply() }
+    fun setSfxLoop(v: Boolean) {
+        _state.value = _state.value.copy(sfxLoop = v)
+        prefs.edit().putBoolean("sfx_loop", v).apply()
+        // No. 40: manda ya sobre lo que suena (micrófono y voz alta), no
+        // solo en la próxima reproducción. Al apagarlo, la pasada actual
+        // termina y el estado se limpia solo.
+        com.taocrypt.micmask.inject.MicInjector.setSfxLoop(v)
+        SpeakerSfx.setLoop(v)
+        val playing = _state.value.sfxPlaying
+        if (!v && playing != null) {
+            val s = _state.value.sounds.firstOrNull { it.id == playing }
+            val ms = if (s != null) s.file.length() / 2 * 1000L / SoundBoard.SR + 200 else 0L
+            if (ms > 0) viewModelScope.launch {
+                kotlinx.coroutines.delay(ms)
+                if (_state.value.sfxPlaying == playing && !_state.value.sfxLoop)
+                    _state.value = _state.value.copy(sfxPlaying = null)
+            }
+        }
+        L.i("UI Repetir al enviar al micrófono → $v")
+    }
     /** 送音时同时外放：[fx]=true 音效包页，false 本地音频页 */
     fun setSfxMonitor(fx: Boolean, v: Boolean) {
         _state.value = if (fx) _state.value.copy(sfxMonFx = v) else _state.value.copy(sfxMonLocal = v)
         prefs.edit().putBoolean(if (fx) "sfx_mon_fx" else "sfx_mon_local", v).apply()
-        if (!v && _state.value.sfxPlaying != null && com.taocrypt.micmask.inject.MicInjector.liveOn) SpeakerSfx.stopSfx()
+        // No. 40: manda ya sobre lo que suena. Apagarlo corta la voz alta
+        // local siempre (también en modo altavoz); encenderlo la arranca
+        // si ese sonido se está enviando ahora.
+        val playing = _state.value.sfxPlaying
+        val s = _state.value.sounds.firstOrNull { it.id == playing }
+        if (playing != null && s != null && SoundBoard.isFx(s) == fx) {
+            if (!v) SpeakerSfx.stopSfx()
+            else viewModelScope.launch {
+                kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    SpeakerSfx.playSfx(s.file, _state.value.sfxGain, _state.value.sfxLoop)
+                }
+            }
+        }
         L.i("UI 送音时同时外放（${if (fx) "音效包" else "本地音频"}）→ $v")
     }
     private fun stopSoundLocal() { sfxJob?.cancel(); sfxJob = null; if (_state.value.sfxPlaying != null) _state.value = _state.value.copy(sfxPlaying = null) }
@@ -3739,7 +3793,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         sfxJob = viewModelScope.launch {
             val inj = com.taocrypt.micmask.inject.MicInjector
             if (!inj.liveOn && speakerMode()) {
-                // 外放模式：直接从扬声器放
+                // No. 40: sin canal de micrófono, la voz alta local solo
+                // suena si su interruptor está activo; si no, no se
+                // reproduce nada y se dice por qué.
+                val mon = if (SoundBoard.isFx(s)) _state.value.sfxMonFx else _state.value.sfxMonLocal
+                if (!mon) {
+                    _state.value = _state.value.copy(sfxPlaying = null,
+                        toast = tr("界面：Reproducir en voz alta al enviar está desactivado: actívalo para oírlo en este teléfono."))
+                    return@launch
+                }
                 val n = kotlinx.coroutines.withContext(Dispatchers.IO) { SpeakerSfx.playSfx(s.file, _state.value.sfxGain, _state.value.sfxLoop) }
                 if (n <= 0) { _state.value = _state.value.copy(sfxPlaying = null, toast = tr("播放失败")); return@launch }
                 if (!_state.value.sfxLoop) { kotlinx.coroutines.delay(n * 1000L / SoundBoard.SR + 100); if (_state.value.sfxPlaying == id) _state.value = _state.value.copy(sfxPlaying = null) }
