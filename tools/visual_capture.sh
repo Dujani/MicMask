@@ -10,6 +10,9 @@ adb shell wm size 1008x2240
 adb shell wm density 420
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
 adb shell pm grant $PKG android.permission.RECORD_AUDIO || true
+# No. 33: el ANR de Pixel Launcher tapaba las capturas (diálogo + velo).
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell pm disable com.google.android.apps.nexuslauncher || true
 shot() { # nombre diseño pantalla
   adb shell am force-stop $PKG
   if [ -n "$3" ]; then

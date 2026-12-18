@@ -18,6 +18,9 @@ object VisualCi {
         screen = i.getStringExtra("visual_screen")
         I18n.set(ctx, 3) // español, como las referencias
         com.taocrypt.micmask.update.WhatsNew.accept(ctx)
+        // No. 33: sin diálogo legal en la captura (oscurecía toda la pantalla
+        // y contaminaba SSIM/DeltaE en las No. 31/32); solo modo CI.
+        BeaconHub.acceptConsent(ctx, false)
         val design = i.getIntExtra("visual_design", -1)
         if (design >= 0) com.taocrypt.micmask.ui2.CurrentDesign.apply(ctx, design)
     }

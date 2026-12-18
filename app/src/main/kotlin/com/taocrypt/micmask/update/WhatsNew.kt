@@ -67,6 +67,7 @@ object WhatsNew {
         "No. 31: distribución de Cambiar voz reconstruida tal cual las referencias de los diseños 01 a 30: héroe con onda, selector de modo, tarjetas, sliders, monitor y botón ancho, con las mismas funciones reales.",
         "No. 31: capturas visuales en CI de los 30 diseños con comparación SSIM, PSNR y Delta E por regiones contra cada referencia.",
         "No. 32: diseños reales 01 a 30 calcados de las imágenes: fondo y tarjeta oscurecidos al color dominante medido, relieve con sombra de acento, borde degradado y brillo interior, con medición SSIM/Delta E en CI.",
+        "No. 33: distribución de cada referencia 01 a 30 reconstruida pantalla por pantalla: héroe con onda en los 30 diseños, cuadrícula de accesos 3x2, sliders, monitor, botón ancho y fila de estado con datos reales, conservando funciones.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -120,5 +121,6 @@ object WhatsNew {
         "No. 31: voice-change layout rebuilt from the design 01 to 30 references: waveform hero, mode selector, cards, sliders, monitor and wide button, with the same real functions.",
         "No. 31: visual CI screenshots of all 30 designs compared with SSIM, PSNR and per-region Delta E against each reference.",
         "No. 32: real designs 01 to 30 traced from the reference images: background and card darkened to the measured dominant color, relief with accent shadow, gradient border and inner highlight, measured with SSIM/Delta E in CI.",
+        "No. 33: layout of every reference 01 to 30 rebuilt screen by screen: waveform hero in all 30 designs, 3x2 access grid, sliders, monitor, wide button and real-data status row, keeping all functions.",
     )
 }

@@ -522,17 +522,22 @@ private fun ReferenceVoicePage(vm: MainViewModel, st: UiState, open: (String) ->
             else -> { vm.toast(tr("界面：Iniciando cambio de voz…")); vm.startMode(0) }
         }
     }
+    // No. 33: distribución pantalla por pantalla de las referencias 1-30:
+    // héroe con onda en los 30 (antes 01-04/06/11 no lo tenían), selector
+    // de modo, cuadrícula de efectos/accesos 3x2 como en las láminas,
+    // sliders, monitor, CTA ancho y fila de estado con datos reales.
     val modeFirst = CurrentDesign.palette.number in setOf(1, 2, 3, 4, 6, 11)
     Column(Modifier.fillMaxWidth().padding(bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (modeFirst) {
             RefEnvSelector(vm, open)
+            RefHero(vm, st, mine, onStart)
         } else {
             RefHero(vm, st, mine, onStart)
             RefEnvSelector(vm, open)
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AccessTile(Icons.Outlined.WaterDrop, "Shizuku", on = !st.speakerMode, modifier = Modifier.weight(1f)) {
                 vm.toast(if (st.speakerMode) tr("界面：Shizuku no autorizado: modo normal") else tr("界面：Shizuku activo"))
             }
@@ -544,12 +549,26 @@ private fun ReferenceVoicePage(vm: MainViewModel, st: UiState, open: (String) ->
                 onClick = { vm.applyRedMagicPreset() }) {
                 BrandHexIcon(com.taocrypt.micmask.DeviceBrand.currentBrand(), 44.dp)
             }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AccessTile(Icons.Outlined.AutoAwesome, tr("界面：Efectos"), modifier = Modifier.weight(1f)) { vm.setVoiceTab(1) }
             AccessTile(Icons.Outlined.GraphicEq, "SoundBoard", modifier = Modifier.weight(1f)) { goTab(2) }
+            AccessTile(Icons.Outlined.Mic, tr("界面：Voz activa"), on = mine, modifier = Modifier.weight(1f)) { goTab(2) }
         }
         RefSliders(vm, st)
         RefMonitor(vm, st, mine)
         RefCta(mine, onStart)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AccessTile(Icons.Outlined.WaterDrop, "Shizuku",
+                on = !st.speakerMode, modifier = Modifier.weight(1f)) {
+                vm.toast(if (st.speakerMode) tr("界面：Shizuku no autorizado: modo normal") else tr("界面：Shizuku activo"))
+            }
+            AccessTile(Icons.Outlined.PhoneAndroid, "LOCAL", on = true, modifier = Modifier.weight(1f)) { }
+            AccessTile(Icons.Outlined.Memory, if (vm.aiHubNpu()) "NPU" else tr("界面：Sin usar"),
+                on = vm.aiHubNpu(), modifier = Modifier.weight(1f)) { goTab(3) }
+        }
     }
 }
 
