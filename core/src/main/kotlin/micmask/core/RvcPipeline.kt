@@ -95,7 +95,17 @@ class RvcPipeline(
      */
     var blockParallelism: Int = 4
 
-    fun convert(audio16k: FloatArray, cfg: RvcConfig): FloatArray {
+    /** Análisis reutilizable de una referencia: HuBERT+índice+RMVPE no dependen del tono. */
+    class Prepared internal constructor(
+        internal val finalFeats: Array<FloatArray>,
+        internal val f0: FloatArray,
+        internal val frames: Int,
+    )
+
+    fun convert(audio16k: FloatArray, cfg: RvcConfig): FloatArray =
+        convertPrepared(prepare(audio16k, cfg), cfg)
+
+    fun prepare(audio16k: FloatArray, cfg: RvcConfig): Prepared {
         val tStart = System.nanoTime()
         debug.clear()
         timings.clear()
@@ -142,39 +152,39 @@ class RvcPipeline(
             debug["f0"] = f0
         }
 
-        // ---------- 5. f0 -> pitch / pitchf ----------
-        val (pitchAll, pitchfAll) = Rmvpe.f0ToPitch(f0, cfg.pitchShift)
-        val tf = minOf(cur.size, pitchAll.size)
-        val pitch = pitchAll.copyOf(tf)
-        val pitchf = pitchfAll.copyOf(tf)
-        if (cap) {
-            debug["pitch"] = pitch
-            debug["pitchf"] = pitchf
-        }
-
-        // ---------- 6. protect 混合 ----------
+        // protect no depende del tono: la máscara de voz (f0>0) es la misma.
+        val tf = minOf(cur.size, f0.size)
         val finalFeats: Array<FloatArray>
         if (up != null) {
-            val w = FloatArray(tf) { if (pitchf[it] > 0f) 1f else cfg.protect }
             finalFeats = Array(tf) { i ->
-                val a = cur[i]; val b = up[i]; val wi = w[i]
+                val voiced = f0[i] > 0f
+                val wi = if (voiced) 1f else cfg.protect
+                val a = cur[i]; val b = up[i]
                 FloatArray(a.size) { j -> a[j] * wi + b[j] * (1f - wi) }
             }
-            if (cap) debug["protect_weight"] = w
         } else {
             finalFeats = Array(tf) { cur[it] }
         }
         if (cap) debug["feat_final"] = flatten(finalFeats)
+        timings["prepare"] = (System.nanoTime() - tStart) / 1_000_000
+        return Prepared(finalFeats, f0, tf)
+    }
 
-        // ---------- 7. net_g 分块推理 ----------
+    /** Solo f0->pitch (barato) + net_g; reutiliza el análisis de [prepare]. */
+    fun convertPrepared(prep: Prepared, cfg: RvcConfig): FloatArray {
+        val tStart = System.nanoTime()
+        val cap = cfg.captureDebug
+        val (pitchAll, pitchfAll) = Rmvpe.f0ToPitch(prep.f0, cfg.pitchShift)
+        val tf = minOf(prep.frames, pitchAll.size)
+        val pitch = pitchAll.copyOf(tf)
+        val pitchf = pitchfAll.copyOf(tf)
+        if (cap) { debug["pitch"] = pitch; debug["pitchf"] = pitchf }
         onProgress("合成波形", 0.6f)
-        t = System.nanoTime()
-        val out = runNetG(finalFeats, pitch, pitchf, cfg, tf)
+        val t = System.nanoTime()
+        val out = runNetG(prep.finalFeats, pitch, pitchf, cfg, tf)
         timings["netg"] = (System.nanoTime() - t) / 1_000_000
-
         timings["total"] = (System.nanoTime() - tStart) / 1_000_000
         onProgress("完成", 1f)
-        if (cap) debug["elapsed_ms"] = timings["total"] ?: 0L
         return out
     }
 

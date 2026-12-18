@@ -183,62 +183,82 @@ object VoiceSamples {
      * dentro de cada conversión (vía el callback de progreso de VcEngine, igual
      * que la cancelación de conversión de archivos de MainViewModel).
      */
+    /** Orden útil: tono 0 primero en cada grupo, luego ±4, ±8, ±12, ±16. */
+    fun generationOrder(missing: List<SampleKey>): List<SampleKey> =
+        missing.sortedWith(compareBy({ it.kind.ordinal }, { it.sex.ordinal },
+            { kotlin.math.abs(it.pitch) }, { it.pitch }))
+
+    /** ETA real desde el ritmo medido en esta corrida; null sin muestras aún. */
+    fun etaMs(elapsedMs: Long, generatedThisRun: Int, remaining: Int): Long? =
+        if (generatedThisRun <= 0 || remaining <= 0) null
+        else elapsedMs / generatedThisRun * remaining
+
+    /** Grupos de análisis: 4 referencias, no 36 (el tono no cambia HuBERT/RMVPE). */
+    fun analysisGroups(missing: List<SampleKey>): Int =
+        missing.map { it.kind to it.sex }.distinct().size
+
     fun generate(
         ctx: Context,
         voice: String,
         isCancelled: () -> Boolean = { false },
-        onProgress: (done: Int, total: Int, current: SampleKey?) -> Unit = { _, _, _ -> },
+        onProgress: (done: Int, total: Int, current: SampleKey?, etaMs: Long?) -> Unit = { _, _, _, _ -> },
+        onSample: (SampleKey) -> Unit = {},
     ): GenResult {
         val av = check(ctx, voice)
         if (!av.ready) throw IllegalStateException(av.reason)
         val dir = cacheDir(ctx, voice).also { it.mkdirs() }
-        var done = KEYS.count { fileFor(ctx, voice, it).let { f -> f.isFile && f.length() > 44 } }
+        // Reanudar: lo ya generado se conserva y no se regenera.
+        val missing = generationOrder(KEYS.filter {
+            fileFor(ctx, voice, it).let { f -> !(f.isFile && f.length() > 44) } })
+        var done = TOTAL - missing.size
         val already = done
-        onProgress(done, TOTAL, null)
-        if (done >= TOTAL) return GenResult(0, already, TOTAL)
-
+        onProgress(done, TOTAL, null, null)
+        if (missing.isEmpty()) return GenResult(0, already, TOTAL)
         val hasIndex = ModelStore.locate(ctx, ModelStore.INDEX) != null
         val engine = VcEngine(ModelStore.candidateDirs(ctx))
         var generated = 0
+        val tStart = System.currentTimeMillis()
+        fun eta() = etaMs(System.currentTimeMillis() - tStart, generated, TOTAL - done)
         try {
             ModelStore.ensureExtractedFromAssets(ctx)
             engine.load(withIndex = hasIndex) { L.i("samples: $it") }
-            val refs = HashMap<Pair<Kind, Sex>, FloatArray>()
-            for (key in KEYS) {
+            // Una sola carga de sesiones y un solo análisis por referencia (4),
+            // reutilizado en sus 9 tonos: antes HuBERT+índice+RMVPE iban 36 veces.
+            for ((group, keys) in missing.groupBy { it.kind to it.sex }) {
                 if (isCancelled()) throw Cancelled()
-                val dst = fileFor(ctx, voice, key)
-                if (dst.isFile && dst.length() > 44) continue
-                onProgress(done, TOTAL, key)
-                val ref = refs.getOrPut(key.kind to key.sex) { reference(key.kind, key.sex) }
-                val cfg = RvcConfig(
-                    outSampleRate = OUT_SR,
-                    pitchShift = key.pitch.toFloat(),
-                    indexRate = if (hasIndex) 0.3f else 0f,
-                    protect = 0.33f,
-                    sid = 0,
-                    overlapFrames = 64,
-                    topK = 8,
-                    // Semilla fija por clip: regenerar da el mismo sample.
-                    seed = 4242L + KEYS.indexOf(key),
-                )
-                val out = engine.convert(AudioIo.preprocess16k(ref.copyOf()), cfg) { _, _ ->
+                val ref = reference(group.first, group.second)
+                val refPre = AudioIo.preprocess16k(ref.copyOf())
+                val baseCfg = RvcConfig(outSampleRate = OUT_SR, pitchShift = 0f,
+                    indexRate = if (hasIndex) 0.3f else 0f, protect = 0.33f, sid = 0,
+                    overlapFrames = 64, topK = 8, seed = 4242L)
+                val prep = engine.prepare(refPre, baseCfg) { _, _ ->
+                    if (isCancelled()) throw Cancelled() }
+                for (key in keys) {
                     if (isCancelled()) throw Cancelled()
+                    onProgress(done, TOTAL, key, eta())
+                    val cfg = baseCfg.copy(pitchShift = key.pitch.toFloat(),
+                        seed = 4242L + KEYS.indexOf(key))
+                    val out = engine.convertPrepared(prep, cfg) { _, _ ->
+                        if (isCancelled()) throw Cancelled() }
+                    if (out.isEmpty()) throw IllegalStateException(
+                        tr("界面：La conversión devolvió audio vacío para el tono {0}.", key.pitch))
+                    val q = qualityOf(out, OUT_SR, ref, REF_SR)
+                    var peak = 1e-9f
+                    for (v in out) if (abs(v) > peak) peak = abs(v)
+                    val dst = fileFor(ctx, voice, key)
+                    val tmp = File(dir, dst.name + ".part")
+                    try {
+                        Wav.write(tmp, out, OUT_SR, peak = min(0.95f, peak))
+                        if (dst.exists()) dst.delete()
+                        if (!tmp.renameTo(dst)) { tmp.copyTo(dst, overwrite = true); tmp.delete() }
+                    } catch (t: Throwable) { tmp.delete(); throw t }
+                    writeQuality(dst, q)
+                    generated++; done++
+                    L.i("samples: $voice ${dst.name} calidad=${"%.2f".format(q.score)}/5 " +
+                        "hechos=$done/$TOTAL etaMs=${eta()}")
+                    onSample(key) // visible/reproducible en cuanto termina
+                    onProgress(done, TOTAL, key, eta())
                 }
-                if (out.isEmpty()) throw IllegalStateException(
-                    tr("界面：La conversión devolvió audio vacío para el tono {0}.", key.pitch))
-                val q = qualityOf(out, OUT_SR, ref, REF_SR)
-                // WAV 40 kHz sin renormalizar (peak = pico real, tope 0.95), como
-                // AudioIo.saveLocalWav: el nivel medido es el que se escucha.
-                var peak = 1e-9f
-                for (s in out) if (abs(s) > peak) peak = abs(s)
-                val tmp = File(dir, dst.name + ".part")
-                Wav.write(tmp, out, OUT_SR, peak = min(0.95f, peak))
-                if (dst.exists()) dst.delete()
-                if (!tmp.renameTo(dst)) { tmp.copyTo(dst, overwrite = true); tmp.delete() }
-                writeQuality(dst, q)
-                generated++; done++
-                L.i("samples: $voice ${dst.name} calidad=${"%.2f".format(q.score)}/5 rms=${"%.1f".format(q.rmsDb)}dB")
-                onProgress(done, TOTAL, key)
             }
         } finally {
             runCatching { engine.close() }

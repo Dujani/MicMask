@@ -158,6 +158,7 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
     var generating by remember { mutableStateOf(false) }
     var doneCount by remember { mutableIntStateOf(0) }
     var currentGen by remember { mutableStateOf<VoiceSamples.SampleKey?>(null) }
+    var etaMs by remember { mutableStateOf<Long?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     var genJob by remember { mutableStateOf<Job?>(null) }
     var genToken by remember { mutableIntStateOf(0) }
@@ -210,11 +211,18 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
             }
             try {
                 val r = withContext(Dispatchers.Default) {
-                    VoiceSamples.generate(ctx, myVoice, isCancelled = { !isActive }) { d, _, cur ->
-                        scope.launch(Dispatchers.Main) {
-                            if (token == genToken) { doneCount = d; currentGen = cur }
-                        }
-                    }
+                    VoiceSamples.generate(ctx, myVoice, isCancelled = { !isActive },
+                        onProgress = { d, _, cur, eta ->
+                            scope.launch(Dispatchers.Main) {
+                                if (token == genToken) { doneCount = d; currentGen = cur; etaMs = eta }
+                            }
+                        },
+                        onSample = {
+                            scope.launch {
+                                val c = withContext(Dispatchers.IO) { VoiceSamples.cached(ctx, myVoice) }
+                                if (token == genToken) { samples = c; doneCount = c.size }
+                            }
+                        })
                 }
                 val c = reload()
                 if (token == genToken) status =
@@ -240,7 +248,7 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                 if (token == genToken) status =
                     tr("界面：No se pudieron generar los samples: {0}", t.message ?: t.javaClass.simpleName)
             } finally {
-                if (token == genToken) { generating = false; currentGen = null }
+                if (token == genToken) { generating = false; currentGen = null; etaMs = null }
             }
         }
     }
@@ -249,7 +257,7 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
     // se cancela la generación anterior (la caché parcial queda guardada).
     LaunchedEffect(voice) {
         genToken++; genJob?.cancel(); genJob = null
-        generating = false; currentGen = null; status = null
+        generating = false; currentGen = null; etaMs = null; status = null
         samples = emptyMap(); doneCount = 0; availability = null
         selected = VoiceSamples.SampleKey(VoiceSamples.Kind.SPEAKING, VoiceSamples.Sex.MALE, 0)
         player.stop()
@@ -346,7 +354,8 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                     LinearProgressIndicator(progress = doneCount.toFloat() / VoiceSamples.TOTAL)
                     Text(
                         tr("界面：Generando samples {0}/{1}", doneCount, VoiceSamples.TOTAL) +
-                            (currentGen?.let { " · " + keyLabel(it) } ?: ""),
+                            (currentGen?.let { " · " + keyLabel(it) } ?: "") +
+                            (etaMs?.let { " · " + tr("界面：quedan ~{0}", fmtTime(it.toInt())) } ?: ""),
                         fontSize = persFontSize(14f), color = Dim,
                     )
                     TextButton(tr("界面：Cancelar generación"), onClick = { genJob?.cancel() },

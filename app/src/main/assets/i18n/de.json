@@ -3568,5 +3568,6 @@
   "Una clave o varias separadas por coma para las IA seleccionadas en el equipo. Se identifica a qué IA pertenece cada una por prefijo o validación segura; las ambiguas te piden confirmación, no se adivina.": "Una clave o varias separadas por coma para las IA seleccionadas en el equipo. Se identifica a qué IA pertenece cada una por prefijo o validación segura; las ambiguas te piden confirmación, no se adivina.",
   "Modelos detectados vía API el {0}.": "Modelos detectados vía API el {0}.",
   "Modelos conocidos; al guardar tu clave se detectan los disponibles de verdad.": "Modelos conocidos; al guardar tu clave se detectan los disponibles de verdad.",
-  "界面：Altavoz": "Altavoz"
+  "界面：Altavoz": "Altavoz",
+  "界面：quedan ~{0}": "noch ~{0}"
 }

@@ -159,6 +159,22 @@ class VcEngine(private val modelDirs: List<File>) {
         return out
     }
 
+    /** Análisis único reutilizable entre tonos (HuBERT+índice+RMVPE). */
+    fun prepare(audio16k: FloatArray, cfg: RvcConfig, onProgress: (String, Float) -> Unit): RvcPipeline.Prepared {
+        val p = pipeline ?: throw IllegalStateException(tr("模型还没加载"))
+        val t0 = System.currentTimeMillis(); prog = onProgress
+        return try { p.prepare(audio16k, cfg.copy(captureDebug = false)) }
+            finally { prog = { _, _ -> }; L.i("prepare done elapsed=${System.currentTimeMillis()-t0}ms timings=${p.timings}") }
+    }
+
+    fun convertPrepared(prep: RvcPipeline.Prepared, cfg: RvcConfig, onProgress: (String, Float) -> Unit): FloatArray {
+        val p = pipeline ?: throw IllegalStateException(tr("模型还没加载"))
+        val t0 = System.currentTimeMillis(); prog = onProgress
+        val out = try { p.convertPrepared(prep, cfg.copy(captureDebug = false)) } finally { prog = { _, _ -> } }
+        L.i("convertPrepared pitch=${cfg.pitchShift} out=${out.size} elapsed=${System.currentTimeMillis()-t0}ms timings=${p.timings}")
+        return out
+    }
+
     // ---------------------------------------------------------------- 验证用
 
     /**
