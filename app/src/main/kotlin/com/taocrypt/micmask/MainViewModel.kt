@@ -4939,6 +4939,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val status: String = "",
         val error: String = "",
         val elapsedMs: Long = -1L,
+        /** No. 34: equipo multi-proveedor id -> PRINCIPAL/APOYO. */
+        val team: Map<String, com.taocrypt.micmask.online.ProviderTeam.Slot> = emptyMap(),
+        /** Comparación A/B calidad/latencia/coste de la última cadena. */
+        val teamReport: String = "",
     ) {
         val hasKey: Boolean get() = providerKeys[provider]
             ?: if (provider == "deepgram") hasDeepgramKey else hasOpenAiKey
@@ -4953,6 +4957,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             feminine = prefs.getBoolean("on_feminine", true),
             claudeModel = prefs.getString("on_claude_model", "claude-sonnet-4-5")
                 ?: "claude-sonnet-4-5",
+            team = com.taocrypt.micmask.online.ProviderTeam.deserialize(
+                prefs.getString("on_team", "")),
         )
     )
     val online: StateFlow<OnlineState> = _online.asStateFlow()
@@ -4980,6 +4986,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun onSetConsent(v: Boolean) { _online.value = _online.value.copy(consent = v) }
+
+    /** No. 34: fija principal/apoyo o quita del equipo; persiste selección. */
+    fun onSetTeamSlot(id: String, slot: com.taocrypt.micmask.online.ProviderTeam.Slot?) {
+        val team = com.taocrypt.micmask.online.ProviderTeam
+            .withSlot(_online.value.team, id, slot)
+        prefs.edit().putString("on_team",
+            com.taocrypt.micmask.online.ProviderTeam.serialize(team)).apply()
+        _online.value = _online.value.copy(team = team)
+    }
     fun onSetPayConfirmed(v: Boolean) { _online.value = _online.value.copy(payConfirmed = v) }
     fun onSetClaudeModel(model: String) {
         prefs.edit().putString("on_claude_model", model).apply()
@@ -5059,6 +5074,61 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * el resultado con voz clonada (Deepgram Aura-2 como base convertida;
      * OpenAI por el flujo local, su lectura /audio/speech se retira en 2027).
      */
+    /**
+     * No. 34 cadena de reconocimiento: principal + apoyo conectados con
+     * clave se ejecutan de verdad y se comparan A/B (acuerdo, latencia,
+     * coste estimado); si el principal falla, manda el apoyo (fallback).
+     * Sin equipo, comportamiento anterior con el proveedor elegido.
+     */
+    private fun runTeamTranscribe(
+        st: OnlineState, mainKey: String, samples16k: FloatArray,
+    ): String {
+        val eng = com.taocrypt.micmask.online.OnlineEngine
+        val team = com.taocrypt.micmask.online.ProviderTeam
+        val steps = team.plan(st.team) { eng.hasKey(ctx, it) }
+            .filter { it.role == team.Role.RECONOCIMIENTO }
+        val runnable = steps.filter { it.runnable }
+        if (runnable.size < 2) {
+            val skipped = steps.filter { !it.runnable }
+            if (skipped.isNotEmpty()) _online.value = _online.value.copy(
+                teamReport = skipped.joinToString("\n") {
+                    com.taocrypt.micmask.online.Providers.byId(it.providerId).name +
+                        ": " + it.reason
+                })
+            return eng.transcribe(st.provider, mainKey, samples16k, st.srcLang)
+        }
+        val seconds = samples16k.size / 16000.0
+        val results = mutableListOf<Triple<String, String, Long>>()
+        var lastError: Throwable? = null
+        for (step in runnable) {
+            val k = eng.loadKey(ctx, step.providerId) ?: continue
+            val s0 = System.currentTimeMillis()
+            runCatching { eng.transcribe(step.providerId, k, samples16k, st.srcLang) }
+                .onSuccess { results += Triple(step.providerId, it,
+                    System.currentTimeMillis() - s0) }
+                .onFailure { lastError = it }
+        }
+        if (results.isEmpty()) throw lastError
+            ?: IllegalStateException(tr("Ningún proveedor del equipo reconoció la frase."))
+        val report = StringBuilder()
+        results.forEach { (id, text, ms) ->
+            val cost = team.sttCostUsd(id, seconds)
+            report.append(com.taocrypt.micmask.online.Providers.byId(id).name)
+                .append(": ").append(ms).append(" ms")
+                .append(if (cost != null) " · coste est. %.4f USD".format(cost)
+                        else " · coste sin tarifa conocida")
+                .append(" · \u00ab").append(text.take(80)).append("\u00bb\n")
+        }
+        if (results.size >= 2) report.append("Acuerdo A/B: ")
+            .append(team.agreement(results[0].second, results[1].second)).append("%\n")
+        steps.filter { !it.runnable }.forEach {
+            report.append(com.taocrypt.micmask.online.Providers.byId(it.providerId).name)
+                .append(": ").append(it.reason).append("\n")
+        }
+        _online.value = _online.value.copy(teamReport = report.toString().trim())
+        return results.first().second
+    }
+
     fun onRun(samples16k: FloatArray?) {
         val st = _online.value
         if (st.busy.isNotEmpty()) return
@@ -5105,7 +5175,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (samples16k != null) {
                     _online.value = _online.value.copy(status = tr("Enviando audio a {0}…",
                         if (st.provider == "deepgram") "Deepgram" else "OpenAI"))
-                    recognized = eng.transcribe(st.provider, key, samples16k, st.srcLang)
+                    recognized = runTeamTranscribe(st, key, samples16k)
                     if (recognized.isBlank()) throw IllegalStateException(
                         tr("El proveedor no reconoció voz en la grabación."))
                     text = recognized

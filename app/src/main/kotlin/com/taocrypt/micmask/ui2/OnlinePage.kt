@@ -170,6 +170,27 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                             Chip(tr("Masculina"), !on.feminine) { vm.onSetFeminine(false) }
                         }
                     }
+                    // No. 34 equipo: rol real + principal/apoyo, selección múltiple.
+                    Spacer(Modifier.height(8.dp))
+                    Text(tr("Equipo: {0}", com.taocrypt.micmask.online.ProviderTeam
+                        .rolesOf(prov.id).joinToString(" + ") {
+                            tr(com.taocrypt.micmask.online.ProviderTeam.roleLabel(it)) } +
+                        if (prov.phraseReady) "" else " · " +
+                            tr("envío no conectado: no se envía nada")),
+                        fontSize = persFontSize(11f), color = Dim)
+                    Row(Modifier.padding(top = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Chip(tr("Principal"),
+                            on.team[prov.id] == com.taocrypt.micmask.online.ProviderTeam.Slot.PRINCIPAL) {
+                            vm.onSetTeamSlot(prov.id,
+                                com.taocrypt.micmask.online.ProviderTeam.Slot.PRINCIPAL) }
+                        Chip(tr("Apoyo"),
+                            on.team[prov.id] == com.taocrypt.micmask.online.ProviderTeam.Slot.APOYO) {
+                            vm.onSetTeamSlot(prov.id,
+                                com.taocrypt.micmask.online.ProviderTeam.Slot.APOYO) }
+                        if (on.team.containsKey(prov.id))
+                            Chip(tr("Quitar"), false) { vm.onSetTeamSlot(prov.id, null) }
+                    }
                     Spacer(Modifier.height(8.dp))
                     TextButton(
                         if (on.provider == prov.id) tr("Seleccionado") else tr("Seleccionar"),
@@ -178,6 +199,29 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                         colors = ButtonDefaults.textButtonColorsPrimary(),
                     )
                 }
+            }
+        }
+        // No. 34 resumen del equipo + comparación A/B de la última cadena.
+        SmallTitle(tr("Equipo de proveedores"))
+        Card(Modifier.fillMaxWidth().padding(Pad2)) {
+            Column(Modifier.padding(16.dp)) {
+                Text(tr("Varios proveedores se ayudan: reconocimiento principal y de apoyo se comparan A/B (acuerdo, latencia y coste estimado) y si el principal falla manda el apoyo. Solo se ejecuta lo conectado con tu clave, consentimiento y confirmación de pago; lo no conectado se declara y no se envía nada."),
+                    fontSize = persFontSize(14f), color = Dim)
+                if (on.team.isEmpty())
+                    Text(tr("Sin equipo: se usa solo el proveedor seleccionado."),
+                        Modifier.padding(top = 6.dp), fontSize = persFontSize(14f))
+                else on.team.entries.forEach { (id, slot) ->
+                    Text(com.taocrypt.micmask.online.Providers.byId(id).name + " · " +
+                        tr(if (slot == com.taocrypt.micmask.online.ProviderTeam.Slot.PRINCIPAL)
+                            "Principal" else "Apoyo") + " · " +
+                        com.taocrypt.micmask.online.ProviderTeam.rolesOf(id)
+                            .joinToString(" + ") {
+                                tr(com.taocrypt.micmask.online.ProviderTeam.roleLabel(it)) },
+                        Modifier.padding(top = 4.dp), fontSize = persFontSize(14f))
+                }
+                if (on.teamReport.isNotEmpty())
+                    Text(on.teamReport, Modifier.padding(top = 8.dp),
+                        fontSize = persFontSize(14f), color = Dim)
             }
         }
         Card(Modifier.fillMaxWidth().padding(Pad2)) {
