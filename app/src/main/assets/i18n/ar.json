@@ -3593,5 +3593,6 @@
   "界面：Esta voz no tiene fuente guardada. Pega el enlace de su ficha, repo, ZIP o página para vincularla; sin enlace no se puede descargar de nuevo.": "This voice has no saved source. Paste the link to its page, repo, ZIP or site to link it; without a link it cannot be downloaded again.",
   "界面：Enlace de la voz": "Voice link",
   "界面：Ese enlace no es válido: debe ser HTTPS.": "That link is not valid: it must be HTTPS.",
-  "界面：No se encontró esa voz en el enlace; no se borró nada. Revisa el enlace o elige la ficha en Descargar voces.": "That voice was not found at the link; nothing was deleted. Check the link or choose the page in Download voices."
+  "界面：No se encontró esa voz en el enlace; no se borró nada. Revisa el enlace o elige la ficha en Descargar voces.": "That voice was not found at the link; nothing was deleted. Check the link or choose the page in Download voices.",
+  "界面：Descargar de nuevo reinstala los modelos base desde cero y verifica la voz y sus samples.": "Download again reinstalls the base models from scratch and verifies the voice and its samples."
 }

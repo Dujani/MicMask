@@ -53,7 +53,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * Sección «Samples» (fase 24; No. 25: encima de Paquete de sonidos|Audio
- * local, con el aviso de modelos base y Corregir/Descargar también encima): samples
+ * local, con el aviso de modelos base y Descargar de nuevo también encima): samples
  * propios de la voz activa (st.liveVoice), hablados/cantados × masculina/
  * femenina × tonos -16..+16, generados localmente con el modelo RVC y
  * cacheados por voz (ver [VoiceSamples]). Reproductor con posición/duración,
@@ -167,7 +167,6 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
         mutableStateOf(VoiceSamples.SampleKey(VoiceSamples.Kind.SPEAKING, VoiceSamples.Sex.MALE, 0))
     }
     var checked by remember { mutableStateOf<Set<VoiceSamples.SampleKey>>(emptySet()) }
-    var repairFailed by remember { mutableStateOf(false) }
     // No. 38: samples originales de la fuente, tal cual.
     var officialFiles by remember { mutableStateOf<List<File>>(emptyList()) }
     var officialOrigin by remember { mutableStateOf<String?>(null) }
@@ -442,25 +441,34 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
             }
 
             val av = availability
-            // Aviso de modelos base (No. 25): encima de Paquete de sonidos|Audio
-            // local porque toda la sección Samples va antes; Corregir recomendado
-            // repara solo lo faltante/dañado y verifica, Descargar reinstala
-            // limpio; si Corregir falla la verificación se ofrece Descargar.
+            // Aviso de modelos base: solo Descargar de nuevo (No. 38, sin
+            // sin botón de reparación): reinstala modelos base y verifica voz+samples.
             val quickMissing = remember(availability, st.dlId, baseTick) {
                 com.taocrypt.micmask.repo.BaseModels.missing(ctx).map { it.name }
             }
             val baseBusy = st.dlId == "base-repair" || st.dlId == "base-reinstall"
-            fun afterBase(ok: Boolean, reinstall: Boolean) {
+            fun afterBase(ok: Boolean) {
                 if (ok) {
-                    repairFailed = false; baseTick++
+                    baseTick++
                     scope.launch {
+                        // Verificación completa: voz, samples originales de
+                        // su fuente guardada y modelos base.
                         val (cached, av2) = withContext(Dispatchers.IO) {
+                            val src = com.taocrypt.micmask.samples.OfficialSamples
+                                .loadSource(ctx, voice)
+                            if (src != null) runCatching {
+                                com.taocrypt.micmask.samples.OfficialSamples
+                                    .downloadFor(ctx, src, voice)
+                            }
                             VoiceSamples.cached(ctx, voice) to VoiceSamples.check(ctx, voice)
+                        }
+                        officialFiles = withContext(Dispatchers.IO) {
+                            com.taocrypt.micmask.samples.OfficialSamples.list(ctx, voice)
                         }
                         samples = cached; availability = av2; doneCount = cached.size
                         if (av2.ready && cached.size < VoiceSamples.TOTAL) startGeneration()
                     }
-                } else if (!reinstall) repairFailed = true
+                }
             }
             when {
                 voice.isBlank() -> Text(tr("界面：Elige una voz RVC para generar y escuchar sus samples."),
@@ -472,11 +480,8 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                                 quickMissing.joinToString(", "))
                         else tr("界面：Modelos base listos."),
                         fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.error)
-                    Text(tr("界面：Corregir (recomendado) repara solo lo faltante o dañado y verifica. Descargar reinstala los modelos base desde cero, descomprime e instala."),
+                    Text(tr("界面：Descargar de nuevo reinstala los modelos base desde cero y verifica la voz y sus samples."),
                         fontSize = persFontSize(14f), color = Dim)
-                    if (repairFailed && !baseBusy)
-                        Text(tr("界面：Corregir no pasó la verificación. Prueba Descargar para reinstalar limpio."),
-                            fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.error)
                     if (baseBusy) {
                         LinearProgressIndicator(progress = st.dlProgress.coerceIn(0f, 1f))
                         Text("${(st.dlProgress.coerceIn(0f, 1f) * 100).toInt()}%  ${st.dlName}",
@@ -486,16 +491,10 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                                 Text(it, fontSize = persFontSize(14f), color = Dim,
                                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                             }
-                    } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(tr("界面：Corregir"), onClick = {
-                            vm.repairBaseModels(reinstall = false) { ok, _ -> afterBase(ok, false) }
-                        }, modifier = Modifier.weight(1f),
-                            colors = if (repairFailed) null else ButtonDefaults.textButtonColorsPrimary())
-                        TextButton(tr("界面：Descargar"), onClick = {
-                            vm.repairBaseModels(reinstall = true) { ok, _ -> afterBase(ok, true) }
-                        }, modifier = Modifier.weight(1f),
-                            colors = if (repairFailed) ButtonDefaults.textButtonColorsPrimary() else null)
-                    }
+                    } else TextButton(tr("界面：Descargar de nuevo"), onClick = {
+                        vm.repairBaseModels(reinstall = true) { ok, _ -> afterBase(ok) }
+                    }, modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.textButtonColorsPrimary())
                 }
                 av != null && !av.ready -> Text(av.reason ?: "", fontSize = persFontSize(14f),
                     color = MiuixTheme.colorScheme.error)
