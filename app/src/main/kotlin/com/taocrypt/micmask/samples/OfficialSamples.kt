@@ -181,10 +181,10 @@ object OfficialSamples {
                 else VoiceSamples.Sex.MALE
             val kind = if ("sing" in n || "cant" in n) VoiceSamples.Kind.SINGING
                 else VoiceSamples.Kind.SPEAKING
-            val pitch = Regex("\.p([+-]?\d+)(?=\.|_)").find(n)?.groupValues?.get(1)?.toIntOrNull()
-                ?: Regex("pitch[_-]?([+-]?\d+)").find(n)?.groupValues?.get(1)?.toIntOrNull()
-                ?: Regex("_([+-]\d+)\.[a-z0-9]+$").find(n)?.groupValues?.get(1)?.toIntOrNull()
-                ?: if (Regex("\.p\d").containsMatchIn(n)) null else 0
+            val pitch = Regex("\\.p([+-]?\\d+)(?=\\.|_)").find(n)?.groupValues?.get(1)?.toIntOrNull()
+                ?: Regex("pitch[_-]?([+-]?\\d+)").find(n)?.groupValues?.get(1)?.toIntOrNull()
+                ?: Regex("_([+-]\\d+)\\.[a-z0-9]+$").find(n)?.groupValues?.get(1)?.toIntOrNull()
+                ?: if (Regex("\\.p\\d").containsMatchIn(n)) null else 0
             if (pitch != null && pitch in VoiceSamples.PITCHES) {
                 out.putIfAbsent(VoiceSamples.SampleKey(kind, sex, pitch), f)
             } else { sinTono += kind to sex; pendientes += f }
