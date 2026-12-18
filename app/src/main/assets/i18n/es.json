@@ -3559,5 +3559,15 @@
   "Varios proveedores se ayudan: reconocimiento principal y de apoyo se comparan A/B (acuerdo, latencia y coste estimado) y si el principal falla manda el apoyo. Solo se ejecuta lo conectado con tu clave, consentimiento y confirmación de pago; lo no conectado se declara y no se envía nada.": "Varios proveedores se ayudan: reconocimiento principal y de apoyo se comparan A/B (acuerdo, latencia y coste estimado) y si el principal falla manda el apoyo. Solo se ejecuta lo conectado con tu clave, consentimiento y confirmación de pago; lo no conectado se declara y no se envía nada.",
   "Reconocimiento": "Reconocimiento",
   "Análisis": "Análisis",
-  "TTS/clonación": "TTS/clonación"
+  "TTS/clonación": "TTS/clonación",
+  "Pega tu clave aquí": "Pega tu clave aquí",
+  "PEGA TU CLAVE AQUÍ": "PEGA TU CLAVE AQUÍ",
+  "por prefijo": "por prefijo",
+  "verificada en su endpoint": "verificada en su endpoint",
+  "confirmada por ti": "confirmada por ti",
+  "Claves ambiguas sin asignar: confirma a qué IA pertenece cada una.": "Claves ambiguas sin asignar: confirma a qué IA pertenece cada una.",
+  "Clave {0}: ¿a qué IA pertenece?": "Clave {0}: ¿a qué IA pertenece?",
+  "Una clave o varias separadas por coma para las IA seleccionadas en el equipo. Se identifica a qué IA pertenece cada una por prefijo o validación segura; las ambiguas te piden confirmación, no se adivina.": "Una clave o varias separadas por coma para las IA seleccionadas en el equipo. Se identifica a qué IA pertenece cada una por prefijo o validación segura; las ambiguas te piden confirmación, no se adivina.",
+  "Modelos detectados vía API el {0}.": "Modelos detectados vía API el {0}.",
+  "Modelos conocidos; al guardar tu clave se detectan los disponibles de verdad.": "Modelos conocidos; al guardar tu clave se detectan los disponibles de verdad."
 }

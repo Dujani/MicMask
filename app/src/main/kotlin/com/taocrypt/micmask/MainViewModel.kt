@@ -4943,6 +4943,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val team: Map<String, com.taocrypt.micmask.online.ProviderTeam.Slot> = emptyMap(),
         /** Comparación A/B calidad/latencia/coste de la última cadena. */
         val teamReport: String = "",
+        /** Modelos Claude detectados vía API (o conocidos sin clave). */
+        val claudeModels: List<String> = emptyList(),
+        val claudeModelsDate: String = "",
+        /** Claves ambiguas esperando confirmación (solo máscara). */
+        val pendingKeys: List<com.taocrypt.micmask.online.KeyParser.Pending> = emptyList(),
+        val keyReport: String = "",
     ) {
         val hasKey: Boolean get() = providerKeys[provider]
             ?: if (provider == "deepgram") hasDeepgramKey else hasOpenAiKey
@@ -4959,6 +4965,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 ?: "claude-sonnet-4-5",
             team = com.taocrypt.micmask.online.ProviderTeam.deserialize(
                 prefs.getString("on_team", "")),
+            claudeModels = prefs.getString("on_claude_models", "")
+                ?.split(",")?.filter { it.isNotBlank() } ?: emptyList(),
+            claudeModelsDate = prefs.getString("on_claude_models_date", "") ?: "",
         )
     )
     val online: StateFlow<OnlineState> = _online.asStateFlow()
@@ -4971,6 +4980,111 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             providerKeys = com.taocrypt.micmask.online.Providers.ALL
                 .associate { it.id to eng.hasKey(ctx, it.id) },
         )
+        refreshClaudeModels()
+    }
+
+    /** Detecta modelos Claude reales vía Models; sin clave/bloqueo no inventa. */
+    fun refreshClaudeModels() {
+        val st = _online.value
+        if (st.blocked) return
+        val eng = com.taocrypt.micmask.online.OnlineEngine
+        val key = eng.loadKey(ctx, "claude") ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { eng.listClaudeModels(key) }.onSuccess { models ->
+                if (models.isNotEmpty()) {
+                    val date = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",
+                        java.util.Locale.getDefault()).format(java.util.Date())
+                    prefs.edit().putString("on_claude_models", models.joinToString(","))
+                        .putString("on_claude_models_date", date).apply()
+                    _online.value = _online.value.copy(
+                        claudeModels = models, claudeModelsDate = date)
+                }
+            }
+        }
+    }
+
+    // Claves ambiguas en memoria solo hasta confirmar; nunca se registran.
+    private val pendingRawKeys = mutableListOf<String>()
+
+    /**
+     * No. 34: guarda una o varias claves separadas por coma. Identifica
+     * por prefijo; ambiguas se validan en el endpoint seguro del
+     * proveedor si existe y hay exactamente un éxito; si no, quedan
+     * pendientes de tu confirmación. Nunca se adivina.
+     */
+    fun onSaveKeys(input: String) {
+        val st = _online.value
+        val keys = com.taocrypt.micmask.online.KeyParser.parse(input)
+        if (keys.isEmpty()) {
+            _online.value = st.copy(error = tr("Pega tu clave aquí…")); return
+        }
+        val selected = (st.team.keys + st.provider).distinct()
+        val eng = com.taocrypt.micmask.online.OnlineEngine
+        val report = StringBuilder()
+        val pending = mutableListOf<Pair<String,
+            com.taocrypt.micmask.online.KeyParser.Pending>>()
+        keys.forEach { key ->
+            val (assign, pend) = com.taocrypt.micmask.online.KeyParser
+                .classify(key, selected)
+            if (assign != null) {
+                runCatching { eng.saveKey(ctx, assign.providerId, key) }
+                report.append(com.taocrypt.micmask.online.Providers
+                    .byId(assign.providerId).name).append(" ").append(assign.masked)
+                    .append(" · ").append(tr("por prefijo")).append("\n")
+            } else if (pend != null) pending += key to pend
+        }
+        _online.value = _online.value.copy(error = "",
+            keyReport = report.toString().trim())
+        onRefresh()
+        if (pending.isEmpty()) return
+        if (st.blocked) {
+            pendingRawKeys.clear(); pendingRawKeys += pending.map { it.first }
+            _online.value = _online.value.copy(
+                pendingKeys = pending.map { it.second },
+                keyReport = (_online.value.keyReport + "\n" + tr(
+                    "Claves ambiguas sin asignar: confirma a qué IA pertenece cada una.")).trim())
+            return
+        }
+        _online.value = _online.value.copy(busy = "keys")
+        viewModelScope.launch(Dispatchers.IO) {
+            val still = mutableListOf<Pair<String,
+                com.taocrypt.micmask.online.KeyParser.Pending>>()
+            val rep = StringBuilder(_online.value.keyReport)
+            pending.forEach { (key, pend) ->
+                val ok = pend.candidateIds.filter { id ->
+                    com.taocrypt.micmask.online.Providers.byId(id).testUrl != null &&
+                        runCatching { eng.testConnection(id, key) }.isSuccess
+                }
+                if (ok.size == 1) {
+                    runCatching { eng.saveKey(ctx, ok[0], key) }
+                    rep.append("\n").append(com.taocrypt.micmask.online.Providers
+                        .byId(ok[0]).name).append(" ").append(pend.masked)
+                        .append(" · ").append(tr("verificada en su endpoint"))
+                } else still += key to pend
+            }
+            pendingRawKeys.clear(); pendingRawKeys += still.map { it.first }
+            _online.value = _online.value.copy(busy = "",
+                pendingKeys = still.map { it.second },
+                keyReport = (rep.toString() + if (still.isNotEmpty()) "\n" + tr(
+                    "Claves ambiguas sin asignar: confirma a qué IA pertenece cada una.")
+                    else "").trim())
+            onRefresh()
+        }
+    }
+
+    /** Confirmación del usuario para una clave ambigua pendiente. */
+    fun onConfirmPendingKey(index: Int, providerId: String) {
+        val key = pendingRawKeys.getOrNull(index) ?: return
+        val eng = com.taocrypt.micmask.online.OnlineEngine
+        runCatching { eng.saveKey(ctx, providerId, key) }
+        pendingRawKeys.removeAt(index)
+        _online.value = _online.value.copy(
+            pendingKeys = _online.value.pendingKeys.filterIndexed { i, _ -> i != index },
+            keyReport = (_online.value.keyReport + "\n" +
+                com.taocrypt.micmask.online.Providers.byId(providerId).name + " " +
+                com.taocrypt.micmask.online.KeyParser.mask(key) + " · " +
+                tr("confirmada por ti")).trim())
+        onRefresh()
     }
 
     fun onSetProvider(id: String) {

@@ -268,6 +268,18 @@ object OnlineEngine {
             jsonEscape(text) + "\"}]}"
     }
 
+    /** Extrae ids de modelo de la respuesta Models (sin inventar ninguno). */
+    fun parseModelIds(json: String): List<String> =
+        Regex("\"id\"\\s*:\\s*\"(claude-[^\"]+)\"").findAll(json)
+            .map { it.groupValues[1] }.distinct().toList()
+
+    /** Modelos Claude disponibles de verdad vía API oficial Models. */
+    fun listClaudeModels(key: String): List<String> {
+        val resp = request("claude", key, "GET",
+            "https://api.anthropic.com/v1/models?limit=100")
+        return parseModelIds(String(resp, Charsets.UTF_8))
+    }
+
     /** Análisis auxiliar con Claude: texto sí; no reconoce ni clona voz. */
     fun analyzeClaude(key: String, model: String, text: String): String {
         val resp = request(

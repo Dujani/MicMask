@@ -155,11 +155,24 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                         Text(tr(prov.noteKey), fontSize = persFontSize(11f), color = Dim)
                     if (prov.id == "claude") {
                         Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            com.taocrypt.micmask.online.Providers.CLAUDE_MODELS.forEach { (id, label) ->
-                                Chip(label, on.claudeModel == id) { vm.onSetClaudeModel(id) }
+                        // No. 34: modelos detectados vía API; sin clave, conocidos.
+                        val models = if (on.claudeModels.isNotEmpty())
+                            on.claudeModels.map { it to it.removePrefix("claude-")
+                                .replace('-', ' ').replaceFirstChar { c -> c.uppercase() } }
+                        else com.taocrypt.micmask.online.Providers.CLAUDE_MODELS
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            models.chunked(3).forEach { row ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    row.forEach { (id, label) ->
+                                        Chip(label, on.claudeModel == id) { vm.onSetClaudeModel(id) }
+                                    }
+                                }
                             }
                         }
+                        Text(if (on.claudeModels.isNotEmpty())
+                                tr("Modelos detectados vía API el {0}.", on.claudeModelsDate)
+                            else tr("Modelos conocidos; al guardar tu clave se detectan los disponibles de verdad."),
+                            Modifier.padding(top = 6.dp), fontSize = persFontSize(11f), color = Dim)
                     }
                     if (prov.id == "deepgram" && on.provider == "deepgram") {
                         Spacer(Modifier.height(8.dp))
@@ -289,6 +302,61 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.textButtonColorsPrimary(),
                     )
+                }
+            }
+        }
+
+        // No. 34: pegar una o varias claves (coma) con contorno visible.
+        SmallTitle(tr("Pega tu clave aquí"))
+        Card(Modifier.fillMaxWidth().padding(Pad2)) {
+            Column(Modifier.padding(16.dp)) {
+                Text(tr("Una clave o varias separadas por coma para las IA seleccionadas en el equipo. Se identifica a qué IA pertenece cada una por prefijo o validación segura; las ambiguas te piden confirmación, no se adivina."),
+                    fontSize = persFontSize(14f), color = Dim)
+                Spacer(Modifier.height(10.dp))
+                val onSurface2 = MiuixTheme.colorScheme.onSurface
+                Box(Modifier.fillMaxWidth().clip(persShape())
+                    .background(MiuixTheme.colorScheme.secondaryContainer)
+                    .androidx.compose.foundation.border(1.5.dp,
+                        MiuixTheme.colorScheme.primary, persShape())
+                    .padding(horizontal = 12.dp, vertical = 12.dp)) {
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = keyInput, onValueChange = { keyInput = it },
+                        textStyle = persConfig().textStyle(17f, PERS_CAT_GENERAL, color = onSurface2),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(MiuixTheme.colorScheme.primary),
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                        decorationBox = { inner ->
+                            Box {
+                                if (keyInput.isEmpty())
+                                    Text(tr("PEGA TU CLAVE AQUÍ"), fontSize = persFontSize(17f), color = Dim)
+                                inner()
+                            }
+                        },
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                TextButton(
+                    tr("Guardar clave cifrada"),
+                    onClick = { vm.onSaveKeys(keyInput); keyInput = "" },
+                    enabled = !busy && keyInput.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
+                if (on.keyReport.isNotEmpty())
+                    Text(on.keyReport, Modifier.padding(top = 8.dp),
+                        fontSize = persFontSize(14f), color = Dim)
+                on.pendingKeys.forEachIndexed { idx, pend ->
+                    Spacer(Modifier.height(10.dp))
+                    Text(tr("Clave {0}: ¿a qué IA pertenece?", pend.masked),
+                        fontSize = persFontSize(14f))
+                    Row(Modifier.padding(top = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        pend.candidateIds.forEach { id ->
+                            Chip(com.taocrypt.micmask.online.Providers.byId(id).name, false) {
+                                vm.onConfirmPendingKey(idx, id)
+                            }
+                        }
+                    }
                 }
             }
         }
