@@ -448,8 +448,8 @@ private fun RefSliders(vm: MainViewModel, st: UiState) {
             @Composable fun row(label: String, valueText: String, v: Float,
                                 range: ClosedFloatingPointRange<Float>, on: (Float) -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(label, fontSize = persFontSize(14f), color = DesignText,
-                        modifier = Modifier.widthMod(92.dp), maxLines = 1)
+                    Text(label, fontSize = persFontSize(12f), color = DesignText,
+                        modifier = Modifier.widthMod(118.dp), maxLines = 1, softWrap = false)
                     Box(Modifier.weight(1f)) { Slider(value = v, onValueChange = on, valueRange = range) }
                     Text(valueText, fontSize = persFontSize(14f),
                         fontWeight = persFontWeight(FontWeight.Bold), color = DesignGreen,
