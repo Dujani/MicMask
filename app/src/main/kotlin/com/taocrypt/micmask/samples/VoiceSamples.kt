@@ -191,7 +191,7 @@ object VoiceSamples {
     /** ETA real desde el ritmo medido en esta corrida; null sin muestras aún. */
     fun etaMs(elapsedMs: Long, generatedThisRun: Int, remaining: Int): Long? =
         if (generatedThisRun <= 0 || remaining <= 0) null
-        else elapsedMs / generatedThisRun * remaining
+        else elapsedMs * remaining / generatedThisRun
 
     /** Grupos de análisis: 4 referencias, no 36 (el tono no cambia HuBERT/RMVPE). */
     fun analysisGroups(missing: List<SampleKey>): Int =
