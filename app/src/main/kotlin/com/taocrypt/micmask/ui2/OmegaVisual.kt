@@ -123,7 +123,7 @@ internal fun OmegaLottieWave(
     val dynamicProperties = rememberLottieDynamicProperties(
         rememberLottieDynamicProperty(
             property = LottieProperty.COLOR_FILTER,
-            value = { PorterDuffColorFilter(tint.toArgb(), PorterDuff.Mode.SRC_IN) },
+            value = PorterDuffColorFilter(tint.toArgb(), PorterDuff.Mode.SRC_IN),
             keyPath = arrayOf("**"),
         ),
     )
