@@ -117,16 +117,16 @@ internal fun Omega3DHero(
         TorusNode(
             majorRadius = 1.02f,
             minorRadius = 0.045f,
-            majorSegments = 72,
-            minorSegments = 18,
+            majorSegments = 48,
+            minorSegments = 12,
             materialInstance = primaryMaterial,
             rotation = Rotation(x = 68f, y = angle, z = 12f),
         )
         TorusNode(
             majorRadius = 0.82f,
             minorRadius = 0.032f,
-            majorSegments = 64,
-            minorSegments = 16,
+            majorSegments = 44,
+            minorSegments = 10,
             materialInstance = secondaryMaterial,
             rotation = Rotation(x = 112f, y = -angle * 0.8f, z = -18f),
         )
@@ -142,8 +142,8 @@ internal fun Omega3DHero(
         // Núcleo esférico PBR.
         SphereNode(
             radius = 0.20f,
-            stacks = 32,
-            slices = 32,
+            stacks = 24,
+            slices = 24,
             materialInstance = coreMaterial,
             position = Position(0f, 0f, 0.12f),
             rotation = Rotation(y = angle),
