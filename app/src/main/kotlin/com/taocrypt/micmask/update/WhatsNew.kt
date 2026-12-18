@@ -74,6 +74,7 @@ object WhatsNew {
         "No. 37: los colores de Personalización y Heredar diseño se aplican en toda la interfaz; botón final de color personalizado libre HSV/RGB/HEX, fondo negro puro y colores Monet funcionando, y Envía/Recibe centrados.",
         "No. 38: toda voz descargada de cualquier fuente o enlace agregado descarga también sus samples originales de la ficha, repo o ZIP y los reproduce tal cual; si la fuente no los expone se declara y quedan los generados localmente, etiquetados. Botón Descargar de nuevo junto a Usar/Eliminar: borra la voz completa sin residuos y la baja otra vez con sus samples; sin fuente guardada pide el enlace.",
         "No. 39: la actualización detecta siempre la versión más reciente publicada, aunque salte números, al abrir, cada 3 minutos y al volver a primer plano, con diálogo una vez por versión mayor y descarga 0–100 solo si aceptas. Descargar de nuevo sin fuente: enlace de la voz o ir a Descargar voces con su ficha preseleccionada, botones compactos según Personalización.",
+        "No. 40: diseños y temas 0 a 30 futuristas realistas al 300 % sin simplificar: textura de cristal y metal con reflejos, gradientes multicapa, relieve fuerte con bisel, sombra profunda y glow, y fondo con hexágonos, resplandor y capas en pantallas, icono, navegación, diálogos, botones, chips y panel flotante, sin excepción y con las mismas funciones reales.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -134,5 +135,6 @@ object WhatsNew {
         "No. 37: Personalization colors and Inherit design apply across the whole interface; final free custom-color button HSV/RGB/HEX, pure-black background and Monet colors working, and Send/Receive centered.",
         "No. 38: every voice downloaded from any source or added link also downloads its original samples from the page, repo or ZIP and plays them as-is; if the source does not expose them it is declared and the locally generated ones remain, labeled. Download again button beside Use/Delete: fully deletes the voice with no leftovers and downloads it again with its samples; with no saved source it asks for the link.",
         "No. 39: updates always detect the newest published version, even if numbers are skipped, on open, every 3 minutes and on returning to foreground, with a dialog once per newer version and 0–100 download only if you accept. Download again with no source: voice link or go to Download voices with its page preselected, compact buttons per Personalization.",
+        "No. 40: designs and themes 0 to 30 realistic futuristic at 300% with nothing simplified: glass and metal texture with reflections, multilayer gradients, strong relief with bevel, deep shadow and glow, and a background with hexagons, radiance and layers across screens, icon, navigation, dialogs, buttons, chips and floating panel, without exception and with the same real functions.",
     )
 }

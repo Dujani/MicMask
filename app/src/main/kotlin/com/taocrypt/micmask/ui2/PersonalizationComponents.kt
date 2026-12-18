@@ -74,22 +74,7 @@ private fun isPrimaryColors(colors: Any?): Boolean =
  * materiales mate/pastel sin degradado se conserva el color plano.
  */
 @Composable
-internal fun designCardBrush(): Brush? {
-    val cfg = persConfig(); val c = persColors(); val pal = CurrentDesign.palette
-    if (pal.number == 0 || !pal.structure.gradient) return null
-    val endAlpha = (when (pal.material) {
-        DesignMaterial.NEON_GLASS -> 0.62f
-        DesignMaterial.GLASS, DesignMaterial.PEARL -> 0.45f
-        DesignMaterial.METAL, DesignMaterial.CARBON -> 0.55f
-        else -> 0.50f
-    }) * cfg.cardAlpha / 100f
-    return Brush.linearGradient(listOf(
-        c.card,
-        androidx.compose.ui.graphics.lerp(c.card, c.accentDark, 0.45f)
-            .copy(alpha = cfg.cardAlpha / 100f),
-        c.accentDark.copy(alpha = if (c.light) endAlpha * 0.7f else endAlpha),
-    ))
-}
+internal fun designCardBrush(): Brush = futuristicSurfaceBrush()
 
 /** Degradado acento → secundario del botón principal (forma CTA del diseño). */
 @Composable
@@ -115,14 +100,10 @@ fun TextButton(
     val primary = isPrimaryColors(colors)
     val contour = if (primary) c.accent else c.contour
     val fg = if (cfg.buttonText != -1L) c.buttonText else if (primary) c.accent else c.text
-    val primaryBrush = if (primary && cfg.buttonBgAlpha == 0 && CurrentDesign.palette.number != 0)
-        designAccentBrush(0.16f) else null
     Box(
         modifier.defaultMinSize(minWidth = minWidth, minHeight = minHeight)
             .alpha(if (enabled) 1f else 0.45f)
-            .clip(shape)
-            .then(if (primaryBrush != null) Modifier.background(primaryBrush) else Modifier.background(c.buttonBg))
-            .border(persBorderWidth(if (primary) 1.5f else 1f), contour, shape)
+            .futuristicButton(shape, primary = primary)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(insideMargin),
         contentAlignment = Alignment.Center,
@@ -150,8 +131,7 @@ fun Button(
     Row(
         modifier.defaultMinSize(minWidth = minWidth, minHeight = minHeight)
             .alpha(if (enabled) 1f else 0.45f)
-            .clip(shape).background(c.buttonBg)
-            .border(persBorderWidth(if (primary) 1.5f else 1f), if (primary) c.accent else c.contour, shape)
+            .futuristicButton(shape, primary = primary)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(insideMargin),
         horizontalArrangement = Arrangement.Center,
@@ -170,11 +150,7 @@ fun Card(
     content: @Composable () -> Unit,
 ) {
     val cfg = persConfig(); val c = persColors(); val shape = persShape()
-    var m = modifier.clip(shape)
-    val brush = designCardBrush()
-    m = if (brush != null) m.background(brush) else m.background(c.card)
-    m = m.border(persBorderWidth(),
-        c.contour.copy(alpha = 0.45f + CurrentDesign.palette.glowAlpha * 0.6f), shape)
+    var m = modifier.futuristicSurface(shape)
     if (onClick != null) m = m.clickable(role = Role.Button, onClick = onClick)
     // No. 28 (captura es.27): el contenido va en COLUMNA, nunca en Box.
     // Box apila los hijos uno encima de otro: las tarjetas con varias
@@ -199,8 +175,7 @@ fun IconButton(
     Box(
         modifier.defaultMinSize(minWidth = minWidth, minHeight = minHeight)
             .alpha(if (enabled) 1f else 0.45f)
-            .clip(shape).background(c.buttonBg)
-            .border(persBorderWidth(), c.contour, shape)
+            .futuristicButton(shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }
@@ -220,7 +195,7 @@ fun TextField(
     visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     val c = persColors(); val shape = persShape()
-    Box(modifier.clip(shape).background(c.card).border(persBorderWidth(), c.contour.copy(alpha = 0.7f), shape)) {
+    Box(modifier.futuristicSurface(shape)) {
         MiuixTextField(
             value = value, onValueChange = onValueChange, label = label,
             modifier = Modifier.fillMaxWidth(), singleLine = singleLine, enabled = enabled,
@@ -243,10 +218,7 @@ fun WindowDialog(
         val c = persColors(); val shape = persShape()
         MiuixWindowDialog(show = true, title = title, summary = summary, onDismissRequest = onDismissRequest) {
             Box(
-                Modifier.clip(shape)
-                    .background(Brush.linearGradient(listOf(c.surface, c.bgEnd)))
-                    .border(persBorderWidth(1.25f), c.contour.copy(alpha = 0.75f), shape)
-                    .padding(12.dp)
+                Modifier.futuristicSurface(shape, strong = true).padding(12.dp)
             ) { Column { content() } }
         }
     }
@@ -301,8 +273,7 @@ fun Switch(
     val c = persColors(); val shape = persShape()
     Box(
         modifier.width(52.dp).height(32.dp).alpha(if (enabled) 1f else 0.45f)
-            .clip(shape).background(c.buttonBg)
-            .border(persBorderWidth(1.25f), if (checked) c.accent else c.contour, shape)
+            .futuristicButton(shape, selected = checked)
             .clickable(enabled = enabled && onCheckedChange != null, role = Role.Switch) {
                 onCheckedChange?.invoke(!checked)
             }
@@ -310,10 +281,7 @@ fun Switch(
         contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
         Box(
-            Modifier.size(24.dp).clip(shape)
-                .then(if (checked) Modifier.background(designAccentBrush())
-                      else Modifier.background(c.muted))
-                .border(persBorderWidth(), if (checked) c.accent else c.contour, shape)
+            Modifier.size(24.dp).futuristicButton(shape, selected = checked)
         )
     }
 }
@@ -329,8 +297,7 @@ fun Checkbox(
     val on = state == ToggleableState.On
     Box(
         modifier.size(26.dp).alpha(if (enabled) 1f else 0.45f)
-            .clip(shape).background(c.buttonBg)
-            .border(persBorderWidth(1.25f), if (on) c.accent else c.contour, shape)
+            .futuristicButton(shape, selected = on)
             .clickable(enabled = enabled && onClick != null, role = Role.Checkbox) { onClick?.invoke() },
         contentAlignment = Alignment.Center,
     ) {
@@ -386,16 +353,15 @@ fun Slider(
         val fraction = if (valueRange.endInclusive == valueRange.start) 0f
             else ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start)).coerceIn(0f, 1f)
         Box(
-            Modifier.fillMaxWidth().height(6.dp).clip(shape).background(c.buttonBg)
-                .border(persBorderWidth(), c.contour.copy(alpha = 0.65f), shape)
+            Modifier.fillMaxWidth().height(8.dp).futuristicSurface(shape)
         )
         Box(
             Modifier.fillMaxWidth(fraction).height(6.dp).clip(shape)
                 .background(designAccentBrush())
         )
         Box(
-            Modifier.offset(x = (maxWidth - 24.dp) * fraction).size(24.dp).clip(shape)
-                .background(c.card).border(persBorderWidth(1.5f), c.accent, shape)
+            Modifier.offset(x = (maxWidth - 24.dp) * fraction).size(24.dp)
+                .futuristicButton(shape, selected = true)
         )
     }
 }
@@ -404,8 +370,7 @@ fun Slider(
 fun LinearProgressIndicator(progress: Float? = null, modifier: Modifier = Modifier) {
     val c = persColors(); val shape = persShape()
     Box(
-        modifier.fillMaxWidth().height(6.dp).clip(shape).background(c.buttonBg)
-            .border(persBorderWidth(), c.contour.copy(alpha = 0.55f), shape)
+        modifier.fillMaxWidth().height(8.dp).futuristicSurface(shape)
     ) {
         if (progress != null) {
             Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().clip(shape).background(designAccentBrush()))

@@ -112,18 +112,18 @@ internal data class DesignPalette(
  * Los colores siguen siendo los medidos de cada diseño 01–30.
  */
 internal object EjemploTokens {
-    const val CARD_ALPHA = 0.86f
-    const val LINE_ALPHA = 0.34f
-    const val LINE_FAINT_ALPHA = 0.16f
-    const val GLOW_BLUR_DP = 14f
-    const val INSET_GLOW_ALPHA = 0.08f
-    const val ACTIVE_GLOW_ALPHA = 0.45f
-    const val ACTIVE_INSET_ALPHA = 0.25f
+    const val CARD_ALPHA = 0.94f
+    const val LINE_ALPHA = 0.58f
+    const val LINE_FAINT_ALPHA = 0.30f
+    const val GLOW_BLUR_DP = 24f
+    const val INSET_GLOW_ALPHA = 0.18f
+    const val ACTIVE_GLOW_ALPHA = 0.75f
+    const val ACTIVE_INSET_ALPHA = 0.40f
     const val RADIUS_CARD_DP = 14f
     const val RADIUS_CHIP_DP = 9f
     const val RADIUS_BTN_DP = 12f
-    const val SCREEN_GLOW_BOTTOM_ALPHA = 0.10f
-    const val SCREEN_GLOW_TOP_ALPHA = 0.08f
+    const val SCREEN_GLOW_BOTTOM_ALPHA = 0.20f
+    const val SCREEN_GLOW_TOP_ALPHA = 0.16f
 }
 
 internal data class DesignTokens(

@@ -94,7 +94,7 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
                         val sel = t2.providerId == p.id
                         Box(
                             Modifier.weight(1f).clip(persShape())
-                                .background(persColors().buttonBg).border(persBorderWidth(if (sel) 1.5f else 1f), if (sel) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
+                                .futuristicButton(persShape(), selected = sel)
                                 .clickable(enabled = !busy) { vm.tts2SetProvider(p.id) }
                                 .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center,

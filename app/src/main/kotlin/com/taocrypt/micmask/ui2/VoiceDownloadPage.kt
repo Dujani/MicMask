@@ -162,9 +162,7 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
                     )
                     Spacer(Modifier.width(10.dp))
                     Box(
-                        Modifier.clip(persShape())
-                            .background(persColors().buttonBg)
-                            .border(persBorderWidth(1.5f), DesignGreen, persShape())
+                        Modifier.futuristicButton(persShape(), selected = true)
                             .clickable { showAddSource = true }
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                     ) {
@@ -172,9 +170,7 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
                     }
                     Spacer(Modifier.width(10.dp))
                     Box(
-                        Modifier.clip(persShape())
-                            .background(persColors().buttonBg)
-                            .border(persBorderWidth(1.5f), DesignGreen, persShape())
+                        Modifier.futuristicButton(persShape(), selected = true)
                             .clickable { if (!loading) load(query.trim()) }
                             .padding(horizontal = 18.dp, vertical = 14.dp),
                     ) {
@@ -368,7 +364,7 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
 private fun VoiceCard(onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
     val shape = persShape()
     var m = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
-        .clip(shape).background(DesignCard).border(persBorderWidth(), persColors().contour.copy(alpha = 0.55f), shape)
+        .futuristicSurface(shape)
     if (onClick != null) m = m.clickable { onClick() }
     // Columna, no Box: varias filas nunca se enciman (captura es.27).
     Box(m.padding(14.dp)) { Column { content() } }

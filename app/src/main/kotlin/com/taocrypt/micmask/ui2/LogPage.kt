@@ -249,7 +249,7 @@ private fun ExportLogDialog(onDismiss: () -> Unit, onConfirm: (String, String, S
                 listOf("延迟高" to tr("延迟高"), "下载慢或中断" to tr("下载慢或中断"), "断音卡顿" to tr("断音卡顿"), "对方听不到" to tr("对方听不到"), "其他" to tr("其他")).forEach { (k, t) ->
                     val on = kind == k
                     Text(t, fontSize = persFontSize(14f), maxLines = 1, color = if (on) persColors().accent else MiuixTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.clip(persShape()).background(persColors().buttonBg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
+                        modifier = Modifier.clip(persShape()).futuristicButton(persShape(), selected = on)
                             .clickable {
                                 kind = if (on) "" else k
                                 if (!on) L.i("导出日志：问题类型 → $k")

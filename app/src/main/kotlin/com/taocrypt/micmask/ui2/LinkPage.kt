@@ -170,7 +170,7 @@ private fun SectionLabel(text: String, modifier: Modifier = Modifier) =
 private fun DeviceRow(phone: Boolean, title: String, sub: String, tag: String?, enabled: Boolean, active: Boolean, onClick: () -> Unit, onEdit: (() -> Unit)? = null) {
     val primary = MiuixTheme.colorScheme.primary
     Row(Modifier.fillMaxWidth().clip(persShape())
-        .background(persColors().buttonBg).border(persBorderWidth(if (active) 1.5f else 1f), if (active) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
+        .futuristicButton(persShape(), selected = active)
         .clickable(enabled = enabled, onClick = onClick)
         .padding(start = 14.dp, end = if (onEdit != null) 2.dp else 14.dp, top = 11.dp, bottom = 11.dp),
         verticalAlignment = Alignment.CenterVertically) {

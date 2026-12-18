@@ -209,15 +209,22 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDesignIconOutli
 ) {
     val r = size.minDimension / 2f - inset
     val path = designIconPath(iconShape, Offset(size.width / 2f, size.height / 2f), r)
-    drawPath(path, color.copy(alpha = glowAlpha), style = Stroke(width = 7f * designStruct.borderDp * borderFactor))
-    drawPath(path, color, style = Stroke(width = 2.4f * designStruct.borderDp * borderFactor))
+    // No. 40: relleno de cristal/metal con luz cenital + glow acumulado.
+    drawPath(path, Brush.radialGradient(
+        listOf(color.copy(alpha = 0.34f), color.copy(alpha = 0.10f), Color.Black.copy(alpha = 0.30f)),
+        center = Offset(size.width / 2f, size.height * 0.28f), radius = r * 1.25f))
+    drawPath(path, color.copy(alpha = glowAlpha), style = Stroke(width = 11f * designStruct.borderDp * borderFactor))
+    drawPath(path, color.copy(alpha = glowAlpha * 0.7f), style = Stroke(width = 5.5f * designStruct.borderDp * borderFactor))
+    drawPath(path, color, style = Stroke(width = 2.6f * designStruct.borderDp * borderFactor))
+    val hi = designIconPath(iconShape, Offset(size.width / 2f, size.height / 2f), r * 0.86f)
+    drawPath(hi, Color.White.copy(alpha = 0.28f), style = Stroke(width = 1.2f))
 }
 
 @Composable
 internal fun HexIcon(icon: ImageVector, desc: String?, size: androidx.compose.ui.unit.Dp = 52.dp, tint: Color? = null) {
     val c = persColors(); val iconShape = persIconShape(); val borderFactor = persConfig().borderScale / 100f
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(size)) { drawDesignIconOutline(c.contour, CurrentDesign.palette.glowAlpha, iconShape = iconShape, borderFactor = borderFactor) }
+        Canvas(Modifier.size(size)) { drawDesignIconOutline(c.contour, futuristicGlow(CurrentDesign.palette), iconShape = iconShape, borderFactor = borderFactor) }
         Icon(icon, desc, tint = tint ?: c.icon, modifier = Modifier.size(size * 0.46f))
     }
 }
@@ -227,21 +234,11 @@ private fun DesignCardBox(modifier: Modifier = Modifier, onClick: (() -> Unit)? 
     val shape = designShape()
     // No. 32 relieve calcado: sombra de acento, borde degradado acento→resplandor
     // y brillo interior superior, como el relieve de las referencias 01–30.
-    val pc = persColors()
-    var m = modifier.shadow(if (CurrentDesign.palette.light) 4.dp else EjemploTokens.GLOW_BLUR_DP.dp, shape,
-            ambientColor = pc.accent.copy(alpha = CurrentDesign.palette.glowAlpha),
-            spotColor = pc.glow.copy(alpha = CurrentDesign.palette.glowAlpha))
-        .clip(shape).designCardBackground()
-        .border(designBorder(), Brush.verticalGradient(listOf(
-            pc.glow.copy(alpha = EjemploTokens.ACTIVE_GLOW_ALPHA),
-            pc.contour.copy(alpha = EjemploTokens.LINE_ALPHA),
-            pc.accent.copy(alpha = EjemploTokens.ACTIVE_GLOW_ALPHA))), shape)
+    var m = modifier.futuristicSurface(shape, strong = true)
     if (onClick != null) m = m.clickable { onClick() }
     // Columna, no Box: varias filas nunca se enciman (captura es.27).
     Box(m) {
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(
-            Color.White.copy(alpha = if (CurrentDesign.palette.light) 0.35f else EjemploTokens.INSET_GLOW_ALPHA),
-            Color.Transparent, Color.Black.copy(alpha = 0.18f)))))
+        // Textura/reflejos/bisel ya en futuristicSurface (No. 40).
         Box(Modifier.padding(designStruct.cardPaddingDp.dp)) { Column { content() } }
     }
 }
@@ -284,7 +281,7 @@ internal fun DesignHeader(page: Int, mode: UiMode, onToggleMode: () -> Unit, sta
                 }
             }
             Column(horizontalAlignment = Alignment.End) {
-                Row(Modifier.clip(designShape()).border(designBorder(), DesignGreen.copy(alpha = 0.7f), designShape())
+                Row(Modifier.futuristicButton(designShape(), selected = true)
                     .padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(8.dp).clip(persShape()).background(DesignGreen))
                     Spacer(Modifier.widthMod(6.dp))
@@ -300,13 +297,11 @@ internal fun DesignHeader(page: Int, mode: UiMode, onToggleMode: () -> Unit, sta
 private fun EnvSelector(vm: MainViewModel, open: (String) -> Unit) {
     val labels = listOf("LOCAL", "ONLINE", tr("界面：NUBE"), tr("界面：AUTOMÁTICO"))
     val icons = listOf(Icons.Outlined.Memory, Icons.Outlined.Public, Icons.Outlined.Cloud, Icons.Outlined.AutoAwesome)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).clip(designShape())
-        .border(designBorder(), DesignRed.copy(alpha = 0.6f), designShape()).designCardBackground().padding(designPad(4f, 0.25f))) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp)
+        .futuristicSurface(designShape()).padding(designPad(4f, 0.25f))) {
         labels.forEachIndexed { i, label ->
             val enabled = UiModeLogic.environmentEnabled(i)
-            Row(Modifier.weight(1f).clip(designShape())
-                .background(persColors().buttonBg)
-                .border(designBorder(if (enabled) 1.5f else 1f), if (enabled) DesignGreen else persColors().contour.copy(alpha = 0.45f), designShape())
+            Row(Modifier.weight(1f).futuristicButton(designShape(), selected = enabled)
                 .clickable { if (i == 1) open("online") else if (i == 2 || i == 3) open("cloud") else if (!enabled) vm.toast(tr("界面：En preparación: este entorno aún no está implementado")) }
                 .padding(vertical = 6.dp), horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically) {
@@ -329,10 +324,7 @@ private fun AccessTileContent(label: String, sub: String = "", on: Boolean = fal
                        modifier: Modifier = Modifier, onClick: () -> Unit,
                        iconContent: @Composable () -> Unit) {
     // No. 34: sin puntito de color; selección = borde y texto en acento.
-    Column(modifier.clip(designShape())
-        .border(designBorder(if (on) 1.5f else 1f),
-            if (on) DesignGreen else persColors().contour.copy(alpha = 0.55f), designShape())
-        .designCardBackground().clickable { onClick() }.padding(vertical = designPad(8f, 0.5f), horizontal = 2.dp),
+    Column(modifier.futuristicSurface(designShape(), selected = on).clickable { onClick() }.padding(vertical = designPad(8f, 0.5f), horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         iconContent()
         Spacer(Modifier.heightMod(4.dp))
@@ -381,7 +373,7 @@ private fun RefHero(vm: MainViewModel, st: UiState, mine: Boolean, onStart: () -
     DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.clip(designShape()).border(designBorder(), DesignGreen.copy(alpha = 0.7f), designShape())
+                Row(Modifier.futuristicButton(designShape(), selected = true)
                     .padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(DesignGreen))
                     Spacer(Modifier.widthMod(6.dp))
@@ -405,8 +397,8 @@ private fun RefHero(vm: MainViewModel, st: UiState, mine: Boolean, onStart: () -
                     drawPath(path, Brush.radialGradient(
                         listOf(pc.accentDark.copy(alpha = 0.65f), pc.card.copy(alpha = 0.3f)),
                         center = c, radius = r))
-                    drawPath(path, (if (mine) pc.icon else pc.contour).copy(alpha = pal.glowAlpha),
-                        style = Stroke(width = 14f * designStruct.borderDp * pBorder))
+                    drawPath(path, (if (mine) pc.icon else pc.contour).copy(alpha = futuristicGlow(pal)),
+                        style = Stroke(width = 22f * designStruct.borderDp * pBorder))
                     drawPath(path, if (mine) pc.icon else pc.contour,
                         style = Stroke(width = 3.2f * designStruct.borderDp * pBorder))
                     drawPath(inner, pc.glow.copy(alpha = 0.6f),
@@ -435,11 +427,7 @@ private fun RefEnvSelector(vm: MainViewModel, open: (String) -> Unit) {
         labels.forEachIndexed { i, label ->
             val enabled = UiModeLogic.environmentEnabled(i)
             val pc = persColors()
-            Column(Modifier.weight(1f).clip(designShape())
-                .background(if (i == 0) Brush.horizontalGradient(listOf(pc.accent, pc.glow))
-                    else Brush.horizontalGradient(listOf(pc.card, pc.card)))
-                .border(designBorder(if (i == 0) 1.5f else 1f),
-                    if (i == 0) pc.glow else pc.contour.copy(alpha = 0.55f), designShape())
+            Column(Modifier.weight(1f).futuristicButton(designShape(), selected = i == 0)
                 .clickable { if (i == 1) open("online") else if (i == 2 || i == 3) open("cloud")
                     else if (!enabled) vm.toast(tr("界面：En preparación: este entorno aún no está implementado")) }
                 .padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -508,9 +496,8 @@ private fun RefMonitor(vm: MainViewModel, st: UiState, mine: Boolean) {
 @Composable
 private fun RefCta(mine: Boolean, onStart: () -> Unit) {
     val pc = persColors()
-    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(designShape())
-        .background(Brush.horizontalGradient(listOf(pc.accentDark, pc.accent, pc.glow)))
-        .border(designBorder(1.5f), pc.glow, designShape())
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        .futuristicButton(designShape(), primary = true)
         .clickable { onStart() }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -646,8 +633,8 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                         drawWaveBars(c, size.width * 0.78f, size.height * 0.30f,
                             pc.glow.copy(alpha = 0.35f))
                         drawPath(path, (if (mine) pc.icon else pc.contour)
-                            .copy(alpha = CurrentDesign.palette.glowAlpha),
-                            style = Stroke(width = 12f * designStruct.borderDp * pBorder))
+                            .copy(alpha = futuristicGlow(CurrentDesign.palette)),
+                            style = Stroke(width = 20f * designStruct.borderDp * pBorder))
                         drawPath(path, if (mine) pc.icon else pc.contour,
                             style = Stroke(width = 3f * designStruct.borderDp * pBorder))
                         drawPath(inner, pc.glow.copy(alpha = 0.55f),
@@ -761,12 +748,11 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
             }
             Spacer(Modifier.heightMod(12.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.weight(1.4f).clip(designShape()).background(persColors().buttonBg)
-                    .border(designBorder(1.5f), DesignGreen, designShape())
+                Box(Modifier.weight(1.4f).futuristicButton(designShape(), primary = true)
                     .clickable { if (!mine) { if (st.liveVoice.isEmpty()) { vm.toast(tr("界面：Primero descarga o importa una voz en la pestaña Voz")); goTab(2) } else vm.startMode(0) } }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
                     Text("⏻ " + tr("界面：Iniciar"), fontSize = persFontSize(17f, PERS_CAT_BUTTON), fontWeight = persFontWeight(FontWeight.Bold), color = DesignGreen)
                 }
-                Box(Modifier.weight(1f).clip(designShape()).border(designBorder(), persColors().contour, designShape()).background(persColors().buttonBg)
+                Box(Modifier.weight(1f).futuristicButton(designShape())
                     .clickable { if (mine) vm.startMode(0) }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
                     Text("■ " + tr("界面：Detener"), fontSize = persFontSize(17f, PERS_CAT_BUTTON), fontWeight = persFontWeight(FontWeight.SemiBold), color = persColors().buttonText)
                 }
@@ -850,9 +836,7 @@ internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: 
                         // Cableado real al códec existente: Alta=PCM, Equilibrada/Ahorro=Opus
                         listOf(tr("界面：Alta") to 1, tr("界面：Equilibrada") to 0, tr("界面：Ahorro") to 0).forEach { (label, codec) ->
                             val sel = LinkHub.codecPref() == codec && label != tr("界面：Ahorro")
-                            Box(Modifier.weight(1f).clip(designShape())
-                                .background(persColors().buttonBg)
-                                .border(designBorder(if (sel) 1.5f else 1f), if (sel) DesignGreen else persColors().contour.copy(alpha = 0.5f), designShape())
+                            Box(Modifier.weight(1f).futuristicButton(designShape(), selected = sel)
                                 .clickable { LinkHub.setCodecPref(codec) }.padding(vertical = 8.dp),
                                 contentAlignment = Alignment.Center) {
                                 Text(label, fontSize = persFontSize(14f, PERS_CAT_BUTTON), color = if (sel) DesignGreen else persColors().buttonText) }
@@ -929,9 +913,7 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
         Spacer(Modifier.heightMod(10.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(tr("界面：Todos"), tr("界面：Español"), tr("界面：Masculina"), tr("界面：Femenina")).forEachIndexed { i, label ->
-                Box(Modifier.weight(1f).clip(designShape())
-                    .background(persColors().buttonBg)
-                    .border(designBorder(1.5f), if (filter == i) DesignGreen else persColors().contour.copy(alpha = 0.6f), designShape())
+                Box(Modifier.weight(1f).futuristicButton(designShape(), selected = filter == i)
                     .clickable { filter = i }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
                     Text(label, fontSize = persFontSize(17f, PERS_CAT_BUTTON), color = if (filter == i) DesignGreen else persColors().buttonText) }
             }
@@ -1029,8 +1011,7 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         @Composable
                         fun voiceBtn(label: String, color: Color, border: Color, act: () -> Unit) {
-                            Box(Modifier.weight(1f).clip(designShape()).background(persColors().buttonBg)
-                                .border(designBorder(1.5f), border, designShape())
+                            Box(Modifier.weight(1f).futuristicButton(designShape(), selected = border == DesignGreen)
                                 .clickable { act() }.padding(horizontal = 4.dp, vertical = 9.dp),
                                 contentAlignment = Alignment.Center) {
                                 Text(label, fontSize = persFontSize(15f, PERS_CAT_BUTTON), color = color,
@@ -1261,7 +1242,7 @@ internal fun DesignBottomBar(page: Int, onClick: (Int) -> Unit) {
             Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.size(56.dp)) {
                     drawDesignIconOutline(if (sel) pc.accent else pc.icon,
-                        glowAlpha = if (sel) 0.35f else 0.18f, inset = 3f,
+                        glowAlpha = if (sel) 0.75f else 0.45f, inset = 3f,
                         iconShape = pIconShape, borderFactor = pBorder)
                 }
                 Icon(icon, label, tint = pc.icon, modifier = Modifier.size(26.dp))
@@ -1277,7 +1258,9 @@ internal fun DesignBottomBar(page: Int, onClick: (Int) -> Unit) {
 
     when (nav) {
         DesignNavShape.HEX_ITEMS -> Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+                .futuristicSurface(designShape(), strong = true)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween) {
             items.indices.forEach { item(it) }
         }
@@ -1287,9 +1270,7 @@ internal fun DesignBottomBar(page: Int, onClick: (Int) -> Unit) {
             items.indices.forEach { i ->
                 val sel = page == i
                 val shape = designShape()
-                val chip = Modifier.weight(1f).clip(shape)
-                    .then(Modifier.background(persColors().buttonBg))
-                    .border(designBorder(if (sel) 1.5f else 1f), if (sel) DesignRed else persColors().contour.copy(alpha = 0.55f), shape)
+                val chip = Modifier.weight(1f).futuristicButton(shape, selected = sel)
                 item(i, chip)
             }
         }
@@ -1304,8 +1285,7 @@ internal fun DesignBottomBar(page: Int, onClick: (Int) -> Unit) {
         }
         else -> Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
             val shape = designNavBarShape()
-            Row(Modifier.fillMaxWidth().clip(shape).designSurfaceBackground()
-                .border(designBorder(), persColors().contour.copy(alpha = 0.55f), shape)
+            Row(Modifier.fillMaxWidth().futuristicSurface(shape, strong = true)
                 .padding(horizontal = 8.dp, vertical = 6.dp)) {
                 items.indices.forEach { item(it, Modifier.weight(1f)) }
             }

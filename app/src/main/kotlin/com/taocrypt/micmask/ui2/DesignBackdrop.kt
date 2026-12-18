@@ -47,8 +47,8 @@ internal fun DrawScope.drawDesignBackdrop(pal: DesignPalette, c: PersColors) {
     // Degradado diagonal medido: esquina superior = bg, inferior = bgEnd.
     drawRect(Brush.linearGradient(
         listOf(c.bg, c.bgEnd), start = Offset(0f, 0f), end = Offset(size.width, size.height)))
-    if (pal.number == 0) return // diseño actual intacto: fondo plano como hasta ahora
-    val glow = pal.glowAlpha
+    // No. 40: ningún diseño con fondo plano, tampoco el 0.
+    val glow = futuristicGlow(pal)
     // Luz principal arriba (héroe de la imagen) y secundaria abajo.
     drawRect(Brush.radialGradient(
         listOf(c.accent.copy(alpha = glow * 0.55f), Color.Transparent),
@@ -68,8 +68,8 @@ internal fun DrawScope.drawDesignBackdrop(pal: DesignPalette, c: PersColors) {
         listOf(c.glow.copy(alpha = EjemploTokens.SCREEN_GLOW_TOP_ALPHA), Color.Transparent),
         center = Offset(size.width, 0f),
         radius = size.width * 0.8f))
-    val line = c.contour.copy(alpha = if (c.light) 0.10f else 0.13f)
-    val line2 = c.glow.copy(alpha = if (c.light) 0.08f else 0.11f)
+    val line = c.contour.copy(alpha = if (c.light) 0.16f else 0.22f)
+    val line2 = c.glow.copy(alpha = if (c.light) 0.14f else 0.20f)
     when (pal.pattern) {
         DesignPattern.NONE -> Unit
         DesignPattern.HEX_GRID -> drawHexGrid(line, cell = size.width / 7f)
@@ -83,9 +83,42 @@ internal fun DrawScope.drawDesignBackdrop(pal: DesignPalette, c: PersColors) {
             drawDiagonal(line2, gap = size.width / 16f, slope = -1f)
         }
     }
+    // No. 40 profundidad: capas de hexágonos grandes con glow, haces de
+    // luz diagonales, partículas y rejilla hexagonal fina sobre el patrón.
+    drawHexGrid(c.glow.copy(alpha = if (c.light) 0.05f else 0.07f), cell = size.width / 4.2f)
+    for ((cx, cy, rr, col) in listOf(
+        listOf(0.88f, 0.08f, 0.34f, 0f), listOf(0.06f, 0.62f, 0.26f, 1f),
+        listOf(0.78f, 0.88f, 0.42f, 0f))) {
+        val center = Offset(size.width * cx, size.height * cy)
+        val path = designOutlinePath(DesignIconShape.HEXAGON, center, size.width * rr)
+        val base = if (col == 0f) c.accent else c.glow
+        drawPath(path, base.copy(alpha = glow * 0.20f), style = Stroke(width = size.width * 0.045f))
+        drawPath(path, base.copy(alpha = glow * 0.55f), style = Stroke(width = 2.4f))
+        val inner = designOutlinePath(DesignIconShape.HEXAGON, center, size.width * rr * 0.82f)
+        drawPath(inner, c.glow.copy(alpha = glow * 0.35f), style = Stroke(width = 1.6f))
+    }
+    for (i in 0..2) {
+        val x0 = size.width * (0.08f + i * 0.34f)
+        val beam = Path().apply {
+            moveTo(x0, size.height); lineTo(x0 + size.width * 0.42f, 0f)
+            lineTo(x0 + size.width * 0.55f, 0f); lineTo(x0 + size.width * 0.13f, size.height); close()
+        }
+        drawPath(beam, Brush.linearGradient(
+            listOf(Color.Transparent,
+                (if (i % 2 == 0) c.accent else c.glow).copy(alpha = glow * 0.13f),
+                Color.Transparent),
+            start = Offset(x0, size.height), end = Offset(x0 + size.width * 0.5f, 0f)))
+    }
+    var seed = 1234567
+    fun rnd(): Float { seed = (seed * 1103515245 + 12345) and 0x7fffffff; return seed / 2147483647f }
+    repeat(90) {
+        val px = rnd() * size.width; val py = rnd() * size.height
+        drawCircle((if (it % 3 == 0) c.accent else c.glow).copy(alpha = 0.10f + rnd() * 0.30f),
+            radius = 1.2f + rnd() * 2.6f, center = Offset(px, py))
+    }
     // Viñeta suave: oscurece bordes en oscuros, aclara en claros.
     drawRect(Brush.radialGradient(
-        listOf(Color.Transparent, (if (c.light) Color.White else Color.Black).copy(alpha = 0.18f)),
+        listOf(Color.Transparent, (if (c.light) Color.White else Color.Black).copy(alpha = 0.30f)),
         center = Offset(size.width / 2f, size.height / 2f),
         radius = size.maxDimension * 0.75f))
 }
@@ -235,7 +268,10 @@ internal fun DesignPreviewThumbnail(pal: DesignPalette, modifier: Modifier = Mod
         drawWaveBars(heroC, w * 0.52f, h * 0.13f, pal.secondary)
         // Tarjeta con fila de iconos (contorno del diseño).
         val cardTop = h * 0.55f; val cardH = h * 0.20f
-        drawRoundRect(pal.card.copy(alpha = 0.92f), topLeft = Offset(pad, cardTop),
+        drawRoundRect(Brush.linearGradient(listOf(
+            androidx.compose.ui.graphics.lerp(pal.card, Color.White, 0.22f), pal.card,
+            androidx.compose.ui.graphics.lerp(pal.bgEnd, pal.primaryDark, 0.45f))),
+            topLeft = Offset(pad, cardTop),
             size = androidx.compose.ui.geometry.Size(w - pad * 2, cardH),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.06f))
         drawRoundRect(pal.tokens.border.copy(alpha = 0.65f), topLeft = Offset(pad, cardTop),
@@ -252,7 +288,7 @@ internal fun DesignPreviewThumbnail(pal: DesignPalette, modifier: Modifier = Mod
         // Botón principal con la forma CTA del diseño y degradado acento→secundario.
         val ctaTop = h * 0.81f; val ctaH = h * 0.11f
         val ctaPath = designCtaPath(pal.cta, pad, ctaTop, w - pad * 2, ctaH)
-        drawPath(ctaPath, Brush.horizontalGradient(listOf(pal.tokens.border, pal.tokens.selected)))
+        drawPath(ctaPath, Brush.linearGradient(listOf(androidx.compose.ui.graphics.lerp(pal.primary, Color.White, 0.3f), pal.primary, pal.secondary)))
         drawLine(pal.text.copy(alpha = 0.9f), Offset(w * 0.36f, ctaTop + ctaH / 2f),
             Offset(w * 0.64f, ctaTop + ctaH / 2f), strokeWidth = h * 0.020f)
     }

@@ -299,7 +299,7 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                     list.forEach { f ->
                         val on = f in sel
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(persShape())
-                            .background(persColors().buttonBg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
+                            .futuristicButton(persShape(), selected = on)
                             .combinedClickable(
                                 onClick = { if (picking) sel = if (on) sel - f else sel + f else { vm.useResult(f); resList = null } },
                                 onLongClick = { picking = true; sel = sel + f })
@@ -338,7 +338,7 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                     list.forEach { f ->
                         val on = f in sel
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(persShape())
-                            .background(persColors().buttonBg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
+                            .futuristicButton(persShape(), selected = on)
                             .combinedClickable(
                                 onClick = { if (picking) sel = if (on) sel - f else sel + f else { vm.useRecordingAsInput(f); recList = null } },
                                 onLongClick = { picking = true; sel = sel + f })

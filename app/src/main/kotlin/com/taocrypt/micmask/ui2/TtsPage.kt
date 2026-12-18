@@ -171,7 +171,7 @@ internal fun TtsPage(vm: MainViewModel, st: UiState) {
                 // 分段选择：等宽四格，不截断；缺参考音频的格子变灰不可选
                 val primary = MiuixTheme.colorScheme.primary
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(persShape())
-                    .background(persColors().card).border(persBorderWidth(), persColors().contour.copy(alpha = 0.45f), persShape()).padding(3.dp)) {
+                    .futuristicSurface(persShape()).padding(3.dp)) {
                     emos.forEach { e ->
                         val ok = e in st.ttsRefsReady
                         val sel = e == st.ttsEmotion

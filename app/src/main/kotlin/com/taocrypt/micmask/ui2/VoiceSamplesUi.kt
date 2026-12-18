@@ -608,12 +608,7 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                                 val isSel = key == selected
                                 val isPlaying = key == playingKey
                                 Box(
-                                    Modifier.weight(1f).clip(persShape())
-                                        .background(persColors().buttonBg)
-                                        .border(persBorderWidth(if (isSel || isPlaying) 1.5f else 1f),
-                                            if (isSel || isPlaying) persColors().accent
-                                            else persColors().contour.copy(alpha = 0.45f),
-                                            persShape())
+                                    Modifier.weight(1f).futuristicButton(persShape(), selected = isSel || isPlaying)
                                         .clickable {
                                             selected = key
                                             if (multiSelect) checked = if (key in checked) checked - key else checked + key

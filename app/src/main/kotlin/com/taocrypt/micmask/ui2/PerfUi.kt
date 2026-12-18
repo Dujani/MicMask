@@ -57,7 +57,7 @@ private fun PerfChips(items: List<Pair<Int, String>>, sel: Int, enabled: Boolean
             val on = sel == i
             Box(
                 Modifier.weight(1f).height(34.dp).clip(persShape())
-                    .background(persColors().buttonBg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
+                    .futuristicButton(persShape(), selected = on)
                     .clickable(enabled = enabled) { onPick(i) },
                 contentAlignment = Alignment.Center,
             ) {

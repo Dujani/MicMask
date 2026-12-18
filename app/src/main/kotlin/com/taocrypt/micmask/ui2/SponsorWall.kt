@@ -223,7 +223,7 @@ fun SponsorWall(header: @Composable () -> Unit = {}) {
                 val on = (if (d.contributors.isEmpty()) 0 else tab) == i
                 Text(t, fontSize = persFontSize(14f), fontWeight = if (on) persFontWeight(FontWeight.SemiBold) else persFontWeight(FontWeight.Normal),
                     color = if (on) persColors().accent else summary,
-                    modifier = Modifier.clip(persShape()).background(persColors().buttonBg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
+                    modifier = Modifier.clip(persShape()).futuristicButton(persShape(), selected = on)
                         .clickable { tab = i }.padding(horizontal = 14.dp, vertical = 5.dp))
             }
         }

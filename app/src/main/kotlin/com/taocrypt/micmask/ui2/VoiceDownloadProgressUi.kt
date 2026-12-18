@@ -131,7 +131,7 @@ private fun VoiceDownloadBar(job: VoiceDownloadJob, all: List<VoiceDownloadJob>)
     val ctx = LocalContext.current
     val shape = persShape()
     Box(
-        Modifier.fillMaxWidth().clip(shape).background(DesignCard)
+        Modifier.fillMaxWidth().futuristicSurface(shape)
             .border(persBorderWidth(), persColors().contour.copy(alpha = 0.55f), shape).padding(14.dp),
     ) {
         Column {

@@ -864,7 +864,7 @@ private fun HeroCard(vm: MainViewModel, st: UiState, mode: Int) {
     Card(Modifier.fillMaxWidth().padding(PagePad).padding(top = 4.dp, bottom = 12.dp).animateContentSize(), insideMargin = PaddingValues(0.dp)) {
         Column(Modifier.background(bg).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(52.dp).clip(persShape()).background(pc.buttonBg).border(persBorderWidth(1.5f), if (mine) pc.icon else pc.contour, persShape()),
+                Box(Modifier.size(52.dp).futuristicButton(persShape(), selected = mine),
                     contentAlignment = Alignment.Center) {
                     Icon(listOf(MiuixIcons.Mic, MiuixIcons.Tune, MiuixIcons.Music)[mode], null, tint = pc.icon)
                 }
@@ -955,7 +955,7 @@ private fun ClipRecorder(vm: MainViewModel, st: UiState, mode: Int) {
     val bgc by animateColorAsState(persColors().buttonBg, label = "clipc")
     val fgc = if (cancel) MiuixTheme.colorScheme.error else if (enabled) persColors().accent else Summary
     Box(Modifier.fillMaxWidth().padding(PagePad).padding(bottom = 12.dp).height(64.dp)
-        .clip(persShape()).background(bgc).border(persBorderWidth(1.5f), if (cancel) MiuixTheme.colorScheme.error else persColors().accent, persShape())
+        .futuristicButton(persShape(), selected = true)
         .pointerInput(enabled) {
             if (!enabled) return@pointerInput
             awaitEachGesture {
@@ -994,7 +994,7 @@ private fun HoldToRecord(vm: MainViewModel, st: UiState, enabled: Boolean) {
     val bgc by animateColorAsState(persColors().buttonBg, label = "holdc")
     val fgc = if (cancel) MiuixTheme.colorScheme.error else if (enabled) persColors().accent else Summary
     Box(Modifier.fillMaxWidth().padding(PagePad).padding(bottom = 12.dp).height(56.dp).graphicsLayer { scaleX = scale; scaleY = scale }
-        .clip(persShape()).background(bgc).border(persBorderWidth(1.5f), if (cancel) MiuixTheme.colorScheme.error else persColors().accent, persShape())
+        .futuristicButton(persShape(), selected = true)
         .pointerInput(enabled) {
             if (!enabled) return@pointerInput
             awaitEachGesture {
@@ -1037,7 +1037,7 @@ private fun TileCell(t: Tile, grid: Boolean, modifier: Modifier) {
     val primary = MiuixTheme.colorScheme.primary
     val bg by animateColorAsState(if (t.sel) persColors().buttonBg else persColors().buttonBg, label = "tile")
     val fg = if (t.sel) persColors().accent else if (t.accent) primary else MiuixTheme.colorScheme.onSecondaryContainer
-    Box(modifier.clip(persShape()).background(bg).border(persBorderWidth(if (t.sel) 1.5f else 1f), if (t.sel) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
+    Box(modifier.futuristicButton(persShape(), selected = t.sel)
         .pointerInput(t.text, t.onLong, t.onClick) { detectTapGestures(onTap = { t.onClick() }, onLongPress = { t.onLong?.invoke() }) }) {
         if (grid) Column(Modifier.fillMaxWidth().defaultMinSize(minHeight = 64.dp).padding(horizontal = 8.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -1079,7 +1079,7 @@ private fun PresetBar(vm: MainViewModel, st: UiState, mode: Int, builtins: List<
     val primary = MiuixTheme.colorScheme.primary
     @Composable fun Chip(text: String, sel: Boolean, accent: Boolean = false, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
         val bg by animateColorAsState(if (sel) persColors().buttonBg else persColors().buttonBg, label = "chip")
-        Box(Modifier.clip(persShape()).background(bg).border(persBorderWidth(if (sel) 1.5f else 1f), if (sel) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
+        Box(Modifier.futuristicButton(persShape(), selected = sel)
             .pointerInput(text, onLong) { detectTapGestures(onTap = { onClick() }, onLongPress = { onLong?.invoke() }) }
             .padding(horizontal = 16.dp, vertical = 9.dp)) {
             Text(text, fontSize = persFontSize(17f), color = if (sel) persColors().accent else if (accent) primary else MiuixTheme.colorScheme.onSecondaryContainer)
@@ -1139,12 +1139,12 @@ private fun LazyListScope.voicePage(vm: MainViewModel, st: UiState, open: (Strin
 private fun ModeSwitch(vm: MainViewModel, st: UiState) {
     val primary = MiuixTheme.colorScheme.primary
     Row(Modifier.fillMaxWidth().padding(PagePad).padding(top = 4.dp, bottom = 4.dp)
-        .clip(persShape()).background(persColors().card).border(persBorderWidth(), persColors().contour.copy(alpha = 0.45f), persShape()).padding(4.dp)) {
+        .futuristicSurface(persShape()).padding(4.dp)) {
         // 三段：英文按全称放不下，换成短写
         (when { com.taocrypt.micmask.I18n.english -> listOf("AI", "Basic", "Sound Card"); com.taocrypt.micmask.I18n.spanish -> listOf("IA", "Normal", "Tarjeta"); else -> listOf(tr("AI 变声"), tr("普通变声"), tr("虚拟声卡")) }).forEachIndexed { i, n ->
             val sel = st.voiceTab == i
             val bg by animateColorAsState(if (sel) persColors().buttonBg else persColors().buttonBg, tween(260), label = "seg$i")
-            Box(Modifier.weight(1f).clip(persShape()).background(bg).border(persBorderWidth(if (sel) 1.5f else 1f), if (sel) persColors().accent else persColors().contour.copy(alpha = 0.35f), persShape())
+            Box(Modifier.weight(1f).futuristicButton(persShape(), selected = sel)
                 .clickable {
                     // after-211：点段只翻页，不再运行中直接切换模式（以前 AI↔普通/声卡 要停+重启，偶发被当成停止）；
                     // 另一模式运行中时该页提示「另一模式运行中」并灰掉开始按钮，正在运行的那段标题前加小圆点
@@ -1189,7 +1189,7 @@ private fun AiPostFxBody(vm: MainViewModel, st: UiState) {
             tr("虚拟声卡") to com.taocrypt.micmask.AiPostFx.CARD).forEach { (t, v) ->
             val on = st.aiPostFx == v
             Box(Modifier.weight(1f).height(34.dp).clip(persShape())
-                .background(persColors().buttonBg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
+                .futuristicButton(persShape(), selected = on)
                 .clickable { vm.setAiPostFx(v) }, contentAlignment = Alignment.Center) {
                 Text(t, fontSize = persFontSize(14f), maxLines = 1,
                     color = if (on) persColors().accent else MiuixTheme.colorScheme.onSecondaryContainer)
@@ -1248,7 +1248,7 @@ private fun AiAdvanced(vm: MainViewModel, st: UiState) {
         listOf(0 to tr("自动"), 3 to tr("高级 0.25s"), 1 to tr("标准 0.3s"), 2 to tr("省电 0.5s")).forEach { (i, t) ->
             val on = st.aiTier == i
             Box(Modifier.weight(1f).height(34.dp).clip(persShape())
-                .background(persColors().buttonBg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
+                .futuristicButton(persShape(), selected = on)
                 .clickable { vm.setAiTune(tier = i); vm.commitAiTune() }, contentAlignment = Alignment.Center) {
                 Text(t, fontSize = persFontSize(14f), maxLines = 1,
                     color = if (on) persColors().accent else MiuixTheme.colorScheme.onSecondaryContainer)
@@ -1324,7 +1324,7 @@ private fun AiAdvanced(vm: MainViewModel, st: UiState) {
         listOf(10000 to tr("1 万"), 30000 to tr("3 万"), Int.MAX_VALUE to tr("全部")).forEach { (v, t) ->
             val on = icap == v
             Box(Modifier.weight(1f).height(34.dp).clip(persShape())
-                .background(persColors().buttonBg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
+                .futuristicButton(persShape(), selected = on)
                 .clickable { icap = v; vm.setIndexCap(v) }, contentAlignment = Alignment.Center) {
                 Text(t, fontSize = persFontSize(14f), maxLines = 1,
                     color = if (on) persColors().accent else MiuixTheme.colorScheme.onSecondaryContainer)
@@ -1361,7 +1361,7 @@ private fun AiAdvanced(vm: MainViewModel, st: UiState) {
         (listOf(tr("自动"), "ORT", "NEON") + if (npuArch != null || mtkNpu) listOf("NPU") else emptyList()).forEachIndexed { i, t ->
             val on = voc == i
             Box(Modifier.weight(1f).height(34.dp).clip(persShape())
-                .background(persColors().buttonBg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
+                .futuristicButton(persShape(), selected = on)
                 .clickable { voc = i; vm.setAiVocoder(i); vm.commitAiTune() }, contentAlignment = Alignment.Center) {
                 Text(t, fontSize = persFontSize(14f), maxLines = 1,
                     color = if (on) persColors().accent else MiuixTheme.colorScheme.onSecondaryContainer)
@@ -1540,7 +1540,7 @@ private fun SchedChips(items: List<Pair<Int, String>>, sel: Int, onPick: (Int) -
         items.forEach { (i, t) ->
             val on = sel == i
             Box(Modifier.weight(1f).height(34.dp).clip(persShape())
-                .background(persColors().buttonBg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
+                .futuristicButton(persShape(), selected = on)
                 .clickable { onPick(i) }, contentAlignment = Alignment.Center) {
                 Text(t, fontSize = persFontSize(14f), maxLines = 1,
                     color = if (on) persColors().accent else MiuixTheme.colorScheme.onSecondaryContainer)
@@ -1585,7 +1585,7 @@ private fun F0Algo(vm: MainViewModel) {
         listOf(false to "RMVPE", true to "FCPE").forEach { (v, t) ->
             val on = fcpe == v
             Box(Modifier.weight(1f).height(34.dp).clip(persShape())
-                .background(persColors().buttonBg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
+                .futuristicButton(persShape(), selected = on)
                 .clickable {
                     // 模型只从已添加的模型仓库下载：一个仓库都没有就直接提示去添加（仍用 RMVPE）
                     if (v && !vm.fcpeReady()) { if (vm.hasRepo()) ask = true else vm.fcpeMiss.value = true; return@clickable }
@@ -1696,7 +1696,7 @@ private fun LazyListScope.aiPage(vm: MainViewModel, st: UiState, open: (String) 
                     listOf(tr("男声→女声") to 12f, tr("同性别") to 0f, tr("女声→男声") to -12f).forEach { (t, v) ->
                         val on = st.aiSemis == v
                         Box(Modifier.weight(1f).height(34.dp).clip(persShape())
-                            .background(persColors().buttonBg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
+                            .futuristicButton(persShape(), selected = on)
                             .clickable { vm.setAiSemis(v) }, contentAlignment = Alignment.Center) {
                             Text(t, fontSize = persFontSize(14f), maxLines = 1,
                                 color = if (on) persColors().accent else MiuixTheme.colorScheme.onSecondaryContainer)
@@ -1880,7 +1880,7 @@ private fun RepoTabs(vm: MainViewModel, st: UiState) {
             val sel = st.repoFilter == u
             val label = if (u.isEmpty()) tr("全部仓库") else st.repos.firstOrNull { it.url == u }?.label ?: u.substringAfter("://")
             Text(label, Modifier.clip(persShape())
-                .background(persColors().buttonBg).border(persBorderWidth(if (sel) 1.5f else 1f), if (sel) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
+                .futuristicButton(persShape(), selected = sel)
                 .clickable { vm.setRepoFilter(u) }.padding(horizontal = 12.dp, vertical = 6.dp),
                 fontSize = persFontSize(14f), maxLines = 1, color = if (sel) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceContainer)
         }
@@ -1893,7 +1893,7 @@ private fun RepoTabs(vm: MainViewModel, st: UiState) {
         for (l in listOf("") + langs) {
             val sel = st.repoLang == l
             Text(if (l.isEmpty()) tr("全部") else l.uppercase(), Modifier.clip(persShape())
-                .background(persColors().buttonBg).border(persBorderWidth(if (sel) 1.5f else 1f), if (sel) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
+                .futuristicButton(persShape(), selected = sel)
                 .clickable { vm.setRepoLang(l) }.padding(horizontal = 12.dp, vertical = 6.dp),
                 fontSize = persFontSize(14f), maxLines = 1, color = if (sel) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceContainer)
         }
@@ -1904,7 +1904,7 @@ private fun RepoTabs(vm: MainViewModel, st: UiState) {
             val sel = st.repoTab == k
             val n = base.count { it.gender == k }
             Text("$label $n", Modifier.weight(1f).clip(persShape())
-                .background(persColors().buttonBg).border(persBorderWidth(if (sel) 1.5f else 1f), if (sel) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
+                .futuristicButton(persShape(), selected = sel)
                 .clickable { vm.setRepoTab(k) }.padding(vertical = 8.dp),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontSize = persFontSize(17f),
                 fontWeight = if (sel) persFontWeight(FontWeight.Medium) else persFontWeight(FontWeight.Normal),
@@ -1925,7 +1925,7 @@ private fun RepoPreviewBar(vm: MainViewModel, st: UiState) {
             for ((k, label) in listOf(VP.MALE to tr("男声原素材"), VP.FEMALE to tr("女声原素材"))) {
                 val sel = src == k
                 Text(label, Modifier.clip(persShape())
-                    .background(persColors().buttonBg).border(persBorderWidth(if (sel) 1.5f else 1f), if (sel) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
+                    .futuristicButton(persShape(), selected = sel)
                     .clickable { vm.setVpSrc(k) }.padding(horizontal = 12.dp, vertical = 6.dp),
                     fontSize = persFontSize(14f), maxLines = 1, color = if (sel) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceContainer)
             }
@@ -1935,7 +1935,7 @@ private fun RepoPreviewBar(vm: MainViewModel, st: UiState) {
                 val tok = VP.token(null, src)
                 val on = vm.prevPlaying.value == tok; val loading = vm.prevLoading.value == tok
                 Text(when { loading -> tr("下载中…"); on -> tr("■ 停止"); else -> tr("▶ 原声") }, Modifier.clip(persShape())
-                    .background(persColors().buttonBg).border(persBorderWidth(), persColors().accent, persShape())
+                    .futuristicButton(persShape(), selected = true)
                     .clickable { vm.toggleVoicePreview(null, src) }.padding(horizontal = 12.dp, vertical = 6.dp),
                     fontSize = persFontSize(14f), maxLines = 1, color = MiuixTheme.colorScheme.primary)
             }
@@ -2413,11 +2413,11 @@ private fun LazyListScope.soundBoardPage(vm: MainViewModel, st: UiState, open: (
 private fun SfxTabs(vm: MainViewModel, st: UiState) {
     val primary = MiuixTheme.colorScheme.primary
     Row(Modifier.fillMaxWidth().padding(PagePad).padding(top = 4.dp, bottom = 4.dp)
-        .clip(persShape()).background(persColors().card).border(persBorderWidth(), persColors().contour.copy(alpha = 0.45f), persShape()).padding(4.dp)) {
+        .futuristicSurface(persShape()).padding(4.dp)) {
         listOf(tr("音效包"), tr("本地音频")).forEachIndexed { i, n ->
             val sel = st.sfxTab == i
             val bg by animateColorAsState(if (sel) persColors().buttonBg else persColors().buttonBg, tween(260), label = "sfxseg$i")
-            Box(Modifier.weight(1f).clip(persShape()).background(bg).border(persBorderWidth(if (sel) 1.5f else 1f), if (sel) persColors().accent else persColors().contour.copy(alpha = 0.35f), persShape()).clickable { vm.setSfxTab(i) }.padding(vertical = 10.dp),
+            Box(Modifier.weight(1f).futuristicButton(persShape(), selected = sel).clickable { vm.setSfxTab(i) }.padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center) {
                 Text(n, fontWeight = persFontWeight(FontWeight.SemiBold), fontSize = persFontSize(17f),
                     color = if (sel) persColors().accent else MiuixTheme.colorScheme.onSecondaryContainer)
@@ -2566,7 +2566,7 @@ private fun SoundTiles(vm: MainViewModel, st: UiState, list: List<com.taocrypt.m
         Tile((if (prev) "▶ " else "") + com.taocrypt.micmask.SoundBoard.displayName(s.name), prev, sub = if (send) tr("送麦中") else "%d:%02d".format(d / 60, d % 60), onLong = { vm.sfxSelStart(s.id) },
             action = {
                 Text(if (send) tr("■ 停止") else tr("送麦"), Modifier.clip(persShape())
-                    .background(persColors().buttonBg).border(persBorderWidth(1.5f), if (send) MiuixTheme.colorScheme.error else persColors().accent, persShape())
+                    .futuristicButton(persShape(), selected = true)
                     .clickable { vm.playSound(s.id) }.padding(horizontal = 10.dp, vertical = 4.dp),
                     fontSize = persFontSize(14f), color = if (send) MiuixTheme.colorScheme.error else persColors().accent)
             }) { vm.previewSound(s.id) }
@@ -3212,7 +3212,7 @@ private fun RepoPreviewRow(vm: MainViewModel, m: ModelRepo.RModel) {
     val label = (if (key == VP.MALE) tr("男声原素材 {0}", VP.pitchText(c.pitch)) else tr("女声原素材 {0}", VP.pitchText(c.pitch)))
     Row(Modifier.padding(top = 6.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(when { loading -> tr("下载中…"); on -> tr("■ 停止"); else -> tr("▶ 试听") }, Modifier.clip(persShape())
-            .background(persColors().buttonBg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
+            .futuristicButton(persShape(), selected = on)
             .clickable { vm.toggleVoicePreview(m, key) }.padding(horizontal = 10.dp, vertical = 4.dp),
             fontSize = persFontSize(14f), color = if (on) persColors().accent else primary)
         Text(label + if (c.duration > 0) " · %.0f s".format(c.duration) else "", Modifier.padding(start = 8.dp).weight(1f), fontSize = persFontSize(14f), color = Summary, maxLines = 1)
@@ -3355,11 +3355,11 @@ private fun WhitelistPage(vm: MainViewModel, zyg: Boolean = false, restart: List
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             val primary = MiuixTheme.colorScheme.primary
-            Row(Modifier.weight(1f).clip(persShape()).background(persColors().card).border(persBorderWidth(), persColors().contour.copy(alpha = 0.45f), persShape()).padding(3.dp)) {
+            Row(Modifier.weight(1f).futuristicSurface(persShape()).padding(3.dp)) {
                 listOf(tr("名称"), tr("安装时间")).forEachIndexed { i, t ->
                     val on = sort == i
                     val bg by animateColorAsState(if (on) persColors().buttonBg else persColors().buttonBg, label = "wlsort")
-                    Box(Modifier.weight(1f).height(34.dp).clip(persShape()).background(bg).border(persBorderWidth(if (on) 1.5f else 1f), if (on) persColors().accent else persColors().contour.copy(alpha = 0.35f), persShape())
+                    Box(Modifier.weight(1f).height(34.dp).futuristicButton(persShape(), selected = on)
                         .clickable {
                             if (on) desc = !desc else { sort = i; desc = i == 1 }
                             prefs.edit().putInt("wlSort2", sort).putBoolean("wlDesc2", desc).apply()
@@ -3519,7 +3519,7 @@ private fun PermModeCard(vm: MainViewModel, st: UiState, open: (String) -> Unit)
                     val selMode = !st.privMode && !isNormal && !st.forceNormal && st.rootMode == (mode == 1)
                     val bg by animateColorAsState(if (sel) persColors().buttonBg else persColors().buttonBg, label = "perm")
                     val fg = if (sel) persColors().accent else MiuixTheme.colorScheme.onSurface
-                    Column(Modifier.weight(1f).clip(persShape()).background(bg).border(persBorderWidth(if (sel) 1.5f else 1f), if (sel) persColors().accent else persColors().contour.copy(alpha = 0.45f), persShape())
+                    Column(Modifier.weight(1f).futuristicButton(persShape(), selected = sel)
                         .clickable(enabled = !st.liveOn) { if (!sel || (!isNormal && !permitted)) vm.setPermMode(mode) }
                         .padding(vertical = 9.dp, horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {

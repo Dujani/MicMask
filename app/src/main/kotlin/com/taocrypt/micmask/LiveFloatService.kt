@@ -145,18 +145,26 @@ class LiveFloatService : Service() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private val R1 = 6
     private val R2 = 16
-    /** Botón flotante: sin fondo por defecto, solo contorno (Personalización). */
-    private fun round(stroke: Int, r: Int) = GradientDrawable().apply {
-        setColor(pers.buttonBg)
+    /** No. 40: botón flotante cristal/metal multicapa con relieve. */
+    private fun blend(a: Int, b: Int, f: Float): Int {
+        fun ch(x: Int, y: Int) = (x + (y - x) * f).toInt().coerceIn(0, 255)
+        return (0xFF shl 24) or (ch(a shr 16 and 255, b shr 16 and 255) shl 16) or
+            (ch(a shr 8 and 255, b shr 8 and 255) shl 8) or ch(a and 255, b and 255)
+    }
+    private fun round(stroke: Int, r: Int) = GradientDrawable(
+        GradientDrawable.Orientation.TL_BR,
+        intArrayOf(blend(pers.surface, 0xFFFFFFFF.toInt(), 0.22f), pers.surface,
+            blend(pers.bgEnd, pers.accent, 0.35f), pers.bgEnd)).apply {
         cornerRadius = dp(pers.config.androidCornerDp(r.toFloat()).toInt()).toFloat()
-        setStroke(dp(pers.borderDp(1.5f).toInt().coerceAtLeast(1)), stroke)
+        setStroke(dp(pers.borderDp(1.8f).toInt().coerceAtLeast(2)), stroke)
     }
     private fun roundSurface(r: Int) = GradientDrawable(
-        // No. 28: superficie flotante con el degradado del diseño aplicado.
+        // No. 40: panel flotante futurista: luz, cuerpo, acento, profundidad.
         GradientDrawable.Orientation.TL_BR,
-        intArrayOf(pers.surface, pers.bgEnd)).apply {
+        intArrayOf(blend(pers.surface, 0xFFFFFFFF.toInt(), 0.20f), pers.surface,
+            blend(pers.surface, pers.accent, 0.28f), pers.bgEnd)).apply {
         cornerRadius = dp(pers.config.androidCornerDp(r.toFloat()).toInt()).toFloat()
-        setStroke(dp(pers.borderDp().toInt().coerceAtLeast(1)), pers.contour)
+        setStroke(dp(pers.borderDp(1.6f).toInt().coerceAtLeast(2)), pers.contour)
     }
     private fun strokeFor(bg: Int): Int = when (bg) {
         ACCENT -> pers.accent
@@ -188,7 +196,7 @@ class LiveFloatService : Service() {
         hexMic = HexMicView(this)
         ball = android.widget.FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(dp(ballDp), dp(ballDp)); alpha = ballAlpha
-            elevation = dp(6).toFloat()
+            elevation = dp(18).toFloat()
             addView(hexMic, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             // round5：麦克风临时静音角标（收起成小球时也看得出在静音）
             val badge = TextView(this@LiveFloatService).apply {
