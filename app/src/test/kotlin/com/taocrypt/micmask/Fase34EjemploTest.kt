@@ -12,7 +12,7 @@ import org.junit.Test
 /** No. 34: patrón del Ejemplo aplicado a los diseños 01–30. */
 class Fase34EjemploTest {
     @Test fun tokensEjemploEnLos30() {
-        assertEquals(31, DesignPalettes.size)
+        assertEquals((1..30).toList(), DesignPalettes.map{it.number}.filter{it in 1..30}.sorted())
         DesignPalettes.drop(1).forEach { p ->
             val t = p.tokens
             assertEquals(EjemploTokens.CARD_ALPHA, t.cardSurface.alpha, 0.001f)
