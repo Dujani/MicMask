@@ -20,7 +20,8 @@ class Fase34EjemploTest {
             assertEquals(EjemploTokens.LINE_FAINT_ALPHA, t.lineFaint.alpha, 0.01f)
             assertEquals(p.primary.red, t.line.red, 0.01f)
         }
-        assertEquals(14f, EjemploTokens.GLOW_BLUR_DP, 0.01f)
+        // No. 40: glow acumulado 24 dp (antes 14 en la No. 34)
+        assertEquals(24f, EjemploTokens.GLOW_BLUR_DP, 0.01f)
         assertEquals(14f, EjemploTokens.RADIUS_CARD_DP, 0.01f)
         assertEquals(9f, EjemploTokens.RADIUS_CHIP_DP, 0.01f)
         assertEquals(12f, EjemploTokens.RADIUS_BTN_DP, 0.01f)
