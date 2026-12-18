@@ -20,7 +20,7 @@ ENGINES = {
     "lottie_compose": b"Lcom/airbnb/lottie/compose/",
     "sceneview": b"Lio/github/sceneview/",
     "filament": b"Lcom/google/android/filament/",
-    "omega_3d_adapter": b"Lcom/taocrypt/micmask/ui2/Omega3DHeroKt;",
+    "omega_3d_adapter": b"Lcom/taocrypt/micmask/ui2/Omega3DKt;",
     "omega_adapter": b"Lcom/taocrypt/micmask/ui2/OmegaVisual;",
 }
 
