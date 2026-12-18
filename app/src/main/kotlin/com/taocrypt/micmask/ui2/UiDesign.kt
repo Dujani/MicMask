@@ -5,6 +5,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -219,11 +220,24 @@ internal fun HexIcon(icon: ImageVector, desc: String?, size: androidx.compose.ui
 @Composable
 private fun DesignCardBox(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
     val shape = designShape()
-    var m = modifier.clip(shape).designCardBackground()
-        .border(designBorder(), persColors().contour.copy(alpha = 0.55f), shape)
+    // No. 32 relieve calcado: sombra de acento, borde degradado acento→resplandor
+    // y brillo interior superior, como el relieve de las referencias 01–30.
+    val pc = persColors()
+    var m = modifier.shadow(if (CurrentDesign.palette.light) 4.dp else 10.dp, shape,
+            ambientColor = pc.accent.copy(alpha = CurrentDesign.palette.glowAlpha),
+            spotColor = pc.glow.copy(alpha = CurrentDesign.palette.glowAlpha))
+        .clip(shape).designCardBackground()
+        .border(designBorder(), Brush.verticalGradient(listOf(
+            pc.glow.copy(alpha = 0.85f), pc.contour.copy(alpha = 0.55f),
+            pc.accent.copy(alpha = 0.75f))), shape)
     if (onClick != null) m = m.clickable { onClick() }
     // Columna, no Box: varias filas nunca se enciman (captura es.27).
-    Box(m.padding(designStruct.cardPaddingDp.dp)) { Column { content() } }
+    Box(m) {
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(
+            Color.White.copy(alpha = if (CurrentDesign.palette.light) 0.35f else 0.10f),
+            Color.Transparent, Color.Black.copy(alpha = 0.18f)))))
+        Box(Modifier.padding(designStruct.cardPaddingDp.dp)) { Column { content() } }
+    }
 }
 
 /** Cabecera común: logo hexagonal, MicMask AI Español, botón Normal/Avanzada y título de pestaña. */
