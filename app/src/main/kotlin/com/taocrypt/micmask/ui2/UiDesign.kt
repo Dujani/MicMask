@@ -1098,7 +1098,7 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
                         TextField(value = redownloadLink,
                             onValueChange = { redownloadLink = it; redownloadError = null },
                             label = tr("界面：Enlace de la voz"), singleLine = true,
-                            modifier = Modifier.fillMaxWidth().height(48.dp))
+                            modifier = Modifier.fillMaxWidth().heightMod(48.dp))
                     }
                 } else {
                     Spacer(Modifier.heightMod(8.dp))
