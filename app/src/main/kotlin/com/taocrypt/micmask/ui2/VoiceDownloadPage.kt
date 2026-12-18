@@ -60,11 +60,22 @@ import top.yukonga.miuix.kmp.basic.Text
  * tamaño/SHA-256 cuando la fuente los publica y se importa con el flujo
  * validado, activando la voz nueva si aparece.
  */
+/** No. 39: voz intentada en Descargar de nuevo sin fuente guardada;
+ *  al abrir Descargar voces se busca y preselecciona su ficha. */
+object RedownloadTarget {
+    @Volatile var installedName: String? = null
+    @Volatile var label: String? = null
+}
+
 @Composable
 internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var query by remember { mutableStateOf("") }
+    val targetName = remember { RedownloadTarget.installedName }
+    val targetLabel = remember { RedownloadTarget.label ?: targetName }
+    var query by remember { mutableStateOf(targetLabel ?: "") }
+    var preselectedId by remember { mutableStateOf<String?>(null) }
+    var targetChecked by remember { mutableStateOf(false) }
     var searched by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var catalog by remember { mutableStateOf<VoiceDownloadNet.Catalog?>(null) }
@@ -96,7 +107,7 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
         }
     }
 
-    LaunchedEffect(Unit) { load("") }
+    LaunchedEffect(Unit) { load(targetLabel ?: "") }
 
     // Fase 24: aceptar encola en segundo plano y no bloquea la pantalla;
     // se pueden encolar más voces seguidas y retroceder sin cancelar.
@@ -106,10 +117,26 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
 
     fun startDownload(voice: RemoteVoice) {
         consent = null
+        // Descargar de nuevo: borrar primero la voz instalada sin residuos.
+        targetName?.let { vm.deleteVoice(it) }
+        RedownloadTarget.installedName = null; RedownloadTarget.label = null
         VoiceDownloads.enqueue(ctx, voice)
     }
 
     val voices = catalog?.voices.orEmpty()
+    val exactMatches = remember(voices, targetName) {
+        if (targetName == null) emptyList()
+        else com.taocrypt.micmask.voicedl.exactVoiceMatches(targetName, voices)
+    }
+    LaunchedEffect(catalog, loading) {
+        if (targetName != null && !loading && catalog != null && !targetChecked) {
+            targetChecked = true
+            if (exactMatches.size == 1) {
+                preselectedId = exactMatches[0].id
+                consent = exactMatches[0]
+            }
+        }
+    }
     LazyColumn(
         Modifier.fillMaxSize().navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -159,6 +186,21 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
         // Barras sincronizadas de la cola, arriba bajo la descripción.
         item {
             VoiceDownloadBars(vm, Modifier.fillMaxWidth().padding(horizontal = 20.dp))
+        }
+        if (targetName != null) {
+            item {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                    Text(tr("界面：Descargar de nuevo «{0}»: se busca su ficha automáticamente.", targetLabel ?: targetName),
+                        fontSize = persFontSize(14f), color = DesignGreen)
+                    if (!loading && targetChecked) Text(
+                        when {
+                            exactMatches.size == 1 -> tr("界面：Ficha exacta preseleccionada: {0}", exactMatches[0].name)
+                            exactMatches.size > 1 -> tr("界面：Varias fichas con ese nombre: elige una de la lista.")
+                            else -> tr("界面：No se encontró esa voz en las fuentes; no se borró nada.")
+                        }, fontSize = persFontSize(14f),
+                        color = if (exactMatches.isEmpty()) DesignRed else DesignMuted)
+                }
+            }
         }
         if (loading) {
             item {
@@ -242,6 +284,8 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
                     HexIcon(Icons.Outlined.CloudDownload, null, 52.dp)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
+                        if (voice.id == preselectedId) Text(tr("界面：PRESELECCIONADA"),
+                            fontSize = persFontSize(13f), color = DesignGreen)
                         Text(
                             voice.name, fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold),
                             color = DesignText, maxLines = 2, overflow = TextOverflow.Ellipsis,

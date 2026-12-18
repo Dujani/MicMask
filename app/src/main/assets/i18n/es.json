@@ -3596,5 +3596,13 @@
   "界面：Enlace de la voz": "Enlace de la voz",
   "界面：Ese enlace no es válido: debe ser HTTPS.": "Ese enlace no es válido: debe ser HTTPS.",
   "界面：No se encontró esa voz en el enlace; no se borró nada. Revisa el enlace o elige la ficha en Descargar voces.": "No se encontró esa voz en el enlace; no se borró nada. Revisa el enlace o elige la ficha en Descargar voces.",
-  "界面：Descargar de nuevo reinstala los modelos base desde cero y verifica la voz y sus samples.": "Descargar de nuevo reinstala los modelos base desde cero y verifica la voz y sus samples."
+  "界面：Descargar de nuevo reinstala los modelos base desde cero y verifica la voz y sus samples.": "Descargar de nuevo reinstala los modelos base desde cero y verifica la voz y sus samples.",
+  "界面：Esta voz no tiene fuente guardada. Elige cómo vincularla; sin ficha no se borra nada.": "Esta voz no tiene fuente guardada. Elige cómo vincularla; sin ficha no se borra nada.",
+  "界面：ENLACE DE LA VOZ": "ENLACE DE LA VOZ",
+  "界面：DESCARGAR DESDE DESCARGAR VOCES": "DESCARGAR DESDE DESCARGAR VOCES",
+  "界面：Descargar de nuevo «{0}»: se busca su ficha automáticamente.": "Descargar de nuevo «{0}»: se busca su ficha automáticamente.",
+  "界面：Ficha exacta preseleccionada: {0}": "Ficha exacta preseleccionada: {0}",
+  "界面：Varias fichas con ese nombre: elige una de la lista.": "Varias fichas con ese nombre: elige una de la lista.",
+  "界面：No se encontró esa voz en las fuentes; no se borró nada.": "No se encontró esa voz en las fuentes; no se borró nada.",
+  "界面：PRESELECCIONADA": "PRESELECCIONADA"
 }

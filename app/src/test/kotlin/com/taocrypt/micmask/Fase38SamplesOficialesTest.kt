@@ -6,6 +6,7 @@ import com.taocrypt.micmask.voicedl.RemoteVoice
 import com.taocrypt.micmask.voicedl.VoiceJobCodec
 import com.taocrypt.micmask.voicedl.VoiceSource
 import com.taocrypt.micmask.voicedl.PersistedVoiceJob
+import com.taocrypt.micmask.voicedl.exactVoiceMatches
 import com.taocrypt.micmask.voicedl.groupHfVoices
 import com.taocrypt.micmask.voicedl.parseCustomSource
 import com.taocrypt.micmask.voicedl.parseOfficialSampleLinks
@@ -56,5 +57,13 @@ class Fase38SamplesOficialesTest {
         val decoded = VoiceJobCodec.decode(VoiceJobCodec.encode(listOf(PersistedVoiceJob(voice))))
         assertEquals(1, decoded.size)
         assertEquals(voice.sampleFiles, decoded[0].voice.sampleFiles)
+    }
+
+    @Test fun redownloadExactaTojiVariasYNinguna() {
+        fun rv(id: String, name: String) = RemoteVoice(id, name, VoiceSource.VOICE_MODELS, "ZIP")
+        val voices = listOf(rv("1", "TojiFushiguroLatino"), rv("2", "Toji"), rv("3", "Canserbero"))
+        assertEquals(listOf("1"), exactVoiceMatches("TojiFushiguroLatino", voices).map { it.id })
+        assertEquals(2, exactVoiceMatches("Toji", voices + rv("4", "toji")).size)
+        assertTrue(exactVoiceMatches("Inexistente", voices).isEmpty())
     }
 }

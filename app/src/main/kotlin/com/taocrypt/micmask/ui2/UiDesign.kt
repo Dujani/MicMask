@@ -992,6 +992,7 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
         var redownloadLink by remember { mutableStateOf("") }
         var redownloadError by remember { mutableStateOf<String?>(null) }
         var redownloadBusy by remember { mutableStateOf(false) }
+        var redownloadUseLink by remember { mutableStateOf(false) }
         val ctx38 = LocalContext.current
         val scope38 = rememberCoroutineScope()
         val jobs38 by remember {
@@ -1041,7 +1042,7 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
                             if (v == st.liveVoice) DesignGreen else persColors().contour) { vm.setLiveVoice(v) }
                         voiceBtn(tr("界面：Descargar de nuevo"), persColors().buttonText,
                             persColors().contour) {
-                            redownloadLink = ""; redownloadError = null; redownloadAsk = v
+                            redownloadLink = ""; redownloadError = null; redownloadUseLink = false; redownloadAsk = v
                         }
                         voiceBtn(tr("界面：Eliminar"), DesignRed, DesignRed) { deleteAsk = v }
                     }
@@ -1073,13 +1074,32 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
                     vm.voiceLabel(v)), fontSize = persFontSize(15f))
                 if (savedSource == null) {
                     Spacer(Modifier.heightMod(8.dp))
-                    Text(tr("界面：Esta voz no tiene fuente guardada. Pega el enlace de su ficha, repo, ZIP o página para vincularla; sin enlace no se puede descargar de nuevo.",
+                    Text(tr("界面：Esta voz no tiene fuente guardada. Elige cómo vincularla; sin ficha no se borra nada.",
                         ), fontSize = persFontSize(14f), color = DesignMuted)
                     Spacer(Modifier.heightMod(8.dp))
-                    TextField(value = redownloadLink,
-                        onValueChange = { redownloadLink = it; redownloadError = null },
-                        label = tr("界面：Enlace de la voz"), singleLine = true,
-                        modifier = Modifier.fillMaxWidth())
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(tr("界面：ENLACE DE LA VOZ"),
+                            onClick = { redownloadUseLink = true },
+                            modifier = Modifier.weight(1f), minHeight = 36.dp,
+                            insideMargin = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 5.dp),
+                            colors = if (redownloadUseLink) top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary() else null)
+                        TextButton(tr("界面：DESCARGAR DESDE DESCARGAR VOCES"),
+                            onClick = {
+                                RedownloadTarget.installedName = v
+                                RedownloadTarget.label = vm.voiceLabel(v)
+                                redownloadAsk = null
+                                open("voicedownload")
+                            },
+                            modifier = Modifier.weight(1f), minHeight = 36.dp,
+                            insideMargin = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 5.dp))
+                    }
+                    if (redownloadUseLink) {
+                        Spacer(Modifier.heightMod(8.dp))
+                        TextField(value = redownloadLink,
+                            onValueChange = { redownloadLink = it; redownloadError = null },
+                            label = tr("界面：Enlace de la voz"), singleLine = true,
+                            modifier = Modifier.fillMaxWidth().height(48.dp))
+                    }
                 } else {
                     Spacer(Modifier.heightMod(8.dp))
                     Text(tr("界面：Origen: {0}", savedSource.sourceLabel +
@@ -1090,9 +1110,10 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
                     Spacer(Modifier.heightMod(8.dp))
                     Text(it, fontSize = persFontSize(14f), color = DesignRed)
                 }
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(
                     if (redownloadBusy) tr("界面：Descargando samples originales… {0}%", 0)
-                    else tr("界面：Descargar de nuevo"),
+                    else tr("界面：Descargar"),
                     onClick = {
                         if (savedSource != null) {
                             redownloadAsk = null; startRedownload(v, savedSource)
@@ -1123,13 +1144,16 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
                             }
                         }
                     },
-                    enabled = !redownloadBusy,
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    enabled = !redownloadBusy && (savedSource != null || redownloadUseLink),
+                    modifier = Modifier.weight(1f), minHeight = 36.dp,
+                    insideMargin = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 5.dp),
                     colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
                 TextButton(tr("取消"),
                     onClick = { redownloadAsk = null },
                     enabled = !redownloadBusy,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                    modifier = Modifier.weight(1f), minHeight = 36.dp,
+                    insideMargin = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 5.dp))
+                }
             }
         }
         deleteAsk?.let { v ->

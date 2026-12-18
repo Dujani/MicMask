@@ -3455,7 +3455,7 @@
   "界面：Cuadrado": "四角形",
   "界面：Cursiva": "斜体",
   "界面：Descargando, descomprimiendo e instalando {0}": "{0} をダウンロード、展開、インストール中",
-  "界面：Descargar": "ダウンロード",
+  "界面：Descargar": "Download",
   "界面：Descripciones": "説明文",
   "界面：Diálogos": "ダイアログ",
   "界面：Ejemplo de descripción de la interfaz.": "インターフェースの説明の例です。",
@@ -3594,5 +3594,13 @@
   "界面：Enlace de la voz": "Voice link",
   "界面：Ese enlace no es válido: debe ser HTTPS.": "That link is not valid: it must be HTTPS.",
   "界面：No se encontró esa voz en el enlace; no se borró nada. Revisa el enlace o elige la ficha en Descargar voces.": "That voice was not found at the link; nothing was deleted. Check the link or choose the page in Download voices.",
-  "界面：Descargar de nuevo reinstala los modelos base desde cero y verifica la voz y sus samples.": "Download again reinstalls the base models from scratch and verifies the voice and its samples."
+  "界面：Descargar de nuevo reinstala los modelos base desde cero y verifica la voz y sus samples.": "Download again reinstalls the base models from scratch and verifies the voice and its samples.",
+  "界面：Esta voz no tiene fuente guardada. Elige cómo vincularla; sin ficha no se borra nada.": "This voice has no saved source. Choose how to link it; with no page nothing is deleted.",
+  "界面：ENLACE DE LA VOZ": "VOICE LINK",
+  "界面：DESCARGAR DESDE DESCARGAR VOCES": "DOWNLOAD FROM DOWNLOAD VOICES",
+  "界面：Descargar de nuevo «{0}»: se busca su ficha automáticamente.": "Download again “{0}”: its page is searched automatically.",
+  "界面：Ficha exacta preseleccionada: {0}": "Exact page preselected: {0}",
+  "界面：Varias fichas con ese nombre: elige una de la lista.": "Several pages with that name: choose one from the list.",
+  "界面：No se encontró esa voz en las fuentes; no se borró nada.": "That voice was not found in the sources; nothing was deleted.",
+  "界面：PRESELECCIONADA": "PRESELECTED"
 }

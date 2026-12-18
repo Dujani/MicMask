@@ -95,6 +95,14 @@ data class RemoteVoice(
         }
 }
 
+/** No. 39: coincidencias exactas por nombre normalizado para
+ *  Descargar de nuevo desde Descargar voces (TojiFushiguroLatino). */
+fun exactVoiceMatches(installedName: String, voices: List<RemoteVoice>): List<RemoteVoice> {
+    val norm = installedName.lowercase().filter { it.isLetterOrDigit() }
+    if (norm.isBlank()) return emptyList()
+    return voices.filter { it.name.lowercase().filter { c -> c.isLetterOrDigit() } == norm }
+}
+
 // ------------------------------------------------------------------ HF
 
 /** Entrada del árbol de HF ya reducida a lo que necesitamos. */
