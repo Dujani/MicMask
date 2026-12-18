@@ -11,6 +11,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.google.android.filament.LightManager
+import com.google.android.filament.View
 import com.taocrypt.micmask.VisualCi
 import io.github.sceneview.FrameRatePolicy
 import io.github.sceneview.RenderQuality
@@ -22,7 +23,9 @@ import io.github.sceneview.math.Rotation
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironment
+import io.github.sceneview.applyRenderQuality
 import io.github.sceneview.rememberEnvironmentLoader
+import io.github.sceneview.rememberView
 import kotlin.math.sin
 
 /**
@@ -49,6 +52,15 @@ internal fun Omega3DHero(
 ) {
     val engine = rememberEngine()
     val environmentLoader = rememberEnvironmentLoader(engine)
+    // FXAA de Filament aborta en GPU por software (emulador CI
+    // SwiftShader: "OpenGL program fxaa failed to link"); se apaga el
+    // antialiasing y se conserva el resto del perfil Performance.
+    val filamentView = rememberView(engine)
+    remember(filamentView) {
+        filamentView.applyRenderQuality(RenderQuality.Performance)
+        filamentView.antiAliasing = View.AntiAliasing.NONE
+        filamentView
+    }
     val cameraNode = rememberCameraNode(engine) {
         position = Position(0f, 0.15f, 4.6f)
     }
@@ -63,6 +75,7 @@ internal fun Omega3DHero(
     SceneView(
         modifier = modifier,
         engine = engine,
+        view = filamentView,
         cameraNode = cameraNode,
         cameraManipulator = null,
         surfaceType = SurfaceType.TextureSurface,
@@ -71,7 +84,6 @@ internal fun Omega3DHero(
         isOpaque = false,
         autoCenterContent = false,
         autoFitContent = false,
-        renderQuality = RenderQuality.Performance,
         frameRatePolicy = FrameRatePolicy.OnDemand(maxFps = 30),
         onAnimationFrame = if (animate) {
             { nanos ->
