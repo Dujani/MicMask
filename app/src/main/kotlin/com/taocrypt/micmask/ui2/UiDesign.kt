@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Link
@@ -577,6 +578,14 @@ private fun ReferenceVoicePage(vm: MainViewModel, st: UiState, open: (String) ->
             AccessTile(Icons.Outlined.PhoneAndroid, "LOCAL", on = true, modifier = Modifier.weight(1f)) { }
             AccessTile(Icons.Outlined.Memory, if (vm.aiHubNpu()) "NPU" else tr("界面：Sin usar"),
                 on = vm.aiHubNpu(), modifier = Modifier.weight(1f)) { goTab(3) }
+            // No. 34: ALTAVOZ cuarto botón — oír la voz procesada por el
+            // altavoz (como un vídeo); sin seleccionar se transmite sin
+            // oírse. Estado persistido (monitor), aviso/forzar sin
+            // auriculares y anti-feedback AEC/ganancia/corte.
+            AccessTile(Icons.Outlined.VolumeUp, tr("界面：Altavoz"),
+                on = st.liveMonitor, modifier = Modifier.weight(1f)) {
+                vm.requestLiveMonitor(!st.liveMonitor)
+            }
         }
     }
 }
