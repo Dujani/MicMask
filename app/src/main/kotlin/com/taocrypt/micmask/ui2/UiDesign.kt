@@ -223,18 +223,19 @@ private fun DesignCardBox(modifier: Modifier = Modifier, onClick: (() -> Unit)? 
     // No. 32 relieve calcado: sombra de acento, borde degradado acento→resplandor
     // y brillo interior superior, como el relieve de las referencias 01–30.
     val pc = persColors()
-    var m = modifier.shadow(if (CurrentDesign.palette.light) 4.dp else 10.dp, shape,
+    var m = modifier.shadow(if (CurrentDesign.palette.light) 4.dp else EjemploTokens.GLOW_BLUR_DP.dp, shape,
             ambientColor = pc.accent.copy(alpha = CurrentDesign.palette.glowAlpha),
             spotColor = pc.glow.copy(alpha = CurrentDesign.palette.glowAlpha))
         .clip(shape).designCardBackground()
         .border(designBorder(), Brush.verticalGradient(listOf(
-            pc.glow.copy(alpha = 0.85f), pc.contour.copy(alpha = 0.55f),
-            pc.accent.copy(alpha = 0.75f))), shape)
+            pc.glow.copy(alpha = EjemploTokens.ACTIVE_GLOW_ALPHA),
+            pc.contour.copy(alpha = EjemploTokens.LINE_ALPHA),
+            pc.accent.copy(alpha = EjemploTokens.ACTIVE_GLOW_ALPHA))), shape)
     if (onClick != null) m = m.clickable { onClick() }
     // Columna, no Box: varias filas nunca se enciman (captura es.27).
     Box(m) {
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(
-            Color.White.copy(alpha = if (CurrentDesign.palette.light) 0.35f else 0.10f),
+            Color.White.copy(alpha = if (CurrentDesign.palette.light) 0.35f else EjemploTokens.INSET_GLOW_ALPHA),
             Color.Transparent, Color.Black.copy(alpha = 0.18f)))))
         Box(Modifier.padding(designStruct.cardPaddingDp.dp)) { Column { content() } }
     }

@@ -58,6 +58,16 @@ internal fun DrawScope.drawDesignBackdrop(pal: DesignPalette, c: PersColors) {
         listOf(c.glow.copy(alpha = glow * 0.40f), Color.Transparent),
         center = Offset(size.width * 0.85f, size.height * 0.92f),
         radius = size.width * 0.85f))
+    // No. 34 Ejemplo .screen: resplandor radial inferior centrado y
+    // superior derecho, a las alfas del ejemplo, con el acento del diseño.
+    drawRect(Brush.radialGradient(
+        listOf(c.accent.copy(alpha = EjemploTokens.SCREEN_GLOW_BOTTOM_ALPHA), Color.Transparent),
+        center = Offset(size.width * 0.5f, size.height),
+        radius = size.width * 1.2f))
+    drawRect(Brush.radialGradient(
+        listOf(c.glow.copy(alpha = EjemploTokens.SCREEN_GLOW_TOP_ALPHA), Color.Transparent),
+        center = Offset(size.width, 0f),
+        radius = size.width * 0.8f))
     val line = c.contour.copy(alpha = if (c.light) 0.10f else 0.13f)
     val line2 = c.glow.copy(alpha = if (c.light) 0.08f else 0.11f)
     when (pal.pattern) {

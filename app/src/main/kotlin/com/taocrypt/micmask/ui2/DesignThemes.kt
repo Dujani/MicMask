@@ -105,10 +105,33 @@ internal data class DesignPalette(
  * fondo, tarjetas, botones, iconos, navegación, diálogos, flotante y
  * vista previa. Estados derivados del acento medido, sin colores nuevos.
  */
+/**
+ * No. 34: patrón del Ejemplo (tokens.css/components.css) en nativo:
+ * superficie translúcida, línea de acento a alfa fija, glow exterior
+ * e interior, radios tarjeta/chip/botón y degradado de chip activo.
+ * Los colores siguen siendo los medidos de cada diseño 01–30.
+ */
+internal object EjemploTokens {
+    const val CARD_ALPHA = 0.86f
+    const val LINE_ALPHA = 0.34f
+    const val LINE_FAINT_ALPHA = 0.16f
+    const val GLOW_BLUR_DP = 14f
+    const val INSET_GLOW_ALPHA = 0.08f
+    const val ACTIVE_GLOW_ALPHA = 0.45f
+    const val ACTIVE_INSET_ALPHA = 0.25f
+    const val RADIUS_CARD_DP = 14f
+    const val RADIUS_CHIP_DP = 9f
+    const val RADIUS_BTN_DP = 12f
+    const val SCREEN_GLOW_BOTTOM_ALPHA = 0.10f
+    const val SCREEN_GLOW_TOP_ALPHA = 0.08f
+}
+
 internal data class DesignTokens(
     val palette: DesignPalette,
     val pressed: Color, val disabled: Color, val selected: Color,
     val shadow: Color, val border: Color,
+    val cardSurface: Color, val line: Color, val lineFaint: Color,
+    val chipTop: Color, val chipBottom: Color, val chipActiveTop: Color,
 ) {
     val structure get() = palette.structure
     val glowAlpha get() = palette.glowAlpha
@@ -120,6 +143,11 @@ internal val DesignPalette.tokens: DesignTokens get() = DesignTokens(
     selected = secondary,
     shadow = primary.copy(alpha = glowAlpha * 0.55f),
     border = primary,
+    cardSurface = card.copy(alpha = EjemploTokens.CARD_ALPHA),
+    line = primary.copy(alpha = EjemploTokens.LINE_ALPHA),
+    lineFaint = secondary.copy(alpha = EjemploTokens.LINE_FAINT_ALPHA),
+    chipTop = card, chipBottom = bgEnd,
+    chipActiveTop = primaryDark,
 )
 
 private fun s(card: DesignCardShape, icon: DesignIconShape, nav: DesignNavShape,
