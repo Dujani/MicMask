@@ -39,13 +39,14 @@ internal object OmegaVisual {
     const val HAZE_VERSION = "1.7.3"
     const val MIUIX_VERSION = "0.9.4"
     const val LOTTIE_VERSION = "6.7.1"
-        const val SCENEVIEW_VERSION = "4.81.0"
-        const val FILAMENT_VERSION = "1.77.3"
+    const val SCENEVIEW_VERSION = "4.81.0"
+    const val FILAMENT_VERSION = "1.77.3"
     val embeddedEngines = listOf(
         "dev.chrisbanes.haze:haze:$HAZE_VERSION",
         "dev.chrisbanes.haze:haze-materials:$HAZE_VERSION",
         "top.yukonga.miuix.kmp:miuix-blur:$MIUIX_VERSION",
         "com.airbnb.android:lottie-compose:$LOTTIE_VERSION",
+        "io.github.sceneview:sceneview:$SCENEVIEW_VERSION",
     )
 }
 
