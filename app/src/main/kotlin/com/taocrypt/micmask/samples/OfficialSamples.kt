@@ -149,7 +149,7 @@ object OfficialSamples {
             short.length.toDouble() / long.length >= 0.45) return 92
         val ta = nameTokens(installed).toSet(); val tb = nameTokens(candidate).toSet()
         if (ta.isNotEmpty() && tb.isNotEmpty()) {
-            if (ta.all { it in tb } || (tb.size >= 2 && tb.all { it in ta })) return 88
+            if ((ta.size >= 2 && ta.all { it in tb }) || (tb.size >= 2 && tb.all { it in ta })) return 88
             val inter = ta.intersect(tb).size
             val jaccard = inter.toDouble() / ta.union(tb).size
             if (inter >= 2 && jaccard >= 0.6) return 70 + (jaccard * 15).toInt()
