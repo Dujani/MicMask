@@ -59,7 +59,8 @@ imágenes de referencia:
    que ya suena en paquete de sonidos, audio local y flotante; repetir
    en bucle hasta detener; voz alta local solo si su interruptor está
    activo (también en modo altavoz sin canal de micrófono).
-5. **Eliminar en audio local** — botón ELIMINAR debajo de ENVIAR AL
-   MICRÓFONO en cada tarjeta, confirmación, borra archivo/copia/
+5. **Eliminar en audio local** — botones ENVIAR AL MICRÓFONO, NO ENVIAR AL
+   MICRÓFONO (detiene ese envío) y ELIMINAR, en ese orden y mismo
+   diseño/tamaño, en cada tarjeta, confirmación, borra archivo/copia/
    tarjeta/registros sin residuos; el original externo no se toca
    porque al importar solo se guardó una copia, y se declara.

@@ -2571,19 +2571,39 @@ private fun SoundTiles(vm: MainViewModel, st: UiState, list: List<com.taocrypt.m
         } else
         Tile((if (prev) "▶ " else "") + com.taocrypt.micmask.SoundBoard.displayName(s.name), prev, sub = if (send) tr("送麦中") else "%d:%02d".format(d / 60, d % 60), onLong = { vm.sfxSelStart(s.id) },
             action = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (s.pack == com.taocrypt.micmask.SoundBoard.PACK_LOCAL) {
+                    // No. 40: audio local, en orden y mismo diseño/tamaño:
+                    // ENVIAR AL MICRÓFONO, NO ENVIAR AL MICRÓFONO (detiene
+                    // el envío de ese audio) y ELIMINAR.
+                    Column(horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        @Composable
+                        fun localBtn(label: String, color: androidx.compose.ui.graphics.Color,
+                                     selected: Boolean, enabled: Boolean, act: () -> Unit) {
+                            Box(Modifier.width(168.dp).height(34.dp).clip(persShape())
+                                .futuristicButton(persShape(), selected = selected)
+                                .clickable(enabled = enabled) { act() },
+                                contentAlignment = Alignment.Center) {
+                                Text(label, fontSize = persFontSize(13f),
+                                    color = if (enabled) color else color.copy(alpha = 0.45f),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    maxLines = 1)
+                            }
+                        }
+                        localBtn(tr("送麦"), persColors().accent, selected = send,
+                            enabled = !send) { vm.playSound(s.id) }
+                        localBtn(tr("界面：No enviar al micrófono"),
+                            MiuixTheme.colorScheme.error, selected = false,
+                            enabled = send) { vm.stopSound() }
+                        localBtn(tr("界面：Eliminar"),
+                            MiuixTheme.colorScheme.error, selected = false,
+                            enabled = true) { deleteAsk = s }
+                    }
+                } else {
                     Text(if (send) tr("■ 停止") else tr("送麦"), Modifier.clip(persShape())
                         .futuristicButton(persShape(), selected = true)
                         .clickable { vm.playSound(s.id) }.padding(horizontal = 10.dp, vertical = 4.dp),
                         fontSize = persFontSize(14f), color = if (send) MiuixTheme.colorScheme.error else persColors().accent)
-                    // No. 40: ELIMINAR debajo de ENVIAR AL MICRÓFONO en
-                    // cada tarjeta de audio local, con confirmación.
-                    if (s.pack == com.taocrypt.micmask.SoundBoard.PACK_LOCAL)
-                        Text(tr("界面：Eliminar"), Modifier.clip(persShape())
-                            .futuristicButton(persShape(), selected = false)
-                            .clickable { deleteAsk = s }.padding(horizontal = 10.dp, vertical = 4.dp),
-                            fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.error)
                 }
             }) { vm.previewSound(s.id) }
     }

@@ -3614,5 +3614,6 @@
   "界面：Reproducir en voz alta al enviar está desactivado: actívalo para oírlo en este teléfono.": "Reproducir en voz alta al enviar está desactivado: actívalo para oírlo en este teléfono.",
   "界面：Eliminar de audio local": "Eliminar de audio local",
   "界面：「{0}» se eliminará de audio local: archivo, copia importada, tarjeta y registros, sin residuos. El archivo original externo no se toca: al importar solo se guardó una copia dentro de la aplicación.": "«{0}» se eliminará de audio local: archivo, copia importada, tarjeta y registros, sin residuos. El archivo original externo no se toca: al importar solo se guardó una copia dentro de la aplicación.",
-  "界面：Eliminado de audio local. El archivo original externo no se tocó: solo se borró la copia importada.": "Eliminado de audio local. El archivo original externo no se tocó: solo se borró la copia importada."
+  "界面：Eliminado de audio local. El archivo original externo no se tocó: solo se borró la copia importada.": "Eliminado de audio local. El archivo original externo no se tocó: solo se borró la copia importada.",
+  "界面：No enviar al micrófono": "No enviar al micrófono"
 }
