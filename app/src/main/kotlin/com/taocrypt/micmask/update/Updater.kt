@@ -404,6 +404,7 @@ object Updater {
     }
 
     fun check(ctx: Context, silent: Boolean = false, background: Boolean = false) {
+        if (BuildConfig.PRUEBAS42) return // clon de pruebas: nunca se actualiza con la oficial
         val s = _state.value
         if (checkingNow || s is State.Checking || s is State.Downloading) return
         checkingNow = true

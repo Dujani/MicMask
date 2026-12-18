@@ -61,7 +61,7 @@
         android:name=".MicMaskApp"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
+        android:label="${appLabel}"
         android:largeHeap="true"
         android:requestLegacyExternalStorage="true"
         android:supportsRtl="true"
@@ -77,7 +77,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:label="@string/app_name"
+            android:label="${appLabel}"
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode|locale|layoutDirection"
             android:theme="@style/Theme.MicMask.Starting">
             <intent-filter>

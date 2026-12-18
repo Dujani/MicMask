@@ -16,7 +16,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.taocrypt.micmask"
+        applicationId = if (project.hasProperty("pruebas42")) "com.taocrypt.micmask.pruebas42" else "com.taocrypt.micmask"
         minSdk = 26
         targetSdk = 34
         versionCode = 247
@@ -27,6 +27,8 @@ android {
         buildConfigField("String", "BEACON_APP_ID", "\"${env("BEACON_APP_ID")}\"")
         buildConfigField("String", "BEACON_KEY", "\"${env("BEACON_KEY")}\"")
         // 构建标识（CI 提交 + 运行号；本地构建为 local）：App 连上注入进程时比对，同 versionCode 的测试包升级后也能认出旧注入进程并重启它
+        buildConfigField("boolean", "PRUEBAS42", if (project.hasProperty("pruebas42")) "true" else "false")
+        manifestPlaceholders["appLabel"] = if (project.hasProperty("pruebas42")) "MicMask Pruebas No. 42" else "MicMask"
         buildConfigField("String", "BUILD_STAMP", "\"${env("GITHUB_SHA").take(12).ifEmpty { "local" }}-${env("GITHUB_RUN_ID")}\"")
         ndk {
             // 只出 arm64-v8a（ONNX Runtime 与原生声码器 libmicmask_vocoder.so）
