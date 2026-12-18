@@ -790,9 +790,14 @@ private fun MainTabs(vm: MainViewModel, st: UiState, ui: UiPrefs, page0: Int, on
                     modifier = Modifier.align(Alignment.CenterStart).padding(start = ChromeNavDefaults.RailMargin),
                 )
             } else {
+                // No. 40 (captura RedMagic): fondo OPACO siempre, sin
+                // importar la transparencia de Personalización, para que
+                // el contenido que pasa detrás (IA/Normal/Tarjeta) no se
+                // encime ni se transparente sobre los iconos de navegación.
                 Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
                     .background(androidx.compose.ui.graphics.Brush.verticalGradient(
-                        listOf(persColors().surface, persColors().bgEnd)))) {
+                        listOf(persColors().bg.copy(alpha = 1f),
+                            persColors().bgEnd.copy(alpha = 1f))))) {
                     DesignBottomBar(pager.targetPage) { i -> tabTap(i) }
                 }
             }

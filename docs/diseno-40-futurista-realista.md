@@ -24,3 +24,23 @@ Colores medidos de cada diseño y Personalización se conservan: cambia el
 material, no la identidad. Capturas y SSIM en CI visual (honesto: el
 material nuevo se aleja de las referencias planas; la cifra se reporta
 tal cual salga, sin prometer 1:1).
+
+## Criterio 1:1 (orden 2026-12-18, para No. 41)
+
+La No. 40 aplica el material futurista; no afirma clon 1:1. El criterio
+completo queda para la No. 41, pantalla por pantalla contra las 30
+imágenes de referencia:
+
+1. Misma distribución exacta: posición y tamaño de cada bloque, tarjeta,
+   icono, texto y control medidos de la imagen de referencia.
+2. Mismos datos de la imagen solo en capturas de comparación de CI; en
+   uso real, datos reales medidos, nunca inventados.
+3. Fuente e iconos exactos cuando sean identificables y su licencia lo
+   permita; si no, sustitución documentada, no inventada como exacta.
+4. Bucle en CI: capturar en emulador efímero, superponer sobre la
+   referencia, mapa de diferencias, corregir píxel a píxel y repetir
+   hasta SSIM cercano a 1.0; la cifra se reporta tal cual, clase A–E,
+   sin afirmar 1:1 no medido.
+5. Sin encimes: la navegación inferior va sobre fondo opaco (corregido
+   en la No. 40 tras la captura del RedMagic con IA/Normal/Tarjeta
+   transparentándose sobre los iconos).
