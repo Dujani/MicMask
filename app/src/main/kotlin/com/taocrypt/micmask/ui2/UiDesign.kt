@@ -396,8 +396,16 @@ private fun RefHero(vm: MainViewModel, st: UiState, mine: Boolean, onStart: () -
                 // héroe medido de cada diseño y el toque conserva Iniciar.
                 OmegaLottieWave(
                     active = live,
-                    tint = pc.glow.copy(alpha = if (live) 0.72f else 0.42f),
-                    modifier = Modifier.size(128.dp).alpha(0.82f),
+                    tint = pc.glow.copy(alpha = if (live) 0.40f else 0.24f),
+                    modifier = Modifier.size(128.dp).alpha(0.55f),
+                )
+                // Motor 3D externo SceneView/Filament: anillos, prisma
+                // hexagonal, núcleo y onda PBR renderizados en vivo.
+                Omega3DHero(
+                    active = live,
+                    primary = pc.primary,
+                    secondary = pc.secondary,
+                    modifier = Modifier.size(128.dp),
                 )
                 val heroShape = if (persConfig().shape == 0) pal.hero else persIconShape()
                 val pBorder = persConfig().borderScale / 100f

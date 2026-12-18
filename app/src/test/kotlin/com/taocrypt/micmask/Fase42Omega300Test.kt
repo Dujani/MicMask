@@ -15,10 +15,11 @@ import org.junit.Test
 class Fase42Omega300Test {
 
     @Test fun motoresExternosFijadosEIntegrados() {
-        assertEquals(4, OmegaVisual.embeddedEngines.size)
+        assertEquals(5, OmegaVisual.embeddedEngines.size)
         assertTrue(OmegaVisual.embeddedEngines.any { it == "dev.chrisbanes.haze:haze-materials:1.7.3" })
         assertTrue(OmegaVisual.embeddedEngines.any { it == "top.yukonga.miuix.kmp:miuix-blur:0.9.4" })
         assertTrue(OmegaVisual.embeddedEngines.any { it == "com.airbnb.android:lottie-compose:6.7.1" })
+        assertTrue(OmegaVisual.embeddedEngines.any { it == "io.github.sceneview:sceneview:4.81.0" })
     }
 
     @Test fun calidadVisualSeReduceSinTocarFunciones() {

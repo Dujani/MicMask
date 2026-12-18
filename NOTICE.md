@@ -299,6 +299,7 @@ VB-CABLE A+B、C+D 不可分发，MicMask 不附带。VB-CABLE 不是 GPL 软件
 | zygisk-module-sample `zygisk.hpp`：Zygisk API 头文件 | ISC |
 | AndroidX / Jetpack Compose | Apache-2.0 |
 | Haze `dev.chrisbanes.haze:haze:1.7.3` + `haze-materials:1.7.3`：背景模糊与玻璃材质预设 | Apache-2.0 |
+| SceneView `io.github.sceneview:sceneview:4.81.0` + Google Filament 1.77.3：3D PBR 英雄场景（环/六棱柱/核心/波形） | Apache-2.0 |
 | Lottie Compose `com.airbnb.android:lottie-compose:6.7.1`：英雄波形矢量动画（本地 `res/raw/omega_wave.json`） | Apache-2.0 |
 | Miuix (compose-miuix-ui)：界面组件库；ui2/glass 液态玻璃组件基于其示例工程；miuix-squircle 连续曲率圆角 | Apache-2.0 |
 | Miuix 0.9.5 miuix-glass / miuix-ui（compose-miuix-ui）：ui2/chrome 中改编的底带曲线、弹簧参数、按压缩放公式等（见上文） | Apache-2.0 |

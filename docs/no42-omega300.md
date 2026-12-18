@@ -55,9 +55,19 @@ APK final con `tools/omega_verify_apk.py` (descriptores DEX de cada
 motor, recurso `omega_wave`, ABI `.so`, tamaño y SHA-256). Ningún
 motor se declara `EMBEDDED_AND_VERIFIED` antes de esa inspección.
 
-Descartados con motivo: SceneView/Filament queda desactivado porque
-las 30 láminas son interfaces 2D/2.5D sin objeto/cámara/rotación/PBR
-3D real; meter un runtime 3D pesado sería decorativo. Rive queda
+5. **SceneView 4.81.0 + Google Filament 1.77.3** — Descripción:
+   motor 3D externo real (Apache-2.0) físicamente en la APK con sus
+   bibliotecas nativas; escena visible en el héroe de los diseños
+   01–30 con cámara, dos luces puntuales además de la principal/de
+   relleno, materiales PBR metálicos, anillos toroidales
+   contrarrotantes, prisma hexagonal, núcleo esférico y onda de
+   barras volumétricas. Render bajo demanda con tope de 30 fps;
+   anima solo con voz activa y primer plano, fotograma fijo en
+   Visual CI/calidad estática y contorno Compose como reserva.
+   AAR SceneView medido: 4.363.554 bytes; Filament/gltfio/utils:
+   5.274.425 + 5.841.261 + 2.604.282 bytes.
+
+Descartado con motivo: Rive queda
 fuera porque no existe un `.riv` con licencia clara para MicMask y su
 exportación puede implicar cuenta/plan/splash; Lottie cubre la onda
 vectorial local redistribuible. El código propio es solo adaptador,

@@ -18,6 +18,9 @@ ENGINES = {
     "miuix_blur": b"Ltop/yukonga/miuix/kmp/blur/",
     "lottie": b"Lcom/airbnb/lottie/",
     "lottie_compose": b"Lcom/airbnb/lottie/compose/",
+    "sceneview": b"Lio/github/sceneview/",
+    "filament": b"Lcom/google/android/filament/",
+    "omega_3d_adapter": b"Lcom/taocrypt/micmask/ui2/Omega3DHeroKt;",
     "omega_adapter": b"Lcom/taocrypt/micmask/ui2/OmegaVisual;",
 }
 

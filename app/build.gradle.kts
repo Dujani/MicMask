@@ -145,6 +145,10 @@ dependencies {
     // (Apache-2.0), composición local res/raw/omega_wave.json en el héroe
     // de los diseños 01–30; sin red ni descarga posterior.
     implementation("com.airbnb.android:lottie-compose:6.7.1")
+    // No. 42 OMEGA 300: motor 3D externo real SceneView + Google
+    // Filament (Apache-2.0), físicamente en la APK con sus .so; escena
+    // PBR visible en el héroe de los diseños 01–30, sin red.
+    implementation("io.github.sceneview:sceneview:4.81.0")
     // 录音 / 合成两页要用到 Mic、Stop、GraphicEq 这些不在 icons-core 里的图标
     implementation("androidx.compose.material:material-icons-extended")
 
