@@ -35,7 +35,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -90,6 +92,7 @@ private fun PersSliderRow(
 @Composable
 private fun PersColorRow(label: String, value: Long, onChange: (Long) -> Unit) {
     val cfg = persConfig(); val c = persColors(); val shape = persShape()
+    var picker by remember { mutableStateOf(false) }
     val swatches = listOf(
         0xFF000000L, 0xFF151114L, 0xFFFFFFFFL, 0xFFF2EDEAL, 0xFFB9A8A4L,
         0xFFFF1F4DL, 0xFF00FF9DL, 0xFF00E5FFL, 0xFF2979FFL, 0xFF7C4DFFL,
@@ -99,8 +102,14 @@ private fun PersColorRow(label: String, value: Long, onChange: (Long) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), style = cfg.textStyle(17f, PERS_CAT_GENERAL, 500, c.text), color = c.text)
-            TextButton(tr("界面：Heredar diseño"), onClick = { onChange(-1L) }, minHeight = 40.dp)
+            TextButton(
+                tr("界面：Heredar diseño") + if (value == -1L) " ✓" else "",
+                onClick = { onChange(-1L) }, minHeight = 40.dp,
+                colors = if (value == -1L) ButtonDefaults.textButtonColorsPrimary() else null,
+            )
         }
+        // No. 37: HEREDAR DISEÑO separado, arriba de los colores.
+        Spacer(Modifier.height(12.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             swatches.forEach { argb ->
                 val selected = value == argb
@@ -108,6 +117,98 @@ private fun PersColorRow(label: String, value: Long, onChange: (Long) -> Unit) {
                     Modifier.size(36.dp).clip(shape).background(Color(argb.toInt()))
                         .border(persBorderWidth(if (selected) 3f else 1f), if (selected) c.accent else c.contour, shape)
                         .clickable { onChange(argb) }
+                )
+            }
+            // Botón final, mismo tamaño: color personalizado libre.
+            val custom = value != -1L && value !in swatches
+            Box(
+                Modifier.size(36.dp).clip(shape)
+                    .background(
+                        if (custom) Brush.linearGradient(listOf(Color(value.toInt()), Color(value.toInt())))
+                        else Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red))
+                    )
+                    .border(persBorderWidth(if (custom) 3f else 1f), if (custom) c.accent else c.contour, shape)
+                    .clickable { picker = true },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("+", style = cfg.textStyle(20f, PERS_CAT_BUTTON, 700, Color.White), color = Color.White)
+            }
+        }
+    }
+    if (picker) {
+        PersCustomColorDialog(
+            initial = if (value == -1L) c.accent else Color(value.toInt()),
+            onDismiss = { picker = false },
+            onApply = { argb -> picker = false; onChange(argb) },
+        )
+    }
+}
+
+/** Selector libre No. 37: HSV + RGB + HEX, con vista previa y aplicar/cancelar. */
+@Composable
+private fun PersCustomColorDialog(initial: Color, onDismiss: () -> Unit, onApply: (Long) -> Unit) {
+    val cfg = persConfig(); val c = persColors(); val shape = persShape()
+    var hue by remember { mutableFloatStateOf(0f) }
+    var sat by remember { mutableFloatStateOf(1f) }
+    var bri by remember { mutableFloatStateOf(1f) }
+    var red by remember { mutableFloatStateOf(initial.red * 255f) }
+    var green by remember { mutableFloatStateOf(initial.green * 255f) }
+    var blue by remember { mutableFloatStateOf(initial.blue * 255f) }
+    var hex by remember { mutableStateOf("%06X".format(initial.toArgb() and 0xFFFFFF)) }
+    fun fromRgb(r: Float, g: Float, b: Float) {
+        red = r; green = g; blue = b
+        val hsv = FloatArray(3)
+        android.graphics.Color.RGBToHSV(r.roundToInt(), g.roundToInt(), b.roundToInt(), hsv)
+        hue = hsv[0]; sat = hsv[1]; bri = hsv[2]
+        hex = "%02X%02X%02X".format(r.roundToInt(), g.roundToInt(), b.roundToInt())
+    }
+    fun fromHsv(h: Float, s2: Float, v: Float) {
+        hue = h; sat = s2; bri = v
+        val argb = android.graphics.Color.HSVToColor(floatArrayOf(h, s2, v))
+        red = android.graphics.Color.red(argb).toFloat()
+        green = android.graphics.Color.green(argb).toFloat()
+        blue = android.graphics.Color.blue(argb).toFloat()
+        hex = "%06X".format(argb and 0xFFFFFF)
+    }
+    remember { fromRgb(red, green, blue); true }
+    val chosen = Color(red.roundToInt(), green.roundToInt(), blue.roundToInt())
+    WindowDialog(show = true, title = tr("界面：Color personalizado"), onDismissRequest = onDismiss) {
+        Column {
+            Box(
+                Modifier.fillMaxWidth().height(56.dp).clip(shape).background(chosen)
+                    .border(persBorderWidth(1.5f), c.contour, shape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("#$hex", style = cfg.textStyle(17f, PERS_CAT_BUTTON, 700, Color.White), color = Color.White)
+            }
+            Spacer(Modifier.height(8.dp))
+            PersSliderRow(tr("界面：Tono"), hue.roundToInt(), 0..360) { fromHsv(it.toFloat(), sat, bri) }
+            PersSliderRow(tr("界面：Saturación"), (sat * 100).roundToInt(), 0..100, "%") { fromHsv(hue, it / 100f, bri) }
+            PersSliderRow(tr("界面：Brillo"), (bri * 100).roundToInt(), 0..100, "%") { fromHsv(hue, sat, it / 100f) }
+            PersSliderRow("R", red.roundToInt(), 0..255) { fromRgb(it.toFloat(), green, blue) }
+            PersSliderRow("G", green.roundToInt(), 0..255) { fromRgb(red, it.toFloat(), blue) }
+            PersSliderRow("B", blue.roundToInt(), 0..255) { fromRgb(red, green, it.toFloat()) }
+            TextField(
+                value = hex,
+                onValueChange = { raw ->
+                    val clean = raw.uppercase().filter { it in "0123456789ABCDEF" }.take(6)
+                    hex = clean
+                    if (clean.length == 6) {
+                        val v = clean.toInt(16)
+                        fromRgb(((v shr 16) and 0xFF).toFloat(), ((v shr 8) and 0xFF).toFloat(), (v and 0xFF).toFloat())
+                        hex = clean
+                    }
+                },
+                label = "HEX", singleLine = true, modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(tr("界面：Cancelar"), onClick = onDismiss, modifier = Modifier.weight(1f))
+                TextButton(
+                    tr("界面：Aplicar color"),
+                    onClick = { onApply(0xFF000000L or (chosen.toArgb().toLong() and 0xFFFFFFL)) },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
             }
         }
@@ -164,7 +265,19 @@ internal fun PersonalizationPage() {
         }
         PersonalizationStore.update(ctx, target, transform(PersonalizationStore.effective(target)))
     }
+    // No. 37: un color general se propaga a los apartados propios para que
+    // se aplique en TODA la interfaz; heredar (-1) también se propaga.
+    fun updateColor(transform: (PersConfig) -> PersConfig) {
+        update(transform)
+        if (target == PersSection.GLOBAL) {
+            PersSection.entries.filter { it != PersSection.GLOBAL && PersonalizationStore.isOwn(it) }
+                .forEach { sec ->
+                    PersonalizationStore.update(ctx, sec, transform(PersonalizationStore.effective(sec)))
+                }
+        }
+    }
 
+    PersonalizationPreviewScope(cfg) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
         ChromeTopSpacer()
         SmallTitle(tr("界面：Personalización"))
@@ -342,7 +455,7 @@ internal fun PersonalizationPage() {
                     update { c -> c.copy(borderScale = it) }
                 }
                 PersColorRow(tr("界面：Color del contorno"), cfg.contour) {
-                    update { c -> c.copy(contour = it) }
+                    updateColor { c -> c.copy(contour = it) }
                 }
             }
         }
@@ -351,14 +464,14 @@ internal fun PersonalizationPage() {
         SmallTitle("4. " + tr("界面：Colores y fondos"))
         Card(Modifier.fillMaxWidth().padding(PersPad)) {
             Column {
-                PersColorRow(tr("界面：Fondo"), cfg.bg) { update { c -> c.copy(bg = it) } }
-                PersColorRow(tr("界面：Tarjetas"), cfg.card) { update { c -> c.copy(card = it) } }
-                PersColorRow(tr("界面：Texto"), cfg.text) { update { c -> c.copy(text = it) } }
-                PersColorRow(tr("界面：Descripciones"), cfg.muted) { update { c -> c.copy(muted = it) } }
-                PersColorRow(tr("界面：Acento"), cfg.accent) { update { c -> c.copy(accent = it) } }
-                PersColorRow(tr("界面：Iconos"), cfg.icon) { update { c -> c.copy(icon = it) } }
-                PersColorRow(tr("界面：Fondo de botones"), cfg.buttonBg) { update { c -> c.copy(buttonBg = it) } }
-                PersColorRow(tr("界面：Texto de botones"), cfg.buttonText) { update { c -> c.copy(buttonText = it) } }
+                PersColorRow(tr("界面：Fondo"), cfg.bg) { updateColor { c -> c.copy(bg = it) } }
+                PersColorRow(tr("界面：Tarjetas"), cfg.card) { updateColor { c -> c.copy(card = it) } }
+                PersColorRow(tr("界面：Texto"), cfg.text) { updateColor { c -> c.copy(text = it) } }
+                PersColorRow(tr("界面：Descripciones"), cfg.muted) { updateColor { c -> c.copy(muted = it) } }
+                PersColorRow(tr("界面：Acento"), cfg.accent) { updateColor { c -> c.copy(accent = it) } }
+                PersColorRow(tr("界面：Iconos"), cfg.icon) { updateColor { c -> c.copy(icon = it) } }
+                PersColorRow(tr("界面：Fondo de botones"), cfg.buttonBg) { v -> updateColor { c -> c.copy(buttonBg = v, buttonBgAlpha = if (v == -1L) 0 else 100) } }
+                PersColorRow(tr("界面：Texto de botones"), cfg.buttonText) { updateColor { c -> c.copy(buttonText = it) } }
                 // Transparencia 0–100: 100 = totalmente transparente (botones
                 // sin fondo por defecto), 0 = fondo sólido. Internamente se
                 // guarda la opacidad (100 − transparencia).
@@ -460,5 +573,6 @@ internal fun PersonalizationPage() {
             }
         }
         Spacer(Modifier.height(24.dp))
+    }
     }
 }

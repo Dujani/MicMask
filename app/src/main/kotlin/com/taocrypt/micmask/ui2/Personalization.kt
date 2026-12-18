@@ -308,25 +308,27 @@ internal data class PersColors(
 private fun persColor(value: Long, fallback: Color): Color =
     if (value == -1L) fallback else Color(value.toInt())
 
-internal fun PersConfig.resolve(pal: DesignPalette): PersColors {
-    val bgC = persColor(bg, pal.bg)
-    val cardBase = persColor(card, pal.card)
-    val accentC = persColor(accent, pal.primary)
-    val textC = persColor(text, pal.text)
+internal fun PersConfig.resolve(pal: DesignPalette, monet: PersColors? = null, oled: Boolean = false): PersColors {
+    // No. 37: Monet sustituye la paleta base solo en campos sin personalizar;
+    // un color elegido en Personalización siempre manda sobre Monet/diseño.
+    val bgC = if (oled && !pal.light) Color.Black else persColor(bg, monet?.bg ?: pal.bg)
+    val cardBase = persColor(card, monet?.card ?: pal.card)
+    val accentC = persColor(accent, monet?.accent ?: pal.primary)
+    val textC = persColor(text, monet?.text ?: pal.text)
     // No. 28: el degradado y el resplandor siguen al diseño salvo que el
     // usuario haya fijado fondo/acento/icono en Personalización.
     return PersColors(
         bg = bgC,
-        bgEnd = if (bg == -1L) pal.bgEnd else lerp(bgC, accentC, 0.16f),
+        bgEnd = if (oled && !pal.light) Color.Black else if (bg == -1L) (monet?.bgEnd ?: pal.bgEnd) else lerp(bgC, accentC, 0.16f),
         card = cardBase.copy(alpha = cardAlpha / 100f),
         surface = cardBase.copy(alpha = surfaceAlpha / 100f),
         text = textC,
-        muted = persColor(muted, pal.muted),
+        muted = persColor(muted, monet?.muted ?: pal.muted),
         accent = accentC,
-        accentDark = if (accent == -1L) pal.primaryDark else lerp(accentC, Color.Black, 0.55f),
-        icon = persColor(icon, pal.secondary),
-        contour = persColor(contour, pal.primary),
-        glow = if (icon == -1L && accent == -1L) pal.glow else persColor(icon, accentC),
+        accentDark = if (accent == -1L) (monet?.accentDark ?: pal.primaryDark) else lerp(accentC, Color.Black, 0.55f),
+        icon = persColor(icon, monet?.icon ?: pal.secondary),
+        contour = persColor(contour, monet?.contour ?: pal.primary),
+        glow = if (icon == -1L && accent == -1L) (monet?.glow ?: pal.glow) else persColor(icon, accentC),
         buttonBg = persColor(buttonBg, accentC).copy(alpha = buttonBgAlpha / 100f),
         buttonText = persColor(buttonText, textC),
         light = bgC.luminance() >= 0.5f,
@@ -394,12 +396,15 @@ internal val LocalPersConfig = compositionLocalOf { PersConfig() }
 internal val LocalPersSection = compositionLocalOf { PersSection.GLOBAL }
 internal val LocalPersBaseDensity = compositionLocalOf<Density?> { null }
 internal val LocalPersOled = compositionLocalOf { false }
+internal val LocalPersMonet = compositionLocalOf { false }
+internal val LocalPersColors = compositionLocalOf<PersColors?> { null }
 
 @Composable
 internal fun persConfig(): PersConfig = LocalPersConfig.current
 
 @Composable
-internal fun persColors(): PersColors = persConfig().resolve(CurrentDesign.palette)
+internal fun persColors(): PersColors =
+    LocalPersColors.current ?: persConfig().resolve(CurrentDesign.palette, oled = LocalPersOled.current)
 
 @Composable
 internal fun persFontSize(baseSp: Float, category: Int = PERS_CAT_AUTO): TextUnit =
@@ -537,9 +542,15 @@ internal fun PersonalizationTheme(
 ) {
     val cfg = config.normalized()
     val pal = CurrentDesign.palette
-    val resolved = cfg.resolve(pal)
-    val colors = if (oled && cfg.bg == -1L && !pal.light) resolved.copy(bg = Color.Black, bgEnd = Color.Black) else resolved
     val baseScheme = MiuixTheme.colorScheme
+    val monet = if (LocalPersMonet.current) PersColors(
+        bg = baseScheme.background, bgEnd = baseScheme.surface, card = baseScheme.surfaceContainer,
+        surface = baseScheme.surface, text = baseScheme.onSurface, muted = baseScheme.onSurfaceVariantSummary,
+        accent = baseScheme.primary, accentDark = baseScheme.secondaryContainer, icon = baseScheme.primary,
+        contour = baseScheme.primary, glow = baseScheme.primary, buttonBg = baseScheme.primary,
+        buttonText = baseScheme.onSurface, light = baseScheme.background.luminance() >= 0.5f,
+    ) else null
+    val colors = cfg.resolve(pal, monet, oled)
     val scheme = baseScheme.copy(
         background = colors.bg,
         surface = colors.surface,
@@ -582,6 +593,7 @@ internal fun PersonalizationTheme(
         LocalPersConfig provides cfg,
         LocalPersSection provides section,
         LocalPersOled provides oled,
+        LocalPersColors provides colors,
         LocalPersBaseDensity provides baseDensity,
         LocalDensity provides density,
         androidx.compose.material3.LocalTextStyle provides cfg.textStyle(17f, PERS_CAT_GENERAL, color = colors.text),
@@ -621,7 +633,7 @@ internal fun personalizationAndroid(ctx: Context, section: PersSection): PersAnd
     PersonalizationStore.load(ctx)
     CurrentDesign.load(ctx)
     val cfg = PersonalizationStore.effective(section)
-    val c = cfg.resolve(CurrentDesign.palette)
+    val c = cfg.resolve(CurrentDesign.palette, oled = ctx.getSharedPreferences("ui", 0).getBoolean("oled", false))
     fun argb(color: Color): Int {
         val a = (color.alpha * 255f).roundToInt().coerceIn(0, 255)
         val r = (color.red * 255f).roundToInt().coerceIn(0, 255)

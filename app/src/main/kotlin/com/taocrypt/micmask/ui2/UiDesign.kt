@@ -817,13 +817,13 @@ internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: 
         Spacer(Modifier.heightMod(12.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             DesignCardBox(Modifier.weight(1f), onClick = { if (ls.txOn) LinkHub.stopSend() else vm.toast(tr("界面：Elige un dispositivo abajo para enviar")) }) {
-                Column { HexIcon(Icons.Outlined.Upload, null, 52.dp)
-                    Text(tr("界面：Este teléfono envía"), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold), color = DesignText)
-                    Text(tr("界面：Envía la voz transformada"), fontSize = persFontSize(14f), color = DesignMuted) } }
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { HexIcon(Icons.Outlined.Upload, null, 52.dp)
+                    Text(tr("界面：Este teléfono envía"), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold), color = DesignText, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    Text(tr("界面：Envía la voz transformada"), fontSize = persFontSize(14f), color = DesignMuted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) } }
             DesignCardBox(Modifier.weight(1f), onClick = { LinkHub.setReceive(!ls.rxWant) }) {
-                Column { HexIcon(Icons.Outlined.CloudUpload, null, 52.dp)
-                    Text(tr("界面：Este teléfono recibe"), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold), color = DesignText)
-                    Text(tr("界面：Recibe la voz de otro dispositivo"), fontSize = persFontSize(14f), color = DesignMuted)
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { HexIcon(Icons.Outlined.CloudUpload, null, 52.dp)
+                    Text(tr("界面：Este teléfono recibe"), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold), color = DesignText, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    Text(tr("界面：Recibe la voz de otro dispositivo"), fontSize = persFontSize(14f), color = DesignMuted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     } }
         }
         Spacer(Modifier.heightMod(12.dp))

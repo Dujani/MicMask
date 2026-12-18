@@ -32,6 +32,7 @@ internal fun micMaskThemeController(mode: Int, monet: Boolean, key: Int): ThemeC
 internal fun OledTheme(
     controller: ThemeController,
     oled: Boolean,
+    monet: Boolean = false,
     section: PersSection = PersSection.GLOBAL,
     content: @Composable () -> Unit,
 ) {
@@ -41,6 +42,7 @@ internal fun OledTheme(
                 if (com.taocrypt.micmask.I18n.rtl) androidx.compose.ui.unit.LayoutDirection.Rtl
                 else androidx.compose.ui.unit.LayoutDirection.Ltr,
             LocalPersOled provides oled,
+            LocalPersMonet provides monet,
         ) {
             PersonalizationScope(section, content)
         }
@@ -57,5 +59,5 @@ fun MicMaskTheme(ctx: Context, content: @Composable () -> Unit) {
     val sp = remember { ctx.getSharedPreferences("ui", 0) }
     val mode = sp.getInt("mode", 0); val monet = sp.getBoolean("monet", true); val key = sp.getInt("key", 0); val oled = sp.getBoolean("oled", false)
     val controller = remember(mode, monet, key) { micMaskThemeController(mode, monet, key) }
-    OledTheme(controller, oled, PersSection.FLOATING, content)
+    OledTheme(controller, oled, monet, PersSection.FLOATING, content)
 }

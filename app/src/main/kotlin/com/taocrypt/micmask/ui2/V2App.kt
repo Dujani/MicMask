@@ -244,7 +244,7 @@ fun V2App(vm: MainViewModel) {
     // 主页当前 tab 提到外层：进二级页再返回时 MainTabs 会重建，靠它回到原来的 tab
     var mainPage by rememberSaveable { mutableStateOf(0) }
     val controller = remember(ui.mode, ui.monet, ui.key) { ui.controller() }
-    OledTheme(controller, ui.oled) {
+    OledTheme(controller, ui.oled, ui.monet) {
     // 按钮弹簧按压（Miuix 的 Button / TextButton / 可点卡片默认读 LocalIndication）+ 顶栏 / 底栏 / 侧栏样式
     val pressInd = rememberSpringPressIndication(MiuixTheme.colorScheme.onBackground.copy(alpha = 0.08f))
     val powerSave = com.taocrypt.micmask.ui2.chrome.rememberPowerSave()
