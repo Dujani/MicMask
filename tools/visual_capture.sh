@@ -38,3 +38,4 @@ shot "lista-disenos" 1 theme
 shot "principal" 0 ""
 adb shell wm size reset; adb shell wm density reset
 ls -l "$OUT"
+"$ADB" logcat -d > "$OUT/logcat-final.txt" 2>/dev/null || true

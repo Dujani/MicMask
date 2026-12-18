@@ -1,5 +1,6 @@
 package com.taocrypt.micmask.ui2
 
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -59,6 +60,15 @@ internal fun Omega3DHero(
     remember(filamentView) {
         filamentView.applyRenderQuality(RenderQuality.Performance)
         filamentView.antiAliasing = View.AntiAliasing.NONE
+        // GPU por software (emulador): los shaders de postproceso de
+        // Filament abortan el proceso; sin postproceso la escena 3D
+        // real se renderiza igual. En hardware real va completo.
+        val emulator = Build.FINGERPRINT.contains("generic") ||
+            Build.FINGERPRINT.contains("sdk_gphone") ||
+            Build.MODEL.contains("sdk_gphone") ||
+            Build.HARDWARE.contains("ranchu") ||
+            Build.HARDWARE.contains("goldfish")
+        if (emulator) filamentView.isPostProcessingEnabled = false
         filamentView
     }
     val cameraNode = rememberCameraNode(engine) {
