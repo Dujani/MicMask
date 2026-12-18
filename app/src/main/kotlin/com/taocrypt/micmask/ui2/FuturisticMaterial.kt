@@ -3,15 +3,19 @@ package com.taocrypt.micmask.ui2
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
@@ -91,7 +95,10 @@ internal fun DrawScope.drawFuturisticTexture(c: PersColors, pal: DesignPalette, 
     val glow = futuristicGlow(pal)
     // Micro-hexágonos de cristal.
     val hexLine = c.glow.copy(alpha = if (c.light) 0.07f else 0.10f + glow * 0.08f)
-    val r = min(w, h).coerceIn(18f, 54f) / 2.4f
+    // No. 40 rendimiento: hexágonos algo mayores y textura cacheada en
+    // bitmap (abajo) para que el material no cause ANR al iniciar; el
+    // aspecto cristal/metal se conserva.
+    val r = min(w, h).coerceIn(34f, 92f) / 2.4f
     val dx = r * 1.732f; val dy = r * 1.5f
     var row = 0; var y = -r
     while (y < h + r) {
@@ -110,9 +117,9 @@ internal fun DrawScope.drawFuturisticTexture(c: PersColors, pal: DesignPalette, 
         y += dy; row++
     }
     // Vetas de metal cepillado.
-    val vein = (if (c.light) Color.White else c.glow).copy(alpha = 0.045f)
+    val vein = (if (c.light) Color.White else c.glow).copy(alpha = 0.06f)
     var vy = 3f
-    while (vy < h) { drawLine(vein, Offset(0f, vy), Offset(w, vy), strokeWidth = 1f); vy += 7f }
+    while (vy < h) { drawLine(vein, Offset(0f, vy), Offset(w, vy), strokeWidth = 1f); vy += 13f }
     // Reflejos diagonales de cristal (banda ancha + filo brillante).
     val sheen = sheenAlpha(pal) * if (selected) 1.35f else 1f
     val band = Path().apply {
@@ -150,6 +157,29 @@ internal fun DrawScope.drawFuturisticTexture(c: PersColors, pal: DesignPalette, 
 }
 
 /**
+ * Textura cacheada: se renderiza una vez por tamaño/colores a un bitmap
+ * y luego solo se pinta la imagen. Sin esto, redibujar hexágonos, vetas
+ * y gradientes de cada tarjeta/botón en cada frame causaba ANR al
+ * iniciar en el emulador de CI (captura No. 40: «sin respuesta»).
+ */
+@Composable
+private fun Modifier.futuristicTexture(c: PersColors, pal: DesignPalette, selected: Boolean): Modifier {
+    val cached = remember(c, pal, selected) {
+        Modifier.drawWithCache {
+            val bmp = ImageBitmap(
+                size.width.toInt().coerceAtLeast(1),
+                size.height.toInt().coerceAtLeast(1),
+            )
+            CanvasDrawScope().draw(this, layoutDirection, Canvas(bmp), size) {
+                drawFuturisticTexture(c, pal, selected)
+            }
+            onDrawBehind { drawImage(bmp) }
+        }
+    }
+    return this.then(cached)
+}
+
+/**
  * Superficie futurista completa: sombra profunda con glow de acento,
  * recorte a la forma, gradiente multicapa, textura/reflejos/bisel y
  * borde degradado brillante. Para tarjetas, diálogos, navegación,
@@ -169,7 +199,7 @@ internal fun Modifier.futuristicSurface(
         )
         .clip(shape)
         .background(futuristicSurfaceBrush(selected))
-        .drawBehind { drawFuturisticTexture(c, pal, selected) }
+        .futuristicTexture(c, pal, selected)
         .border(persBorderWidth(if (selected || strong) 1.6f else 1.15f),
             futuristicBorderBrush(selected), shape)
 }
@@ -207,7 +237,7 @@ internal fun Modifier.futuristicButton(
         )
         .clip(shape)
         .background(brush)
-        .drawBehind { drawFuturisticTexture(c, pal, hot) }
+        .futuristicTexture(c, pal, hot)
         .border(persBorderWidth(if (hot) 1.7f else 1.2f),
             futuristicBorderBrush(hot), shape)
 }
