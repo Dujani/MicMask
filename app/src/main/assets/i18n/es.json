@@ -3577,5 +3577,14 @@
   "界面：Color personalizado": "Color personalizado",
   "界面：Saturación": "Saturación",
   "界面：Brillo": "Brillo",
-  "界面：Aplicar color": "Aplicar color"
+  "界面：Aplicar color": "Aplicar color",
+  "界面：Samples originales de la fuente": "Samples originales de la fuente",
+  "界面：Origen: {0}": "Origen: {0}",
+  "界面：La fuente no expone samples originales; abajo quedan los generados localmente.": "La fuente no expone samples originales; abajo quedan los generados localmente.",
+  "界面：Descargar samples originales": "Descargar samples originales",
+  "界面：Descargando samples originales… {0}%": "Descargando samples originales… {0}%",
+  "界面：Samples originales descargados: {0}. Se reproducen tal cual, sin convertir.": "Samples originales descargados: {0}. Se reproducen tal cual, sin convertir.",
+  "界面：No se pudieron descargar los samples originales: {0}": "No se pudieron descargar los samples originales: {0}",
+  "界面：Elige la ficha de esta voz:": "Elige la ficha de esta voz:",
+  "界面：Samples generados localmente": "Samples generados localmente"
 }

@@ -84,6 +84,8 @@ data class RemoteVoice(
     val directUrl: String? = null,
     /** Ruta dentro del repo HF, para distinguir voces con el mismo nombre. */
     val detail: String = "",
+    /** Samples ORIGINALES que expone la fuente (No. 38); vacío si no expone. */
+    val sampleFiles: List<RemoteVoiceFile> = emptyList(),
 ) {
     val sourceLabel: String
         get() = when (source) {
@@ -103,9 +105,25 @@ data class HfEntry(val path: String, val size: Long?, val sha256: String?)
  * voz y se empareja con el `.index` de su misma carpeta (prefiriendo el que
  * comparte nombre). Un `.index` suelto sin `.pth` no es una voz descargable.
  */
+val AUDIO_EXTS = listOf(".mp3", ".wav", ".ogg", ".m4a", ".flac", ".opus")
+fun isAudioPath(path: String): Boolean =
+    AUDIO_EXTS.any { path.lowercase().substringBefore('?').endsWith(it) }
+
 fun groupHfVoices(entries: List<HfEntry>, repo: String = VoiceDownload.HF_REPO, revision: String = VoiceDownload.HF_REVISION, source: VoiceSource = VoiceSource.HUGGINGFACE): List<RemoteVoice> {
     val files = entries.filter { it.path.isNotBlank() }
     val indexes = files.filter { it.path.endsWith(".index", true) }
+    val audios = files.filter { isAudioPath(it.path) }
+    // Samples originales del repo (No. 38): audio en la misma carpeta de la
+    // voz o cuyo nombre contiene el de la voz. Sin coincidencia, nada.
+    fun samplesFor(folder: String, stem: String): List<RemoteVoiceFile> = audios.filter { a ->
+        val af = a.path.substringBeforeLast('/', "")
+        val ab = a.path.substringAfterLast('/')
+        (folder.isNotEmpty() && af == folder) || ab.contains(stem, true) ||
+            stem.contains(ab.substringBeforeLast('.'), true)
+    }.take(40).map {
+        RemoteVoiceFile(VoiceDownload.hfResolveUrl(repo, revision, it.path),
+            it.path.substringAfterLast('/'), it.size, it.sha256)
+    }
     val out = ArrayList<RemoteVoice>()
     for (e in files) {
         val base = e.path.substringAfterLast('/')
@@ -120,6 +138,7 @@ fun groupHfVoices(entries: List<HfEntry>, repo: String = VoiceDownload.HF_REPO, 
                 sizeExact = e.size != null,
                 files = listOf(RemoteVoiceFile(VoiceDownload.hfResolveUrl(repo, revision, e.path), base, e.size, e.sha256)),
                 detail = folder,
+                sampleFiles = samplesFor(folder, base.dropLast(4)),
             )
             base.endsWith(".pth", true) -> {
                 val stem = base.dropLast(4)
@@ -143,6 +162,7 @@ fun groupHfVoices(entries: List<HfEntry>, repo: String = VoiceDownload.HF_REPO, 
                         )
                     },
                     detail = folder,
+                    sampleFiles = samplesFor(folder, stem),
                 )
             }
         }
@@ -304,6 +324,44 @@ fun fileNameOfUrl(url: String, fallbackBase: String): String {
     return "$base.$ext"
 }
 
+/**
+ * Samples originales enlazados en una ficha/página cualquiera (No. 38):
+ * URLs de audio en href/src o embebidas en JSON (voice-models las trae
+ * escapadas y con sufijo de tono .p-16/.p4…). Se devuelven tal cual, sin
+ * convertir; el nombre conserva carpeta+archivo para no colisionar
+ * (samples/ masculino frente a samples2/ femenino en voice-models).
+ */
+fun parseOfficialSampleLinks(html: String, baseUrl: String = ""): List<RemoteVoiceFile> {
+    val unescaped = html.replace("\\/", "/").replace("&amp;", "&")
+    val abs = Regex(
+        """https?://[^\s"'<>\\]+?\.(?:mp3|wav|ogg|m4a|flac|opus)(?:\?[^\s"'<>\\]*)?""",
+        RegexOption.IGNORE_CASE,
+    )
+    val rel = Regex(
+        """(?:href|src)\s*=\s*["']([^"']+?\.(?:mp3|wav|ogg|m4a|flac|opus)(?:\?[^"']*)?)["']""",
+        RegexOption.IGNORE_CASE,
+    )
+    val urls = LinkedHashSet<String>()
+    abs.findAll(unescaped).forEach { urls += it.value }
+    if (baseUrl.isNotBlank()) rel.findAll(unescaped).forEach { m ->
+        val u = decodeEntities(m.groupValues[1])
+        urls += if (u.startsWith("http", true)) u else runCatching {
+            java.net.URL(java.net.URL(baseUrl), u).toString()
+        }.getOrDefault(u)
+    }
+    return urls.take(40).map { u ->
+        val path = u.substringBefore('?')
+        val parent = path.substringBeforeLast('/', "").substringAfterLast('/')
+        val base = fileNameOfUrl(u, "sample")
+        RemoteVoiceFile(u, if (parent.isNotBlank()) parent + "_" + base else base)
+    }
+}
+
+/** Título de una página (para nombrar una voz de enlace agregado). */
+fun pageTitle(html: String): String =
+    Regex("""<title[^>]*>(.*?)</title>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+        .find(html)?.let { htmlText(it.groupValues[1]) }?.take(80) ?: ""
+
 // ------------------------------------------------------- Drive / MEGA / HTML
 
 /** ID de archivo de Google Drive desde sus formas de enlace conocidas. */
@@ -372,6 +430,10 @@ sealed class CustomSource {
     data class DirectFile(override val url: String) : CustomSource() {
         override val label get() = "Enlace agregado"
     }
+    /** Cualquier otra página HTTPS agregada por la persona (No. 38). */
+    data class Page(override val url: String) : CustomSource() {
+        override val label get() = "Enlace agregado"
+    }
 }
 
 /**
@@ -406,6 +468,10 @@ fun parseCustomSource(raw: String): CustomSource? {
         return CustomSource.VoiceModels(url, id)
     }
     if (formatOfUrl(noQuery).isNotEmpty() && !isMegaUrl(url)) return CustomSource.DirectFile(url)
+    // No. 38: cualquier página HTTPS puede ser ficha de una voz; al abrirla
+    // se buscan su enlace de descarga y sus samples originales. Si no trae
+    // ninguno, la lista lo dice en vez de inventar la voz.
+    if (!isMegaUrl(url)) return CustomSource.Page(url)
     return null
 }
 
@@ -421,6 +487,7 @@ fun customDirectVoice(src: CustomSource): RemoteVoice? = when (src) {
             format = "", pageUrl = VoiceDownload.vmModelUrl(id), detail = src.label)
     }
     is CustomSource.HfRepo -> null
+    is CustomSource.Page -> null
 }
 
 // ------------------------------------------------------------------ MiniJson

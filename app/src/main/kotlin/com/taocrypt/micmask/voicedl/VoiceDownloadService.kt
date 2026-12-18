@@ -287,7 +287,10 @@ object VoiceDownloads {
      * importModelFiles(activateNewVoice = true) esperando a `importing`).
      * Queda registrado aunque se salga de la pantalla.
      */
-    fun setInstaller(ctx: Context, installer: suspend (List<File>) -> Unit) {
+    fun setInstaller(
+        ctx: Context,
+        installer: suspend (RemoteVoice, List<File>, List<File>) -> Unit,
+    ) {
         init(ctx).installer = installer
     }
 

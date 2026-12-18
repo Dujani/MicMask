@@ -81,6 +81,23 @@ object VoiceDownloadNet {
             else parseVoiceModelsList(fetchText(src.url))
                 .map { it.copy(source = VoiceSource.CUSTOM, detail = src.label) }
         is CustomSource.DirectFile -> listOfNotNull(customDirectVoice(src))
+        is CustomSource.Page -> {
+            // Página cualquiera agregada (No. 38): se lee su HTML y se busca
+            // enlace de descarga + samples originales. Sin enlace usable no
+            // se inventa ninguna voz: error honesto de esa fuente.
+            val html = fetchText(src.url)
+            val links = parseVoiceModelDetail(html)
+            val usable = links.firstOrNull { !isMegaUrl(it) }
+                ?: throw VoiceDownloadException(ErrorKind.NO_LINK,
+                    "Esa página no trae enlace de descarga de una voz")
+            val name = pageTitle(html).ifBlank { fileNameOfUrl(usable, "voz").substringBeforeLast('.') }
+            listOf(RemoteVoice(
+                id = "custom:" + src.url, name = name, source = VoiceSource.CUSTOM,
+                format = formatOfUrl(usable), pageUrl = src.url, directUrl = usable,
+                detail = src.label,
+                sampleFiles = parseOfficialSampleLinks(html, src.url),
+            ))
+        }
     }
 
     private fun hfVoices(forceRefresh: Boolean): List<RemoteVoice> {
@@ -170,6 +187,18 @@ object VoiceDownloadNet {
             ?: throw VoiceDownloadException(ErrorKind.MEGA, "Solo hay enlace de MEGA")
         val url = hfBlobToResolve(driveDirectUrl(usable) ?: usable)
         return listOf(RemoteVoiceFile(url, fileNameOfUrl(usable, voice.name)))
+    }
+
+    /**
+     * Samples ORIGINALES de una voz (No. 38), de cualquier fuente: los ya
+     * resueltos en el catálogo (HF) o los enlazados en su ficha/página
+     * (voice-models, enlace agregado…). Vacío si la fuente no expone
+     * ninguno: se declara, no se inventa.
+     */
+    fun resolveSampleFiles(voice: RemoteVoice): List<RemoteVoiceFile> {
+        if (voice.sampleFiles.isNotEmpty()) return voice.sampleFiles
+        val page = voice.pageUrl ?: return emptyList()
+        return parseOfficialSampleLinks(fetchText(page), page)
     }
 
     /** Enlace HF de vista (blob) → enlace de descarga (resolve). */

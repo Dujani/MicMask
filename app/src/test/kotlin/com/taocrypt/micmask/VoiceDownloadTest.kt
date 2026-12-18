@@ -182,7 +182,7 @@ class VoiceDownloadTest {
         assertTrue(direct is CustomSource.DirectFile)
         assertEquals("voz", customDirectVoice(direct!!)?.name)
         assertNull(parseCustomSource("http://ejemplo.com/voz.zip"))
-        assertNull(parseCustomSource("https://ejemplo.com/pagina"))
+        assertTrue(parseCustomSource("https://ejemplo.com/pagina") is com.taocrypt.micmask.voicedl.CustomSource.Page) // No. 38: cualquier página HTTPS
         assertNull(parseCustomSource("no es un enlace"))
     }
 }

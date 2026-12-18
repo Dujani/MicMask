@@ -96,7 +96,7 @@ class Fase24DownloadQueueTest {
         val fake = FakeDownloader()
         val installed = Collections.synchronizedList(ArrayList<String>())
         val q = VoiceDownloadQueue(tempDir(), MemStore(), download = fake::download)
-        q.installer = { files -> installed += files.first().name.removeSuffix(".zip") }
+        q.installer = { _, files, _ -> installed += files.first().name.removeSuffix(".zip") }
         val names = listOf("A", "B", "C", "D", "E")
         names.forEach { q.enqueue(voice(it)) }
         await("3 descargas arrancadas") { fake.started.size == 3 }
@@ -123,7 +123,7 @@ class Fase24DownloadQueueTest {
         val installingNow = AtomicInteger(0)
         val maxInstalling = AtomicInteger(0)
         val q = VoiceDownloadQueue(tempDir(), MemStore(), download = fake::download)
-        q.installer = { files ->
+        q.installer = { _, files, _ ->
             val now = installingNow.incrementAndGet()
             maxInstalling.updateAndGet { maxOf(it, now) }
             Thread.sleep(80)
@@ -151,7 +151,7 @@ class Fase24DownloadQueueTest {
                 q.jobs.value.first().installQueued
         }
         val installed = Collections.synchronizedList(ArrayList<String>())
-        q.installer = { files -> installed += files.first().name }
+        q.installer = { _, files, _ -> installed += files.first().name }
         await("hecha tras registrar instalador") {
             q.jobs.value.first().state == VoiceJobState.DONE
         }
@@ -161,7 +161,7 @@ class Fase24DownloadQueueTest {
     @Test fun pausarInterrumpeYReanudarContinua() {
         val fake = FakeDownloader()
         val q = VoiceDownloadQueue(tempDir(), MemStore(), download = fake::download)
-        q.installer = { }
+        q.installer = { _, _, _ -> }
         val job = q.enqueue(voice("Pausable"))
         await("descargando") { "Pausable" in fake.started }
         assertTrue(q.pause(job.id))
@@ -177,7 +177,7 @@ class Fase24DownloadQueueTest {
         val base = tempDir()
         val fake = FakeDownloader()
         val q = VoiceDownloadQueue(base, MemStore(), download = fake::download)
-        q.installer = { }
+        q.installer = { _, _, _ -> }
         val job = q.enqueue(voice("Cancelable"))
         await("descargando") { "Cancelable" in fake.started }
         assertTrue(q.cancel(job.id))
@@ -193,7 +193,7 @@ class Fase24DownloadQueueTest {
             )
         }
         val q = VoiceDownloadQueue(tempDir(), MemStore(), download = fake::download)
-        q.installer = { }
+        q.installer = { _, _, _ -> }
         val job = q.enqueue(voice("Mega"))
         await("error") { q.job(job.id)?.state == VoiceJobState.ERROR }
         assertEquals(VoiceDownloadNet.ErrorKind.MEGA, q.job(job.id)?.errorKind)
@@ -207,7 +207,7 @@ class Fase24DownloadQueueTest {
     @Test fun encolarLaMismaVozNoDuplica() {
         val fake = FakeDownloader()
         val q = VoiceDownloadQueue(tempDir(), MemStore(), download = fake::download)
-        q.installer = { }
+        q.installer = { _, _, _ -> }
         q.enqueue(voice("Unica"))
         q.enqueue(voice("Unica"))
         assertEquals(1, q.jobs.value.size)
@@ -244,7 +244,7 @@ class Fase24DownloadQueueTest {
         val store = MemStore()
         val fake1 = FakeDownloader()
         val q1 = VoiceDownloadQueue(base, store, maxConcurrent = 1, download = fake1::download)
-        q1.installer = { }
+        q1.installer = { _, _, _ -> }
         q1.enqueue(voice("Activa"))
         val enCola = q1.enqueue(voice("EnCola"))
         await("Activa descargando") { "Activa" in fake1.started }
@@ -256,7 +256,7 @@ class Fase24DownloadQueueTest {
         // «Muerte del proceso»: cola nueva sobre las mismas prefs/carpeta.
         val fake2 = FakeDownloader()
         val q2 = VoiceDownloadQueue(base, store, maxConcurrent = 1, download = fake2::download)
-        q2.installer = { }
+        q2.installer = { _, _, _ -> }
         q2.restore()
         await("Activa reanudada") { "Activa" in fake2.started }
         assertEquals(VoiceJobState.PAUSED, q2.jobs.value.first { it.voice.name == "EnCola" }.state)
@@ -286,7 +286,7 @@ class Fase24DownloadQueueTest {
         val fake = FakeDownloader()
         val q = VoiceDownloadQueue(base, store, download = fake::download)
         val installed = Collections.synchronizedList(ArrayList<String>())
-        q.installer = { files -> installed += files.first().name }
+        q.installer = { _, files, _ -> installed += files.first().name }
         q.restore()
         await("hecha sin rebajar") { q.jobs.value.first().state == VoiceJobState.DONE }
         assertTrue(fake.started.isEmpty())

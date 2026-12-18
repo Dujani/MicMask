@@ -137,6 +137,7 @@ object ModelStore {
         val fs = voiceFiles(ctx, v)
         fs.forEach { OrtLoad.dropCache(it); NeonVocoder.dropCache(it); it.delete() }
         runCatching { com.taocrypt.micmask.samples.VoiceSamples.deleteForVoice(ctx, v) }
+        runCatching { com.taocrypt.micmask.samples.OfficialSamples.deleteForVoice(ctx, v) }
         val safe = v.replace(Regex("[^A-Za-z0-9_-]"), "_")
         listOf(
             java.io.File(ctx.filesDir, "voice-samples/$safe"),

@@ -1,0 +1,112 @@
+package com.taocrypt.micmask.samples
+
+import android.content.Context
+import com.taocrypt.micmask.L
+import com.taocrypt.micmask.voicedl.RemoteVoice
+import com.taocrypt.micmask.voicedl.VoiceDownloadNet
+import com.taocrypt.micmask.voicedl.isAudioPath
+import java.io.File
+import java.util.zip.ZipFile
+
+/**
+ * Samples ORIGINALES de la fuente (No. 38): los que expone la ficha/repo/ZIP
+ * de cada voz, descargados y guardados tal cual, sin convertir ni
+ * regenerar. Viven en filesDir/official-samples/<voz>/ con origin.txt
+ * (fuente, ficha y nombre remoto) para declarar de dónde salieron. Si la
+ * fuente no expone samples, no hay carpeta y la interfaz lo dice; el
+ * respaldo son los samples generados localmente (No. 36), etiquetados.
+ */
+object OfficialSamples {
+
+    fun dir(ctx: Context, voice: String): File =
+        File(File(ctx.filesDir, "official-samples"), VoiceSamples.sanitizeVoice(voice))
+
+    /** Samples originales guardados de la voz, en orden de nombre. */
+    fun list(ctx: Context, voice: String): List<File> =
+        dir(ctx, voice).listFiles()
+            ?.filter { it.isFile && it.length() > 0 && isAudioPath(it.name) }
+            ?.sortedBy { it.name.lowercase() } ?: emptyList()
+
+    /** Origen declarado (fuente · ficha), o null si no hay samples. */
+    fun origin(ctx: Context, voice: String): String? =
+        File(dir(ctx, voice), "origin.txt").takeIf { it.isFile }
+            ?.readText()?.trim()?.ifBlank { null }
+
+    fun deleteForVoice(ctx: Context, voice: String): Boolean {
+        val d = dir(ctx, voice)
+        return !d.exists() || d.deleteRecursively()
+    }
+
+    /**
+     * Guarda [files] como samples originales de [voice] declarando su
+     * origen. Solo audio; se copian tal cual. Devuelve cuántos quedaron.
+     */
+    fun save(ctx: Context, voice: String, files: List<File>, origin: String): Int {
+        val audio = files.filter { it.isFile && it.length() > 0 && isAudioPath(it.name) }
+        if (audio.isEmpty() || voice.isBlank()) return 0
+        val d = dir(ctx, voice).apply { mkdirs() }
+        var n = 0
+        for (f in audio) {
+            val dst = File(d, f.name.replace(Regex("[\\\\/:*?\"<>|]"), "_"))
+            runCatching {
+                if (dst.absolutePath != f.absolutePath) f.copyTo(dst, overwrite = true)
+                if (dst.length() > 0) n++
+            }.onFailure { L.w("official-samples: no se guardó ${f.name}: ${it.message}") }
+        }
+        if (n > 0) runCatching { File(d, "origin.txt").writeText(origin) }
+        L.i("official-samples voz=$voice guardados=$n origen=$origin")
+        return n
+    }
+
+    /** Audio dentro de un ZIP descargado = samples originales de esa voz. */
+    fun extractFromZip(zip: File, into: File): List<File> {
+        if (!zip.name.endsWith(".zip", true) || !zip.isFile) return emptyList()
+        val out = ArrayList<File>()
+        runCatching {
+            ZipFile(zip).use { z ->
+                val entries = z.entries().toList()
+                    .filter { !it.isDirectory && isAudioPath(it.name) && it.size in 1..50_000_000 }
+                    .take(40)
+                into.mkdirs()
+                for (e in entries) {
+                    val name = e.name.substringAfterLast('/')
+                        .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+                    if (name.isBlank()) continue
+                    val dst = File(into, name)
+                    z.getInputStream(e).use { ins ->
+                        dst.outputStream().use { ins.copyTo(it, 1 shl 16) }
+                    }
+                    if (dst.length() > 0) out += dst
+                }
+            }
+        }.onFailure { L.w("official-samples: ZIP ${zip.name} sin samples legibles: ${it.message}") }
+        return out
+    }
+
+    /**
+     * Descarga los samples originales de [remote] y los guarda para la voz
+     * instalada [installedVoice]. Progreso real por bytes cuando la fuente
+     * publica tamaño; si no, bytes bajados. Devuelve cuántos quedaron
+     * (0 = la fuente no expone samples). Bloqueante: llamar desde IO.
+     */
+    fun downloadFor(
+        ctx: Context,
+        remote: RemoteVoice,
+        installedVoice: String,
+        onProgress: (doneBytes: Long, totalBytes: Long?) -> Unit = { _, _ -> },
+    ): Int {
+        val sampleFiles = VoiceDownloadNet.resolveSampleFiles(remote)
+        if (sampleFiles.isEmpty()) return 0
+        val tmp = File(ctx.cacheDir, "official-samples-tmp").apply { mkdirs() }
+        val downloaded = VoiceDownloadNet.download(sampleFiles, tmp, onProgress)
+        val origin = listOf(remote.sourceLabel, remote.pageUrl ?: remote.directUrl ?: "")
+            .filter { it.isNotBlank() }.joinToString(" · ")
+        val n = save(ctx, installedVoice, downloaded, origin)
+        downloaded.forEach { runCatching { it.delete() } }
+        return n
+    }
+
+    /** Nombre comparable para vincular voz instalada ↔ ficha (sin símbolos). */
+    fun normalizeName(name: String): String =
+        name.lowercase().filter { it.isLetterOrDigit() }
+}

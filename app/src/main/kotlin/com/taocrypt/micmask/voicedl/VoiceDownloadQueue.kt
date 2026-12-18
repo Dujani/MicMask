@@ -101,6 +101,8 @@ class VoiceDownloadQueue(
     ) {
         var thread: Thread? = null
         var downloadedFiles: List<File> = emptyList()
+        /** Samples originales descargados de la fuente (No. 38). */
+        var sampleFiles: List<File> = emptyList()
         var installStarted: Boolean = false
     }
 
@@ -121,7 +123,7 @@ class VoiceDownloadQueue(
      * en el hilo instalador único, un trabajo cada vez. Si es null, los
      * trabajos descargados esperan en INSTALLING sin perderse.
      */
-    @Volatile var installer: (suspend (List<File>) -> Unit)? = null
+    @Volatile var installer: (suspend (RemoteVoice, List<File>, List<File>) -> Unit)? = null
         set(value) {
             field = value
             if (value != null) synchronized(lock) { startInstallThreadLocked() }
@@ -409,6 +411,21 @@ class VoiceDownloadQueue(
             val downloaded = if (alreadyComplete) onDisk else download(files, dir) { done, total ->
                 onProgress(e, done, total)
             }
+            // No. 38: siempre también los samples ORIGINALES de la fuente,
+            // de cualquier página/fuente/enlace. Si la fuente no expone o
+            // fallan, la voz se instala igual y la interfaz lo declara.
+            val modelBytes = downloaded.sumOf { it.length() }
+            val samplesDir = File(dir, "official-samples")
+            val samples = runCatching {
+                val sampleFiles = VoiceDownloadNet.resolveSampleFiles(e.job.voice)
+                if (sampleFiles.isEmpty()) emptyList()
+                else download(sampleFiles, samplesDir) { done, total ->
+                    onProgress(e, modelBytes + done, total?.let { modelBytes + it })
+                }
+            }.getOrElse {
+                if (it is InterruptedException) throw it
+                samplesDir.listFiles()?.filter { f -> f.isFile && f.length() > 0 } ?: emptyList()
+            }
             synchronized(lock) {
                 e.thread = null
                 when (e.job.stopRequest) {
@@ -426,6 +443,7 @@ class VoiceDownloadQueue(
                     VoiceStopRequest.NONE -> {
                         val total = downloaded.sumOf { it.length() }
                         e.downloadedFiles = downloaded
+                        e.sampleFiles = samples
                         e.job = e.job.copy(
                             state = VoiceJobState.INSTALLING, installQueued = true,
                             doneBytes = total, totalBytes = e.job.totalBytes ?: total,
@@ -573,7 +591,9 @@ class VoiceDownloadQueue(
                 }
             }
             if (proceed && inst != null) {
-                val failure = runCatching { runBlocking { inst(e.downloadedFiles) } }
+                val failure = runCatching {
+                    runBlocking { inst(e.job.voice, e.downloadedFiles, e.sampleFiles) }
+                }
                     .exceptionOrNull()
                 synchronized(lock) {
                     e.installStarted = false
@@ -684,6 +704,7 @@ object VoiceJobCodec {
         b.append(",\"pageUrl\":").append(v.pageUrl?.let { str(it) } ?: "null")
         b.append(",\"directUrl\":").append(v.directUrl?.let { str(it) } ?: "null")
         b.append(",\"detail\":").append(str(v.detail))
+        b.append(",\"sampleFiles\":").append(v.sampleFiles.joinToString(",", "[", "]") { fileJson(it) })
         b.append('}')
         return b.toString()
     }
@@ -715,6 +736,9 @@ object VoiceJobCodec {
             pageUrl = o["pageUrl"] as? String,
             directUrl = o["directUrl"] as? String,
             detail = o["detail"] as? String ?: "",
+            sampleFiles = (o["sampleFiles"] as? List<*>)?.mapNotNull {
+                fileFrom(it as? Map<*, *>)
+            } ?: emptyList(),
         )
     }
 

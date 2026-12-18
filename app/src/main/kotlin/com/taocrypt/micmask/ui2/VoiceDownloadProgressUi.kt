@@ -51,7 +51,9 @@ internal fun VoiceDownloadBars(vm: MainViewModel? = null, modifier: Modifier = M
     val queue = remember { VoiceDownloads.init(ctx) }
     LaunchedEffect(vm) {
         if (vm != null) {
-            VoiceDownloads.setInstaller(ctx) { files -> installDownloadedVoice(vm, files) }
+            VoiceDownloads.setInstaller(ctx) { voice, files, samples ->
+                installDownloadedVoice(vm, voice, files, samples)
+            }
         }
     }
     val jobs by queue.jobs.collectAsState()
@@ -68,8 +70,15 @@ internal fun VoiceDownloadBars(vm: MainViewModel? = null, modifier: Modifier = M
  * `importing` del ViewModel (otra importación manual puede estar corriendo
  * y importModelFiles se ignoraría en silencio).
  */
-internal suspend fun installDownloadedVoice(vm: MainViewModel, files: List<File>) {
+internal suspend fun installDownloadedVoice(
+    vm: MainViewModel,
+    remote: com.taocrypt.micmask.voicedl.RemoteVoice,
+    files: List<File>,
+    sampleFiles: List<File> = emptyList(),
+) {
     if (files.isEmpty()) return
+    val ctx: android.content.Context = vm.getApplication()
+    val voicesBefore = com.taocrypt.micmask.ModelStore.voices(ctx).toSet()
     var attempts = 0
     while (true) {
         while (vm.state.value.importing) delay(200)
@@ -83,6 +92,29 @@ internal suspend fun installDownloadedVoice(vm: MainViewModel, files: List<File>
         } == true
         if (started) {
             while (vm.state.value.importing) delay(200)
+            // No. 38: guardar los samples originales descargados de la
+            // fuente (y el audio que trajera el ZIP) para la voz instalada,
+            // declarando su origen. Sin samples no se inventa nada.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val installed = com.taocrypt.micmask.ModelStore.voices(ctx)
+                val newOnes = installed.filter { it !in voicesBefore }
+                val target = newOnes.singleOrNull()
+                    ?: installed.firstOrNull {
+                        com.taocrypt.micmask.samples.OfficialSamples.normalizeName(it) ==
+                            com.taocrypt.micmask.samples.OfficialSamples.normalizeName(remote.name)
+                    }
+                    ?: vm.state.value.liveVoice.takeIf { it.isNotBlank() }
+                if (target != null) {
+                    val fromZip = files.flatMap { f ->
+                        com.taocrypt.micmask.samples.OfficialSamples.extractFromZip(
+                            f, File(ctx.cacheDir, "official-samples-zip"))
+                    }
+                    val origin = listOf(remote.sourceLabel, remote.pageUrl ?: remote.directUrl ?: "")
+                        .filter { it.isNotBlank() }.joinToString(" · ")
+                    com.taocrypt.micmask.samples.OfficialSamples.save(
+                        ctx, target, sampleFiles + fromZip, origin)
+                }
+            }
             return
         }
         // No arrancó: o otra importación se adelantó (reintentar tras ella)

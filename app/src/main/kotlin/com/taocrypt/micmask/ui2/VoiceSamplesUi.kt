@@ -168,6 +168,17 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
     }
     var checked by remember { mutableStateOf<Set<VoiceSamples.SampleKey>>(emptySet()) }
     var repairFailed by remember { mutableStateOf(false) }
+    // No. 38: samples originales de la fuente, tal cual.
+    var officialFiles by remember { mutableStateOf<List<File>>(emptyList()) }
+    var officialOrigin by remember { mutableStateOf<String?>(null) }
+    var officialBusy by remember { mutableStateOf(false) }
+    var officialPct by remember { mutableStateOf<Int?>(null) }
+    var officialMsg by remember { mutableStateOf<String?>(null) }
+    var officialCandidates by remember {
+        mutableStateOf<List<com.taocrypt.micmask.voicedl.RemoteVoice>>(emptyList())
+    }
+    var officialPlaying by remember { mutableStateOf<String?>(null) }
+    val officialPlayer = remember { arrayOfNulls<MediaPlayer>(1) }
     var baseTick by remember { mutableIntStateOf(0) }
     var playOnSelect by rememberSaveable { mutableStateOf(true) }
     var multiSelect by rememberSaveable { mutableStateOf(false) }
@@ -259,6 +270,17 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
         genToken++; genJob?.cancel(); genJob = null
         generating = false; currentGen = null; etaMs = null; status = null
         samples = emptyMap(); doneCount = 0; availability = null
+        officialFiles = emptyList(); officialOrigin = null; officialMsg = null
+        officialCandidates = emptyList(); officialBusy = false; officialPct = null
+        runCatching { officialPlayer[0]?.release() }; officialPlayer[0] = null
+        officialPlaying = null
+        if (voice.isNotBlank()) {
+            val (of, oo) = withContext(Dispatchers.IO) {
+                com.taocrypt.micmask.samples.OfficialSamples.list(ctx, voice) to
+                    com.taocrypt.micmask.samples.OfficialSamples.origin(ctx, voice)
+            }
+            officialFiles = of; officialOrigin = oo
+        }
         selected = VoiceSamples.SampleKey(VoiceSamples.Kind.SPEAKING, VoiceSamples.Sex.MALE, 0)
         player.stop()
         checked = emptySet()
@@ -290,6 +312,134 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                 fontSize = persFontSize(14f), color = Dim,
                 textAlign = TextAlign.Justify, modifier = Modifier.fillMaxWidth(),
             )
+
+            // ---- No. 38: samples originales de la fuente, tal cual
+            if (voice.isNotBlank()) {
+                Text(tr("界面：Samples originales de la fuente"), fontSize = persFontSize(17f),
+                    fontWeight = persFontWeight(FontWeight.SemiBold),
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                officialOrigin?.let {
+                    Text(tr("界面：Origen: {0}", it), fontSize = persFontSize(13f), color = Dim,
+                        textAlign = TextAlign.Justify, modifier = Modifier.fillMaxWidth())
+                }
+                if (officialFiles.isEmpty() && !officialBusy && officialCandidates.isEmpty())
+                    Text(tr("界面：La fuente no expone samples originales; abajo quedan los generados localmente."),
+                        fontSize = persFontSize(14f), color = Dim,
+                        textAlign = TextAlign.Justify, modifier = Modifier.fillMaxWidth())
+                officialFiles.forEach { f ->
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(f.name, fontSize = persFontSize(13f), modifier = Modifier.weight(1f))
+                        TextButton(
+                            if (officialPlaying == f.name) tr("界面：Detener") else tr("界面：Reproducir"),
+                            onClick = {
+                                runCatching { officialPlayer[0]?.release() }
+                                officialPlayer[0] = null
+                                if (officialPlaying == f.name) {
+                                    officialPlaying = null
+                                } else {
+                                    val mp = MediaPlayer()
+                                    runCatching {
+                                        mp.setAudioAttributes(AudioAttributes.Builder()
+                                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                                        mp.setDataSource(f.absolutePath)
+                                        mp.setOnCompletionListener {
+                                            runCatching { it.release() }
+                                            if (officialPlayer[0] === it) officialPlayer[0] = null
+                                            officialPlaying = null
+                                        }
+                                        mp.prepare(); mp.start()
+                                        officialPlayer[0] = mp; officialPlaying = f.name
+                                    }.onFailure {
+                                        runCatching { mp.release() }
+                                        vm.toast(tr("界面：No se pudo reproducir el sample: {0}",
+                                            it.message ?: ""))
+                                    }
+                                }
+                            })
+                    }
+                }
+                fun downloadOfficial(remote: com.taocrypt.micmask.voicedl.RemoteVoice) {
+                    officialBusy = true; officialMsg = null; officialCandidates = emptyList()
+                    scope.launch {
+                        val r = runCatching {
+                            withContext(Dispatchers.IO) {
+                                com.taocrypt.micmask.samples.OfficialSamples.downloadFor(
+                                    ctx, remote, voice) { done, total ->
+                                    officialPct = total?.takeIf { it > 0 }
+                                        ?.let { ((done * 100) / it).toInt().coerceIn(0, 100) }
+                                }
+                            }
+                        }
+                        officialBusy = false; officialPct = null
+                        r.onSuccess { n ->
+                            officialFiles = withContext(Dispatchers.IO) {
+                                com.taocrypt.micmask.samples.OfficialSamples.list(ctx, voice)
+                            }
+                            officialOrigin = withContext(Dispatchers.IO) {
+                                com.taocrypt.micmask.samples.OfficialSamples.origin(ctx, voice)
+                            }
+                            officialMsg = if (n > 0)
+                                tr("界面：Samples originales descargados: {0}. Se reproducen tal cual, sin convertir.", n)
+                            else tr("界面：La fuente no expone samples originales; abajo quedan los generados localmente.")
+                        }.onFailure {
+                            officialMsg = tr("界面：No se pudieron descargar los samples originales: {0}",
+                                it.message ?: it.javaClass.simpleName)
+                        }
+                    }
+                }
+                if (officialBusy) {
+                    LinearProgressIndicator(progress = officialPct?.let { it / 100f })
+                    Text(tr("界面：Descargando samples originales… {0}%", officialPct ?: 0),
+                        fontSize = persFontSize(14f), color = Dim)
+                } else {
+                    TextButton(tr("界面：Descargar samples originales"), onClick = {
+                        officialBusy = true; officialMsg = null
+                        scope.launch {
+                            val found = runCatching {
+                                withContext(Dispatchers.IO) {
+                                    com.taocrypt.micmask.voicedl.VoiceDownloadNet
+                                        .fetchCatalog(voice).voices
+                                }
+                            }.getOrDefault(emptyList())
+                            val norm = com.taocrypt.micmask.samples.OfficialSamples
+                                .normalizeName(voice)
+                            val exact = found.filter {
+                                com.taocrypt.micmask.samples.OfficialSamples
+                                    .normalizeName(it.name) == norm
+                            }
+                            val pool = exact.ifEmpty { found }
+                            when {
+                                pool.size == 1 -> downloadOfficial(pool[0])
+                                pool.isEmpty() -> {
+                                    officialBusy = false
+                                    officialMsg = tr("界面：La fuente no expone samples originales; abajo quedan los generados localmente.")
+                                }
+                                else -> {
+                                    officialBusy = false
+                                    officialCandidates = pool.take(12)
+                                }
+                            }
+                        }
+                    }, modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.textButtonColorsPrimary())
+                }
+                if (officialCandidates.isNotEmpty()) {
+                    Text(tr("界面：Elige la ficha de esta voz:"), fontSize = persFontSize(14f), color = Dim)
+                    officialCandidates.forEach { c ->
+                        TextButton("${c.name} · ${c.sourceLabel}", onClick = { downloadOfficial(c) },
+                            modifier = Modifier.fillMaxWidth())
+                    }
+                }
+                officialMsg?.let {
+                    Text(it, fontSize = persFontSize(14f), color = Dim,
+                        textAlign = TextAlign.Justify, modifier = Modifier.fillMaxWidth())
+                }
+                Text(tr("界面：Samples generados localmente"), fontSize = persFontSize(17f),
+                    fontWeight = persFontWeight(FontWeight.SemiBold),
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            }
 
             val av = availability
             // Aviso de modelos base (No. 25): encima de Paquete de sonidos|Audio

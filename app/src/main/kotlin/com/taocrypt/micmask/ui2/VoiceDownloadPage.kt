@@ -101,7 +101,7 @@ internal fun VoiceDownloadPage(vm: MainViewModel, st: UiState) {
     // Fase 24: aceptar encola en segundo plano y no bloquea la pantalla;
     // se pueden encolar más voces seguidas y retroceder sin cancelar.
     LaunchedEffect(vm) {
-        VoiceDownloads.setInstaller(ctx) { files -> installDownloadedVoice(vm, files) }
+        VoiceDownloads.setInstaller(ctx) { voice, files, samples -> installDownloadedVoice(vm, voice, files, samples) }
     }
 
     fun startDownload(voice: RemoteVoice) {
