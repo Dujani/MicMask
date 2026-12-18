@@ -3586,5 +3586,14 @@
   "界面：Samples originales descargados: {0}. Se reproducen tal cual, sin convertir.": "Samples originales descargados: {0}. Se reproducen tal cual, sin convertir.",
   "界面：No se pudieron descargar los samples originales: {0}": "No se pudieron descargar los samples originales: {0}",
   "界面：Elige la ficha de esta voz:": "Elige la ficha de esta voz:",
-  "界面：Samples generados localmente": "Samples generados localmente"
+  "界面：Samples generados localmente": "Samples generados localmente",
+  "界面：Descargar de nuevo": "Descargar de nuevo",
+  "界面：OFICIALES {0}": "OFICIALES {0}",
+  "界面：SIN SAMPLES ORIGINALES": "SIN SAMPLES ORIGINALES",
+  "界面：Descargando de nuevo «{0}» con sus samples originales…": "Descargando de nuevo «{0}» con sus samples originales…",
+  "界面：«{0}» se borrará por completo (modelo, índice, samples, caché, preset y registros, sin residuos) y se descargará de nuevo desde cero con sus samples originales. Si la descarga falla, la voz quedará borrada y podrás reintentar desde Descargar voces.": "«{0}» se borrará por completo (modelo, índice, samples, caché, preset y registros, sin residuos) y se descargará de nuevo desde cero con sus samples originales. Si la descarga falla, la voz quedará borrada y podrás reintentar desde Descargar voces.",
+  "界面：Esta voz no tiene fuente guardada. Pega el enlace de su ficha, repo, ZIP o página para vincularla; sin enlace no se puede descargar de nuevo.": "Esta voz no tiene fuente guardada. Pega el enlace de su ficha, repo, ZIP o página para vincularla; sin enlace no se puede descargar de nuevo.",
+  "界面：Enlace de la voz": "Enlace de la voz",
+  "界面：Ese enlace no es válido: debe ser HTTPS.": "Ese enlace no es válido: debe ser HTTPS.",
+  "界面：No se encontró esa voz en el enlace; no se borró nada. Revisa el enlace o elige la ficha en Descargar voces.": "No se encontró esa voz en el enlace; no se borró nada. Revisa el enlace o elige la ficha en Descargar voces."
 }

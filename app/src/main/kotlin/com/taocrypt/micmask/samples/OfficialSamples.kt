@@ -32,6 +32,24 @@ object OfficialSamples {
         File(dir(ctx, voice), "origin.txt").takeIf { it.isFile }
             ?.readText()?.trim()?.ifBlank { null }
 
+    /** Fuente guardada de la voz (para DESCARGAR DE NUEVO), o null. */
+    fun saveSource(ctx: Context, voice: String, remote: RemoteVoice) {
+        if (voice.isBlank()) return
+        runCatching {
+            val d = dir(ctx, voice).apply { mkdirs() }
+            File(d, "source.json").writeText(
+                com.taocrypt.micmask.voicedl.VoiceJobCodec.encode(
+                    listOf(com.taocrypt.micmask.voicedl.PersistedVoiceJob(remote))))
+        }.onFailure { L.w("official-samples: no se guardó fuente de $voice: ${it.message}") }
+    }
+
+    fun loadSource(ctx: Context, voice: String): RemoteVoice? = runCatching {
+        val f = File(dir(ctx, voice), "source.json")
+        if (!f.isFile) null
+        else com.taocrypt.micmask.voicedl.VoiceJobCodec.decode(f.readText())
+            .firstOrNull()?.voice
+    }.getOrNull()
+
     fun deleteForVoice(ctx: Context, voice: String): Boolean {
         val d = dir(ctx, voice)
         return !d.exists() || d.deleteRecursively()
@@ -95,6 +113,7 @@ object OfficialSamples {
         installedVoice: String,
         onProgress: (doneBytes: Long, totalBytes: Long?) -> Unit = { _, _ -> },
     ): Int {
+        saveSource(ctx, installedVoice, remote)
         val sampleFiles = VoiceDownloadNet.resolveSampleFiles(remote)
         if (sampleFiles.isEmpty()) return 0
         val tmp = File(ctx.cacheDir, "official-samples-tmp").apply { mkdirs() }

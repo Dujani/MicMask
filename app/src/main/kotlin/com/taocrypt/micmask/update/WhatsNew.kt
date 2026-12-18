@@ -72,7 +72,7 @@ object WhatsNew {
         "No. 35: samples con referencia TTS clara si está instalada, calibración A/B por voz de índice/protección/solape, claridad medida y caché nueva sin reutilizar samples distorsionados.",
         "No. 36: samples como voice-models: se generan con el modelo y el índice propios de la voz activa a 48 kHz, sin efectos extra; antes usaban un modelo genérico y sonaban robotizados. Caché nueva.",
         "No. 37: los colores de Personalización y Heredar diseño se aplican en toda la interfaz; botón final de color personalizado libre HSV/RGB/HEX, fondo negro puro y colores Monet funcionando, y Envía/Recibe centrados.",
-        "No. 38: toda voz descargada de cualquier fuente o enlace agregado descarga también sus samples originales de la ficha, repo o ZIP y los reproduce tal cual; si la fuente no los expone se declara y quedan los generados localmente, etiquetados.",
+        "No. 38: toda voz descargada de cualquier fuente o enlace agregado descarga también sus samples originales de la ficha, repo o ZIP y los reproduce tal cual; si la fuente no los expone se declara y quedan los generados localmente, etiquetados. Botón Descargar de nuevo junto a Usar/Eliminar: borra la voz completa sin residuos y la baja otra vez con sus samples; sin fuente guardada pide el enlace.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -131,6 +131,6 @@ object WhatsNew {
         "No. 35: samples with a clear TTS reference when installed, per-voice A/B calibration of index/protection/overlap, measured clarity and a new cache that does not reuse distorted samples.",
         "No. 36: samples like voice-models: generated with the active voice own model and index at 48 kHz, no extra effects; before they used a generic model and sounded robotic. New cache.",
         "No. 37: Personalization colors and Inherit design apply across the whole interface; final free custom-color button HSV/RGB/HEX, pure-black background and Monet colors working, and Send/Receive centered.",
-        "No. 38: every voice downloaded from any source or added link also downloads its original samples from the page, repo or ZIP and plays them as-is; if the source does not expose them it is declared and the locally generated ones remain, labeled.",
+        "No. 38: every voice downloaded from any source or added link also downloads its original samples from the page, repo or ZIP and plays them as-is; if the source does not expose them it is declared and the locally generated ones remain, labeled. Download again button beside Use/Delete: fully deletes the voice with no leftovers and downloads it again with its samples; with no saved source it asks for the link.",
     )
 }

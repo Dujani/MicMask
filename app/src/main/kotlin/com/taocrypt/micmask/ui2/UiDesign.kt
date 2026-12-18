@@ -64,6 +64,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,6 +97,7 @@ import com.taocrypt.micmask.UiState
 import com.taocrypt.micmask.link.LinkHub
 import com.taocrypt.micmask.tr
 import top.yukonga.miuix.kmp.basic.Text
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -983,25 +987,149 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
         if (voices.isEmpty()) Text(tr("界面：Todavía no hay voces: importa un ZIP o descarga del repositorio."),
             fontSize = persFontSize(14f), color = DesignMuted, modifier = Modifier.padding(horizontal = 20.dp))
         var deleteAsk by remember { mutableStateOf<String?>(null) }
+        // No. 38: DESCARGAR DE NUEVO junto a Activar/Usar y Eliminar.
+        var redownloadAsk by remember { mutableStateOf<String?>(null) }
+        var redownloadLink by remember { mutableStateOf("") }
+        var redownloadError by remember { mutableStateOf<String?>(null) }
+        var redownloadBusy by remember { mutableStateOf(false) }
+        val ctx38 = LocalContext.current
+        val scope38 = rememberCoroutineScope()
+        val jobs38 by remember {
+            com.taocrypt.micmask.voicedl.VoiceDownloads.init(ctx38).jobs
+        }.collectAsState()
+        fun startRedownload(v: String, remote: com.taocrypt.micmask.voicedl.RemoteVoice) {
+            // Primero borrado completo sin residuos; luego descarga voz +
+            // samples originales con progreso en la tarjeta (cola).
+            vm.deleteVoice(v)
+            com.taocrypt.micmask.voicedl.VoiceDownloads.enqueue(ctx38, remote)
+            vm.toast(tr("界面：Descargando de nuevo «{0}» con sus samples originales…", remote.name))
+        }
         voices.forEach { v ->
+            val officialCount = remember(v, jobs38) {
+                com.taocrypt.micmask.samples.OfficialSamples.list(ctx38, v).size
+            }
+            val job38 = jobs38.firstOrNull { j ->
+                com.taocrypt.micmask.samples.OfficialSamples.normalizeName(j.voice.name) ==
+                    com.taocrypt.micmask.samples.OfficialSamples.normalizeName(v) && j.unfinished
+            }
             DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    HexIcon(Icons.Outlined.GraphicEq, null, 52.dp)
-                    Spacer(Modifier.widthMod(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(vm.voiceLabel(v), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold), color = DesignText,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("RVC · " + tr("界面：Compatible"), fontSize = persFontSize(14f), color = DesignGreen)
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        HexIcon(Icons.Outlined.GraphicEq, null, 52.dp)
+                        Spacer(Modifier.widthMod(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(vm.voiceLabel(v), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold), color = DesignText,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("RVC · " + tr("界面：Compatible"), fontSize = persFontSize(14f), color = DesignGreen)
+                        }
                     }
-                    Box(Modifier.clip(designShape()).background(persColors().buttonBg).border(designBorder(1.5f), if (v == st.liveVoice) DesignGreen else persColors().contour, designShape())
-                        .clickable { vm.setLiveVoice(v) }.padding(horizontal = 14.dp, vertical = 9.dp)) {
-                        Text(if (v == st.liveVoice) tr("界面：Activa") else tr("界面：Usar"), fontSize = persFontSize(17f, PERS_CAT_BUTTON), color = if (v == st.liveVoice) DesignGreen else persColors().buttonText) }
-                    Spacer(Modifier.widthMod(8.dp))
-                    // Fase 24: Eliminar junto a Usar/Activa, borrado definitivo
-                    Box(Modifier.clip(designShape()).background(persColors().buttonBg).border(designBorder(1.5f), DesignRed, designShape())
-                        .clickable { deleteAsk = v }.padding(horizontal = 14.dp, vertical = 9.dp)) {
-                        Text(tr("界面：Eliminar"), fontSize = persFontSize(17f, PERS_CAT_BUTTON), color = DesignRed) }
+                    Spacer(Modifier.heightMod(10.dp))
+                    // Fila principal: mismo tamaño/estilo, texto centrado.
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        @Composable
+                        fun voiceBtn(label: String, color: Color, border: Color, act: () -> Unit) {
+                            Box(Modifier.weight(1f).clip(designShape()).background(persColors().buttonBg)
+                                .border(designBorder(1.5f), border, designShape())
+                                .clickable { act() }.padding(horizontal = 4.dp, vertical = 9.dp),
+                                contentAlignment = Alignment.Center) {
+                                Text(label, fontSize = persFontSize(15f, PERS_CAT_BUTTON), color = color,
+                                    textAlign = TextAlign.Center, maxLines = 2)
+                            }
+                        }
+                        voiceBtn(if (v == st.liveVoice) tr("界面：Activa") else tr("界面：Usar"),
+                            if (v == st.liveVoice) DesignGreen else persColors().buttonText,
+                            if (v == st.liveVoice) DesignGreen else persColors().contour) { vm.setLiveVoice(v) }
+                        voiceBtn(tr("界面：Descargar de nuevo"), persColors().buttonText,
+                            persColors().contour) {
+                            redownloadLink = ""; redownloadError = null; redownloadAsk = v
+                        }
+                        voiceBtn(tr("界面：Eliminar"), DesignRed, DesignRed) { deleteAsk = v }
+                    }
+                    Spacer(Modifier.heightMod(6.dp))
+                    Text(
+                        if (officialCount > 0) tr("界面：OFICIALES {0}", officialCount)
+                        else tr("界面：SIN SAMPLES ORIGINALES"),
+                        fontSize = persFontSize(13f),
+                        color = if (officialCount > 0) DesignGreen else DesignMuted,
+                        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    job38?.let { j ->
+                        Spacer(Modifier.heightMod(6.dp))
+                        LinearProgressIndicator(progress = j.percent?.let { it / 100f })
+                        Text(voiceJobStatusText(j, jobs38), fontSize = persFontSize(13f),
+                            color = DesignMuted, textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth())
+                    }
                 }
+            }
+        }
+        redownloadAsk?.let { v ->
+            val savedSource = remember(v) {
+                com.taocrypt.micmask.samples.OfficialSamples.loadSource(ctx38, v)
+            }
+            WindowDialog(show = true,
+                title = tr("界面：Descargar de nuevo"),
+                onDismissRequest = { if (!redownloadBusy) redownloadAsk = null }) {
+                Text(tr("界面：«{0}» se borrará por completo (modelo, índice, samples, caché, preset y registros, sin residuos) y se descargará de nuevo desde cero con sus samples originales. Si la descarga falla, la voz quedará borrada y podrás reintentar desde Descargar voces.",
+                    vm.voiceLabel(v)), fontSize = persFontSize(15f))
+                if (savedSource == null) {
+                    Spacer(Modifier.heightMod(8.dp))
+                    Text(tr("界面：Esta voz no tiene fuente guardada. Pega el enlace de su ficha, repo, ZIP o página para vincularla; sin enlace no se puede descargar de nuevo.",
+                        ), fontSize = persFontSize(14f), color = DesignMuted)
+                    Spacer(Modifier.heightMod(8.dp))
+                    TextField(value = redownloadLink,
+                        onValueChange = { redownloadLink = it; redownloadError = null },
+                        label = tr("界面：Enlace de la voz"), singleLine = true,
+                        modifier = Modifier.fillMaxWidth())
+                } else {
+                    Spacer(Modifier.heightMod(8.dp))
+                    Text(tr("界面：Origen: {0}", savedSource.sourceLabel +
+                        (savedSource.pageUrl?.let { " · $it" } ?: "")),
+                        fontSize = persFontSize(14f), color = DesignMuted)
+                }
+                redownloadError?.let {
+                    Spacer(Modifier.heightMod(8.dp))
+                    Text(it, fontSize = persFontSize(14f), color = DesignRed)
+                }
+                TextButton(
+                    if (redownloadBusy) tr("界面：Descargando samples originales… {0}%", 0)
+                    else tr("界面：Descargar de nuevo"),
+                    onClick = {
+                        if (savedSource != null) {
+                            redownloadAsk = null; startRedownload(v, savedSource)
+                        } else {
+                            val link = redownloadLink.trim()
+                            if (com.taocrypt.micmask.voicedl.parseCustomSource(link) == null) {
+                                redownloadError = tr("界面：Ese enlace no es válido: debe ser HTTPS.")
+                            } else {
+                                redownloadBusy = true; redownloadError = null
+                                scope38.launch {
+                                    val found = runCatching {
+                                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                            com.taocrypt.micmask.voicedl.VoiceDownloadNet
+                                                .fetchCatalog("", customSources = listOf(link)).voices
+                                        }
+                                    }.getOrDefault(emptyList())
+                                    redownloadBusy = false
+                                    val norm = com.taocrypt.micmask.samples.OfficialSamples.normalizeName(v)
+                                    val pick = found.firstOrNull {
+                                        com.taocrypt.micmask.samples.OfficialSamples.normalizeName(it.name) == norm
+                                    } ?: found.singleOrNull()
+                                    if (pick == null) {
+                                        redownloadError = tr("界面：No se encontró esa voz en el enlace; no se borró nada. Revisa el enlace o elige la ficha en Descargar voces.")
+                                    } else {
+                                        redownloadAsk = null; startRedownload(v, pick)
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    enabled = !redownloadBusy,
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
+                TextButton(tr("取消"),
+                    onClick = { redownloadAsk = null },
+                    enabled = !redownloadBusy,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             }
         }
         deleteAsk?.let { v ->

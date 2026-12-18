@@ -111,6 +111,7 @@ internal suspend fun installDownloadedVoice(
                     }
                     val origin = listOf(remote.sourceLabel, remote.pageUrl ?: remote.directUrl ?: "")
                         .filter { it.isNotBlank() }.joinToString(" · ")
+                    com.taocrypt.micmask.samples.OfficialSamples.saveSource(ctx, target, remote)
                     com.taocrypt.micmask.samples.OfficialSamples.save(
                         ctx, target, sampleFiles + fromZip, origin)
                 }

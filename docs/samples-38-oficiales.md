@@ -17,3 +17,10 @@ generados localmente (No. 36), etiquetados «Samples generados localmente».
 Las voces ya instaladas se vinculan por nombre exacto; si hay varias
 fichas, la persona elige cuál. Eliminar la voz borra también sus
 samples originales.
+
+Botón **Descargar de nuevo** en la fila Activar/Usar | Descargar de nuevo |
+Eliminar (mismo tamaño/estilo, centrado), con estado OFICIALES n / SIN
+SAMPLES ORIGINALES y progreso en la tarjeta: confirmación, borrado completo
+sin residuos y descarga desde la fuente guardada; sin fuente guardada pide
+vincular el enlace y no borra nada si no se resuelve. El aviso de modelos
+base de Samples conserva Corregir | Descargar, distinto de este botón.
