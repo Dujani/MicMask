@@ -86,7 +86,7 @@ class Fase48RepetidosVisiblesTest {
     @Test fun zipDatasetDeAudiosSinModelo() {
         fun e(n: String) = ZipImport.EntryInfo(n, n.substringAfterLast('/'), 1000)
         assertTrue(ZipImport.isAudioDataset(listOf(e("voz/001.wav"), e("voz/002.wav"), e("voz/003.mp3"))))
-        assertEquals(3, ZipImport.audioCount(listOf(e("a.wav"), e("b.flac"), e("c.txt"))))
+        assertEquals(2, ZipImport.audioCount(listOf(e("a.wav"), e("b.flac"), e("c.txt"))))
         assertFalse(ZipImport.isAudioDataset(listOf(e("voz.pth"), e("a.wav"))))
         assertFalse(ZipImport.isAudioDataset(listOf(e("modelo.onnx"))))
         assertFalse(ZipImport.isAudioDataset(emptyList()))

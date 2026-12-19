@@ -43,9 +43,12 @@ class Fase37PersonalizacionColoresTest {
     }
 
     @Test fun pureBlackOledOverridesBackground() {
-        val c = PersConfig(bg = 0xFF334455).resolve(pal, monet, oled = true)
-        assertEquals(Color.Black, c.bg)
-        assertEquals(Color.Black, c.bgEnd)
+        // No. 48 (A56): OLED solo sobre fondo heredado; el fondo explícito de
+        // Personalización manda y ya no lo pisa OLED en silencio.
+        val inherited = PersConfig().resolve(pal, monet, oled = true)
+        assertEquals(Color.Black, inherited.bg)
+        val explicit = PersConfig(bg = 0xFF334455).resolve(pal, monet, oled = true)
+        assertEquals(Color(0xFF334455), explicit.bg)
     }
 
     @Test fun customColorRoundTripsPersistence() {
