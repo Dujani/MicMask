@@ -3143,6 +3143,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun indexCapMaxV2(): Int = IndexConvert.maxKeepV2()
     /** 当前音色是 MeanVC2 声纹音色（P3：界面据此隐藏只对 RVC 有效的项） */
     fun liveVoiceMv2(): Boolean = ModelStore.currentVoice(ctx)?.let { ModelStore.isMv2(ctx, it) } == true
+    /** 当前选的是 RVC 音色（有当前音色且不是 MeanVC2 声纹音色）；「延迟太高？」的「试试 MeanVC2」用 */
+    fun liveVoiceIsRvc(): Boolean = ModelStore.currentVoice(ctx)?.let { !ModelStore.isMv2(ctx, it) } == true
     fun voiceHasIndex(): Boolean = ModelStore.currentVoice(ctx)?.let { ModelStore.hasIndex(ctx, it) } == true
     /** AI 实时高级参数；运行中会推给注入进程（档位/线程变了会重载模型，约停顿 1~3 秒） */
     fun setAiTune(tier: Int = _state.value.aiTier, gate: Float = _state.value.aiGate, feat: Int = _state.value.aiFeatTh, syn: Int = _state.value.aiSynTh) {
@@ -6331,7 +6333,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // 2.1.1-alpha.10 起 shell 热切换：旧音色一直出声到新合成器就绪，交叉淡化换上（不断流）；NPU/NEON 声码器之后在后台换上。
         // 状态行等引擎真正用新音色跑起来（引擎代数 gen 增加）后才换成新音色和它的测速
         voiceSwitching = true
-        val label = ModelStore.voiceLabel(v)
+        val label = ModelStore.voiceLabel(ctx, v)
         _state.value = _state.value.copy(voicePending = v, toast = tr("切换到 {0}…", label))
         viewModelScope.launch(Dispatchers.IO) {
             var msg: String? = null

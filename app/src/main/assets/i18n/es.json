@@ -3765,5 +3765,21 @@
   "local clonada": "local clonada",
   "Índice y protección en vivo: sliders de arriba (protección 0,5 = apagada). Los de conversión de archivo están en Archivo y no se mezclan.": "Índice y protección en vivo: sliders de arriba (protección 0,5 = apagada). Los de conversión de archivo están en Archivo y no se mezclan.",
   "Voz: {0}": "Voz: {0}",
-  "Abrir": "Abrir"
+  "Abrir": "Abrir",
+  "试试 MeanVC2": "Probar MeanVC2",
+  "MeanVC2 与 RVC 对比": "MeanVC2 frente a RVC",
+  "MeanVC2 是另一种变声引擎：在本页提取一段声音的声纹，存成音色后，在变声页选它即可使用。": "MeanVC2 es otro motor de cambio de voz: extrae la huella de una grabación en esta página, guárdala como voz y elígela en Cambiar voz para usarla.",
+  "优点": "Ventajas",
+  "缺点": "Desventajas",
+  "延迟低": "Latencia baja",
+  "性能占用低，对机型要求低": "Gasta poco y exige menos al teléfono",
+  "不需要单独的音色模型，提取音色即可": "No necesita modelo de voz aparte; basta extraer la voz",
+  "还原度不如 RVC": "Menos fiel a la voz destino que RVC",
+  "不能唱歌": "No sirve para cantar",
+  "不支持该声码器（{0}）：只能导入用 HiFi-GAN 声码器训练的 RVC 模型。Applio 训练时「声码器」请选 HiFi-GAN": "Vocoder no compatible ({0}): solo se pueden importar modelos RVC entrenados con el vocoder HiFi-GAN. Al entrenar en Applio elige HiFi-GAN como vocoder",
+  "内存不足，转换失败（本机给 App 的内存上限 {0} MB）。请关掉其他应用后重试；仍不行请带日志反馈": "Memoria insuficiente, conversión fallida (este teléfono da a la app un máximo de {0} MB). Cierra otras aplicaciones y reintenta; si sigue, envía comentarios con registros",
+  "当前声纹音色还缺 MeanVC2 实时套装，暂时用不了：到「提取音色」页或官网资源下载页下载「MeanVC2基础模型」手动导入。": "A la voz de huella actual le falta el kit en tiempo real de MeanVC2 y aún no se puede usar: descarga «Modelos base MeanVC2» en la página Extraer voz o en Recursos del sitio web e impórtalos a mano.",
+  "传音时不熄屏": "No apagar pantalla al transmitir",
+  "发送、接收或为对方变声进行中时屏幕保持常亮，全部停止后恢复。仅在 MicMask 界面打开时有效，切到其他应用或锁屏后按系统设置熄屏。收发时本来就持有 CPU 唤醒锁和 Wi-Fi 锁，但息屏后部分手机仍会降频或让 Wi-Fi 省电（Wi-Fi 低延迟模式也只在亮屏时起作用），可能断流；打开会更耗电": "Mantiene la pantalla encendida mientras envías, recibes o cambias la voz para el otro dispositivo, y vuelve a apagarse al parar todo. Solo funciona con la pantalla de MicMask abierta; al cambiar de aplicación o bloquear, se apaga según el sistema. Transmitir ya retiene bloqueo de CPU y de Wi-Fi, pero con pantalla apagada algunos teléfonos bajan la frecuencia o ahorran Wi-Fi (el modo Wi-Fi de baja latencia solo actúa con pantalla encendida) y puede cortarse. Gasta más batería.",
+  "当前：传音进行中，屏幕保持常亮": "Ahora: transmisión en curso, pantalla encendida"
 }

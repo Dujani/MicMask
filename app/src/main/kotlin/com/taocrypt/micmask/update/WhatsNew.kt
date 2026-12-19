@@ -93,6 +93,10 @@ object WhatsNew {
         "No. 46: 1. Un solo cuerpo por pestaña — Descripción: Cambiar voz, Transmitir, Voz y Ajustes ya no repiten diseño y clásico; un solo Iniciar/Detener, un solo Altavoz y las secciones únicas siguen en el mismo scroll sin perder función.",
         "No. 46: 2. Índice y protección en vivo — Descripción: los sliders de Cambiar voz controlan el vivo (protección 0 a 0,5) y los de archivo quedan en Archivo; códec único en Transmitir avanzado y descargas GPT-SoVITS/Piper/Pocket/Chatterbox sin duplicar ni cancelar en falso.",
         "No. 46: 3. Preferencias únicas — Descripción: idiomas Desde/Hacia y consentimiento compartidos entre Traducción, Online y NUBE; un solo campo Guardar clave, Principal manda como proveedor con resumen Quién procesa, motor fijo no pisa vocoder/HuBERT en silencio y licencia QNN en toda descarga.",
+        "No. 47: 1. Base oficial alpha.14 — Descripción: el fork integra la actualización del proyecto original sin perder español, diseños ni funciones propias.",
+        "No. 47: 2. Voz consecutiva y Bluetooth — Descripción: grabar varias notas seguidas ya no corta la inyección y, si el sistema pone la app objetivo en el micrófono real fuera de llamada, se vuelve a tomar con aviso si sigue fijada.",
+        "No. 47: 3. Applio y latencia — Descripción: modelos RVC de un solo hablante importan con mucha menos memoria y aviso claro de vocoder; con RVC y retraso de 2500 ms o más aparece Probar MeanVC2.",
+        "No. 47: 4. Transmitir y comentarios — Descripción: interruptor No apagar pantalla al transmitir bajo Túnel sin cifrar, capturas de comentarios comprimidas en el teléfono, descripción sin relleno y nombre visible de voz en avisos.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -172,5 +176,9 @@ object WhatsNew {
         "No. 46: 1. One body per tab — Description: Change voice, Transmit, Voice and Settings no longer repeat design and classic; one Start/Stop, one Speaker switch and the unique sections stay in the same scroll without losing function.",
         "No. 46: 2. Live index and protection — Description: Change voice sliders control live voice (protection 0 to 0.5) and file ones stay in File; single codec in Transmit advanced and GPT-SoVITS/Piper/Pocket/Chatterbox downloads without duplicates or fake cancel.",
         "No. 46: 3. Single preferences — Description: From/To languages and consent shared across Translate, Online and CLOUD; one Save key field, Principal leads as provider with a Who processes summary, fixed engine does not silently override vocoder/HuBERT and QNN license on every download.",
+        "No. 47: 1. Official alpha.14 base — Description: the fork integrates the upstream update without losing Spanish, designs or its own functions.",
+        "No. 47: 2. Consecutive voice and Bluetooth — Description: recording several voice notes in a row no longer drops injection and, if the system puts the target app on the real microphone outside a call, it is taken back with a warning if still pinned.",
+        "No. 47: 3. Applio and latency — Description: single-speaker RVC models import with far less memory and a clear vocoder warning; with RVC and delay of 2500 ms or more, Try MeanVC2 appears.",
+        "No. 47: 4. Transmit and feedback — Description: Keep screen on while linking switch under Unencrypted tunnel, feedback screenshots compressed on the phone, no filler descriptions and visible voice name in notices.",
     )
 }

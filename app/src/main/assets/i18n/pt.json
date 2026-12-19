@@ -3651,5 +3651,21 @@
   "，注入服务：": ", serviço de injecção:",
   "，跳过 {0} 个非 .mim3": ", ignorou {0} non-. mim3",
   "；「全部」按本机内存自动限制，本机最多约 {0} 条（v2）": "; \"All\" é fechado automaticamente pela memória deste telefone, até cerca de entradas {0} (v2)",
-  "；本机芯片未经实测": "; ainda não testado neste chip"
+  "；本机芯片未经实测": "; ainda não testado neste chip",
+  "试试 MeanVC2": "Testar MeanVC2",
+  "MeanVC2 与 RVC 对比": "MeanVC2 vs RVC",
+  "MeanVC2 是另一种变声引擎：在本页提取一段声音的声纹，存成音色后，在变声页选它即可使用。": "O MeanVC2 é outro motor de mudança de voz: extraia a impressão de uma gravação nesta página, salve como voz e escolha-a em Mudar voz.",
+  "优点": "Vantagens",
+  "缺点": "Desvantagens",
+  "延迟低": "Latência baixa",
+  "性能占用低，对机型要求低": "Leve; roda em telefones mais fracos",
+  "不需要单独的音色模型，提取音色即可": "Não precisa de modelo de voz separado; basta extrair",
+  "还原度不如 RVC": "Menos fiel à voz alvo que o RVC",
+  "不能唱歌": "Não serve para cantar",
+  "不支持该声码器（{0}）：只能导入用 HiFi-GAN 声码器训练的 RVC 模型。Applio 训练时「声码器」请选 HiFi-GAN": "Vocoder não suportado ({0}): só modelos RVC treinados com vocoder HiFi-GAN podem ser importados. No Applio, escolha HiFi-GAN ao treinar",
+  "内存不足，转换失败（本机给 App 的内存上限 {0} MB）。请关掉其他应用后重试；仍不行请带日志反馈": "Memória insuficiente, conversão falhou (este telefone dá ao app no máximo {0} MB). Feche outros apps e tente de novo; se continuar, envie feedback com registros",
+  "当前声纹音色还缺 MeanVC2 实时套装，暂时用不了：到「提取音色」页或官网资源下载页下载「MeanVC2基础模型」手动导入。": "A voz de impressão atual não tem o kit em tempo real do MeanVC2 e ainda não pode ser usada: baixe \"Modelos base MeanVC2\" na página Extrair voz ou em Recursos do site e importe manualmente.",
+  "传音时不熄屏": "Manter tela acesa ao transmitir",
+  "发送、接收或为对方变声进行中时屏幕保持常亮，全部停止后恢复。仅在 MicMask 界面打开时有效，切到其他应用或锁屏后按系统设置熄屏。收发时本来就持有 CPU 唤醒锁和 Wi-Fi 锁，但息屏后部分手机仍会降频或让 Wi-Fi 省电（Wi-Fi 低延迟模式也只在亮屏时起作用），可能断流；打开会更耗电": "Mantém a tela acesa ao enviar, receber ou mudar a voz para o outro aparelho e volta a apagar ao parar tudo. Só funciona com a tela do MicMask aberta; ao trocar de app ou bloquear, apaga conforme o sistema. Transmitir já segura CPU e Wi-Fi, mas com tela apagada alguns telefones reduzem frequência ou economizam Wi-Fi e pode cortar. Gasta mais bateria.",
+  "当前：传音进行中，屏幕保持常亮": "Agora: transmissão em curso, tela acesa"
 }

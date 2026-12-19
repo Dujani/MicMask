@@ -3651,5 +3651,21 @@
   "，注入服务：": ", service d'injection:",
   "，跳过 {0} 个非 .mim3": ", décroché {0} non-.mim3",
   "；「全部」按本机内存自动限制，本机最多约 {0} 条（v2）": "; \"All\" est capté automatiquement par la mémoire de ce téléphone, jusqu'à environ {0} entrées (v2)",
-  "；本机芯片未经实测": "; pas encore testé sur cette puce"
+  "；本机芯片未经实测": "; pas encore testé sur cette puce",
+  "试试 MeanVC2": "Essayer MeanVC2",
+  "MeanVC2 与 RVC 对比": "MeanVC2 vs RVC",
+  "MeanVC2 是另一种变声引擎：在本页提取一段声音的声纹，存成音色后，在变声页选它即可使用。": "MeanVC2 est un autre moteur de changement de voix : extrayez l'empreinte d'un enregistrement sur cette page, enregistrez-la comme voix et choisissez-la dans Changer de voix.",
+  "优点": "Avantages",
+  "缺点": "Inconvénients",
+  "延迟低": "Faible latence",
+  "性能占用低，对机型要求低": "Léger ; fonctionne sur des téléphones moins puissants",
+  "不需要单独的音色模型，提取音色即可": "Aucun modèle de voix séparé ; il suffit d'extraire",
+  "还原度不如 RVC": "Moins fidèle à la voix cible que RVC",
+  "不能唱歌": "Ne peut pas chanter",
+  "不支持该声码器（{0}）：只能导入用 HiFi-GAN 声码器训练的 RVC 模型。Applio 训练时「声码器」请选 HiFi-GAN": "Vocodeur non pris en charge ({0}) : seuls les modèles RVC entraînés avec le vocodeur HiFi-GAN peuvent être importés. Dans Applio, choisissez HiFi-GAN à l'entraînement",
+  "内存不足，转换失败（本机给 App 的内存上限 {0} MB）。请关掉其他应用后重试；仍不行请带日志反馈": "Mémoire insuffisante, conversion échouée (ce téléphone donne au plus {0} Mo à l'app). Fermez d'autres apps et réessayez ; sinon envoyez un retour avec journaux",
+  "当前声纹音色还缺 MeanVC2 实时套装，暂时用不了：到「提取音色」页或官网资源下载页下载「MeanVC2基础模型」手动导入。": "La voix d'empreinte actuelle n'a pas le kit temps réel MeanVC2 et ne peut pas encore servir : téléchargez « Modèles de base MeanVC2 » sur la page Extraire la voix ou Ressources du site, puis importez-les manuellement.",
+  "传音时不熄屏": "Garder l'écran allumé en liaison",
+  "发送、接收或为对方变声进行中时屏幕保持常亮，全部停止后恢复。仅在 MicMask 界面打开时有效，切到其他应用或锁屏后按系统设置熄屏。收发时本来就持有 CPU 唤醒锁和 Wi-Fi 锁，但息屏后部分手机仍会降频或让 Wi-Fi 省电（Wi-Fi 低延迟模式也只在亮屏时起作用），可能断流；打开会更耗电": "Garde l'écran allumé pendant l'envoi, la réception ou le changement de voix pour l'autre appareil, puis le laisse s'éteindre à l'arrêt. Ne fonctionne que l'écran MicMask ouvert ; en changeant d'app ou en verrouillant, il s'éteint selon le système. La liaison tient déjà CPU et Wi-Fi, mais écran éteint certains téléphones ralentissent ou économisent le Wi-Fi, d'où des coupures. Consomme plus.",
+  "当前：传音进行中，屏幕保持常亮": "Maintenant : liaison en cours, écran allumé"
 }
