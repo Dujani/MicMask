@@ -1253,6 +1253,7 @@ internal fun DesignSettingsPage(vm: MainViewModel, st: UiState, mode: UiMode, op
             Triple(Icons.Outlined.Book, tr("界面：Manual")) { open("manual") },
             Triple(Icons.Outlined.Shield, tr("界面：Privacidad")) { open("privacy") },
             Triple(Icons.Outlined.Article, tr("界面：Registros")) { open("logs") },
+            Triple(Icons.Outlined.Bolt, tr("界面：Diagnóstico por aplicación")) { open("appdiag") },
             Triple(Icons.Outlined.Info, tr("界面：Acerca de") + " v" + BuildConfig.VERSION_NAME) { open("about") })
         if (mode == UiMode.ADVANCED) helpItems.add(3, Triple(Icons.Outlined.Bolt, tr("界面：Diagnóstico")) { SubJump.go("logs-diag"); open("logs") })
         group(tr("界面：Ayuda"), helpItems)

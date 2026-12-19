@@ -337,6 +337,7 @@ fun V2App(vm: MainViewModel) {
                     "refs" -> SubPage(tr("参考项目"), { goBack(page) }, underScroll = true) { RefsPage() }
                     "mirrors" -> SubPage(tr("下载镜像"), { goBack(page) }, underScroll = true) { com.taocrypt.micmask.update.MirrorPage() }
                     "logs" -> SubPage(tr("日志"), { goBack(page) }, underScroll = true) { LogPage(vm) }
+                    "appdiag" -> SubPage(tr("界面：Diagnóstico por aplicación"), { goBack(page) }, underScroll = true) { AppDiagPage(vm) { openSub(it) } }
                     "mim3" -> SubPage(tr("制作音效包"), { goBack(page) }, underScroll = true) { Mim3Page(vm, st) }
                     "feedback" -> SubPage(tr("反馈问题"), { goBack(page) }, underScroll = true) { FeedbackPage(st.aiTier, st.speakerMode) }
                     "privacy" -> SubPage(tr("隐私说明"), { goBack(page) }, underScroll = true) { PrivacyPage() }
@@ -2920,6 +2921,7 @@ private fun LazyListScope.settingsPage(vm: MainViewModel, st: UiState, open: (St
         Card(Modifier.fillMaxWidth().padding(PagePad)) {
             ArrowPreference(title = tr("外观"), summary = tr("深浅色、莫奈取色、底栏样式"), onClick = { open("theme") })
             ArrowPreference(title = tr("日志"), summary = tr("查看、筛选、导出日志"), onClick = { open("logs") })
+            ArrowPreference(title = tr("界面：Diagnóstico por aplicación"), summary = tr("界面：WhatsApp, Discord, Telegram, COD Mobile y llamada: estado real y prueba guiada"), onClick = { open("appdiag") })
             ArrowPreference(title = tr("音频还原"), summary = tr("应用没声音时点这里还原"), onClick = { vm.repairAudio() })
             ArrowPreference(title = tr("停止注入"), summary = tr("变声停不下来时点这里"), onClick = { vm.forceStopInjectors() })
             var askReset by remember { mutableStateOf(false) }
