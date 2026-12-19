@@ -100,3 +100,27 @@ WORLD (pyworld), HiFi-GAN, BigVGAN y Vocos. Instala solo los que vayas a
 usar en tu servidor (pip/Docker según cada proyecto y su licencia); la
 aplicación muestra «Instalado» solo si el servidor lo detecta, «No
 instalado» si no, y «Sin servidor» cuando no hay servidor configurado.
+
+## Seed-VC (No. 51 B, solo servidor)
+
+Seed-VC convierte el timbre de un audio al de una referencia **únicamente en
+tu servidor Casa o Rentado**: nunca corre en el teléfono, es experimental,
+su repositorio está archivado y no se presenta como estable (GPL-3.0). Sin
+servidor configurado, la aplicación muestra **PRÓXIMAMENTE** en rojo con el
+motivo y no envía nada; con servidor se respetan el bloqueo maestro de
+externos y el consentimiento de sesión, con progreso real de subida y
+descarga y error completo del servidor si algo falla.
+
+Para activarlo en tu servidor:
+
+1. Clona Seed-VC en tu computadora (Casa) o VPS (Rentado) e instala sus
+   dependencias según su propio proyecto (GPU recomendada; en CPU una
+   conversión puede tardar minutos y la primera vez puede descargar pesos).
+2. En `backend/.env` fija `MICMASK_SEEDVC_DIR=<carpeta del checkout>` (debe
+   contener `inference.py`); opcionalmente `MICMASK_SEEDVC_PYTHON` (Python
+   del entorno donde instalaste Seed-VC), `MICMASK_SEEDVC_CHECKPOINT`,
+   `MICMASK_SEEDVC_CONFIG` y `MICMASK_SEEDVC_TIMEOUT_S` (defecto 600).
+3. Reinicia el backend y prueba la conexión en la aplicación: Seed-VC debe
+   aparecer «Instalado». El endpoint es
+   `POST /api/v1/modules/seed-vc/convert` con tu token (origen hasta 120 s,
+   referencia hasta 30 s, WAV; temporales borrados al terminar).

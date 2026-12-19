@@ -71,6 +71,10 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
     val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) msg = recorder.start() else vm.toast(tr("没有麦克风权限，无法录音"))
     }
+    val seedVcSourcePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()) { vm.clSeedVcPickSource(it) }
+    val seedVcReferencePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()) { vm.clSeedVcPickReference(it) }
     val busy = cl.busy.isNotEmpty()
     val noServer = cl.mode == "sin-servidor"
 
@@ -310,6 +314,95 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                     },
                     Modifier.padding(top = 10.dp), fontSize = persFontSize(14f), color = Dim,
                 )
+            }
+        }
+
+        // ---- Seed-VC (No. 51 B): solo servidor Casa/Rentado ----
+        // Experimental, repositorio archivado, nunca local ni estable. Sin
+        // servidor configurado: PRÓXIMAMENTE en rojo con motivo, botón
+        // pulsable que lo explica y nada se envía.
+        SmallTitle(tr("Seed-VC (solo servidor, experimental)"))
+        Card(Modifier.fillMaxWidth().padding(Pad2)) {
+            Column(Modifier.padding(16.dp)) {
+                val seedVcUnavailable = com.taocrypt.micmask.cloud.CloudEngine
+                    .seedVcUnavailableReason(
+                        cl.mode, cl.hasToken, cl.host, cl.port, cl.https,
+                        cl.connected, cl.modulesInstalled)
+                Text(
+                    tr("Convierte el timbre de un audio al de una referencia usando Seed-VC en tu servidor Casa o Rentado. Nunca corre en el teléfono: es experimental, su repositorio está archivado y no es estable (GPL-3.0)."),
+                    fontSize = persFontSize(14f), color = Dim,
+                )
+                if (seedVcUnavailable != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(tr("PRÓXIMAMENTE"), fontSize = persFontSize(14f),
+                        color = Color(0xFFE5484D),
+                        fontWeight = persFontWeight(FontWeight.SemiBold))
+                    Text(seedVcUnavailable, Modifier.padding(top = 4.dp),
+                        fontSize = persFontSize(14f), color = Color(0xFFE5484D))
+                } else if (!cl.connected) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        tr("Servidor configurado, sin comprobar: si Seed-VC no está instalado en tu servidor, responderá con su error completo."),
+                        fontSize = persFontSize(14f), color = Dim,
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        tr("Elegir audio de origen"),
+                        onClick = { seedVcSourcePicker.launch(arrayOf("audio/*")) },
+                        enabled = !busy, modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        tr("Elegir referencia de timbre"),
+                        onClick = { seedVcReferencePicker.launch(arrayOf("audio/*")) },
+                        enabled = !busy, modifier = Modifier.weight(1f),
+                    )
+                }
+                Text(
+                    tr("Origen: {0}", cl.seedVcSourceName.ifEmpty { tr("sin elegir") }) +
+                        " · " + tr("Referencia: {0}",
+                            cl.seedVcReferenceName.ifEmpty { tr("sin elegir") }),
+                    Modifier.padding(top = 6.dp), fontSize = persFontSize(14f), color = Dim,
+                )
+                Spacer(Modifier.height(10.dp))
+                TextButton(
+                    if (cl.busy == "seedvc") tr("Convirtiendo en tu servidor…")
+                    else tr("Convertir con Seed-VC en mi servidor"),
+                    onClick = { vm.clSeedVcConvert() },
+                    enabled = !busy, modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
+                if (cl.busy == "seedvc") {
+                    Spacer(Modifier.height(10.dp))
+                    LinearProgressIndicator(
+                        progress = if (cl.seedVcPercent >= 0)
+                            cl.seedVcPercent / 100f else null)
+                    Text(
+                        (if (cl.seedVcPercent >= 0) "${cl.seedVcPercent} % · " else "") +
+                            tr("Esperando: {0} s", cl.seedVcWaitSec),
+                        Modifier.padding(top = 6.dp), fontSize = persFontSize(14f), color = Dim,
+                    )
+                }
+                if (cl.seedVcStatus.isNotEmpty()) {
+                    Text(cl.seedVcStatus, Modifier.padding(top = 8.dp),
+                        fontSize = persFontSize(14f), color = Dim)
+                }
+                if (cl.seedVcError.isNotEmpty()) {
+                    Text(cl.seedVcError, Modifier.padding(top = 8.dp),
+                        fontSize = persFontSize(14f), color = Color(0xFFE5484D))
+                }
+                if (cl.seedVcFile.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    TextButton(
+                        if (clip.isPlaying("seedvc")) tr("停止") else tr("试听"),
+                        onClick = {
+                            clip.toggle(ctx, "seedvc", java.io.File(cl.seedVcFile))
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
+                }
             }
         }
 

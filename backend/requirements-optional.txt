@@ -8,5 +8,8 @@ argostranslate>=1.9
 # Módulos NUBE No. 23 (instalar uno por uno, revisando licencia y GPU):
 # librosa, praat-parselmouth, opensmile, pyworld, speechbrain, whisperx,
 # TTS (XTTS, licencia no comercial), melo-tts, f5-tts, vocos, bigvgan...
-# Cada motor pesado (CosyVoice, Fish Speech, Seed-VC, NeMo) se instala
-# según su propio proyecto; el servidor solo detecta y reporta estado.
+# Cada motor pesado (CosyVoice, Fish Speech, NeMo) se instala según su
+# propio proyecto; el servidor solo detecta y reporta estado.
+# Seed-VC (No. 51 B): checkout propio + MICMASK_SEEDVC_DIR en .env; el
+# endpoint /api/v1/modules/seed-vc/convert ejecuta su inference.py en el
+# servidor. Experimental, repositorio archivado, nunca en el teléfono.

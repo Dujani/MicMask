@@ -5934,6 +5934,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val latencyMs: Long = -1L,
         val modulesInstalled: Set<String> = emptySet(),
         val ramText: String = "",
+        // Seed-VC (No. 51 B): solo servidor Casa/Rentado, experimental.
+        val seedVcSourceName: String = "",
+        val seedVcReferenceName: String = "",
+        val seedVcPhase: String = "",
+        val seedVcPercent: Int = -1,
+        val seedVcWaitSec: Long = 0L,
+        val seedVcStatus: String = "",
+        val seedVcError: String = "",
+        val seedVcFile: String = "",
+        val seedVcElapsedMs: Long = -1L,
     ) {
         val host: String get() = if (mode == "rentado") hostRentado else hostCasa
         val port: Int get() = if (mode == "rentado") portRentado else portCasa
@@ -6162,6 +6172,136 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     busy = "", status = "",
                     error = t.message ?: tr("No se pudo completar la frase en tu NUBE."),
                 )
+            }
+        }
+    }
+
+    // ---- Seed-VC (No. 51 B): solo servidor NUBE Casa/Rentado ----
+    // Experimental, repositorio archivado, nunca local ni estable. Sin
+    // servidor configurado no se envía nada (PRÓXIMAMENTE en pantalla);
+    // con servidor se respeta bloqueo de externos y consentimiento.
+    private var seedVcSourceUri: Uri? = null
+    private var seedVcReferenceUri: Uri? = null
+
+    fun clSeedVcPickSource(uri: Uri?) {
+        if (uri == null) return
+        seedVcSourceUri = uri
+        _cloud.value = _cloud.value.copy(
+            seedVcSourceName = AudioIo.displayName(ctx, uri),
+            seedVcError = "", seedVcFile = "", seedVcPercent = -1, seedVcPhase = "",
+        )
+    }
+
+    fun clSeedVcPickReference(uri: Uri?) {
+        if (uri == null) return
+        seedVcReferenceUri = uri
+        _cloud.value = _cloud.value.copy(
+            seedVcReferenceName = AudioIo.displayName(ctx, uri),
+            seedVcError = "", seedVcFile = "", seedVcPercent = -1, seedVcPhase = "",
+        )
+    }
+
+    fun clSeedVcConvert() {
+        val st = _cloud.value
+        if (st.busy.isNotEmpty()) return
+        val eng = com.taocrypt.micmask.cloud.CloudEngine
+        val reason = eng.seedVcBlockReason(
+            st.mode, _online.value.blocked, st.consent, hasToken = st.hasToken,
+            host = st.host, port = st.port, https = st.https,
+            connected = st.connected, modulesInstalled = st.modulesInstalled,
+            hasSource = seedVcSourceUri != null, hasReference = seedVcReferenceUri != null,
+        )
+        if (reason != null) {
+            _cloud.value = st.copy(seedVcError = reason, seedVcStatus = "")
+            return
+        }
+        val base = eng.baseUrl(st.host, st.port, st.https)!!
+        val token = eng.loadToken(ctx, st.mode)
+        if (token == null) {
+            _cloud.value = st.copy(seedVcError = tr("Primero guarda el token de tu servidor."))
+            return
+        }
+        val srcUri = seedVcSourceUri!!
+        val refUri = seedVcReferenceUri!!
+        _cloud.value = st.copy(
+            busy = "seedvc", seedVcError = "", seedVcStatus = "",
+            seedVcPhase = "preparing", seedVcPercent = -1, seedVcWaitSec = 0L,
+            seedVcFile = "", seedVcElapsedMs = -1L,
+        )
+        viewModelScope.launch(Dispatchers.IO) {
+            val t0 = System.currentTimeMillis()
+            val ticker = launch {
+                while (true) {
+                    kotlinx.coroutines.delay(1000)
+                    if (_cloud.value.busy != "seedvc") break
+                    _cloud.value = _cloud.value.copy(
+                        seedVcWaitSec = (System.currentTimeMillis() - t0) / 1000)
+                }
+            }
+            try {
+                // Decodifica en el teléfono solo para enviar WAV 16 kHz; la
+                // conversión Seed-VC ocurre únicamente en tu servidor. Sin
+                // recortes silenciosos: si pasa el límite, error completo.
+                val src = AudioIo.decodeTo16k(ctx, srcUri)
+                val srcSec = src.samples.size / 16000.0
+                if (srcSec > eng.SEED_VC_MAX_SOURCE_SEC) throw IllegalStateException(tr(
+                    "El audio de origen dura {0} s y Seed-VC admite hasta {1} s por conversión. " +
+                        "Elige un audio más corto; no se recorta en silencio.",
+                    "%.1f".format(srcSec), eng.SEED_VC_MAX_SOURCE_SEC))
+                val ref = AudioIo.decodeTo16k(ctx, refUri)
+                val refSec = ref.samples.size / 16000.0
+                if (refSec > eng.SEED_VC_MAX_REFERENCE_SEC) throw IllegalStateException(tr(
+                    "El audio de referencia dura {0} s y Seed-VC admite hasta {1} s. " +
+                        "Elige una referencia más corta; no se recorta en silencio.",
+                    "%.1f".format(refSec), eng.SEED_VC_MAX_REFERENCE_SEC))
+                if (src.samples.isEmpty() || ref.samples.isEmpty()) throw IllegalStateException(
+                    tr("El audio elegido está vacío o no se pudo decodificar."))
+                val result = eng.seedVcConvert(
+                    base, token,
+                    com.taocrypt.micmask.online.OnlineEngine.wavBytes(src.samples),
+                    com.taocrypt.micmask.online.OnlineEngine.wavBytes(ref.samples),
+                    com.taocrypt.micmask.cloud.CloudEngine.SeedVcParams(),
+                ) { p ->
+                    _cloud.value = _cloud.value.copy(
+                        seedVcPhase = p.phase.name.lowercase(),
+                        seedVcPercent = p.percent ?: -1,
+                        seedVcStatus = when (p.phase) {
+                            com.taocrypt.micmask.cloud.CloudEngine.SeedVcPhase.PREPARING -> tr("Preparando los audios para tu servidor…")
+                            com.taocrypt.micmask.cloud.CloudEngine.SeedVcPhase.UPLOADING -> tr(
+                                "Subiendo a tu servidor: {0} % ({1} de {2} bytes)",
+                                p.percent ?: 0, p.doneBytes, p.totalBytes)
+                            com.taocrypt.micmask.cloud.CloudEngine.SeedVcPhase.PROCESSING -> tr(
+                                "Tu servidor está convirtiendo con Seed-VC (experimental). " +
+                                    "En CPU puede tardar minutos.")
+                            com.taocrypt.micmask.cloud.CloudEngine.SeedVcPhase.DOWNLOADING -> if (p.percent != null) tr(
+                                "Descargando el resultado: {0} % ({1} de {2} bytes)",
+                                p.percent, p.doneBytes, p.totalBytes)
+                            else tr("Descargando el resultado: {0} bytes", p.doneBytes)
+                            com.taocrypt.micmask.cloud.CloudEngine.SeedVcPhase.DONE -> tr("Resultado Seed-VC recibido de tu servidor.")
+                        },
+                    )
+                }
+                val dir = File(ctx.cacheDir, "seed-vc").apply { mkdirs() }
+                val out = File(dir, "seed-vc-${System.currentTimeMillis()}.wav")
+                out.writeBytes(result.audioWav)
+                val ms = System.currentTimeMillis() - t0
+                L.i("Seed-VC NUBE ${st.mode} en ${ms}ms (servidor ${result.elapsedMs}ms)")
+                _cloud.value = _cloud.value.copy(
+                    busy = "", connected = true, seedVcPhase = "done", seedVcPercent = 100,
+                    seedVcFile = out.absolutePath, seedVcElapsedMs = ms,
+                    seedVcStatus = tr(
+                        "Seed-VC terminó en tu servidor en {0} s. Experimental, no estable.",
+                        "%.1f".format(ms / 1000.0)) +
+                        if (result.note.isNotEmpty()) " " + result.note else "",
+                )
+            } catch (t: Throwable) {
+                L.e("Seed-VC NUBE falló", t)
+                _cloud.value = _cloud.value.copy(
+                    busy = "", seedVcPhase = "", seedVcPercent = -1, seedVcStatus = "",
+                    seedVcError = t.message ?: tr("No se pudo completar Seed-VC en tu servidor."),
+                )
+            } finally {
+                ticker.cancel()
             }
         }
     }

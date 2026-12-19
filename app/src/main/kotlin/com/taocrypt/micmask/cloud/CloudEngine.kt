@@ -152,8 +152,205 @@ object CloudEngine {
             401, 403 -> tr("Token no válido. Copia el token de tu servidor en la aplicación.")
             413 -> tr("La frase es demasiado larga para tu servidor (413). Graba una frase más corta.")
             429 -> tr("Límite de frases por minuto alcanzado en tu servidor (429). Espera un poco.")
+            504 -> tr("Tu servidor superó su tiempo límite (504). Prueba un audio más corto.")
             in 500..599 -> tr("Tu servidor tiene un fallo temporal ({0}). Revisa sus registros.", code)
             else -> tr("Tu servidor respondió con error {0}.", code)
+        }
+    }
+
+    // ------------------------------------------------- Seed-VC (No. 51 B)
+    // Solo servidor NUBE Casa/Rentado: experimental, repositorio archivado,
+    // nunca local en el teléfono y nunca presentado como estable. Sin
+    // servidor configurado la pantalla muestra PRÓXIMAMENTE en rojo con el
+    // motivo de [seedVcUnavailableReason] y no se envía nada.
+
+    const val SEED_VC_MODULE = "seed-vc"
+    const val SEED_VC_ENDPOINT = "/api/v1/modules/seed-vc/convert"
+    const val SEED_VC_MAX_SOURCE_SEC = 120
+    const val SEED_VC_MAX_REFERENCE_SEC = 30
+
+    data class SeedVcParams(
+        val diffusionSteps: Int = 25,
+        val lengthAdjust: Double = 1.0,
+        val inferenceCfgRate: Double = 0.7,
+        val f0Condition: Boolean = false,
+        val autoF0Adjust: Boolean = false,
+        val semiToneShift: Int = 0,
+    )
+
+    /** Error de parámetros fuera de rango, o null si son válidos. */
+    fun seedVcParamsError(p: SeedVcParams): String? = when {
+        p.diffusionSteps !in 1..100 ->
+            tr("Pasos de difusión Seed-VC fuera de rango (1-100): {0}.", p.diffusionSteps)
+        p.lengthAdjust !in 0.5..2.0 ->
+            tr("Ajuste de longitud Seed-VC fuera de rango (0.5-2.0): {0}.", p.lengthAdjust)
+        p.inferenceCfgRate !in 0.0..1.0 ->
+            tr("Tasa CFG Seed-VC fuera de rango (0.0-1.0): {0}.", p.inferenceCfgRate)
+        p.semiToneShift !in -12..12 ->
+            tr("Desplazamiento de tono Seed-VC fuera de rango (-12 a 12): {0}.", p.semiToneShift)
+        else -> null
+    }
+
+    /**
+     * Motivo por el que Seed-VC aún no está disponible (PRÓXIMAMENTE), o
+     * null si hay servidor Casa/Rentado configurado. Si el servidor ya
+     * respondió y no detecta el módulo, también es PRÓXIMAMENTE con motivo;
+     * si aún no se ha comprobado, se permite intentar y el servidor decide
+     * con su error completo.
+     */
+    fun seedVcUnavailableReason(
+        mode: String, hasToken: Boolean, host: String, port: Int, https: Boolean,
+        connected: Boolean, modulesInstalled: Set<String>,
+    ): String? = when {
+        mode == SIN_SERVIDOR -> tr(
+            "Seed-VC solo corre en tu servidor NUBE Casa o Rentado, nunca en el teléfono. " +
+                "Elige Casa o Rentado y configura tu servidor para usarlo.")
+        baseUrl(host, port, https) == null -> tr(
+            "Seed-VC necesita tu servidor Casa o Rentado configurado: escribe su dirección " +
+                "y puerto válidos. Sin servidor no se envía nada.")
+        !hasToken -> tr(
+            "Seed-VC necesita tu servidor Casa o Rentado configurado: guarda primero el " +
+                "token de tu servidor. Sin servidor no se envía nada.")
+        connected && SEED_VC_MODULE !in modulesInstalled -> tr(
+            "Tu servidor respondió pero no detecta Seed-VC instalado. Instálalo en tu " +
+                "Casa o Rentado y fija MICMASK_SEEDVC_DIR en el backend (ver docs/nube-propia.md).")
+        else -> null
+    }
+
+    /**
+     * Motivo por el que no se puede convertir ahora, o null si se puede.
+     * Respeta el bloqueo maestro de externos y el consentimiento, igual
+     * que el resto de NUBE: sin eso no sale audio del teléfono.
+     */
+    fun seedVcBlockReason(
+        mode: String, blocked: Boolean, consent: Boolean, hasToken: Boolean,
+        host: String, port: Int, https: Boolean,
+        connected: Boolean, modulesInstalled: Set<String>,
+        hasSource: Boolean, hasReference: Boolean,
+    ): String? = seedVcUnavailableReason(
+        mode, hasToken, host, port, https, connected, modulesInstalled,
+    ) ?: when {
+        blocked -> tr("Servicios externos bloqueados. Desbloquea y consiente el envío para usar tu NUBE.")
+        !consent -> tr("Marca el consentimiento para enviar tu audio a tu servidor.")
+        !hasSource -> tr("Elige primero el audio de origen que quieres convertir con Seed-VC.")
+        !hasReference -> tr("Elige el audio de referencia con el timbre destino para Seed-VC.")
+        else -> null
+    }
+
+    /** Cuerpo JSON del endpoint Seed-VC (WAV en base64 + parámetros). */
+    fun seedVcBody(sourceB64: String, referenceB64: String, p: SeedVcParams): String =
+        "{\"source_b64\":\"$sourceB64\",\"reference_b64\":\"$referenceB64\"," +
+            "\"diffusion_steps\":${p.diffusionSteps},\"length_adjust\":${p.lengthAdjust}," +
+            "\"inference_cfg_rate\":${p.inferenceCfgRate},\"f0_condition\":${p.f0Condition}," +
+            "\"auto_f0_adjust\":${p.autoF0Adjust},\"semi_tone_shift\":${p.semiToneShift}}"
+
+    fun isWav(bytes: ByteArray): Boolean = bytes.size >= 44 &&
+        String(bytes, 0, 4, Charsets.US_ASCII) == "RIFF" &&
+        String(bytes, 8, 4, Charsets.US_ASCII) == "WAVE"
+
+    data class SeedVcResult(val audioWav: ByteArray, val elapsedMs: Long, val note: String)
+
+    /** Resultado real del servidor; sin audio válido es error completo. */
+    fun parseSeedVcResult(json: String): SeedVcResult {
+        val audioB64 = OnlineEngine.extractJsonString(json, "audio_b64") ?: ""
+        val audio = if (audioB64.isEmpty()) null
+        else runCatching { java.util.Base64.getMimeDecoder().decode(audioB64) }.getOrNull()
+        if (audio == null || !isWav(audio)) throw IllegalStateException(
+            tr("Tu servidor no devolvió un audio WAV válido de Seed-VC."))
+        val elapsed = Regex("\"elapsed_ms\"\\s*:\\s*(\\d+)").find(json)
+            ?.groupValues?.get(1)?.toLongOrNull() ?: -1L
+        return SeedVcResult(audio, elapsed,
+            OnlineEngine.extractJsonString(json, "note") ?: "")
+    }
+
+    enum class SeedVcPhase { PREPARING, UPLOADING, PROCESSING, DOWNLOADING, DONE }
+
+    /**
+     * Progreso real: [percent] 0-100 solo de bytes subidos/descargados de
+     * verdad; en PROCESSING es null (indeterminado, con segundos de espera
+     * en pantalla) y 100 solo al terminar con el resultado válido.
+     */
+    data class SeedVcProgress(
+        val phase: SeedVcPhase, val percent: Int?, val doneBytes: Long, val totalBytes: Long,
+    )
+
+    /**
+     * Conversión Seed-VC en tu servidor Casa/Rentado. [sourceWav] y
+     * [referenceWav] ya van como WAV; el servidor ejecuta su Seed-VC real
+     * o responde su error completo (sin configurar, fallo, tiempo límite).
+     */
+    fun seedVcConvert(
+        base: String, token: String, sourceWav: ByteArray, referenceWav: ByteArray,
+        params: SeedVcParams, onProgress: (SeedVcProgress) -> Unit,
+    ): SeedVcResult {
+        seedVcParamsError(params)?.let { throw IllegalStateException(it) }
+        if (!isWav(sourceWav)) throw IllegalStateException(
+            tr("El audio de origen no es un WAV válido para Seed-VC."))
+        if (!isWav(referenceWav)) throw IllegalStateException(
+            tr("El audio de referencia no es un WAV válido para Seed-VC."))
+        onProgress(SeedVcProgress(SeedVcPhase.PREPARING, null, 0, 0))
+        val body = seedVcBody(
+            java.util.Base64.getEncoder().encodeToString(sourceWav),
+            java.util.Base64.getEncoder().encodeToString(referenceWav), params,
+        ).toByteArray(Charsets.UTF_8)
+        val conn = URL(base + SEED_VC_ENDPOINT).openConnection() as HttpURLConnection
+        try {
+            conn.requestMethod = "POST"
+            conn.connectTimeout = 15_000
+            // Seed-VC en CPU puede tardar minutos; el límite real lo pone el
+            // servidor (MICMASK_SEEDVC_TIMEOUT_S) y responde 504 si se pasa.
+            conn.readTimeout = 1_800_000
+            conn.setRequestProperty("Authorization", "Bearer $token")
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.doOutput = true
+            conn.setFixedLengthStreamingMode(body.size)
+            conn.outputStream.use { out ->
+                var sent = 0
+                while (sent < body.size) {
+                    val n = minOf(64 * 1024, body.size - sent)
+                    out.write(body, sent, n)
+                    sent += n
+                    onProgress(SeedVcProgress(
+                        SeedVcPhase.UPLOADING, sent * 100 / body.size,
+                        sent.toLong(), body.size.toLong()))
+                }
+            }
+            onProgress(SeedVcProgress(SeedVcPhase.PROCESSING, null, 0, 0))
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val total = conn.contentLengthLong
+            val buf = java.io.ByteArrayOutputStream()
+            var received = 0L
+            stream?.use { input ->
+                val chunk = ByteArray(64 * 1024)
+                while (true) {
+                    val n = input.read(chunk)
+                    if (n < 0) break
+                    buf.write(chunk, 0, n)
+                    received += n
+                    if (code in 200..299) onProgress(SeedVcProgress(
+                        SeedVcPhase.DOWNLOADING,
+                        if (total > 0) (received * 100 / total).toInt().coerceIn(0, 99) else null,
+                        received, total))
+                }
+            }
+            val text = buf.toString(Charsets.UTF_8.name())
+            if (code !in 200..299) {
+                val detail = OnlineEngine.extractJsonString(text, "detail")
+                throw IllegalStateException(
+                    tr("Seed-VC en tu servidor respondió con error {0}: {1}",
+                        code, httpError(code, detail)))
+            }
+            val result = parseSeedVcResult(text)
+            onProgress(SeedVcProgress(SeedVcPhase.DONE, 100, received, total))
+            return result
+        } catch (e: java.io.IOException) {
+            throw IllegalStateException(
+                tr("Sin conexión con tu servidor para Seed-VC. Revisa la dirección, que esté " +
+                    "encendido y la misma red o Tailscale. Detalle: {0}",
+                    e.message ?: e.javaClass.simpleName))
+        } finally {
+            conn.disconnect()
         }
     }
 
