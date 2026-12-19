@@ -1,6 +1,7 @@
 package com.taocrypt.micmask.update
 
 import android.content.Context
+import com.taocrypt.micmask.FileHash
 import com.taocrypt.micmask.I18n
 import com.taocrypt.micmask.L
 import com.taocrypt.micmask.translate.TranslateEngine
@@ -28,8 +29,7 @@ object NotesTranslator {
 
     /** Huella SHA-256 (hex) del texto exacto de las notas. */
     fun fingerprint(notes: String): String =
-        MessageDigest.getInstance("SHA-256").digest(notes.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+        FileHash.hex(MessageDigest.getInstance("SHA-256").digest(notes.toByteArray(Charsets.UTF_8)))
 
     /** Clave de caché: etiqueta + idioma + huella. */
     fun cacheKey(tag: String, lang: String, notes: String): String =
