@@ -124,6 +124,20 @@ jobs:
           "$BT/apksigner" verify --print-certs dist/*.apk | grep -E 'Signer #1 certificate (DN|SHA-256)' || true
           rm -rf "$RUNNER_TEMP/sign"
 
+      - name: Build clone pruebas42 (paquete separado, avance No. 42)
+        shell: bash
+        run: |
+          ./gradlew --no-daemon :app:assembleRelease -Ppruebas42
+          mkdir -p dist-pruebas42
+          cp app/build/outputs/apk/release/*.apk dist-pruebas42/
+          ls -l dist-pruebas42
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: micmask-pruebas42
+          path: dist-pruebas42/*
+          if-no-files-found: error
+
       # round5：只在手动触发时跑 lint 的 NewApi 检查（minSdk 26：找 API 28+ 调用，如 2.1.3 Android 8.x 启动即崩的 getLongVersionCode）；只出报告，不影响构建
       - name: Lint NewApi (report only)
         if: github.event_name == 'workflow_dispatch'
