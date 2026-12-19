@@ -104,6 +104,10 @@ object WhatsNew {
         "No. 48: 5. Tema, copia y actualización — Descripción: precedencia Personalización, OLED, Monet y diseño declarada sin romper diseños 1 a 30; copia antes de actualizar funcionando, historial sin archivos meta, subida solo HTTPS y comprobación automática respetada.",
         "No. 49: 1. Extraer voz desde comprimidos — Descripción: ELEGIR AUDIO, VÍDEO O ARCHIVO COMPRIMIDO acepta ZIP/TAR/GZ, detecta audios, vídeos o modelo dentro y se adapta; 7z/RAR con PRÓXIMAMENTE y motivo.",
         "No. 49: 2. Motores internos únicos — Descripción: descarga/SHA, hash/WAV/coseno/protobuf, rutas seguras, prefijos de clave, copia, catálogos y Keystore fusionados conservando alias y claves guardadas, sin quitar descargas ni funciones.",
+        "No. 50: 1. Actualización corregida — Descripción: causa raíz arreglada (el update.json del fork y el lector ya coinciden); detección automática al abrir, en primer plano y periódica de este fork y del proyecto oficial, con diálogo en pantalla y la versión más reciente aunque salte números.",
+        "No. 50: 2. Descargar de verdad — Descripción: Descargar actualización y Descargar en segundo plano visibles desde el inicio, progreso 0–100 con bytes, velocidad y tiempo restante en diálogo y notificación; al terminar se ofrece Instalar, nunca se instala sola, y los errores se muestran completos.",
+        "No. 50: 3. Cambios oficiales traducidos — Descripción: las notas del proyecto oficial se traducen al idioma activo con ML Kit, con Ver original a un toque y caché; si la traducción falla se muestra el original con el error completo.",
+        "No. 50: 4. Código menor y muerto — Descripción: formateadores y helpers únicos, chips/sliders/panel compartidos y 1.725 líneas muertas borradas sin cambio visual ni quitar funciones; cierre de la serie de repetidos 46 a 50.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -194,5 +198,9 @@ object WhatsNew {
         "No. 48: 5. Theme, backup and updates — Description: declared Personalization, OLED, Monet and design precedence without breaking designs 1 to 30; working backup before update, history without meta files, HTTPS-only upload and respected automatic check.",
         "No. 49: 1. Extract voice from archives — ZIP/TAR/GZ detected and adapted; 7z/RAR marked COMING SOON with reason.",
         "No. 49: 2. Single internal engines — downloads/SHA, backup, catalogs and Keystore merged preserving aliases and saved keys, no functions removed.",
+        "No. 50: 1. Updates fixed — root cause repaired (fork update.json and reader now match); automatic detection on open, foreground and periodically for this fork and the official project, dialog on screen, newest version even when numbers skip.",
+        "No. 50: 2. Real download — Download update and Download in background visible from the start, 0-100 progress with bytes, speed and ETA in dialog and notification; Install is offered at the end, never auto-installed, errors shown in full.",
+        "No. 50: 3. Official changes translated — official notes translated to the active language with ML Kit, View original one tap away, cached; on failure the original shows with the full error.",
+        "No. 50: 4. Minor and dead code — single formatters/helpers, shared chips/sliders/panel and 1,725 dead lines removed with no visual change and no functions removed; closes the 46-50 duplicate series.",
     )
 }
