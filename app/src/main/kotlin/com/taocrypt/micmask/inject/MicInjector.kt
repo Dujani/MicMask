@@ -1416,13 +1416,6 @@ object MicInjector {
         }.getOrElse { "失败：${it.message}" }
     }
 
-    /** 外部模式：拉取真麦 PCM（48k mono），没有则返回空数组 */
-    fun livePull(max: Int): ShortArray {
-        val bytes = runCatching { call(InjectorService.TX_LIVE_PULL, { it.writeInt(max) }) { r -> r.createByteArray() } }
-            .getOrNull() ?: return ShortArray(0)
-        return ShortArray(bytes.size / 2) { i -> ((bytes[2 * i].toInt() and 0xff) or (bytes[2 * i + 1].toInt() shl 8)).toShort() }
-    }
-
     /** 外部模式：推送处理后的 PCM（48k mono） */
     fun livePush(pcm: ShortArray) {
         val bytes = ByteArray(pcm.size * 2)
@@ -1704,96 +1697,6 @@ object MicInjector {
         it.writeInt(uids.size); uids.forEach { u -> it.writeInt(u) }
         it.writeInt(if (auto) 1 else 0); it.writeLong(timeoutMs)
     }) { r -> r.readString() }
-
-    // ------------------------------------------------------------ 自检
-
-    /**
-     * 注入自检：把本 App 自己当目标，注入 1 kHz 测试音，再用 AudioRecord 录 3 秒看录到了什么。
-     * 分别测 VOICE_COMMUNICATION（QQ/微信语音常用）和 MIC 两种音源。
-     * 结果文字回调到 [done]（主线程）。
-     */
-    fun selfTest(ctx: Context, done: (String) -> Unit) {
-        val app = ctx.applicationContext
-        if (app.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            done(tr("自检需要录音权限，先在「变声」页录一次音授权")); return
-        }
-        if (!shizukuPermitted()) { done(notReadyMsg()); return }
-        main.postDelayed({ if (binder == null) done(if (rootMode) tr("注入服务 10 秒没连上（Root 自启失败）") else tr("注入服务 10 秒没连上（Shizuku 拉起失败）")) }, 10_000)
-        ensureBound(app) {
-            Thread {
-                val sb = StringBuilder()
-                sb.append(tr("服务：")).append(ping()).append('\n')
-                for ((name, src) in listOf(
-                    "VOICE_COMMUNICATION" to android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION,
-                    "MIC" to android.media.MediaRecorder.AudioSource.MIC,
-                )) {
-                    sb.append(name).append("：").append(runCatching { testOnce(app, src) }
-                        .getOrElse { tr("出错 {0}", it.message) }).append('\n')
-                }
-                runCatching { call(InjectorService.TX_DISARM) { } }
-                phase = Phase.IDLE
-                val r = sb.toString().trim()
-                L.i("MicInjector 自检结果：\n$r")
-                main.post { done(r) }
-            }.start()
-        }
-    }
-
-    private fun testOnce(app: Context, source: Int): String {
-        val sr = 48000
-        // 2.5 秒 1 kHz 测试音（-12 dBFS）
-        val n = sr * 5 / 2
-        val pcm = ByteArray(n * 4)
-        for (i in 0 until n) {
-            val v = (Math.sin(2 * Math.PI * 1000.0 * i / sr) * 8000).toInt()
-            val lo = (v and 0xff).toByte(); val hi = ((v shr 8) and 0xff).toByte()
-            pcm[i * 4] = lo; pcm[i * 4 + 1] = hi; pcm[i * 4 + 2] = lo; pcm[i * 4 + 3] = hi
-        }
-        val f = File(app.cacheDir, "selftest.pcm").apply { writeBytes(pcm) }
-        loadPcm(f); f.delete()
-        val err = arm(intArrayOf(android.os.Process.myUid()), 8000L, auto = true)
-        if (err != null) return tr("ARM 失败：{0}", err)
-        Thread.sleep(200)
-        val minBuf = android.media.AudioRecord.getMinBufferSize(sr,
-            android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT)
-        @Suppress("MissingPermission")
-        val rec = android.media.AudioRecord(source, sr, android.media.AudioFormat.CHANNEL_IN_MONO,
-            android.media.AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, sr / 5 * 2))
-        if (rec.state != android.media.AudioRecord.STATE_INITIALIZED) {
-            call(InjectorService.TX_DISARM) { }; return tr("AudioRecord 初始化失败")
-        }
-        val buf = ShortArray(sr * 3)
-        var got = 0
-        rec.startRecording()
-        val dev = runCatching { rec.routedDevice?.let { "${it.type}/${it.productName}" } }.getOrNull() ?: "?"
-        while (got < buf.size) {
-            val r = rec.read(buf, got, minOf(2048, buf.size - got))
-            if (r <= 0) break
-            got += r
-        }
-        rec.stop(); rec.release()
-        val st = status()
-        call(InjectorService.TX_DISARM) { }
-        Thread.sleep(300)
-        // 跳过前 0.4 秒，算整体能量和 1 kHz 能量占比（Goertzel）
-        val from = minOf(got, sr * 2 / 5)
-        var e = 0.0
-        for (i in from until got) e += buf[i].toDouble() * buf[i]
-        val cnt = (got - from).coerceAtLeast(1)
-        val rms = Math.sqrt(e / cnt)
-        val db = if (rms < 1e-9) -120.0 else 20 * Math.log10(rms / 32768.0)
-        val k = 2 * Math.cos(2 * Math.PI * 1000.0 / sr)
-        var s1 = 0.0; var s2 = 0.0
-        for (i in from until got) { val s0 = buf[i] + k * s1 - s2; s2 = s1; s1 = s0 }
-        val pTone = (s1 * s1 + s2 * s2 - k * s1 * s2) * 2 / cnt / cnt
-        val ratio = if (e <= 0) 0.0 else (pTone / (e / cnt)).coerceIn(0.0, 1.0)
-        val verdict = when {
-            db < -70 -> tr("录到静音 → 麦克风被接管了，但注入的声音没进来")
-            ratio > 0.4 -> tr("✅ 录到了测试音，注入可用")
-            else -> tr("❌ 录到的是真实环境声 → 没被接管")
-        }
-        return tr("{0}（%.0f dBFS，测试音占比 %.0f%%，设备 {1}，{2}）", verdict, dev, st).format(db, ratio * 100)
-    }
 
     private fun loadPcm(f: File): Int {
         ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->

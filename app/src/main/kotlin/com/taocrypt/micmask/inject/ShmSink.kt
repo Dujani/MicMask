@@ -13,7 +13,6 @@ import java.io.File
 object ShmSink {
     const val DIR = "/dev/micmask"
     const val PCM = "$DIR/pcm"
-    const val STAT = "$DIR/stat"
     const val TARGETS = "$DIR/targets.txt"
     const val STATUS = "$DIR/status"
     /** 与 micmask_shm.h 的 sizeof(MmPcm) 一致 */
@@ -57,7 +56,6 @@ object ShmSink {
     fun close() { if (lib == true) runCatching { nClose() } }
     fun setState(on: Boolean) { if (lib == true) runCatching { nSetState(if (on) 1 else 0) } }
     fun write(pcm: ShortArray, off: Int, n: Int): Boolean = lib == true && runCatching { nWrite(pcm, off, n) }.getOrDefault(false)
-    fun beat() { if (lib == true) runCatching { nBeat() } }
     fun target(ms: Int) { if (lib == true) runCatching { nTarget(ms) } }
 
     /** 一个读取端（目标应用进程）的状态 */

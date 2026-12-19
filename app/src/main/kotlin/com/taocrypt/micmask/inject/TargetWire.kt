@@ -10,8 +10,6 @@ package com.taocrypt.micmask.inject
 object TargetWire {
     /** 一次最多接管的目标 uid（含按用户勾选的分身；注入端按包名再补的分身不经过这里） */
     const val MAX = 64
-    /** 旧注入进程（round5 之前）读 uid 的上限 */
-    const val OLD_MAX = 16
 
     /** Parcel 的最小读写面（真机用 Parcel 适配，单测用 ByteBuffer） */
     interface Wire {

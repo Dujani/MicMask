@@ -4,8 +4,6 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.roundToLong
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -88,29 +86,4 @@ class Resampler(val srcRate: Int, val dstRate: Int, tapsPerZero: Int = 16) {
         fun convert(x: FloatArray, srcRate: Int, dstRate: Int): FloatArray =
             if (srcRate == dstRate) x else Resampler(srcRate, dstRate).resample(x)
     }
-}
-
-/**
- * 线性插值到指定长度。对应 torch 的 F.interpolate(mode="linear")，
- * 这里用于把 f0 从 100Hz 网格对齐到特征帧网格（本管线中 f0 与特征帧率一致，
- * 主要用于兜底对齐）。
- */
-object LinearInterp {
-    fun toLength(x: FloatArray, n: Int): FloatArray {
-        if (x.isEmpty() || n <= 0) return FloatArray(0)
-        if (x.size == n) return x.copyOf()
-        val out = FloatArray(n)
-        val scale = (x.size - 1).toDouble() / max(1, n - 1).toDouble()
-        for (i in 0 until n) {
-            val p = i * scale
-            val i0 = p.toInt()
-            val i1 = min(i0 + 1, x.size - 1)
-            val f = p - i0
-            out[i] = (x[i0] * (1 - f) + x[i1] * f).toFloat()
-        }
-        return out
-    }
-
-    @Suppress("unused")
-    private fun unusedRound(v: Double): Long = v.roundToLong()
 }

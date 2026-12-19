@@ -34,7 +34,6 @@ object I18n {
     val supported = listOf("es", "en", "pt", "fr", "de", "it", "ja", "ko", "ru", "ar", "zh")
     // Valores persistidos históricos: 0 auto, 1 zh, 2 en, 3 es; nuevos desde 4.
     private val byValue = mapOf(1 to "zh", 2 to "en", 3 to "es", 4 to "pt", 5 to "fr", 6 to "de", 7 to "it", 8 to "ja", 9 to "ko", 10 to "ru", 11 to "ar")
-    fun valueFor(code: String): Int = byValue.entries.firstOrNull { it.value == code }?.key ?: 0
 
     @Volatile private var en: Map<String, String> = emptyMap()
     @Volatile private var current: Map<String, String> = emptyMap()

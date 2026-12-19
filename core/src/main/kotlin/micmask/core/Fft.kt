@@ -74,16 +74,6 @@ object Fft {
         }
     }
 
-    /**
-     * 实信号单边幅度谱。返回 n/2+1 个 bin。
-     * 与 torch.stft(..., return_complex=True) 后取 sqrt(re^2+im^2) 等价。
-     */
-    fun rfftMagnitude(frame: DoubleArray): DoubleArray {
-        val re = frame.copyOf()
-        rfftMagnitudeInPlace(re, DoubleArray(frame.size))
-        return re.copyOf(frame.size / 2 + 1)
-    }
-
     /** Overwrites the lower half (including Nyquist) of re with magnitudes. */
     internal fun rfftMagnitudeInPlace(re: DoubleArray, im: DoubleArray) {
         im.fill(0.0)

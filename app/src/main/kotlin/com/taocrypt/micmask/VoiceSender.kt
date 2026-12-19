@@ -305,16 +305,6 @@ object VoiceSender {
     @Synchronized
     fun playNow(ctx: Context): Boolean = start(ctx, loop = false, seconds = 0)
 
-    /**
-     * 循环外放 `seconds` 秒后自动停。
-     *
-     * ⚠️ 主交互**不用这个**了（用户明确要求去掉循环，见类头 KDoc）。
-     * 保留它只为一个场景：无障碍服务自动触发时，用户可能还没切到 QQ，
-     * 需要多响一会儿才来得及按住说话。手动操作一律走 [playNow]。
-     */
-    @Synchronized
-    fun playLoop(ctx: Context, seconds: Int): Boolean = start(ctx, loop = true, seconds = seconds)
-
     private fun start(ctx: Context, loop: Boolean, seconds: Int): Boolean {
         appCtx = ctx.applicationContext
         val f = pendingFile
@@ -524,15 +514,6 @@ object VoiceSender {
         return s
     }
 
-    /** 本机是否支持这三类音效（不同 ROM 差异大，UI 用来提示） */
-    fun effectSupport(): String {
-        val aec = runCatching { AcousticEchoCanceler.isAvailable() }.getOrDefault(false)
-        val ns = runCatching { NoiseSuppressor.isAvailable() }.getOrDefault(false)
-        val agc = runCatching { AutomaticGainControl.isAvailable() }.getOrDefault(false)
-        return "AEC=${if (aec) tr("支持") else tr("不支持")} NS=${if (ns) tr("支持") else tr("不支持")} " +
-            "AGC=${if (agc) tr("支持") else tr("不支持")}"
-    }
-
     /** 注入模式：交给 MicInjector，状态映射回 onState / onFinished */
     private fun startInject(ctx: Context, f: File): Boolean {
         val inj = com.taocrypt.micmask.inject.MicInjector
@@ -612,11 +593,4 @@ object VoiceSender {
         get() = if (route == Route.INJECT) com.taocrypt.micmask.inject.MicInjector.active
         else runCatching { mp?.isPlaying == true }.getOrDefault(false)
 
-    /** 循环剩余秒数（未播放返回 0） */
-    val loopLeftSec: Int
-        get() {
-            val e = loopEndsAt
-            if (e == 0L) return 0
-            return ((e - System.currentTimeMillis()) / 1000L).toInt().coerceAtLeast(0)
-        }
 }

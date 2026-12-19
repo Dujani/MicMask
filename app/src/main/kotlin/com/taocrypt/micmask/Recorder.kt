@@ -72,11 +72,6 @@ class Recorder(private val ctx: Context) {
     private var srcRate = 0
     private var peakAbs = 0f
 
-    val isRecording: Boolean get() = running
-
-    /** 设备上实际生效的采样率（未开始录音时为 0） */
-    val activeSampleRate: Int get() = srcRate
-
     /**
      * 开始录音。返回 null 表示成功，非 null 是给用户看的错误原因。
      * 调用方需自行保证已拿到 RECORD_AUDIO 权限。

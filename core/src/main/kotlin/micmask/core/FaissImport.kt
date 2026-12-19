@@ -29,7 +29,6 @@ object FaissImport {
 
     private class Rd(i: InputStream) {
         val s = BufferedInputStream(i, 1 shl 20)
-        private val b8 = ByteArray(8)
         fun bytes(n: Int): ByteArray { val a = ByteArray(n); var o = 0; while (o < n) { val r = s.read(a, o, n - o); if (r < 0) throw IllegalArgumentException("index 文件不完整"); o += r }; return a }
         fun skip(n0: Long) { var n = n0; while (n > 0) { val r = s.skip(n); if (r <= 0) { bytes(1); n-- } else n -= r } }
         fun u8() = bytes(1)[0].toInt() and 0xff

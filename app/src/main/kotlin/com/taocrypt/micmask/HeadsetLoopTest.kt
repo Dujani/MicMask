@@ -227,7 +227,6 @@ object HeadsetLoopTest {
 
         // 优先看 SCO 对照组：那才是「方案能不能成立」的真判据
         val bestGain = maxOf(gain, scoGain ?: -999.0)
-        val earOk = bestGain >= 6.0
         // 总判定看「耳机组 or 外放组」谁成立 —— 外放组才是主力路线
         val (verdict, ok) = when {
             silent > -20.0 ->

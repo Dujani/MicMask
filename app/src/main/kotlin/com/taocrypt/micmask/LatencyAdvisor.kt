@@ -18,8 +18,6 @@ object LatencyRules {
     const val FLUENT_RTF_MAX = 0.85f
     /** 「最近丢块」统计窗口 */
     const val RECENT_WINDOW_MS = 30_000L
-    /** 面板延迟目标（用户实测骁龙 8 Gen 3 及以上可达） */
-    const val TARGET_LATENCY_MS = 1000L
 
     const val THERMAL_WARN = 1          // PowerManager.THERMAL_STATUS_LIGHT
     const val THERMAL_BAD = 3           // THERMAL_STATUS_SEVERE

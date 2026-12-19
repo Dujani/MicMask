@@ -8,8 +8,6 @@ object TargetOpenRules {
     // ---- A1：目标开麦即被静音 → 立即走静音处理，不等每秒计数满 2 s
     /** 目标开麦（录音数 0 → ≥1）后这段时间内本机录音被系统静音，算「开麦即被静音」 */
     const val SIL_FAST_WINDOW_MS = 2000L
-    /** 开麦窗口内额外查一次本机静音状态的间隔（平时每 1 s 查一次） */
-    const val SIL_FAST_POLL_MS = 100L
     /** 最近一次重建录音（任何原因，含看门狗 read 出错）之后这么久内不走快速路径，免得和看门狗 / 其他重建叠在一起 */
     const val SIL_FAST_REBUILD_GAP_MS = 1000L
 

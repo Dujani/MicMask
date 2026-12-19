@@ -3026,7 +3026,6 @@ class LiveRvc(private val open0: (String) -> Any?) {
         } finally { ins.values.forEach { runCatching { it.close() } } }
     }
 
-    @Suppress("unused") private fun rms(x: FloatArray) = sqrt(x.sumOf { (it * it).toDouble() } / x.size)
 }
 
 /** Quiet PCM is ready. Leave one mixer tick before the remaining audio runs out. */

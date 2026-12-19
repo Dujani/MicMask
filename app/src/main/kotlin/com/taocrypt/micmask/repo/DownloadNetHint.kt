@@ -119,15 +119,6 @@ object DownloadNetHint {
         }
     }
 
-    /** MeanVC2 实时套装 / 说话人编码器在线下载失败（超时、连不上、所有仓库都失败…）：不管这次弹没弹过都弹，并带「手动导入」入口 */
-    fun failedWithImport(kind: Int) = runCatching {
-        runCatching { com.taocrypt.micmask.L.i("下载网络提示：MeanVC2 下载失败，提示手动导入（$kind）") }
-        cur?.shown = true
-        android.os.Handler(android.os.Looper.getMainLooper()).post {
-            importKind.value = kind; noRepo.value = false; noOfficial.value = false; proceed = null; topic.value = TOPIC_MV2; failMsg.value = ""; show.value = true
-        }
-    }
-
     private fun fire(s: Session, why: String) {
         if (s.shown) return
         s.shown = true

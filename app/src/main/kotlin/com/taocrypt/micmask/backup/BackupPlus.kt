@@ -29,8 +29,6 @@ import javax.crypto.spec.SecretKeySpec
  */
 object BackupPlus {
     private val MAGIC = "MMBK1".toByteArray()
-    const val DEST_LOCAL = "local"
-    val DESTINATIONS = listOf("local", "drive", "telegram", "casa", "rentado", "webdav", "nextcloud")
 
     fun historyDir(ctx: Context) = File(ctx.filesDir, "backups").apply { mkdirs() }
     fun history(ctx: Context): List<File> =

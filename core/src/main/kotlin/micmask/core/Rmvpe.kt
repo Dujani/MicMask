@@ -1,7 +1,5 @@
 package micmask.core
 
-import kotlin.math.abs
-import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.pow
 
@@ -118,6 +116,4 @@ object Rmvpe {
         return out
     }
 
-    @Suppress("unused")
-    private fun unusedAbs(v: Double) = abs(v).let { exp(it) - 1.0 }
 }

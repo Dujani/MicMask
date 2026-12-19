@@ -643,8 +643,6 @@ class MmSession internal constructor(
 
     /** 对端声明了想收（CAP_RECV）才真正发 */
     val peerWantsAudio get() = peerCaps?.wantsRecv == true
-    /** 对端声明会发（CAP_SEND）：同一条会话里会收到它的音频 */
-    val peerSends get() = peerCaps?.sends == true
 
     /** 追加 48 kHz 单声道 PCM（任意长度），凑满 10 ms 编码发出（本端意图里没有 CAP_SEND 时不发） */
     fun sendPcm(s: ShortArray, off: Int = 0, len: Int = s.size) {

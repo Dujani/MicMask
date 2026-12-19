@@ -3,8 +3,6 @@ package micmask.core
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.nio.FloatBuffer
-import java.nio.ShortBuffer
 import kotlin.math.abs
 
 /**
@@ -137,6 +135,4 @@ object Wav {
     private fun leShort(b: ByteArray, o: Int): Int =
         (b[o].toInt() and 0xFF) or ((b[o + 1].toInt() and 0xFF) shl 8)
 
-    @Suppress("unused")
-    private fun unusedFloatBuffer(fb: FloatBuffer, sb: ShortBuffer) = Unit
 }

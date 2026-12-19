@@ -110,8 +110,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.taocrypt.micmask.MainViewModel
 import com.taocrypt.micmask.UiState
 import com.taocrypt.micmask.repo.ModelRepo
-import com.taocrypt.micmask.ui2.glass.FloatingBottomBar
-import com.taocrypt.micmask.ui2.glass.FloatingBottomBarItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.scrollBy

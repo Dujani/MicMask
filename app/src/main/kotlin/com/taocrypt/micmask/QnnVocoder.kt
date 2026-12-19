@@ -59,7 +59,6 @@ object QnnVocoder {
     /** 本线程最近一次 [open] 因校验 SNR 不够而返回 null 时的 SNR（其他原因或通过时为 null）。调用方据此判断灰区（rt-overload） */
     private val rejectSnr = ThreadLocal<Double?>()
     fun lastRejectSnr(): Double? = rejectSnr.get()
-    fun clearReject() = rejectSnr.set(null)
 
     /** 预加载 QNN 库并设置 DSP 搜索路径；同进程只做一次 */
     @Synchronized fun init(dir: File): Boolean {
@@ -197,7 +196,6 @@ object QnnVocoder {
             inits += Msg(5, dims.map { Varint(1, it) } + listOf(Varint(2, 1), s(8, name), Floats(9, f))); return name
         }
         fun vi(num: Int, name: String, dims: LongArray) = Msg(num, listOf(s(1, name), Msg(2, listOf(Msg(1, listOf(Varint(1, 1), Msg(2, dims.map { Msg(1, listOf(Varint(1, it)))})))))))
-        fun attrI(name: String, v: Long) = Msg(5, listOf(s(1, name), Varint(3, v), Varint(20, 2)))
         fun attrF(name: String, v: Float) = Msg(5, listOf(s(1, name), Fixed32(2, v), Varint(20, 1)))
         fun attrIs(name: String, v: List<Long>) = Msg(5, listOf(s(1, name)) + v.map { Varint(8, it) } + listOf(Varint(20, 7)))
         fun node(op: String, inputs: List<String>, attrs: List<P> = emptyList()): String {

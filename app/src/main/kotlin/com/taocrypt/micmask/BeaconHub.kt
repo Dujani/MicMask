@@ -23,7 +23,6 @@ object BeaconHub {
     /** 同意弹窗（免责声明 + 信息收集说明）版本；声明有实质改动时 +1，所有人重新确认 */
     const val CONSENT_VERSION = 2  // 2：alpha94 加基础统计（始终开启）、匿名统计默认勾选
     private const val K_CONSENT = "consent_v"
-    private const val K_SLOTS = "show_slots"
 
     @Volatile private var inited = false
     val enabled: Boolean get() = inited && Beacon.isEnabled
@@ -148,7 +147,7 @@ object BeaconHub {
     //   alpha91 起 slot_seen 只用于上报去重，不再影响显示：当天已曝光的条目之后的启动照常挑选/显示（长期显示，不再"每天只显示一次"）。
     // - 关闭（alpha96 起所有位置统一）：按条目记 [K_DISMISS_IDS] "yyyyMMdd|id|pos"，只隐藏那一条到当天本地 24:00；
     //   同位置还有别的条目时当场换下一条。旧版按位置写的 slot_dismiss_<pos>（含 home_bottom 7 天）启动时清掉、不再生效。
-    // 多条位置（alpha91，目前只有 repo_list，见 [MULTI_POSITIONS] / [slots]）：
+    // 多条位置（alpha91，目前只有 repo_list，见 [slots]）：
     // - 该位置所有条目都展示：priority 降序、同优先级按 weight 加权随机排序，每次启动排一次；
     // - 曝光上报同单条位置：按 "日期|id|位置" 当天只报一次 $slot_view；
     // - 关闭按条目：prefs [K_DISMISS_IDS] 记 "yyyyMMdd|id|pos"，只隐藏那一条到当天结束，其他条目不受影响；
@@ -156,7 +155,6 @@ object BeaconHub {
     private const val K_SEEN = "slot_seen"
     private const val K_DISMISS = "slot_dismiss_"
     private const val K_DISMISS_IDS = "slot_dismiss_ids"
-    val MULTI_POSITIONS = setOf("repo_list")
     private var appCtx: Context? = null
     /** 本次启动已曝光的 "id|pos"：保持显示，不因当天已曝光而消失 */
     private val sessionSeen = HashSet<String>()
@@ -186,7 +184,6 @@ object BeaconHub {
 
     // ------------------------------------------------------------------ 赞助者（Beacon 赞助后端）
 
-    private val beaconApp get() = BuildConfig.BEACON_APP_ID.ifBlank { "micmask" }
     private fun iid() = Beacon.installId()
     /** 本设备 ID（赞赏弹窗里显示、可复制，找作者处理赞助时用）；Beacon 关闭时为 null */
     val deviceId: String? get() = if (enabled) runCatching { iid() }.getOrNull() else null

@@ -1,15 +1,11 @@
 package com.taocrypt.micmask
 
 import android.app.ActivityManager
-import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.ServiceInfo
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
@@ -58,9 +54,7 @@ class LiveFloatService : Service() {
         private val MODES get() = listOf("AI", tr("普通"), tr("声卡"))
         private const val ACCENT = 0xFFFF1F4D.toInt()
         private const val ACCENT_GREEN = 0xFF00C853.toInt()
-        private const val RING_OFF = 0x66FFFFFF
         val LOOK_KEYS = setOf("lf_ball_dp", "lf_ball_alpha", "lf_panel_scale", "lf_panel_alpha", "lf_autohide", "lf_panel_w", "lf_panel_h")
-        private const val RING_BUSY = 0xFFFF9F0A.toInt()
         /** round5：麦克风临时静音中（色环 + 角标 + 按钮同色） */
         private const val MUTE_RED = 0xFFE5484D.toInt()
     }
@@ -130,16 +124,6 @@ class LiveFloatService : Service() {
         Prefs.main(applicationContext).unregisterOnSharedPreferenceChangeListener(prefL)
         getSharedPreferences("ui", 0).unregisterOnSharedPreferenceChangeListener(prefL)
         remove(); running = false; super.onDestroy()
-    }
-
-    private fun foreground() {
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CH, tr("变声悬浮窗"), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
-        val hide = PendingIntent.getService(this, 2, Intent(this, LiveFloatService::class.java).setAction("hide"), PendingIntent.FLAG_IMMUTABLE)
-        val n = Notification.Builder(this, CH).setSmallIcon(R.drawable.ic_notify)
-            .setContentTitle(tr("变声悬浮窗")).setContentText(tr("点小球展开：切换模式、预设、看性能"))
-            .addAction(Notification.Action.Builder(null, tr("关闭悬浮窗"), hide).build()).setOngoing(true).build()
-        if (Build.VERSION.SDK_INT >= 29) startForeground(NID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) else startForeground(NID, n)
     }
 
     private fun dp(v: Int) = floatDp(resources.displayMetrics.density, v)

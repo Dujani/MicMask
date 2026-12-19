@@ -465,19 +465,6 @@ object Updater {
     }
 
     /**
-     * 读 GitHub 上的文本文件（如 raw.githubusercontent.com 的使用手册）：先用户镜像与直连，
-     * 不通再按「下载镜像」设置并发试候选镜像（与检查更新同一套）。[valid] 校验内容，不通过视为失败。全失败返回 null。
-     */
-    suspend fun fetchGhText(ctx: Context, url: String, valid: (String) -> Boolean = { true }): String? = withContext(Dispatchers.IO) {
-        for (m in userMirrors(ctx) + listOf<String?>(null)) {
-            runCatching { getText(mirrorUrl(m, url), 8000) }.getOrNull()?.takeIf(valid)?.let { return@withContext it }
-        }
-        if (mode(ctx) == 1) return@withContext null
-        val ms = mirrorCandidates(ctx)
-        firstOf(ms.map { m -> suspend { getText(mirrorUrl(m, url), 10000).takeIf(valid) } })
-    }
-
-    /**
      * round11：拉 GitHub 上的文本并取「最新」的一份（使用教程用）。镜像可能返回缓存的旧文件，所以不取最先返回的：
      * 用户镜像 + 直连依次试，[score] 达到 [enough] 就直接用；否则并发问所有镜像，最多等 [waitMs]，在合格（[valid] 且 score ≥ [minScore]）的结果里取 score 最高的。
      */

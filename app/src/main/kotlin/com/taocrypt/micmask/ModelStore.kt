@@ -31,8 +31,6 @@ object ModelStore {
     /** FCPE 音高模型（可选，按需下载，见 FcpeStore）；不放进 [optional]，文件变声的模型列表里不显示 */
     const val FCPE = "fcpe_q8.onnx"
     const val INDEX = "index_mobile.bin"
-    /** 实时变声用的流式合成器（48k，可选）。标准名（见 [SynthNames]），手机上的文件名用 [voiceFile] 换算 */
-    const val LIVE_NETG = "micmask_stream_qdq.onnx"
     /** 兼容模式：直接导入的 w-okada voice-changer 导出 ONNX（整段动态长度、fp32），存成 <音色>_stream_compat.onnx */
     const val COMPAT_CANON = "micmask_stream_compat.onnx"
     /** 流式合成器候选（标准名）：App 启动实时时逐个测速，用最快的 */

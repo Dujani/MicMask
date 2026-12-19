@@ -460,6 +460,4 @@ class TextFrontend(private val assets: File) {
         return Result(phones.toIntArray(), word2ph.toIntArray(), norm)
     }
 
-    /** BERT 用的字→id 表（中文 RoBERTa 是字级词表，无需 WordPiece） */
-    fun symbolCount(): Int = symbols.size
 }

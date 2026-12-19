@@ -23,7 +23,6 @@ object MicYou {
     const val UDP_PORT_OFFSET = 1
     const val MDNS_TYPE = "_micyou._tcp"
     const val MAX_CONTROL_PAYLOAD = 1024 * 1024
-    const val UDP_MAX_DATAGRAM = 1472
     const val MAX_AUDIO_BUFFER = 64 * 1024
     const val CODEC_PCM = 0
     const val CODEC_OPUS = 1
@@ -318,34 +317,6 @@ class SeqReorder<T>(private val gapWait: Int = 3, private val maxHold: Int = 64)
             if (last >= expected + gapWait || held.size > maxHold) { val n = first - expected; lost += n.toLong(); onGap(n, held[first]!!); expected = first; continue }
             return
         }
-    }
-}
-
-/**
- * 外放播放用的抖动缓冲（普通模式接收、或注入不可用时）：攒够 [primeN] 才开始放；读空 = 断流，重新攒；
- * 水位超过 [maxN] 就丢最旧的回到 [primeN]（吸收时钟漂移和突发积压）。线程安全。
- */
-class PlayoutBuffer(private val primeN: Int, private val maxN: Int, cap: Int = MicYou.SR) {
-    private val buf = ShortArray(cap)
-    private var r = 0; private var n = 0
-    private var primed = false
-    var underruns = 0L; private set
-    var trimmed = 0L; private set
-    @Synchronized fun size() = n
-    @Synchronized fun clear() { r = 0; n = 0; primed = false }
-    @Synchronized fun write(s: ShortArray, off: Int = 0, len: Int = s.size) {
-        for (i in 0 until len) { buf[(r + n) % buf.size] = s[off + i]; if (n < buf.size) n++ else r = (r + 1) % buf.size }
-        if (n > maxN) { val drop = n - primeN; r = (r + drop) % buf.size; n -= drop; trimmed += drop }
-    }
-    /** 总是填满 [len]（不够的补 0），返回其中真实音频的样本数 */
-    @Synchronized fun read(dst: ShortArray, len: Int): Int {
-        if (!primed && n >= primeN) primed = true
-        val k = if (primed) minOf(len, n) else 0
-        for (i in 0 until k) { dst[i] = buf[r]; r = (r + 1) % buf.size }
-        n -= k
-        for (i in k until len) dst[i] = 0
-        if (primed && k < len) { primed = false; underruns++ }
-        return k
     }
 }
 

@@ -88,10 +88,6 @@ object AutoEnv {
         e.apply()
     }
     fun onlineUses(ctx: Context) = ctx.getSharedPreferences("ui", 0).getInt("auto_online_uses", 0)
-    fun countOnlineUse(ctx: Context) {
-        val sp = ctx.getSharedPreferences("ui", 0)
-        sp.edit().putInt("auto_online_uses", onlineUses(ctx) + 1).apply()
-    }
     fun learned(ctx: Context, voice: String): Choice? =
         ctx.getSharedPreferences("ui", 0).getString("auto_learn_$voice", null)
             ?.let { runCatching { Choice.valueOf(it) }.getOrNull() }

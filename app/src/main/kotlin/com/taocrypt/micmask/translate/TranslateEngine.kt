@@ -47,12 +47,6 @@ import kotlin.math.max
  */
 object TranslateEngine {
 
-    const val ENGINE_MLKIT = "mlkit"
-    const val ENGINE_OPUS = "opus"
-
-    /** Idiomas ofrecidos (código corto). ML Kit los soporta todos; Opus solo es/en. */
-    val LANGUAGES = listOf("es", "en", "pt", "fr", "de", "it", "ja", "zh")
-
     fun opusSupports(src: String, dst: String): Boolean =
         (src == "es" && dst == "en") || (src == "en" && dst == "es")
 

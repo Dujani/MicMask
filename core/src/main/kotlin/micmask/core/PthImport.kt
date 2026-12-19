@@ -485,5 +485,4 @@ object PthImport {
         progress("完成", 1f)
     }
 
-    @Suppress("unused") private fun writeAll(o: OutputStream, vararg b: ByteArray) = b.forEach { o.write(it) }
 }
