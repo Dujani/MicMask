@@ -1,6 +1,7 @@
 package com.taocrypt.micmask.ui2
 
 import android.os.Build
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -58,15 +59,15 @@ internal fun Omega3DHero(
         Build.MODEL.contains("sdk_gphone") ||
         Build.HARDWARE.contains("ranchu") ||
         Build.HARDWARE.contains("goldfish")
-    // En GPU por software los shaders OpenGL fxaa/blitLow de Filament
-    // abortan; Vulkan (SwiftShader) los compila. Hardware real: OpenGL.
-    val engine = if (emulator) {
-        rememberEngine(engineCreator = { ctx ->
-            Engine.Builder().backend(Engine.Backend.VULKAN).build()
-        })
-    } else {
-        rememberEngine()
+    // GPU por software (emulador SwiftShader): los shaders fxaa/blitLow
+    // de Filament abortan el proceso (log CI) y Vulkan también cae.
+    // Respaldo seguro solo en emulador: héroe Compose/Lottie visible;
+    // en hardware ARM64 real el motor 3D va completo.
+    if (emulator) {
+        Box(modifier)
+        return
     }
+    val engine = rememberEngine()
     val environmentLoader = rememberEnvironmentLoader(engine)
     // FXAA de Filament aborta en GPU por software (emulador CI
     // SwiftShader: "OpenGL program fxaa failed to link"); se apaga el
