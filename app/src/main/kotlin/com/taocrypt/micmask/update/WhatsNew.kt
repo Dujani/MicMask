@@ -84,6 +84,9 @@ object WhatsNew {
         "No. 43: 1. FreeLLMAPI con interruptor — Descripción: en Online, tarjeta FREELLMAPI con un interruptor persistido; desactivado, tus proveedores quedan como antes y no se hace ninguna llamada a FreeLLMAPI.",
         "No. 43: 2. Tu servidor, tus claves — Descripción: URL de tu servidor en casa o rentado y clave unificada cifrada con Keystore; activado, el texto y el análisis ONLINE van a su /v1/chat/completions con modelo auto o el que elijas de los reales que devuelva /v1/models.",
         "No. 43: 3. Honesto y sin simular — Descripción: prueba real de conexión, errores 401/429/5xx claros, HTTPS salvo red local con aviso, bloqueo y consentimiento respetados; el audio sigue con tu proveedor elegido y no se promete cuota.",
+        "No. 44: 1. Motor FreeLLMAPI interno — Descripción: el motor va dentro de MicMask y arranca solo al activar el interruptor, sin URL ni clave unificada que escribir; la cuenta y la clave interna se generan solas en el teléfono.",
+        "No. 44: 2. Agentes automáticos con relevo — Descripción: detecta los agentes de tus claves guardadas en Online, lista sus modelos reales y, si un agente agota sus tokens, pasa automáticamente al siguiente.",
+        "No. 44: 3. Honesto y sin simular — Descripción: sin claves compatibles lo dice claramente sin inventar agentes ni cuota; desactivado el motor se detiene y tus proveedores quedan como antes; el audio sigue con tu proveedor elegido.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -154,5 +157,8 @@ object WhatsNew {
         "No. 43: 1. FreeLLMAPI switch — Description: in Online, a FREELLMAPI card with one persisted switch; off, your providers stay as before and no FreeLLMAPI calls are made.",
         "No. 43: 2. Your server, your keys — Description: your home or rented server URL and unified key encrypted with Keystore; on, ONLINE text and analysis go to its /v1/chat/completions with auto model or one you pick from the real /v1/models list.",
         "No. 43: 3. Honest, no simulation — Description: real connection test, clear 401/429/5xx errors, HTTPS except local network with warning, block and consent respected; audio stays with your chosen provider and no quota is promised.",
+        "No. 44: 1. Internal FreeLLMAPI engine — Description: the engine lives inside MicMask and starts by itself when you flip the switch, with no URL or unified key to type; the local account and internal key are generated on the phone.",
+        "No. 44: 2. Automatic agents with failover — Description: it detects the agents from your keys saved in Online, lists their real models and, when an agent runs out of tokens, automatically moves to the next one.",
+        "No. 44: 3. Honest, no simulation — Description: with no compatible keys it says so clearly without inventing agents or quota; off, the engine stops and your providers stay as before; audio stays with your chosen provider.",
     )
 }

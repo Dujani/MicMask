@@ -1,0 +1,10 @@
+FreeLLMAPI server: MIT License, Copyright (c) 2026 Tashfeen Ahmed. See LICENSE-FreeLLMAPI.txt.
+Node.js 24.24.0: MIT License and bundled dependency notices.
+OpenSSL: Apache License 2.0.
+ICU 79.1: Unicode License.
+c-ares: MIT License.
+SQLite: public domain.
+zlib: zlib License.
+libc++: Apache License 2.0 with LLVM exceptions.
+CA certificates: Mozilla Public License 2.0 data bundle via Termux ca-certificates.
+Runtime binaries obtained from official Termux package repository and verified by SHA-256 during build preparation.

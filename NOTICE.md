@@ -391,3 +391,12 @@ docs/tts-fase-c.md.
 - **Whisper** (OpenAI, MIT): modelo base multilingüe int8 exportado por
   sherpa-onnx (`csukuangfj/sherpa-onnx-whisper-base`, revisión fijada),
   descargable y verificado con SHA-256. Detalle en docs/traduccion-local.md.
+
+## FreeLLMAPI (MIT) y Node.js — No. 44
+
+Motor interno FreeLLMAPI de tashfeenahmed/freellmapi (MIT), servidor en
+`assets/freellmapi/server.mjs` con su licencia en
+`assets/freellmapi/LICENSE-FreeLLMAPI.txt` y avisos en
+`assets/freellmapi/NOTICES.txt`. Node.js ARM64 y librerías en
+`jniLibs/arm64-v8a/` conservan sus licencias (Node MIT, ICU Unicode,
+OpenSSL Apache-2.0, SQLite dominio público, c-ares MIT, zlib).

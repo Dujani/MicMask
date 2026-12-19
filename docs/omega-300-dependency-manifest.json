@@ -136,6 +136,20 @@
       "redistribution": "allowed_apache_2_0_with_notice",
       "offline": true,
       "limitations": "On-demand rendering capped at 30 fps; animation only active+resumed; static frame in Visual CI/quality STATIC; Compose hero remains fallback."
+    },
+    {
+      "name": "FreeLLMAPI internal engine (Node ARM64 + server)",
+      "vendor": "tashfeenahmed/freellmapi; Node.js",
+      "version": "server bundle es.44; Node ARM64",
+      "source": "https://github.com/tashfeenahmed/freellmapi",
+      "license": "MIT (FreeLLMAPI, Node); ICU Unicode; OpenSSL Apache-2.0; SQLite public domain",
+      "specialty": "Local LLM router with automatic agent detection and failover",
+      "platform": "Android arm64-v8a, 127.0.0.1:3217 only",
+      "adapter": "online/FreeLlmEngineService.kt + online/FreeLlmApi.kt",
+      "location_in_apk": "lib/arm64-v8a/libnode_exec.so + libs; assets/freellmapi/server.mjs",
+      "integration_state": "EMBEDDED",
+      "verification": "APK content check in CI/release; device check pending",
+      "limitations": "No quota created; needs user provider keys saved in Online; audio not connected"
     }
   ],
   "manifest_version": "1.0",

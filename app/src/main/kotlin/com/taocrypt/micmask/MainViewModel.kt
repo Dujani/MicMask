@@ -5079,12 +5079,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         /** Claves ambiguas esperando confirmación (solo máscara). */
         val pendingKeys: List<com.taocrypt.micmask.online.KeyParser.Pending> = emptyList(),
         val keyReport: String = "",
-        /** No. 43: FreeLLMAPI autoalojado con interruptor persistido. */
+        /** No. 44: motor FreeLLMAPI interno, sin URL ni clave que escribir. */
         val freeLlmOn: Boolean = false,
-        val freeLlmUrl: String = "",
         val freeLlmModel: String = "auto",
-        val freeLlmHasKey: Boolean = false,
+        val freeLlmAgents: List<String> = emptyList(),
         val freeLlmModels: List<String> = emptyList(),
+        val freeLlmLastUsed: String = "",
         val freeLlmStatus: String = "",
     ) {
         val hasKey: Boolean get() = providerKeys[provider]
@@ -5106,7 +5106,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 ?.split(",")?.filter { it.isNotBlank() } ?: emptyList(),
             claudeModelsDate = prefs.getString("on_claude_models_date", "") ?: "",
             freeLlmOn = prefs.getBoolean("on_freellm_on", false),
-            freeLlmUrl = prefs.getString("on_freellm_url", "") ?: "",
             freeLlmModel = prefs.getString("on_freellm_model", "auto") ?: "auto",
         )
     )
@@ -5119,10 +5118,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             hasOpenAiKey = eng.hasKey(ctx, eng.OPENAI),
             providerKeys = com.taocrypt.micmask.online.Providers.ALL
                 .associate { it.id to eng.hasKey(ctx, it.id) },
-            freeLlmHasKey = eng.hasKey(ctx, com.taocrypt.micmask.online.FreeLlmApi.PROVIDER_ID),
         )
         refreshClaudeModels()
+        // No. 44: si quedó activado, el motor arranca solo al abrir.
+        if (_online.value.freeLlmOn && !freeLlmAutoStarted) {
+            freeLlmAutoStarted = true
+            _online.value = _online.value.copy(
+                freeLlmStatus = tr("Iniciando el motor FreeLLMAPI interno y detectando tus agentes…"))
+            startFreeLlmEngine()
+        }
     }
+    private var freeLlmAutoStarted = false
 
     /** Detecta modelos Claude reales vía Models; sin clave/bloqueo no inventa. */
     fun refreshClaudeModels() {
@@ -5252,65 +5258,50 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun onSetPayConfirmed(v: Boolean) { _online.value = _online.value.copy(payConfirmed = v) }
 
-    /** No. 43: interruptor FreeLLMAPI persistido; apagado = cero llamadas. */
+    /** No. 44: interruptor del motor interno; apagado = motor detenido. */
     fun onSetFreeLlm(v: Boolean) {
         prefs.edit().putBoolean("on_freellm_on", v).apply()
-        _online.value = _online.value.copy(freeLlmOn = v, error = "",
-            freeLlmStatus = if (v) tr("FreeLLMAPI activado: el texto/análisis ONLINE va a tu servidor.")
-                else tr("FreeLLMAPI desactivado: se usan tus proveedores como antes."))
-    }
-    fun onSetFreeLlmUrl(v: String) {
-        prefs.edit().putString("on_freellm_url", v.trim()).apply()
-        _online.value = _online.value.copy(freeLlmUrl = v.trim())
+        if (v) {
+            _online.value = _online.value.copy(freeLlmOn = true, error = "",
+                freeLlmStatus = tr("Iniciando el motor FreeLLMAPI interno y detectando tus agentes…"))
+            startFreeLlmEngine()
+        } else {
+            com.taocrypt.micmask.online.FreeLlmApi.resetSession()
+            com.taocrypt.micmask.online.FreeLlmEngineService.stop(ctx)
+            _online.value = _online.value.copy(freeLlmOn = false, error = "",
+                freeLlmAgents = emptyList(), freeLlmModels = emptyList(),
+                freeLlmStatus = tr("FreeLLMAPI desactivado: motor detenido, tus proveedores como antes."))
+        }
     }
     fun onSetFreeLlmModel(v: String) {
         prefs.edit().putString("on_freellm_model", v.trim().ifBlank { "auto" }).apply()
         _online.value = _online.value.copy(freeLlmModel = v.trim().ifBlank { "auto" })
     }
-    fun onSaveFreeLlmKey(key: String) {
-        if (key.isBlank()) {
-            _online.value = _online.value.copy(error = tr("Pega tu clave unificada freellmapi-…")); return
-        }
-        runCatching { com.taocrypt.micmask.online.OnlineEngine.saveKey(
-            ctx, com.taocrypt.micmask.online.FreeLlmApi.PROVIDER_ID, key) }
-            .onSuccess { _online.value = _online.value.copy(error = "",
-                freeLlmStatus = tr("Clave FreeLLMAPI guardada cifrada en el teléfono.")); onRefresh() }
-            .onFailure { _online.value = _online.value.copy(
-                error = tr("No se pudo guardar la clave cifrada.")) }
-    }
-    fun onDeleteFreeLlmKey() {
-        com.taocrypt.micmask.online.OnlineEngine.deleteKey(
-            ctx, com.taocrypt.micmask.online.FreeLlmApi.PROVIDER_ID)
-        _online.value = _online.value.copy(freeLlmStatus = tr("Clave FreeLLMAPI borrada."))
-        onRefresh()
-    }
-    /** Prueba real GET /v1/models contra tu servidor. */
-    fun onTestFreeLlm() {
-        val st = _online.value
-        if (st.busy.isNotEmpty()) return
-        if (st.blocked) {
-            _online.value = st.copy(error = tr("Servicios externos bloqueados. Desbloquea para probar FreeLLMAPI.")); return
-        }
-        val check = com.taocrypt.micmask.online.FreeLlmApi.checkUrl(st.freeLlmUrl)
-        if (!check.ok) { _online.value = st.copy(error = check.warning); return }
-        val key = com.taocrypt.micmask.online.OnlineEngine.loadKey(
-            ctx, com.taocrypt.micmask.online.FreeLlmApi.PROVIDER_ID)
-        if (key == null) {
-            _online.value = st.copy(error = tr("Primero guarda tu clave unificada freellmapi-…")); return
-        }
-        _online.value = st.copy(busy = "freellm", error = "", freeLlmStatus = "")
+    /** Arranca el motor y sincroniza agentes desde claves guardadas. */
+    fun startFreeLlmEngine() {
+        if (!_online.value.freeLlmOn) return
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val models = com.taocrypt.micmask.online.FreeLlmApi.listModels(st.freeLlmUrl, key)
-                _online.value = _online.value.copy(busy = "", freeLlmModels = models,
-                    freeLlmStatus = tr("Conexión correcta con tu servidor: {0} modelos reales.",
-                        models.size) + if (check.warning.isNotEmpty()) " " + check.warning else "")
+                com.taocrypt.micmask.online.FreeLlmEngineService.start(ctx)
+                check(com.taocrypt.micmask.online.FreeLlmApi.waitReady()) {
+                    com.taocrypt.micmask.online.FreeLlmEngineService.ultimoError
+                        .ifEmpty { tr("El motor FreeLLMAPI interno no arrancó.") }
+                }
+                val sync = com.taocrypt.micmask.online.FreeLlmApi.syncAgents(ctx)
+                _online.value = _online.value.copy(
+                    freeLlmAgents = sync.agents, freeLlmModels = sync.models,
+                    freeLlmStatus = if (sync.agents.isEmpty())
+                        tr("Motor interno activo, pero no hay agentes: guarda una clave compatible (OpenAI, Claude, Google, Groq, OpenRouter…) en Online y se detectará sola.")
+                    else tr("Motor interno activo: {0} agentes detectados ({1}), {2} modelos reales. Si un agente agota sus tokens, pasa solo al siguiente.",
+                        sync.agents.size, sync.agents.joinToString(), sync.models.size))
             } catch (t: Throwable) {
-                _online.value = _online.value.copy(busy = "",
-                    error = t.message ?: tr("No se pudo conectar con FreeLLMAPI."))
+                _online.value = _online.value.copy(
+                    error = t.message ?: tr("No se pudo iniciar el motor FreeLLMAPI interno."))
             }
         }
     }
+    /** Resincroniza si el motor está activo (clave añadida/borrada). */
+    fun resyncFreeLlm() { if (_online.value.freeLlmOn) startFreeLlmEngine() }
     fun onSetClaudeModel(model: String) {
         prefs.edit().putString("on_claude_model", model).apply()
         _online.value = _online.value.copy(claudeModel = model)
@@ -5341,7 +5332,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _online.value = _online.value.copy(
                 error = "", status = tr("Clave guardada cifrada en el teléfono."),
             )
-            onRefresh()
+            onRefresh(); resyncFreeLlm()
         }.onFailure {
             _online.value = _online.value.copy(error = tr("No se pudo guardar la clave cifrada."))
         }
@@ -5350,7 +5341,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun onDeleteKey() {
         com.taocrypt.micmask.online.OnlineEngine.deleteKey(ctx, _online.value.provider)
         _online.value = _online.value.copy(status = tr("Clave borrada del teléfono."), error = "")
-        onRefresh()
+        onRefresh(); resyncFreeLlm()
     }
 
     /** Prueba real de conexión con la clave guardada (no envía audio). */
@@ -5460,9 +5451,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val eng = com.taocrypt.micmask.online.OnlineEngine
-        // No. 43: con FreeLLMAPI activado el texto/análisis va a tu
-        // servidor (tus niveles gratuitos); sin puerta de pago de la app,
-        // pero con bloqueo/consentimiento igual. Audio: proveedor elegido.
+        // No. 44: con FreeLLMAPI activado el texto/análisis va al motor
+        // interno (tus niveles gratuitos, failover entre agentes); bloqueo
+        // y consentimiento igual. Audio: proveedor elegido.
         val freeLlmText = st.freeLlmOn
         if (!freeLlmText || samples16k != null) {
             eng.payGateReason(st.provider, st.payConfirmed)?.let {
@@ -5482,16 +5473,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val key = eng.loadKey(ctx, st.provider)
-        val freeKey = if (freeLlmText) eng.loadKey(ctx,
-            com.taocrypt.micmask.online.FreeLlmApi.PROVIDER_ID) else null
-        if (freeLlmText && freeKey == null) {
-            _online.value = st.copy(error = tr(
-                "FreeLLMAPI está activado pero falta tu clave unificada o la URL. Guárdalas en su tarjeta o desactívalo.")); return
-        }
-        if (freeLlmText) {
-            val check = com.taocrypt.micmask.online.FreeLlmApi.checkUrl(st.freeLlmUrl)
-            if (!check.ok) { _online.value = st.copy(error = check.warning); return }
-        }
         if (key == null && samples16k != null) {
             _online.value = st.copy(error = tr("Primero guarda tu clave del proveedor."))
             return
@@ -5518,12 +5499,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 if (st.provider == "claude") {
                     _online.value = _online.value.copy(status =
-                        if (freeLlmText) tr("Analizando con FreeLLMAPI en tu servidor…")
+                        if (freeLlmText) tr("Analizando con el motor FreeLLMAPI interno…")
                         else tr("Analizando con Claude…"))
-                    val analysis = if (freeLlmText)
-                        com.taocrypt.micmask.online.FreeLlmApi.analyze(
-                            st.freeLlmUrl, freeKey!!, st.freeLlmModel, text)
-                    else eng.analyzeClaude(key!!, st.claudeModel, text)
+                    val analysis = if (freeLlmText) {
+                        val r = com.taocrypt.micmask.online.FreeLlmApi.analyze(
+                            ctx, st.freeLlmModel, text)
+                        if (r.usedModel.isNotEmpty()) _online.value =
+                            _online.value.copy(freeLlmLastUsed = r.usedModel)
+                        r.text
+                    } else eng.analyzeClaude(key!!, st.claudeModel, text)
                     _online.value = _online.value.copy(
                         busy = "", recognized = text, translated = analysis,
                         elapsedMs = System.currentTimeMillis() - t0, status = "")
@@ -5538,8 +5522,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     tr("El idioma de origen y destino es el mismo ({0}). Cambia el destino.", src))
                 _online.value = _online.value.copy(status = tr("Traduciendo…"))
                 val out = if (freeLlmText) {
-                    com.taocrypt.micmask.online.FreeLlmApi.translate(
-                        st.freeLlmUrl, freeKey!!, st.freeLlmModel, text, src, st.dstLang)
+                    val r = com.taocrypt.micmask.online.FreeLlmApi.translate(
+                        ctx, st.freeLlmModel, text, src, st.dstLang)
+                    if (r.usedModel.isNotEmpty()) _online.value =
+                        _online.value.copy(freeLlmLastUsed = r.usedModel)
+                    r.text
                 } else if (st.provider == "openai") {
                     eng.translateOpenAi(key!!, text, src, st.dstLang)
                 } else {
