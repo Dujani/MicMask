@@ -2,6 +2,7 @@ package com.taocrypt.micmask.ui2
 
 import android.os.Build
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -81,11 +82,18 @@ internal fun Omega3DHero(
     var angle by remember { mutableFloatStateOf(24f) }
     var lastNanos by remember { mutableFloatStateOf(0f) }
 
+    SideEffect {
+        filamentView.antiAliasing = View.AntiAliasing.NONE
+        filamentView.bloomOptions = View.BloomOptions().apply { enabled = false }
+        filamentView.ambientOcclusionOptions =
+            View.AmbientOcclusionOptions().apply { enabled = false }
+        filamentView.dynamicResolutionOptions =
+            View.DynamicResolutionOptions().apply { enabled = false }
+    }
     SceneView(
         modifier = modifier,
         engine = engine,
         view = filamentView,
-        renderQuality = null,
         cameraNode = cameraNode,
         cameraManipulator = null,
         surfaceType = SurfaceType.TextureSurface,
