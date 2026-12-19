@@ -111,6 +111,29 @@ object ResumableDownload {
      * la instantánea con la anterior para que no salte en cada tick. Si no
      * avanzó el reloj o no bajó nada, conserva la anterior.
      */
+    /** No.49 B17: único bucle de copia descarga: cancelable, progreso por bytes. */
+    fun pump(input: java.io.InputStream, out: java.io.OutputStream, start: Long = 0L,
+             isCancelled: () -> Boolean = { Thread.currentThread().isInterrupted },
+             onBytes: (Long) -> Unit = {}): Long {
+        var done = start; val buf = ByteArray(1 shl 16)
+        while (true) {
+            if (isCancelled()) throw InterruptedException()
+            val n = input.read(buf); if (n < 0) break
+            out.write(buf, 0, n); done += n; onBytes(done)
+        }
+        return done
+    }
+
+    /** No.49: SHA-256 único de archivo. */
+    fun sha256Hex(file: java.io.File): String {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().buffered(1 shl 16).use { ins ->
+            val b = ByteArray(1 shl 16)
+            while (true) { val n = ins.read(b); if (n < 0) break; md.update(b, 0, n) }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
     fun smoothSpeed(prevBps: Long, prevBytes: Long, prevMs: Long, bytes: Long, nowMs: Long): Long {
         val dt = nowMs - prevMs
         val db = bytes - prevBytes

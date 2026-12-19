@@ -59,4 +59,15 @@ class ResumableDownloadTest {
         assertFalse(ResumableDownload.retryable(java.io.IOException("sha256 不符")))
         assertFalse(ResumableDownload.retryable(InterruptedException()))
     }
+
+    @Test fun pumpProgressCancelAndSha() {
+        val out = java.io.ByteArrayOutputStream(); var last = 0L
+        val done = ResumableDownload.pump(java.io.ByteArrayInputStream(ByteArray(200_000){1}), out, 50) { last = it }
+        assertEquals(200_050L, done); assertEquals(done, last); assertEquals(200_000, out.size())
+        var calls = 0
+        try { ResumableDownload.pump(java.io.ByteArrayInputStream(ByteArray(200_000)), java.io.ByteArrayOutputStream(), 0, { ++calls > 1 }); assertTrue(false) }
+        catch (_: InterruptedException) { }
+        val f = java.io.File.createTempFile("sha", ".bin"); f.writeText("abc")
+        assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", ResumableDownload.sha256Hex(f)); f.delete()
+    }
 }
