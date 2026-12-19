@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -313,7 +316,7 @@ internal fun CpuRamGauges(modifier: Modifier = Modifier) {
                 val arc = MiuixTheme.colorScheme.primary
                 androidx.compose.foundation.Canvas(
                     Modifier.padding(2.dp)
-                        .androidx.compose.foundation.layout.size(96.dp),
+                        .size(96.dp),
                 ) {
                     drawArc(
                         track, 135f, 270f, false,
@@ -345,7 +348,7 @@ internal fun CpuRamGauges(modifier: Modifier = Modifier) {
             )
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            Gauge("RAM", ramPct, ramGb.ifEmpty { tr("sin datos") })
+            Gauge("RAM", ramPct, if (ramGb.isEmpty()) tr("sin datos") else ramGb)
         }
     }
 }

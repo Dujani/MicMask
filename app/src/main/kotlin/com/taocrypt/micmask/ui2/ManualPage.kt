@@ -488,7 +488,7 @@ internal object Md {
 internal object ManualSearch {
     fun normalize(s: String): String =
         java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD)
-            .replace(Regex("\p{Mn}+"), "").lowercase()
+            .replace(Regex("\\p{Mn}+"), "").lowercase()
 
     private fun text(b: Md.Block): String = when (b) {
         is Md.Block.Heading -> b.text
@@ -505,7 +505,7 @@ internal object ManualSearch {
     /** Vacío = todo. Con consulta: cada sección (título + bloques hasta el
      *  siguiente título de nivel ≤2) que contenga todas las palabras. */
     fun filter(blocks: List<Md.Block>, query: String): List<Md.Block> {
-        val words = normalize(query).split(Regex("\s+")).filter { it.isNotEmpty() }
+        val words = normalize(query).split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (words.isEmpty()) return blocks
         val sections = ArrayList<List<Md.Block>>()
         var cur = ArrayList<Md.Block>()
