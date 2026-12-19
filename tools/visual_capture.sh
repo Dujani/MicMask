@@ -37,6 +37,17 @@ shot "calentamiento" 1 ""
 adb shell pm clear $PKG >/dev/null || true
 for n in $(seq 1 30); do shot "$(printf 'diseno-%02d' "$n")" "$n" ""; done
 shot "lista-disenos" 1 theme
+# No. 45: panel FREELLMAPI en Online (emulador CI, datos reales sin claves)
+adb shell am force-stop $PKG
+adb shell am start -n $PKG/.MainActivity --ez visual_ci true --ei visual_design 1 --es visual_screen online >/dev/null
+sleep 8
+for i in $(seq 1 80); do
+  timeout 12 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  if timeout 8 adb shell cat /sdcard/ui.xml 2>/dev/null | grep -qi "PANEL DE CONTROL\|Panel de control"; then break; fi
+  adb shell input swipe 504 1900 504 300 250; sleep 1
+done
+adb shell screencap -p /sdcard/panel-freellmapi.png && adb pull /sdcard/panel-freellmapi.png "$OUT/panel-freellmapi.png" >/dev/null
+ls -l "$OUT/panel-freellmapi.png"
 shot "principal" 0 ""
 adb shell wm size reset; adb shell wm density reset
 ls -l "$OUT"

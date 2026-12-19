@@ -2,6 +2,8 @@ package com.taocrypt.micmask.ui2
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import android.app.ActivityManager
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,10 +11,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -29,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -96,6 +101,202 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
             )
         }
     }
+
+    // No. 45: Panel de control FreeLLMAPI con datos reales del motor interno.
+    @Composable
+    fun Gauge(label: String, pct: Int?, detail: String, proximamente: Boolean) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(horizontal = 4.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                val track = MiuixTheme.colorScheme.secondaryContainer
+                val arc = MiuixTheme.colorScheme.primary
+                Canvas(Modifier.padding(2.dp).size(96.dp)) {
+                    drawArc(track, 135f, 270f, false,
+                        style = Stroke(width = 10f))
+                    if (pct != null) drawArc(arc, 135f, 270f * pct.coerceIn(0, 100) / 100f,
+                        false, style = Stroke(width = 10f))
+                }
+                Text(if (pct != null) "$pct %" else "—", fontSize = persFontSize(17f),
+                    fontWeight = persFontWeight(FontWeight.SemiBold))
+            }
+            Text(label, fontSize = persFontSize(14f),
+                fontWeight = persFontWeight(FontWeight.SemiBold))
+            Text(detail, fontSize = persFontSize(11f), color = Dim)
+            if (proximamente) Text(tr("PRÓXIMAMENTE"), fontSize = persFontSize(11f),
+                color = Color(0xFFE5484D), fontWeight = persFontWeight(FontWeight.SemiBold))
+        }
+    }
+
+    @Composable
+    fun FreeLlmPanel() {
+        var tick by remember { mutableStateOf(0) }
+        var pingMs by remember { mutableStateOf(-1L) }
+        var cpuPct by remember { mutableStateOf<Int?>(null) }
+        LaunchedEffect(on.freeLlmOn) {
+            var lastCpu = android.os.Process.getElapsedCpuTime()
+            var lastWall = android.os.SystemClock.elapsedRealtime()
+            while (true) {
+                kotlinx.coroutines.delay(1000)
+                tick++
+                if (on.freeLlmOn) {
+                    pingMs = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        com.taocrypt.micmask.online.FreeLlmEngineService.pingMs() }
+                    val cpu = android.os.Process.getElapsedCpuTime()
+                    val wall = android.os.SystemClock.elapsedRealtime()
+                    val cores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+                    if (wall > lastWall) cpuPct =
+                        (((cpu - lastCpu).toFloat() / (wall - lastWall)) / cores * 100)
+                            .toInt().coerceIn(0, 100)
+                    lastCpu = cpu; lastWall = wall
+                } else { pingMs = -1L; cpuPct = null }
+            }
+        }
+        val estadoMotor = if (!on.freeLlmOn) "DETENIDO"
+            else com.taocrypt.micmask.online.FreeLlmEngineService.estado
+        val mem = remember(tick) {
+            val am = ctx.getSystemService(ActivityManager::class.java)
+            val mi = ActivityManager.MemoryInfo(); am?.getMemoryInfo(mi); mi }
+        val ramPct = if (mem.totalMem > 0)
+            ((mem.totalMem - mem.availMem) * 100 / mem.totalMem).toInt() else null
+        val ramGb = "%.1f / %.1f GB".format(
+            (mem.totalMem - mem.availMem) / 1073741824.0, mem.totalMem / 1073741824.0)
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("Panel de control"), fontSize = persFontSize(20f),
+                    fontWeight = persFontWeight(FontWeight.SemiBold))
+                Text(tr("Gestiona tu servidor local y tus modelos de IA en un solo lugar"),
+                    fontSize = persFontSize(11f), color = Dim)
+            }
+            Chip("v" + com.taocrypt.micmask.BuildConfig.VERSION_NAME
+                .substringAfterLast("es."), false) {}
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(tr("Servidor local"), fontSize = persFontSize(11f), color = Dim)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("FreeLLMAPI", fontSize = persFontSize(20f),
+                fontWeight = persFontWeight(FontWeight.SemiBold),
+                modifier = Modifier.weight(1f))
+            Chip(tr(estadoMotor), estadoMotor == "ACTIVO") {}
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            Box(Modifier.weight(1f)) {
+                Gauge("CPU", cpuPct,
+                    if (cpuPct != null) tr("proceso MicMask") else tr("sin datos"),
+                    cpuPct == null)
+            }
+            Box(Modifier.weight(1f)) { Gauge("RAM", ramPct, ramGb, false) }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(tr("Servidor local online"), fontSize = persFontSize(14f),
+            fontWeight = persFontWeight(FontWeight.SemiBold))
+        Text("http://127.0.0.1:3217/v1", fontSize = persFontSize(14f),
+            color = MiuixTheme.colorScheme.primary)
+        Text(when {
+            !on.freeLlmOn -> tr("Sin iniciar")
+            on.freeLlmAgents.isEmpty() -> tr("Sin agentes utilizables todavía")
+            else -> tr("Sin clave utilizables: {0} · Con tu clave: {1}",
+                on.freeLlmKeylessAgents.size, on.freeLlmKeyAgents.size)
+        }, fontSize = persFontSize(11f), color = Dim)
+        Text(tr("Tiempo activo {0}",
+            com.taocrypt.micmask.online.FreeLlmApi.formatUptime(
+                com.taocrypt.micmask.online.FreeLlmEngineService.tiempoActivoSeg())),
+            Modifier.padding(top = 4.dp), fontSize = persFontSize(14f))
+        Text(tr("{0} peticiones al motor", on.freeLlmRequests),
+            fontSize = persFontSize(14f))
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip(if (on.freeLlmCatalogEndpoints > 0)
+                    tr("Datos catálogo {0}", on.freeLlmCatalogEndpoints)
+                else tr("Datos catálogo sin datos"), false) {}
+            Chip(if (pingMs >= 0) tr("Red {0} ms", pingMs) else tr("Red sin datos"),
+                false) {}
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Tipo de servidor"), fontSize = persFontSize(17f),
+                fontWeight = persFontWeight(FontWeight.SemiBold),
+                modifier = Modifier.weight(1f))
+            Text(tr("Cambiar"), fontSize = persFontSize(14f),
+                color = MiuixTheme.colorScheme.primary)
+        }
+        val tipo = on.freeLlmServerType
+        @Composable
+        fun RowScope.ServerCard(id: String, titulo: String, subtitulo: String,
+                       detalle: String, proximamente: Boolean) {
+            val sel = tipo == id
+            Box(Modifier.weight(1f).clip(persShape())
+                .background(if (sel) MiuixTheme.colorScheme.primaryContainer
+                    else MiuixTheme.colorScheme.secondaryContainer)
+                .border(if (sel) 2.dp else 1.dp,
+                    if (sel) MiuixTheme.colorScheme.primary else Dim, persShape())
+                .clickable(enabled = !busy) { vm.onSetFreeLlmServerType(id) }
+                .padding(8.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(if (sel) "✓" else "○", fontSize = persFontSize(17f),
+                        color = MiuixTheme.colorScheme.primary)
+                    Text(tr(titulo), fontSize = persFontSize(11f),
+                        fontWeight = persFontWeight(FontWeight.SemiBold))
+                    Text(tr(subtitulo), fontSize = persFontSize(11f),
+                        color = MiuixTheme.colorScheme.primary)
+                    if (proximamente) Text(tr("PRÓXIMAMENTE"),
+                        fontSize = persFontSize(11f), color = Color(0xFFE5484D),
+                        fontWeight = persFontWeight(FontWeight.SemiBold))
+                    Text(tr(detalle), fontSize = persFontSize(11f), color = Dim)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ServerCard("ONLINE", "Servidor local", "online",
+                if (on.freeLlmAgents.isEmpty()) "Sin claves conectadas"
+                else "Agentes con tu clave", false)
+            ServerCard("ANDROID", "Servidor local", "Android",
+                "Sin IA local instalada", true)
+            ServerCard("HIBRIDO", "Servidor híbrido", "Local + Nube",
+                "Solo Online", false)
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Familia Endpoints"), fontSize = persFontSize(17f),
+                fontWeight = persFontWeight(FontWeight.SemiBold),
+                modifier = Modifier.weight(1f))
+            Text(tr("{0} activos utilizables", on.freeLlmModels.size),
+                fontSize = persFontSize(11f), color = Dim)
+        }
+        Text(tr("Catálogo del repositorio: {0} endpoints conocidos y {1} proveedores listados. Son catálogo, no agentes utilizables: sin tu clave compatible guardada en Online no dan tokens ni chat.",
+            on.freeLlmCatalogEndpoints, on.freeLlmCatalogProviders),
+            Modifier.padding(top = 4.dp), fontSize = persFontSize(11f), color = Dim)
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f).clip(persShape())
+                .background(MiuixTheme.colorScheme.secondaryContainer).padding(12.dp)) {
+                Text(tr("Endpoints"), fontSize = persFontSize(14f),
+                    fontWeight = persFontWeight(FontWeight.SemiBold))
+                Text(if (on.freeLlmCatalogEndpoints > 0)
+                        on.freeLlmCatalogEndpoints.toString() + " " + tr("de catálogo")
+                    else "—", fontSize = persFontSize(20f),
+                    fontWeight = persFontWeight(FontWeight.SemiBold))
+                Text("/v1/chat/completions · /v1/models",
+                    fontSize = persFontSize(11f), color = Dim)
+                Text(tr("Utilizables con tu clave: {0}", on.freeLlmModels.size),
+                    fontSize = persFontSize(11f), color = Dim)
+            }
+            Column(Modifier.weight(1f).clip(persShape())
+                .background(MiuixTheme.colorScheme.secondaryContainer).padding(12.dp)) {
+                Text(tr("Proveedores"), fontSize = persFontSize(14f),
+                    fontWeight = persFontWeight(FontWeight.SemiBold))
+                Text(on.freeLlmAgents.size.toString(), fontSize = persFontSize(20f),
+                    fontWeight = persFontWeight(FontWeight.SemiBold))
+                Text(tr("Sin clave: {0}", on.freeLlmKeylessAgents.joinToString()
+                    .ifEmpty { tr("ninguno") }),
+                    fontSize = persFontSize(11f), color = Dim)
+                Text(tr("Con tu clave: {0}", on.freeLlmKeyAgents.joinToString()
+                    .ifEmpty { tr("sin configurar") }),
+                    fontSize = persFontSize(11f), color = Dim)
+            }
+        }
+    }
+
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -252,11 +453,17 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                 )
                 Text(tr("Motor FreeLLMAPI dentro de MicMask: sin URL ni clave que escribir. Al activarlo se conecta solo, detecta los agentes de tus claves guardadas en Online y, si un agente agota sus tokens, pasa automáticamente al siguiente. No es una bolsa automática de cuota y no se promete cuota. Audio FreeLLMAPI no conectado: no se simula."),
                     Modifier.padding(top = 6.dp), fontSize = persFontSize(14f), color = Dim)
+                FreeLlmPanel()
                 if (on.freeLlmOn && on.freeLlmAgents.isNotEmpty())
-                    Text(tr("Agentes detectados: {0}", on.freeLlmAgents.joinToString()),
+                    Text(tr("Agentes utilizables detectados: {0}", on.freeLlmAgents.joinToString()),
                         Modifier.padding(top = 8.dp), fontSize = persFontSize(14f))
                 if (on.freeLlmLastUsed.isNotEmpty())
                     Text(tr("Último modelo usado: {0}", on.freeLlmLastUsed),
+                        Modifier.padding(top = 4.dp), fontSize = persFontSize(14f), color = Dim)
+                if (on.freeLlmLastProvider.isNotEmpty() || on.freeLlmLastLatencyMs > 0)
+                    Text(tr("Último proveedor: {0} · {1} ms · {2} tokens",
+                        on.freeLlmLastProvider.ifEmpty { "—" },
+                        on.freeLlmLastLatencyMs, on.freeLlmLastTokens),
                         Modifier.padding(top = 4.dp), fontSize = persFontSize(14f), color = Dim)
                 Spacer(Modifier.height(10.dp))
                 Text(tr("Modelo: auto o uno real detectado por el motor"), fontSize = persFontSize(14f), color = Dim)

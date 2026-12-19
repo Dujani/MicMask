@@ -51,6 +51,44 @@ object FreeLlmApi {
 
     data class AgentKey(val platform: String, val key: String, val label: String)
 
+    /** No. 45: tipo de servidor del Panel de control (persistido). */
+    enum class ServerType { ONLINE, ANDROID, HIBRIDO;
+        companion object { fun fromStored(v: String?) = entries.firstOrNull { it.name == v } ?: ONLINE }
+    }
+    /** Solo ONLINE e HÍBRIDO dejan participar agentes API con clave propia. */
+    fun onlineAgentsParticipate(t: ServerType) = t != ServerType.ANDROID
+    /** IA local Android: sin runtime/modelo local conectado en MicMask. */
+    fun androidLocalReady() = false
+
+    data class Catalog(val endpoints: Int, val providers: Int)
+    /**
+     * Catálogo del repositorio/motor (proveedores/endpoints/modelos
+     * listados) NO es agentes utilizables: sin clave compatible guardada
+     * en Online de MicMask no dan tokens ni chat. Nunca claves ajenas.
+     */
+    fun parseCatalog(json: String): Catalog {
+        val endpoints = Regex("\"id\"\\s*:\\s*(?:\\d+|\"[^\"]+\")").findAll(json).count()
+        val providers = Regex("\"platform\"\\s*:\\s*\"([^\"]+)\"").findAll(json)
+            .map { it.groupValues[1] }.distinct().count()
+        return Catalog(endpoints, providers)
+    }
+    /**
+     * No. 45: proveedores sin clave del motor embebido (verificado en el
+     * bundle: Kilo 200 req/h por IP anónimo, Pollinations, LLM7, OVH y
+     * AI Horde). Se auto-registran con el sentinel interno "no-key" del
+     * propio motor; no es clave de nadie ni del usuario.
+     */
+    val KEYLESS_PLATFORMS = listOf("kilo", "pollinations", "llm7", "ovh", "aihorde")
+    const val KEYLESS_SENTINEL = "no-key"
+    fun keylessPlan(): List<AgentKey> = KEYLESS_PLATFORMS.map {
+        AgentKey(it, KEYLESS_SENTINEL, "micmask-keyless-$it") }
+    /** Utilizables = agentes con clave propia; catálogo aparte. */
+    fun usableProviders(agents: List<String>) = agents.distinct().size
+    fun formatUptime(totalSec: Long): String {
+        val s = totalSec.coerceAtLeast(0)
+        return "%02d:%02d:%02d".format(s / 3600, (s % 3600) / 60, s % 60)
+    }
+
     /**
      * Plan de sincronización puro: de las claves guardadas en Online
      * (proveedor -> clave, sin registrarlas) a agentes del motor.
@@ -205,19 +243,22 @@ object FreeLlmApi {
         return key
     }
 
-    data class SyncResult(val agents: List<String>, val models: List<String>)
+    data class SyncResult(val agents: List<String>, val models: List<String>,
+                          val catalog: Catalog = Catalog(0, 0),
+                          val keylessAgents: List<String> = emptyList(),
+                          val keyAgents: List<String> = emptyList())
 
     /**
      * Sincroniza agentes desde las claves guardadas en Online y detecta
      * modelos reales. Idempotente: borra claves micmask-* anteriores del
      * motor y registra las actuales. Sin claves compatibles, agents vacío.
      */
-    fun syncAgents(ctx: Context): SyncResult {
+    fun syncAgents(ctx: Context, includeOnline: Boolean = true): SyncResult {
         val eng = OnlineEngine
         val stored = Providers.ALL.mapNotNull { p ->
             eng.loadKey(ctx, p.id)?.let { p.id to it }
         }.toMap()
-        val plan = planAgents(stored)
+        val plan = if (includeOnline) planAgents(stored) else emptyList()
         // Limpiar registros anteriores creados por MicMask.
         val existing = authed(ctx, "GET", "/api/keys")
         if (existing.code in 200..299) {
@@ -231,15 +272,30 @@ object FreeLlmApi {
                 }
         }
         val agents = mutableListOf<String>()
+        val keylessAgents = mutableListOf<String>()
+        if (includeOnline) for (agent in keylessPlan()) {
+            val body = "{\"platform\":\"" + OnlineEngine.jsonEscape(agent.platform) +
+                "\",\"apiKey\":\"" + KEYLESS_SENTINEL +
+                "\",\"label\":\"" + OnlineEngine.jsonEscape(agent.label) + "\"}"
+            val r = authed(ctx, "POST", "/api/keys", body)
+            if (r.code in 200..299) { agents += agent.platform; keylessAgents += agent.platform }
+        }
+        val keyAgents = mutableListOf<String>()
         for (agent in plan) {
             val body = "{\"platform\":\"" + OnlineEngine.jsonEscape(agent.platform) +
                 "\",\"apiKey\":\"" + OnlineEngine.jsonEscape(agent.key) +
                 "\",\"label\":\"" + OnlineEngine.jsonEscape(agent.label) + "\"}"
             val r = authed(ctx, "POST", "/api/keys", body)
-            if (r.code in 200..299) agents += agent.platform
+            if (r.code in 200..299) { agents += agent.platform; keyAgents += agent.platform }
         }
         val models = if (agents.isEmpty()) emptyList() else listModels(ctx)
-        return SyncResult(agents.distinct(), models)
+        // Catálogo listado por el motor: informativo, no utilizable sin clave.
+        val catalog = runCatching {
+            val r = authed(ctx, "GET", "/api/models")
+            if (r.code in 200..299) parseCatalog(r.body) else Catalog(0, 0)
+        }.getOrDefault(Catalog(0, 0))
+        return SyncResult(agents.distinct(), models, catalog,
+            keylessAgents.distinct(), keyAgents.distinct())
     }
 
     fun listModels(ctx: Context): List<String> {
@@ -248,7 +304,14 @@ object FreeLlmApi {
         return parseModelIds(r.body)
     }
 
-    data class ChatResult(val text: String, val usedModel: String)
+    data class ChatResult(val text: String, val usedModel: String,
+                          val provider: String = "", val totalTokens: Int = 0)
+    fun parseProvider(json: String): String =
+        (OnlineEngine.extractJsonString(json, "provider")
+            ?: OnlineEngine.extractJsonString(json, "platform"))?.trim().orEmpty()
+    fun parseTotalTokens(json: String): Int =
+        Regex("\"total_tokens\"\\s*:\\s*(\\d+)").find(json)
+            ?.groupValues?.get(1)?.toIntOrNull() ?: 0
 
     /** Chat con failover del motor: 429/cuota pasa solo al siguiente agente. */
     fun chat(ctx: Context, model: String, system: String, user: String): ChatResult {
@@ -262,7 +325,8 @@ object FreeLlmApi {
         check(r.code in 200..299) { httpError(r.code) }
         val text = OnlineEngine.extractJsonString(r.body, "content")?.trim()
             ?: throw IllegalStateException(tr("FreeLLMAPI interno no devolvió texto."))
-        return ChatResult(text, parseUsedModel(r.body))
+        return ChatResult(text, parseUsedModel(r.body), parseProvider(r.body),
+            parseTotalTokens(r.body))
     }
 
     fun translate(ctx: Context, model: String, text: String,

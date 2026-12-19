@@ -87,6 +87,9 @@ object WhatsNew {
         "No. 44: 1. Motor FreeLLMAPI interno — Descripción: el motor va dentro de MicMask y arranca solo al activar el interruptor, sin URL ni clave unificada que escribir; la cuenta y la clave interna se generan solas en el teléfono.",
         "No. 44: 2. Agentes automáticos con relevo — Descripción: detecta los agentes de tus claves guardadas en Online, lista sus modelos reales y, si un agente agota sus tokens, pasa automáticamente al siguiente.",
         "No. 44: 3. Honesto y sin simular — Descripción: sin claves compatibles lo dice claramente sin inventar agentes ni cuota; desactivado el motor se detiene y tus proveedores quedan como antes; el audio sigue con tu proveedor elegido.",
+        "No. 45: 1. Panel de control FreeLLMAPI — Descripción: dentro de FREELLMAPI, estado del servidor local, CPU y RAM reales, dirección interna, tiempo activo, peticiones al motor, datos de catálogo y red con latencia real.",
+        "No. 45: 2. Tipo de servidor — Descripción: Servidor local online, Servidor local Android con PRÓXIMAMENTE hasta conectar IA local, y Servidor híbrido Solo Online; la selección persistida decide qué agentes participan.",
+        "No. 45: 3. Catálogo no es agentes — Descripción: Familia Endpoints distingue endpoints de catálogo conocidos de agentes y modelos utilizables, que solo existen con tu clave compatible guardada en Online; el repositorio no da tokens sin clave.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -160,5 +163,8 @@ object WhatsNew {
         "No. 44: 1. Internal FreeLLMAPI engine — Description: the engine lives inside MicMask and starts by itself when you flip the switch, with no URL or unified key to type; the local account and internal key are generated on the phone.",
         "No. 44: 2. Automatic agents with failover — Description: it detects the agents from your keys saved in Online, lists their real models and, when an agent runs out of tokens, automatically moves to the next one.",
         "No. 44: 3. Honest, no simulation — Description: with no compatible keys it says so clearly without inventing agents or quota; off, the engine stops and your providers stay as before; audio stays with your chosen provider.",
+        "No. 45: 1. FreeLLMAPI control panel — Description: inside FREELLMAPI, local server state, real CPU and RAM, internal address, uptime, engine requests, catalog data and real network latency.",
+        "No. 45: 2. Server type — Description: Local online server, Local Android server marked COMING SOON until local AI is connected, and Hybrid server Online only; the persisted choice decides which agents take part.",
+        "No. 45: 3. Catalog is not agents — Description: Endpoint family separates known catalog endpoints from usable agents and models, which only exist with your compatible key saved in Online; the repository gives no tokens without a key.",
     )
 }

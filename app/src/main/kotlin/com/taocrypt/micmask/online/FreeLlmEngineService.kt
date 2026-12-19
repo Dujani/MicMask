@@ -48,6 +48,16 @@ class FreeLlmEngineService : Service() {
 
         @Volatile var estado: String = "DETENIDO"
         @Volatile var ultimoError: String = ""
+        /** No. 45 panel: arranque real para tiempo activo. */
+        @Volatile var iniciadoEnElapsedMs: Long = 0L
+        fun tiempoActivoSeg(): Long = if (estado == "ACTIVO" && iniciadoEnElapsedMs > 0)
+            ((android.os.SystemClock.elapsedRealtime() - iniciadoEnElapsedMs) / 1000)
+                .coerceAtLeast(0) else 0L
+        /** Latencia real del ping local en ms; -1 sin respuesta. */
+        fun pingMs(): Long = runCatching {
+            val t0 = System.nanoTime()
+            if (!ping()) -1L else (System.nanoTime() - t0) / 1_000_000
+        }.getOrDefault(-1L)
 
         fun start(ctx: Context) {
             val i = Intent(ctx, FreeLlmEngineService::class.java)
@@ -74,7 +84,7 @@ class FreeLlmEngineService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        estado = "INICIANDO"; ultimoError = ""
+        estado = "INICIANDO"; ultimoError = ""; iniciadoEnElapsedMs = 0L
         try {
             val nm = getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(NotificationChannel(
@@ -116,7 +126,10 @@ class FreeLlmEngineService : Service() {
             Thread({
                 val inicio = System.currentTimeMillis()
                 while (!detener && p.isAlive) {
-                    if (ping()) { estado = "ACTIVO"; ultimoError = ""; break }
+                    if (ping()) { estado = "ACTIVO"; ultimoError = ""
+                        if (iniciadoEnElapsedMs == 0L)
+                            iniciadoEnElapsedMs = android.os.SystemClock.elapsedRealtime()
+                        break }
                     if (System.currentTimeMillis() - inicio > 60_000) break
                     Thread.sleep(1000)
                 }
@@ -234,6 +247,7 @@ class FreeLlmEngineService : Service() {
         }
         proceso = null
         liberarWakeLock()
+        iniciadoEnElapsedMs = 0L
         if (estado != "ERROR") estado = "DETENIDO"
         super.onDestroy()
     }
