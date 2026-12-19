@@ -362,24 +362,30 @@ fun V2App(vm: MainViewModel) {
                 }
             }
             kotlinx.coroutines.delay(2000)
-            val u = com.taocrypt.micmask.update.Updater.state.value
-            if (u is com.taocrypt.micmask.update.Updater.State.Idle ||
-                u is com.taocrypt.micmask.update.Updater.State.Fail)
-                com.taocrypt.micmask.update.Updater.check(ctx, silent = true, automatic = true)
-            com.taocrypt.micmask.update.UpstreamNotice.check(ctx)
+            if (!com.taocrypt.micmask.VisualCi.active) {
+                val u = com.taocrypt.micmask.update.Updater.state.value
+                if (u is com.taocrypt.micmask.update.Updater.State.Idle ||
+                    u is com.taocrypt.micmask.update.Updater.State.Fail)
+                    com.taocrypt.micmask.update.Updater.check(ctx, silent = true, automatic = true)
+                com.taocrypt.micmask.update.UpstreamNotice.check(ctx)
+            }
         }
         // No. 25: detectar actualización aunque la app ya esté abierta:
         // comprobación periódica y al cambiar de pantalla (con freno interno).
         LaunchedEffect(Unit) {
             while (true) {
                 kotlinx.coroutines.delay(com.taocrypt.micmask.update.Updater.PERIODIC_MS)
-                com.taocrypt.micmask.update.Updater.checkIfDue(ctx)
-                com.taocrypt.micmask.update.UpstreamNotice.checkIfDue(ctx)
+                if (!com.taocrypt.micmask.VisualCi.active) {
+                    com.taocrypt.micmask.update.Updater.checkIfDue(ctx)
+                    com.taocrypt.micmask.update.UpstreamNotice.checkIfDue(ctx)
+                }
             }
         }
         LaunchedEffect(navStack, mainPage) {
-            com.taocrypt.micmask.update.Updater.checkIfDue(ctx, screenChange = true)
-            com.taocrypt.micmask.update.UpstreamNotice.checkIfDue(ctx, screenChange = true)
+            if (!com.taocrypt.micmask.VisualCi.active) {
+                com.taocrypt.micmask.update.Updater.checkIfDue(ctx, screenChange = true)
+                com.taocrypt.micmask.update.UpstreamNotice.checkIfDue(ctx, screenChange = true)
+            }
         }
         LaunchedEffect(updState) {
             val u = updState
@@ -387,8 +393,10 @@ fun V2App(vm: MainViewModel) {
                 com.taocrypt.micmask.update.Updater.shouldAutoShow(ctx, u.r.tag))
                 com.taocrypt.micmask.update.Updater.dialog.value = true
         }
-        com.taocrypt.micmask.update.UpdateDialog(st.liveOn)
-        com.taocrypt.micmask.update.UpstreamNoticeDialog()
+        if (!com.taocrypt.micmask.VisualCi.active) {
+            com.taocrypt.micmask.update.UpdateDialog(st.liveOn)
+            com.taocrypt.micmask.update.UpstreamNoticeDialog()
+        }
         // round10：分享 / 打开方式进来的普通音频 → 选「文件变声 / 导入本地音频 / 加入音效包」
         if (st.shareAudioAsk.isNotEmpty()) {
             fun go(r: String?) { r?.let { if (it == "@sfx") { goHome(); PageJump.go(2) } else openSub(it) } }
