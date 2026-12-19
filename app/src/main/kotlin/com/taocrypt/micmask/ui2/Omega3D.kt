@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import com.google.android.filament.Engine
 import com.google.android.filament.LightManager
 import com.google.android.filament.View
 import com.taocrypt.micmask.VisualCi
@@ -52,7 +53,20 @@ internal fun Omega3DHero(
     secondary: Color,
     modifier: Modifier = Modifier,
 ) {
-    val engine = rememberEngine()
+    val emulator = Build.FINGERPRINT.contains("generic") ||
+        Build.FINGERPRINT.contains("sdk_gphone") ||
+        Build.MODEL.contains("sdk_gphone") ||
+        Build.HARDWARE.contains("ranchu") ||
+        Build.HARDWARE.contains("goldfish")
+    // En GPU por software los shaders OpenGL fxaa/blitLow de Filament
+    // abortan; Vulkan (SwiftShader) los compila. Hardware real: OpenGL.
+    val engine = if (emulator) {
+        rememberEngine(engineCreator = { ctx ->
+            Engine.Builder().backend(Engine.Backend.VULKAN).build(ctx)
+        })
+    } else {
+        rememberEngine()
+    }
     val environmentLoader = rememberEnvironmentLoader(engine)
     // FXAA de Filament aborta en GPU por software (emulador CI
     // SwiftShader: "OpenGL program fxaa failed to link"); se apaga el
