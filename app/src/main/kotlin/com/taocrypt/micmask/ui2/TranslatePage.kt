@@ -70,33 +70,9 @@ internal fun TranslatePage(vm: MainViewModel, st: UiState) {
     val opusOk = TranslateEngine.opusSupports(srcEffective, trState.dstLang) &&
         (trState.srcLang == "auto" || TranslateEngine.opusSupports(trState.srcLang, trState.dstLang))
 
-    fun langName(code: String): String = when (code) {
-        "auto" -> tr("Automático"); "es" -> tr("Español"); "en" -> tr("Inglés")
-        "pt" -> tr("Portugués"); "fr" -> tr("Francés"); "de" -> tr("Alemán")
-        "it" -> tr("Italiano"); "ja" -> tr("Japonés"); "zh" -> tr("Chino")
-        else -> code
-    }
-
     @Composable
-    fun Chip(label: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
-        Box(
-            Modifier.clip(persShape())
-                .background(
-                    if (selected) MiuixTheme.colorScheme.primary
-                    else MiuixTheme.colorScheme.secondaryContainer,
-                )
-                .clickable(enabled = enabled && !busy) { onClick() }
-                .padding(horizontal = 12.dp, vertical = 9.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                label, fontSize = persFontSize(14f),
-                fontWeight = if (selected) persFontWeight(FontWeight.SemiBold) else persFontWeight(FontWeight.Normal),
-                color = if (selected) MiuixTheme.colorScheme.onPrimary
-                else MiuixTheme.colorScheme.onSecondaryContainer,
-            )
-        }
-    }
+    fun Chip(label: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) =
+        LangChip(label, selected, enabled, busy, onClick)
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -155,7 +131,7 @@ internal fun TranslatePage(vm: MainViewModel, st: UiState) {
                     Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    listOf("pt", "fr", "de", "it", "ja", "zh").forEach { code ->
+                    LangSrcExtra.forEach { code ->
                         Chip(langName(code), trState.srcLang == code) { vm.trSetSrc(code) }
                     }
                 }
@@ -165,7 +141,7 @@ internal fun TranslatePage(vm: MainViewModel, st: UiState) {
                     Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    listOf("es", "en", "pt", "fr").forEach { code ->
+                    LangDstRow1.forEach { code ->
                         Chip(langName(code), trState.dstLang == code) { vm.trSetDst(code) }
                     }
                 }
@@ -173,7 +149,7 @@ internal fun TranslatePage(vm: MainViewModel, st: UiState) {
                     Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    listOf("de", "it", "ja", "zh").forEach { code ->
+                    LangDstRow2.forEach { code ->
                         Chip(langName(code), trState.dstLang == code) { vm.trSetDst(code) }
                     }
                 }

@@ -51,26 +51,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val PerfSummary @Composable get() = MiuixTheme.colorScheme.onSurfaceVariantSummary
 
-@Composable
-private fun PerfChips(items: List<Pair<Int, String>>, sel: Int, enabled: Boolean = true, onPick: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.forEach { (i, t) ->
-            val on = sel == i
-            Box(
-                Modifier.weight(1f).height(34.dp).clip(persShape())
-                    .futuristicButton(persShape(), selected = on)
-                    .clickable(enabled = enabled) { onPick(i) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    t, fontSize = persFontSize(14f), maxLines = 1,
-                    color = if (on) persColors().accent else MiuixTheme.colorScheme.onSecondaryContainer,
-                )
-            }
-        }
-    }
-}
-
 private fun pct(v: Float?): String = v?.let { "%.0f%%".format(it) } ?: tr("未测")
 private fun temp(v: Float?): String = v?.let { "%.1f°C".format(it) } ?: tr("未测")
 
@@ -145,7 +125,7 @@ internal fun PerfSection(vm: MainViewModel, st: UiState) {
     val qnnCtx = LocalContext.current
 
     Text(tr("计算引擎"), Modifier.padding(top = 14.dp), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold))
-    PerfChips(
+    OptionChips(
         listOf(
             ComputeMode.AUTO.v to tr("自动"), ComputeMode.CPU.v to "CPU",
             ComputeMode.GPU.v to "GPU", ComputeMode.NPU.v to "NPU",
@@ -229,7 +209,7 @@ internal fun PerfSection(vm: MainViewModel, st: UiState) {
     PerfMetricsText(rememberPerfSample())
 
     Text(tr("音质保护"), Modifier.padding(top = 14.dp), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold))
-    PerfChips(listOf(QualityGuard.AUTO.v to tr("自动"), QualityGuard.MANUAL.v to tr("手动")), guard.v) {
+    OptionChips(listOf(QualityGuard.AUTO.v to tr("自动"), QualityGuard.MANUAL.v to tr("手动")), guard.v) {
         vm.setQualityGuard(QualityGuard.of(it)); gen++
     }
     Text(
@@ -262,7 +242,7 @@ internal fun PerfSection(vm: MainViewModel, st: UiState) {
             Text(tr("代价：{0}", tr(opt.costKey)), fontSize = persFontSize(14f), color = PerfSummary)
             if (opt.availability != Availability.REAL && opt.noteKey.isNotEmpty())
                 Text(tr(opt.noteKey), fontSize = persFontSize(14f), color = PerfSummary)
-            PerfChips(
+            OptionChips(
                 listOf(OptionMode.AUTO.v to tr("自动"), OptionMode.MANUAL.v to tr("手动"), OptionMode.OFF.v to tr("关")),
                 m.v, enabled = opt.availability != Availability.UNAVAILABLE,
             ) { vm.setPerfOptionMode(opt.id, OptionMode.of(it)); gen++ }

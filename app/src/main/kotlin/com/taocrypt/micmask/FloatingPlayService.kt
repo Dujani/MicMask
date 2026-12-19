@@ -192,7 +192,7 @@ class FloatingPlayService : Service() {
     private fun addBall() {
         val w = wm ?: (getSystemService(Context.WINDOW_SERVICE) as WindowManager).also { wm = it }
 
-        val size = (BALL_DP * resources.displayMetrics.density).toInt()
+        val size = floatDp(resources.displayMetrics.density, BALL_DP)
 
         // Mismo icono del encabezado: micrófono verde en hexágono carmesí
         val container = android.widget.FrameLayout(this).apply { elevation = 8f }

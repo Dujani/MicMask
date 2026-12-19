@@ -22,6 +22,8 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.taocrypt.micmask.L
+import com.taocrypt.micmask.floatDp
+import com.taocrypt.micmask.overlayScreenSize
 import com.taocrypt.micmask.Prefs
 import com.taocrypt.micmask.tr
 
@@ -59,12 +61,10 @@ object LinkOverlayService {
         }
     }
 
-    private fun dp(v: Int) = (v * (app?.resources?.displayMetrics?.density ?: 3f) + 0.5f).toInt()
+    private fun dp(v: Int) = floatDp(app?.resources?.displayMetrics?.density ?: 3f, v, roundHalf = true)
 
     /** 当前屏幕宽高（含系统栏，窗口用 FLAG_LAYOUT_IN_SCREEN 按整屏坐标摆） */
-    private fun screen(wm: WindowManager, c: Context): Pair<Int, Int> =
-        if (Build.VERSION.SDK_INT >= 30) wm.currentWindowMetrics.bounds.let { it.width() to it.height() }
-        else c.resources.displayMetrics.let { it.widthPixels to it.heightPixels }
+    private fun screen(wm: WindowManager, c: Context): Pair<Int, Int> = overlayScreenSize(wm, c.resources)
 
     /** 顶部安全区下沿（状态栏与刘海取大者）；读不到时用 status_bar_height */
     @SuppressLint("DiscouragedApi")

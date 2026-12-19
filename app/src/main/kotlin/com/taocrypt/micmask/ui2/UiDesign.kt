@@ -248,7 +248,7 @@ private fun DesignCardBox(modifier: Modifier = Modifier, onClick: (() -> Unit)? 
 /** Cabecera común: logo hexagonal, MicMask AI Español, botón Normal/Avanzada y título de pestaña. */
 @Composable
 internal fun DesignHeader(page: Int, mode: UiMode, onToggleMode: () -> Unit, status: String, statusSub: String) {
-    val titles = listOf(tr("界面：Cambiar voz"), tr("界面：Transmitir"), tr("界面：Voz"), tr("界面：Ajustes"))
+    val titles = TabTitles
     val kickers = listOf(tr("界面：VOZ EN TIEMPO REAL"), tr("界面：VOZ EN TIEMPO REAL"), tr("界面：BIBLIOTECA Y HERRAMIENTAS"), tr("界面：CONFIGURACIÓN"))
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1275,8 +1275,8 @@ private fun designNavBarShape(): Shape = if (persConfig().shape != 0) persShape(
 
 @Composable
 internal fun DesignBottomBar(page: Int, onClick: (Int) -> Unit) {
-    val items = listOf(Icons.Outlined.Mic to tr("界面：Cambiar voz"), Icons.Outlined.Link to tr("界面：Transmitir"),
-        Icons.Outlined.GraphicEq to tr("界面：Voz"), Icons.Outlined.Settings to tr("界面：Ajustes"))
+    val items = listOf(Icons.Outlined.Mic, Icons.Outlined.Link,
+        Icons.Outlined.GraphicEq, Icons.Outlined.Settings).zip(TabTitles)
     val nav = designStruct.navShape
 
     @Composable

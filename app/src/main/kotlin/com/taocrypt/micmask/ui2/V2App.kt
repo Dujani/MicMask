@@ -610,8 +610,7 @@ private val tabSpring = spring<Float>(dampingRatio = 0.86f, stiffness = 260f)
 
 private data class Tab(val title: String, val icon: ImageVector)
 // 2.1.1-alpha.11：原第 2 栏「效果」（虚拟声卡页）并入「变声」页第 3 段，空出的第 2 栏改为「传音」
-private val Tabs get() = listOf(Tab(tr("界面：Cambiar voz"), MiuixIcons.Mic), Tab(tr("界面：Transmitir"), MiuixIcons.Link), Tab(tr("界面：Voz"), MiuixIcons.Music), Tab(tr("界面：Ajustes"), MiuixIcons.Settings))
-private val TabTitles get() = listOf(tr("界面：Cambiar voz"), tr("界面：Transmitir"), tr("界面：Voz"), tr("界面：Ajustes"))
+private val Tabs get() = TabTitles.zip(listOf(MiuixIcons.Mic, MiuixIcons.Link, MiuixIcons.Music, MiuixIcons.Settings)) { t, i -> Tab(t, i) }
 
 /** 请求主页切到某一页（[page]：0 变声 1 传音 2 语音（音效包）3 设置），请求号递增 */
 /**
@@ -1433,7 +1432,7 @@ private fun AiAdvanced(vm: MainViewModel, st: UiState) {
         Text(tr("音高不变，只改声音的厚薄：往右更细更亮，往左更厚更沉。实验功能，默认 0"), fontSize = persFontSize(14f), color = Summary)
         var fAlgo by remember(vm.aiResetGen.intValue) { mutableIntStateOf(vm.aiFormantAlgo()) }
         Text(tr("共振峰算法"), Modifier.padding(top = 10.dp), fontSize = persFontSize(17f))
-        SchedChips(listOf(0 to tr("PSOLA"), 1 to tr("包络（实验）")), fAlgo) { fAlgo = it; vm.setAiFormantAlgo(it) }
+        OptionChips(listOf(0 to tr("PSOLA"), 1 to tr("包络（实验）")), fAlgo) { fAlgo = it; vm.setAiFormantAlgo(it) }
         Text(if (fAlgo == 1) tr("实验：只挪共振峰不动音高，含清辅音，更耗 CPU，约多 30 ms 延迟") else tr("默认算法：只处理有声的部分，几乎不耗 CPU、不加延迟"),
             fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 6.dp))
         var pl by remember(vm.aiResetGen.intValue) { mutableStateOf(vm.aiPhaseLock()) }
@@ -1534,11 +1533,11 @@ private fun SchedDiag(vm: MainViewModel) {
     Text(tr("排查卡顿、延迟、咬字变差用。本机默认：{0}。改调度方式会重新加载模型", if (mtk) tr("天玑，走 PR #3 调度（积压 3 块、静音优先）") else tr("非天玑，走 27 版调度（积压不处理）")),
         fontSize = persFontSize(14f), color = Summary)
     Text(tr("调度方式"), Modifier.padding(top = 10.dp), fontSize = persFontSize(17f))
-    SchedChips(listOf(0 to tr("自动"), 1 to tr("27 版调度"), 2 to tr("PR #3 调度")), mode) { vm.setAiSchedMode(it); gen++ }
+    OptionChips(listOf(0 to tr("自动"), 1 to tr("27 版调度"), 2 to tr("PR #3 调度")), mode) { vm.setAiSchedMode(it); gen++ }
     Text(tr("当前生效：{0}。27 版调度 = 和 2.1.1-alpha.27 一样：绑大核、处理跟不上时丢块补静音、不用测速配置；PR #3 调度 = 天玑优化：交给系统调度、用联合测速配置、积压与起播缓冲处理",
         if (pr3) tr("PR #3 调度") else tr("27 版调度")), fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 6.dp))
     Text(tr("输入积压处理"), Modifier.padding(top = 10.dp), fontSize = persFontSize(17f))
-    SchedChips(listOf(0 to tr("关"), 1 to tr("1.5 块"), 2 to tr("3 块")), backlog) { vm.setAiBacklog(it); gen++ }
+    OptionChips(listOf(0 to tr("关"), 1 to tr("1.5 块"), 2 to tr("3 块")), backlog) { vm.setAiBacklog(it); gen++ }
     Text(tr("处理跟不上、录音越积越多时怎么办。积压超过 1.5 块就先压缩句间停顿（只删静音），超过上限才丢最旧的说话段。关 = 不处理（27 版行为），延迟可能越来越大。本路径默认：{0}",
         if (com.taocrypt.micmask.RvcSched.defaultBacklog(pr3) == com.taocrypt.micmask.RvcBacklog.OFF) tr("关") else tr("3 块")),
         fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 6.dp))
@@ -1551,22 +1550,6 @@ private fun SchedDiag(vm: MainViewModel) {
     var grey by remember(g) { mutableStateOf(vm.aiNpuGrey()) }
     SwitchPreference(checked = grey, onCheckedChange = { grey = it; vm.setAiNpuGrey(it); gen++ }, title = tr("NPU 校验不够时退 NEON"),
         summary = tr("NPU 声码器校验差一点（15–20 dB）没通过时，先试 NEON fp16（跟得上才用），否则用 ORT。关 = 27 版行为（直接按测速选）。只对骁龙 NPU 有用。本路径默认：{0}。下次加载模型生效", if (com.taocrypt.micmask.RvcSched.defaultNpuGrey(pr3)) tr("开") else tr("关")))
-}
-
-/** 调度诊断里的一排选项块 */
-@Composable
-private fun SchedChips(items: List<Pair<Int, String>>, sel: Int, onPick: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.forEach { (i, t) ->
-            val on = sel == i
-            Box(Modifier.weight(1f).height(34.dp).clip(persShape())
-                .futuristicButton(persShape(), selected = on)
-                .clickable { onPick(i) }, contentAlignment = Alignment.Center) {
-                Text(t, fontSize = persFontSize(14f), maxLines = 1,
-                    color = if (on) persColors().accent else MiuixTheme.colorScheme.onSecondaryContainer)
-            }
-        }
-    }
 }
 
 /** 高级页分组小标题 + 一行说明 */

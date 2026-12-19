@@ -80,21 +80,6 @@ internal class ClipPlayer {
     fun stop() { runCatching { mp?.release() }; mp = null; playingKey = null }
 }
 
-/** 带标题、数值和说明的滑块 */
-@Composable
-internal fun LabeledSlider(title: String, value: String, hint: String?, v: Float, range: ClosedFloatingPointRange<Float>,
-                           steps: Int = 0, enabled: Boolean = true, onValueClick: (() -> Unit)? = null, onChange: (Float) -> Unit) {
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f), fontSize = persFontSize(17f))
-            Text(value, fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary, modifier = if (onValueClick != null && enabled) Modifier.clickable { onValueClick() } else Modifier)
-        }
-        if (hint != null) Text(hint, fontSize = persFontSize(14f), color = Dim)
-        Spacer(Modifier.height(6.dp))
-        Slider(value = v.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range, steps = steps, enabled = enabled)
-    }
-}
-
 /** 文本转语音（GPT-SoVITS）页 */
 @Composable
 internal fun TtsPage(vm: MainViewModel, st: UiState) {

@@ -74,33 +74,9 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
     val busy = on.busy.isNotEmpty()
     val providerName = com.taocrypt.micmask.online.Providers.byId(on.provider).name
 
-    fun langName(code: String): String = when (code) {
-        "auto" -> tr("Automático"); "es" -> tr("Español"); "en" -> tr("Inglés")
-        "pt" -> tr("Portugués"); "fr" -> tr("Francés"); "de" -> tr("Alemán")
-        "it" -> tr("Italiano"); "ja" -> tr("Japonés"); "zh" -> tr("Chino")
-        else -> code
-    }
-
     @Composable
-    fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
-        Box(
-            Modifier.clip(persShape())
-                .background(
-                    if (selected) MiuixTheme.colorScheme.primary
-                    else MiuixTheme.colorScheme.secondaryContainer,
-                )
-                .clickable(enabled = !busy) { onClick() }
-                .padding(horizontal = 12.dp, vertical = 9.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                label, fontSize = persFontSize(14f),
-                fontWeight = if (selected) persFontWeight(FontWeight.SemiBold) else persFontWeight(FontWeight.Normal),
-                color = if (selected) MiuixTheme.colorScheme.onPrimary
-                else MiuixTheme.colorScheme.onSecondaryContainer,
-            )
-        }
-    }
+    fun Chip(label: String, selected: Boolean, onClick: () -> Unit) =
+        LangChip(label, selected, busy = busy, onClick = onClick)
 
     // No. 45: Panel de control FreeLLMAPI con datos reales del motor interno.
     @Composable
@@ -634,7 +610,7 @@ Chip(if (pingMs >= 0) tr("Red {0} ms", pingMs) else tr("Red sin datos"),
                     Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    listOf("pt", "fr", "de", "it", "ja", "zh").forEach { code ->
+                    LangSrcExtra.forEach { code ->
                         Chip(langName(code), on.srcLang == code) { vm.onSetSrc(code) }
                     }
                 }
@@ -644,7 +620,7 @@ Chip(if (pingMs >= 0) tr("Red {0} ms", pingMs) else tr("Red sin datos"),
                     Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    listOf("es", "en", "pt", "fr").forEach { code ->
+                    LangDstRow1.forEach { code ->
                         Chip(langName(code), on.dstLang == code) { vm.onSetDst(code) }
                     }
                 }
@@ -652,7 +628,7 @@ Chip(if (pingMs >= 0) tr("Red {0} ms", pingMs) else tr("Red sin datos"),
                     Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    listOf("de", "it", "ja", "zh").forEach { code ->
+                    LangDstRow2.forEach { code ->
                         Chip(langName(code), on.dstLang == code) { vm.onSetDst(code) }
                     }
                 }

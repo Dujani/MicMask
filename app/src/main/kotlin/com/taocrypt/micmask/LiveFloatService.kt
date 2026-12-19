@@ -142,7 +142,7 @@ class LiveFloatService : Service() {
         if (Build.VERSION.SDK_INT >= 29) startForeground(NID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) else startForeground(NID, n)
     }
 
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun dp(v: Int) = floatDp(resources.displayMetrics.density, v)
     private val R1 = 6
     private val R2 = 16
     /** No. 40: botón flotante cristal/metal multicapa con relieve. */
@@ -499,9 +499,7 @@ class LiveFloatService : Service() {
     }
 
     /** 屏幕可用尺寸（像素） */
-    private fun screen(): Pair<Int, Int> =
-        if (Build.VERSION.SDK_INT >= 30) wm.currentWindowMetrics.bounds.let { it.width() to it.height() }
-        else resources.displayMetrics.let { it.widthPixels to it.heightPixels }
+    private fun screen(): Pair<Int, Int> = overlayScreenSize(wm, resources)
 
     private var dockAnim: android.animation.ValueAnimator? = null
     /** 贴边 + 夹在屏幕内：靠右时整个窗口右对齐（面板往左展开），展开放不下就往上挪，收起回原位 */
