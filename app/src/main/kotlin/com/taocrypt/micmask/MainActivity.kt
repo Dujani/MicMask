@@ -161,6 +161,7 @@ class MainActivity : ComponentActivity() {
         if (!CrashGuard.safeMode) com.taocrypt.micmask.link.LinkHub.onForeground()
         // No. 25: al volver a primer plano, detectar actualización subida con la app abierta.
         com.taocrypt.micmask.update.Updater.checkIfDue(applicationContext, foreground = true)
+        com.taocrypt.micmask.update.UpstreamNotice.checkIfDue(applicationContext, foreground = true)
     }
 }
 

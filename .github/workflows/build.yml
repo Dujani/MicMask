@@ -200,7 +200,7 @@ jobs:
           cat notes.md
           # update.json：GitHub API 不通时 App 经镜像读取
           MIN="$MIN" TAG="$TAG" VER="$VER" REPO="$GITHUB_REPOSITORY" python3 - <<'PY'
-          import json, os, datetime
+          import json, os, datetime, re
           tag, ver, repo = os.environ["TAG"], os.environ["VER"], os.environ["REPO"]
           notes = open("notes.md", encoding="utf-8").read()
           assets = []
@@ -209,12 +209,22 @@ jobs:
               if os.path.isfile(p) and n != "update.json":
                   assets.append({"name": n, "size": os.path.getsize(p),
                                  "url": f"https://github.com/{repo}/releases/download/{tag}/{n}"})
+          # versionCode real de la app: sin él la comparación por código no
+          # funcionaba y el esquema nunca se contrastó con el de las
+          # releases publicadas a mano ("asset" singular + versionCode).
+          gradle = open("app/build.gradle.kts", encoding="utf-8").read()
+          m = re.search(r"versionCode\s*=\s*(\d+)", gradle)
+          if not m:
+              raise SystemExit("versionCode no encontrado en app/build.gradle.kts")
+          apk = next((a for a in assets if a["name"].endswith(".apk")), None)
           data = {
               "version": ver,
               "tag": tag,
+              "versionCode": int(m.group(1)),
               "published_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
               "notes": notes,
               "min_supported_version": os.environ.get("MIN") or None,
+              "asset": apk,
               "assets": assets,
           }
           json.dump(data, open("artifacts/update.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)

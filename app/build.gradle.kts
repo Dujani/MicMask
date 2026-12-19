@@ -208,6 +208,9 @@ dependencies {
     implementation("com.google.mlkit:language-id:17.0.6")
 
     testImplementation("junit:junit:4.13.2")
+    // org.json real en JVM: el stub de android.jar lanza "Stub!" y los
+    // parsers del actualizador se prueban con fixtures de releases reales.
+    testImplementation("org.json:json:20240303")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
 

@@ -376,10 +376,12 @@ fun V2App(vm: MainViewModel) {
             while (true) {
                 kotlinx.coroutines.delay(com.taocrypt.micmask.update.Updater.PERIODIC_MS)
                 com.taocrypt.micmask.update.Updater.checkIfDue(ctx)
+                com.taocrypt.micmask.update.UpstreamNotice.checkIfDue(ctx)
             }
         }
         LaunchedEffect(navStack, mainPage) {
             com.taocrypt.micmask.update.Updater.checkIfDue(ctx, screenChange = true)
+            com.taocrypt.micmask.update.UpstreamNotice.checkIfDue(ctx, screenChange = true)
         }
         LaunchedEffect(updState) {
             val u = updState

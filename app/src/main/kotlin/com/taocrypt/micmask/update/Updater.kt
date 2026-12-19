@@ -42,8 +42,16 @@ import kotlin.coroutines.coroutineContext
 /**
  * 应用内更新（移植自 PureConnect 的 updater / update_mirrors）。
  *
- * 检查：GitHub API releases/latest 直连 → 用户镜像/直连取 release 附带的 update.json → 内置镜像并发取 update.json。
- * 下载：用户镜像按顺序（最后直连）；否则「自动」模式下直连与内置镜像并发测速，按速度排序逐个尝试，失败自动换下一个。
+ * Comprobación (No. 50 frente D): Atom de releases → update.json de la
+ * etiqueta mayor → API de GitHub → espejos integrados, validando en cada
+ * vía que la release sea utilizable (etiqueta + APK) y acumulando el error
+ * completo (HTTP + cuerpo + URL) de cada intento. Parser de ambos
+ * esquemas: "asset" singular + versionCode (releases reales es.48/es.49)
+ * y "assets"[] con url/browser_download_url (workflow y API).
+ * Descarga: espejos del usuario en orden (directo al final); en «auto»,
+ * directo y espejos integrados medidos y ordenados por velocidad, con
+ * progreso 0–100, bytes, velocidad y ETA en diálogo y notificación. Al
+ * terminar se ofrece «Instalar»; nunca se instala solo.
  * 强制更新：发布说明里的「最低支持版本: x」，低于它时更新对话框不能关闭。
  */
 object Updater {
@@ -53,10 +61,10 @@ object Updater {
     const val REPO = "https://github.com/Dujani/MicMask"
     const val RELEASES = "$REPO/releases"
     private const val API_LIST = "https://api.github.com/repos/Dujani/MicMask/releases?per_page=20"
-    /** 滚动发布 update-feed 里的通道清单：stable.json（只含正式版）/ beta.json（含测试版） */
+    /** Etiqueta histórica del feed: se excluye de la API; sus rutas
+     *  (`update-feed/beta.json`, `releases/latest/...`) responden 404 en el
+     *  fork (todas las releases son pre-releases) y ya no se consultan. */
     const val FEED_TAG = "update-feed"
-    private fun feedJson(beta: Boolean) = "$RELEASES/download/$FEED_TAG/${if (beta) "beta" else "stable"}.json"
-    private const val UPDATE_JSON = "$RELEASES/latest/download/update.json"
     /**
      * No. 28 (corrección de detección): todas las releases del fork son
      * pre-releases, así que `releases/latest` responde 404 y el
@@ -72,10 +80,13 @@ object Updater {
     const val RELEASES_ATOM = "$RELEASES.atom"
     fun updateJsonUrl(tag: String) = "$RELEASES/download/$tag/update.json"
 
-    /** Etiquetas de versión del Atom de releases, en orden de publicación. */
+    /** Etiquetas de versión del Atom de releases, en orden de publicación.
+     *  Se descartan las de Windows (`win-v0.1.0` del oficial) y cualquier
+     *  etiqueta que no empiece por número de versión. */
     fun parseAtomTags(atom: String): List<String> =
         Regex("""releases/tag/([A-Za-z0-9._\-]+)""").findAll(atom)
-            .map { it.groupValues[1] }.filter { verTag.containsMatchIn(it) }
+            .map { it.groupValues[1] }
+            .filter { verTag.containsMatchIn(it) && !it.startsWith("win-", ignoreCase = true) }
             .distinct().toList()
 
     /** Mejor etiqueta según canal: en estable se ignoran alpha/beta/rc. */
@@ -92,10 +103,15 @@ object Updater {
 
     // ---------------------------------------------------------------- 数据
     data class Asset(val name: String, val url: String, val size: Long)
-    data class Release(val tag: String, val notes: String, val pageUrl: String, val assets: List<Asset>, val minVersion: String?, val versionCode: Int = 0) {
+    data class Release(val tag: String, val notes: String, val pageUrl: String, val assets: List<Asset>, val minVersion: String?, val versionCode: Int = 0, val publishedAt: String = "") {
         val version get() = tag.removePrefix("v").removePrefix("V")
         fun forces(current: String = BuildConfig.VERSION_NAME) = minVersion != null && isNewer(minVersion, current)
-        fun apk(): Asset? = assets.firstOrNull { it.name.endsWith(".apk") && it.name.contains("arm64") } ?: assets.firstOrNull { it.name.endsWith(".apk") }
+        fun apk(): Asset? = assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) && it.name.contains("arm64") }
+            ?: assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
+        /** Release utilizable para descargar: etiqueta + APK con URL http(s).
+         *  Sin esto no se ofrece «Descargar» ni se da la vía por buena:
+         *  se cae a la siguiente fuente (API). */
+        val usable: Boolean get() = tag.isNotBlank() && apk()?.url?.startsWith("http") == true
     }
 
     sealed class State {
@@ -104,7 +120,7 @@ object Updater {
         data class Latest(val tag: String) : State()
         data class Newer(val r: Release) : State()
         data class Fail(val msg: String) : State()
-        data class Downloading(val r: Release, val got: Long, val total: Long, val source: String, val bps: Double) : State()
+        data class Downloading(val r: Release, val got: Long, val total: Long, val source: String, val bps: Double, val etaSec: Long? = null) : State()
         data class Downloaded(val r: Release, val file: File) : State()
     }
 
@@ -198,6 +214,31 @@ object Updater {
     /** Progreso de descarga 0–100 para el diálogo; sin total conocido, 0. */
     fun percent(got: Long, total: Long): Int = com.taocrypt.micmask.Percent.of(got, total)
 
+    /** Segundos estimados que faltan; null si aún no se puede estimar
+     *  (sin total o sin velocidad medida), 0 si ya está completo. */
+    fun etaSeconds(got: Long, total: Long, bps: Double): Long? = when {
+        total > 0 && got >= total -> 0L
+        total <= 0 || bps <= 0.0 -> null
+        else -> kotlin.math.ceil((total - got.coerceAtLeast(0)) / bps).toLong()
+    }
+
+    /** ETA legible para diálogo y notificación: «45 s», «3 min 05 s», «1 h 02 min». */
+    fun fmtEta(sec: Long?): String = when {
+        sec == null -> "—"
+        sec < 60 -> "$sec s"
+        sec < 3600 -> "%d min %02d s".format(sec / 60, sec % 60)
+        else -> "%d h %02d min".format(sec / 3600, (sec % 3600) / 60)
+    }
+
+    /** Error HTTP completo, sin truncar: código, tipo, URL y cuerpo entero. */
+    fun formatHttpError(code: Int, url: String, body: String, contentType: String? = null): String =
+        buildString {
+            append("HTTP ").append(code)
+            if (!contentType.isNullOrBlank()) append(" (").append(contentType).append(')')
+            append('\n').append(url)
+            if (body.isNotBlank()) append('\n').append(body.trim())
+        }
+
     private val minRe = Regex("""^[ \t]*(?:<!--[ \t]*)?(?:[-*][ \t]*)?(?:最低支持版本|min-version|min_supported_version)[ \t]*[:：][ \t]*[vV]?([0-9][0-9A-Za-z.\-]*)[ \t]*(?:-->)?[ \t]*$""",
         setOf(RegexOption.MULTILINE, RegexOption.IGNORE_CASE))
     private fun parseMin(notes: String) = minRe.find(notes)?.groupValues?.get(1)
@@ -215,35 +256,110 @@ object Updater {
         setRequestProperty("User-Agent", "MicMask-updater/${BuildConfig.VERSION_NAME}")
     }
 
-    private fun getText(url: String, timeout: Int, accept: String? = null): String {
+    /** GET de texto con error completo: HTTP + cuerpo + URL, o la causa de
+     *  red con su URL. Nada de «HTTP 403» a secas ni cuerpos truncados. */
+    internal fun getText(url: String, timeout: Int, accept: String? = null): String {
         val c = conn(url, timeout)
         if (accept != null) c.setRequestProperty("Accept", accept)
         try {
             val code = c.responseCode
-            if (code != 200) throw HttpFail(code, "HTTP $code")
-            if (c.contentType?.startsWith("text/html") == true) throw HttpFail(0, tr("返回网页而不是数据"))
+            if (code != 200) {
+                val body = runCatching { (c.errorStream ?: c.inputStream).bufferedReader().readText() }.getOrDefault("")
+                throw HttpFail(code, formatHttpError(code, url, body, c.contentType))
+            }
+            if (c.contentType?.startsWith("text/html") == true) {
+                val body = runCatching { c.inputStream.bufferedReader().readText() }.getOrDefault("")
+                throw HttpFail(code, formatHttpError(code, url, body, c.contentType) +
+                    "\n(Respuesta HTML en vez de datos: espejo o portal cautivo.)")
+            }
             return c.inputStream.bufferedReader().readText()
+        } catch (e: HttpFail) { throw e
+        } catch (e: java.io.IOException) {
+            throw java.io.IOException("GET $url\n${e.javaClass.name}: ${e.message}", e)
         } finally { c.disconnect() }
     }
 
-    private fun fromApi(j: JSONObject): Release {
-        val body = j.optString("body")
-        val arr = j.optJSONArray("assets") ?: JSONArray()
-        return Release(j.optString("tag_name"), stripMin(body), j.optString("html_url", RELEASES),
-            (0 until arr.length()).map { arr.getJSONObject(it) }.map { Asset(it.optString("name"), it.optString("browser_download_url"), it.optLong("size")) },
-            parseMin(body))
+    // ---------------------------------------------------------------- parsers
+    // Dos esquemas reales conviven y ambos deben funcionar:
+    //  - update.json publicado en las releases del fork (es.48/es.49):
+    //    "asset" SINGULAR + "versionCode".
+    //  - update.json que genera el workflow build.yml: "assets"[] sin
+    //    versionCode (ahora también emite versionCode y asset singular).
+    //  - API de GitHub: "assets"[] con "browser_download_url".
+    // Antes solo se leía "assets"[] con "url": la release real llegaba sin
+    // APK y «Descargar» fallaba con «sin APK» aunque la API sí lo traía.
+
+    private fun intOf(j: JSONObject, vararg keys: String): Int {
+        for (k in keys) {
+            val v = j.opt(k) ?: continue
+            when (v) {
+                is Number -> return v.toInt()
+                is String -> v.trim().toIntOrNull()?.let { return it }
+            }
+        }
+        return 0
     }
 
-    private fun fromUpdateJson(j: JSONObject): Release {
-        val notes = j.optString("notes")
-        var tag = j.optString("tag")
-        if (tag.isEmpty() && j.optString("version").isNotEmpty()) tag = "v" + j.optString("version")
-        val arr = j.optJSONArray("assets") ?: JSONArray()
-        val min = j.optString("min_supported_version").takeIf { it.isNotBlank() && it != "null" }?.removePrefix("v")
-        return Release(tag, stripMin(notes), if (tag.isEmpty()) RELEASES else "$RELEASES/tag/$tag",
-            (0 until arr.length()).map { arr.getJSONObject(it) }.map { Asset(it.optString("name"), it.optString("url"), it.optLong("size")) },
-            min ?: parseMin(notes), j.optInt("versionCode", j.optInt("version_code", 0)))
+    private fun assetOf(o: JSONObject): Asset? {
+        val url = listOf("url", "browser_download_url", "download_url")
+            .firstNotNullOfOrNull { o.optString(it).takeIf { s -> s.isNotBlank() && s != "null" } } ?: return null
+        val name = o.optString("name").takeIf { it.isNotBlank() && it != "null" }
+            ?: url.substringBefore('?').substringAfterLast('/')
+        if (name.isBlank()) return null
+        return Asset(name, url, o.optLong("size", 0L))
     }
+
+    /** Assets de cualquiera de los esquemas: "assets"[], "asset" singular
+     *  (objeto o URL suelta) y "apk_url"/"download_url" de nivel raíz. */
+    private fun assetsOf(j: JSONObject): List<Asset> {
+        val out = mutableListOf<Asset>()
+        j.optJSONArray("assets")?.let { arr ->
+            for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { assetOf(it)?.let { a -> out += a } }
+        }
+        when (val single = j.opt("asset")) {
+            is JSONObject -> assetOf(single)?.let { a -> out += a }
+            is String -> if (single.isNotBlank() && single != "null")
+                out += Asset(single.substringBefore('?').substringAfterLast('/'), single, 0L)
+        }
+        for (k in listOf("apk_url", "apkUrl")) {
+            val u = j.optString(k)
+            if (u.isNotBlank() && u != "null")
+                out += Asset(u.substringBefore('?').substringAfterLast('/'), u, j.optLong("apk_size", 0L))
+        }
+        return out.distinctBy { it.url }
+    }
+
+    internal fun parseApiRelease(j: JSONObject, repoBase: String = REPO): Release {
+        val body = j.optString("body")
+        val tag = j.optString("tag_name").ifBlank { j.optString("tag") }
+        return Release(tag, stripMin(body),
+            j.optString("html_url").takeIf { it.isNotBlank() } ?: "$repoBase/releases/tag/$tag",
+            assetsOf(j), parseMin(body),
+            intOf(j, "versionCode", "version_code"),
+            j.optString("published_at"))
+    }
+
+    internal fun parseUpdateJson(text: String, repoBase: String = REPO): Release =
+        parseUpdateJson(JSONObject(text), repoBase)
+
+    internal fun parseUpdateJson(j: JSONObject, repoBase: String = REPO): Release {
+        val notes = j.optString("notes").ifBlank { j.optString("body") }
+            .ifBlank { j.optString("changelog") }
+        var tag = j.optString("tag").ifBlank { j.optString("tag_name") }
+        if (tag.isEmpty() && j.optString("version").isNotEmpty())
+            tag = j.optString("version").let { if (it.first().isDigit()) "v$it" else it }
+        val min = j.optString("min_supported_version")
+            .takeIf { it.isNotBlank() && it != "null" }?.removePrefix("v")
+        return Release(tag, stripMin(notes),
+            j.optString("html_url").takeIf { it.isNotBlank() }
+                ?: if (tag.isEmpty()) "$repoBase/releases" else "$repoBase/releases/tag/$tag",
+            assetsOf(j), min ?: parseMin(notes),
+            intOf(j, "versionCode", "version_code"),
+            j.optString("published_at"))
+    }
+
+    private fun fromApi(j: JSONObject): Release = parseApiRelease(j)
+    private fun fromUpdateJson(j: JSONObject): Release = parseUpdateJson(j)
 
     /** 并发跑 [blocks]，返回第一个非 null 结果 */
     private suspend fun <T> firstOf(blocks: List<suspend () -> T?>): T? = coroutineScope {
@@ -273,56 +389,79 @@ object Updater {
         return ((fetched.ifEmpty { cached }) + BUILTIN_MIRRORS).distinct().take(10)
     }
 
+    /**
+     * Release más reciente del fork, validada como utilizable (etiqueta +
+     * APK) en cada vía; si una vía da una release rota se cae a la
+     * siguiente en vez de devolverla. Cada intento fallido se acumula con
+     * su error completo (HTTP + cuerpo + URL) y se muestra entero.
+     * Vías: 1) Atom (pre-releases, sin cuota) + update.json de la etiqueta
+     * mayor; 2) API de GitHub; 3) espejos integrados sobre ese mismo
+     * update.json. Las rutas muertas `releases/latest` y
+     * `update-feed/beta.json` (404) ya no se consultan.
+     */
     private suspend fun fetchRelease(ctx: Context): Release {
         val beta = true // No. 39: sin excepción, la más reciente del fork (todas son pre-release es.N)
-        val noStable = Exception(tr("还没有发布稳定版，可在设置里切到测试版"))
-        var last: Exception = Exception(tr("网络不通"))
-        // 1) Atom de releases (incluye pre-releases, sin cuota de API) →
-        //    update.json real de la etiqueta más nueva del canal.
-        try {
-            val tag = bestTag(parseAtomTags(getText("$RELEASES_ATOM?_=${System.currentTimeMillis()}", 8000)), beta)
-            if (tag != null) {
-                for (m in userMirrors(ctx) + listOf<String?>(null)) {
-                    try {
-                        val r = fromUpdateJson(JSONObject(getText(mirrorUrl(m, updateJsonUrl(tag)) + "?_=" + System.currentTimeMillis(), 6000)))
-                        if (r.tag.isNotEmpty()) return r
-                    } catch (e: Exception) { last = e }
-                }
-                L.i("更新：Atom dio $tag pero su update.json no se pudo leer (${last.message}); se prueba la API")
-            }
-        } catch (e: Exception) {
-            last = e
-            L.i("更新：Atom de releases no disponible (${e.message}); se prueba la API")
+        val attempts = mutableListOf<String>()
+        fun record(what: String, e: Exception) {
+            attempts += "• $what\n${e.message ?: e.javaClass.name}"
+            L.w("更新：$what falló: ${e.message}")
         }
-        // 2) API de GitHub (respaldo; sin autenticar tiene cuota por IP).
+        fun unusable(what: String, r: Release) {
+            attempts += "• $what\nRelease no utilizable: etiqueta='${r.tag}' " +
+                "assets=[${r.assets.joinToString { it.name }}] (sin APK descargable)"
+            L.w("更新：$what dio release sin APK (${r.tag}); se prueba la siguiente vía")
+        }
+        var atomTag: String? = null
+        // 1) Atom de releases → update.json real de la etiqueta más nueva.
+        for (m in listOf<String?>(null) + userMirrors(ctx)) {
+            val url = mirrorUrl(m, RELEASES_ATOM) + "?_=" + System.currentTimeMillis()
+            try {
+                val tags = parseAtomTags(getText(url, 8000))
+                atomTag = bestTag(tags, beta)
+                if (atomTag != null) break
+                attempts += "• Atom $url\nSin etiquetas de versión (recibidas: $tags)"
+            } catch (e: Exception) { record("Atom $url", e) }
+        }
+        val tag = atomTag
+        if (tag != null) {
+            for (m in userMirrors(ctx) + listOf<String?>(null)) {
+                val url = mirrorUrl(m, updateJsonUrl(tag)) + "?_=" + System.currentTimeMillis()
+                try {
+                    val parsed = parseUpdateJson(getText(url, 6000))
+                    val r = if (parsed.tag.isBlank()) parsed.copy(tag = tag) else parsed
+                    if (r.usable) return r
+                    unusable("update.json $url", r)
+                } catch (e: Exception) { record("update.json $url", e) }
+            }
+        }
+        // 2) API de GitHub (respaldo; sin autenticar tiene cuota por IP, el
+        //    403 llega con su cuerpo completo en el error, sin resumir).
         try {
             val arr = JSONArray(getText(API_LIST, 8000, "application/vnd.github+json"))
             val rs = (0 until arr.length()).map { arr.getJSONObject(it) }
                 .filter { !it.optBoolean("draft") && it.optString("tag_name") != FEED_TAG }
                 .map { fromApi(it) }.filter { verTag.containsMatchIn(it.tag) && (beta || !isPre(it.tag)) }
-            val bestTagApi = bestTag(rs.map { it.tag }, beta)
-            val best = rs.firstOrNull { it.tag == bestTagApi }
-            if (best != null) return best
-            if (arr.length() > 0) throw if (beta) Exception(tr("暂无公开发布版本")) else noStable
-            throw Exception(tr("暂无公开发布版本"))
-        } catch (e: HttpFail) {
-            last = if (e.code == 403 || e.code == 429) Exception(tr("GitHub 请求太频繁")) else e
-        } catch (e: org.json.JSONException) { last = e
-        } catch (e: java.io.IOException) { last = e }
-        L.i("更新：GitHub API 不通（${last.message}），改走通道清单（${if (beta) "测试版" else "稳定版"}）")
-        // 测试版：先读通道清单，旧发布没有清单时退回 latest 的 update.json
-        val urls = listOf(feedJson(beta)) + if (beta) listOf(UPDATE_JSON) else emptyList()
-        fun parse(t: String) = fromUpdateJson(JSONObject(t)).also { if (it.tag.isEmpty()) throw Exception(tr("清单为空")) }
-        val users = userMirrors(ctx)
-        for (u in urls) for (m in users + listOf<String?>(null)) {
-            try { return parse(getText(mirrorUrl(m, u), 6000)) }
-            catch (e: HttpFail) { if (e.code == 404 && !beta) last = noStable else last = e }
-            catch (e: Exception) { last = e }
+            val usable = rs.filter { it.usable }
+            val bestTagApi = bestTag(usable.map { it.tag }, beta)
+            usable.firstOrNull { it.tag == bestTagApi }?.let { return it }
+            rs.maxWithOrNull { a, b -> if (isNewer(a.tag, b.tag)) 1 else if (isNewer(b.tag, a.tag)) -1 else 0 }
+                ?.let { unusable("API $API_LIST", it) }
+                ?: attempts.add("• API $API_LIST\nSin releases públicas en la respuesta (${arr.length()} entradas)")
+        } catch (e: Exception) { record("API $API_LIST", e) }
+        // 3) Espejos integrados sobre el update.json de la etiqueta del Atom.
+        if (tag != null && mode(ctx) != 1) {
+            val ms = mirrorCandidates(ctx)
+            firstOf(ms.map { m -> suspend {
+                val url = mirrorUrl(m, updateJsonUrl(tag))
+                val parsed = parseUpdateJson(getText(url, 8000))
+                val r = if (parsed.tag.isBlank()) parsed.copy(tag = tag) else parsed
+                if (r.usable) r else throw Exception("Release no utilizable vía $url: " +
+                    "etiqueta='${r.tag}' assets=[${r.assets.joinToString { it.name }}]")
+            } })?.let { return it }
+            attempts += "• Espejos integrados (${ms.size}) sobre ${updateJsonUrl(tag)}\nNinguno devolvió una release utilizable"
         }
-        if (mode(ctx) == 1) throw last
-        val ms = mirrorCandidates(ctx)
-        for (u in urls) firstOf(ms.map { m -> suspend { parse(getText(mirrorUrl(m, u), 8000)) } })?.let { return it }
-        throw if (last === noStable) noStable else Exception(tr("GitHub 和镜像都连不上"))
+        throw Exception(tr("No se pudo comprobar la actualización. Intentos:") +
+            "\n" + attempts.joinToString("\n"))
     }
 
     /**
@@ -453,8 +592,11 @@ object Updater {
         } catch (_: Exception) { Speed(base, false, 0.0) }
     }
 
-    /** 测所有候选（直连 + 用户镜像 + 内置镜像），镜像设置页用 */
-    suspend fun speedTestAll(ctx: Context, gh: String = UPDATE_JSON): List<Speed> = withContext(Dispatchers.IO) {
+    /** 测所有候选（直连 + 用户镜像 + 内置镜像），镜像设置页用。
+     *  Se prueba contra el Atom de releases (existe); antes era
+     *  `releases/latest/download/update.json`, que en el fork da 404 y
+     *  marcaba todas las fuentes como no disponibles. */
+    suspend fun speedTestAll(ctx: Context, gh: String = RELEASES_ATOM): List<Speed> = withContext(Dispatchers.IO) {
         val bases = listOf<String?>(null) + userMirrors(ctx) + mirrorCandidates(ctx)
         probeAll(bases.distinct()) { probe(it, gh, 16 * 1024) }
     }
@@ -482,7 +624,10 @@ object Updater {
     // ---------------------------------------------------------------- 下载与安装
     fun download(ctx: Context, r: Release) {
         val app = ctx.applicationContext
-        val asset = r.apk() ?: run { _state.value = State.Fail(tr("这个版本没有安卓安装包")); return }
+        val asset = r.apk() ?: run {
+            _state.value = State.Fail(tr("Esta versión no trae APK descargable") +
+                "\nEtiqueta: ${r.tag}\nAssets: [${r.assets.joinToString { it.name }}]\n${r.pageUrl}")
+            return }
         if (dlJob?.isActive == true) return
         dlJob = scope.launch {
             // No. 48 (A63): copia antes de actualizar, una por versión,
@@ -505,21 +650,28 @@ object Updater {
             noteText = Triple("", 0L, asset.size); noteBps = 0.0
             _state.value = State.Downloading(r, File(dir, asset.name + ".part").length().coerceAtMost(asset.size.coerceAtLeast(0)), asset.size, tr("测速中…"), 0.0)
             UpdateService.start(app)
-            var err = tr("下载失败")
+            // Error completo por fuente intentada (HTTP + cuerpo + URL),
+            // no solo el último ni resumido.
+            val errors = mutableListOf<String>()
             for (b in plan(app, asset.url)) {
                 ensureActive()
                 val name = nameOf(b)
+                val url = mirrorUrl(b, asset.url)
                 try {
-                    fetchTo(mirrorUrl(b, asset.url), file, asset.size) { got, total, bps ->
-                        _state.value = State.Downloading(r, got, total, name, bps)
-                        progressNote(app, r.tag, got, total, name)
+                    fetchTo(url, file, asset.size) { got, total, bps ->
+                        _state.value = State.Downloading(r, got, total, name, bps, etaSeconds(got, total, bps))
+                        progressNote(app, r.tag, got, total, name, bps)
                     }
                     L.i("更新：从 $name 下载完成 ${file.length()} 字节")
                     done(app, r, file); return@launch
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e
-                } catch (e: Exception) { err = "$name：${e.message}"; L.w("更新：$err，换下一个") }
+                } catch (e: Exception) {
+                    errors += "• $name\n$url\n${e.message ?: e.javaClass.name}"
+                    L.w("更新：$name falló (${e.message}); se prueba la siguiente fuente")
+                }
             }
             UpdateService.stop(app); cancelNote(app)
+            val err = tr("Descarga fallida. Intentos:") + "\n" + errors.joinToString("\n")
             _state.value = State.Fail(err)
             failNote(app, r.tag, err)
         }
@@ -550,11 +702,18 @@ object Updater {
                 if (got > 0) c.setRequestProperty("Range", "bytes=$got-")
                 try {
                     val code = c.responseCode
-                    if (code != 200 && code != 206) throw Exception("HTTP $code")
-                    if (c.contentType?.startsWith("text/html") == true) throw Exception(tr("返回了网页"))
+                    if (code != 200 && code != 206) {
+                        val body = runCatching { (c.errorStream ?: c.inputStream).bufferedReader().readText() }.getOrDefault("")
+                        throw Exception(formatHttpError(code, url, body, c.contentType))
+                    }
+                    if (c.contentType?.startsWith("text/html") == true) {
+                        val body = runCatching { c.inputStream.bufferedReader().readText() }.getOrDefault("")
+                        throw Exception(formatHttpError(code, url, body, c.contentType) +
+                            "\n(Respuesta HTML en vez de la APK.)")
+                    }
                     if (code == 206 && !com.taocrypt.micmask.repo.ResumableDownload.contentRangeOk(
                             c.getHeaderField("Content-Range"), got, size))
-                        throw Exception("Content-Range no válido: ${c.getHeaderField("Content-Range")} (pedido desde $got)")
+                        throw Exception("$url\nContent-Range no válido: ${c.getHeaderField("Content-Range")} (pedido desde $got)")
                     if (code == 200 && got > 0) { part.delete(); got = 0L }
                     val len = c.contentLengthLong
                     if (size > 0 && len > 0 && got + len != size) throw Exception(tr("大小不对 {0}", got + len))
@@ -593,11 +752,14 @@ object Updater {
         if (!part.renameTo(file)) throw Exception(tr("保存失败"))
     }
 
+    /** Descarga terminada: se OFRECE instalar (diálogo + notificación),
+     *  nunca se lanza el instalador solo; instala solo si el usuario
+     *  pulsa «Instalar». */
     private fun done(ctx: Context, r: Release, f: File) {
         _state.value = State.Downloaded(r, f)
         UpdateService.stop(ctx)
         doneNote(ctx, r.tag)
-        install(ctx, f)
+        dialog.value = true
     }
 
     /** 拉起系统安装器；没给「安装未知应用」权限时先跳设置页 */
@@ -637,10 +799,14 @@ object Updater {
         nm(ctx)
         val tag = (state.value as? State.Downloading)?.r?.tag ?: ""
         val (src, got, total) = noteText
-        val pct = if (total > 0) (got * 100 / total).toInt() else 0
-        val text = if (got <= 0) tr("准备下载…") else "$pct% · ${fmtMb(got)}/${fmtMb(total)} · ${fmtSpeed(noteBps)}" + if (src.isNotEmpty()) " · $src" else ""
+        val pct = percent(got, total)
+        val text = if (got <= 0) tr("准备下载…") else
+            "$pct% · ${fmtMb(got)}/${fmtMb(total)} · ${fmtSpeed(noteBps)} · " +
+            tr("quedan ~{0}", fmtEta(etaSeconds(got, total, noteBps))) +
+            if (src.isNotEmpty()) " · $src" else ""
         return NotificationCompat.Builder(ctx, CH).setSmallIcon(R.drawable.ic_notify)
             .setContentTitle(tr("正在下载 MicMask {0}", tag)).setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setOnlyAlertOnce(true).setOngoing(true).setSilent(true).setShowWhen(false)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
@@ -648,9 +814,9 @@ object Updater {
             .addAction(0, tr("取消"), cancelIntent(ctx)).build()
     }
 
-    private fun progressNote(ctx: Context, @Suppress("UNUSED_PARAMETER") tag: String, got: Long, total: Long, src: String) = runCatching {
+    private fun progressNote(ctx: Context, @Suppress("UNUSED_PARAMETER") tag: String, got: Long, total: Long, src: String, bps: Double) = runCatching {
         noteText = Triple(src, got, total)
-        noteBps = (state.value as? State.Downloading)?.bps ?: 0.0
+        noteBps = bps
         nm(ctx).notify(NID, progressNotification(ctx))
     }
 
@@ -660,12 +826,19 @@ object Updater {
     private fun doneNote(ctx: Context, tag: String) = runCatching {
         nm(ctx).cancel(NID)
         nm(ctx).notify(NID_DONE, NotificationCompat.Builder(ctx, CH).setSmallIcon(R.drawable.ic_notify)
-            .setContentTitle(tr("MicMask {0} 下载完成", tag)).setContentText(tr("点击安装")).setAutoCancel(true).setContentIntent(openApp(ctx)).build())
+            .setContentTitle(tr("MicMask {0} 下载完成", tag))
+            .setContentText(tr("Descarga completa: toca para instalar"))
+            .setStyle(NotificationCompat.BigTextStyle()
+                .bigText(tr("Descarga completa: toca para instalar")))
+            .setAutoCancel(true).setContentIntent(openApp(ctx)).build())
     }
 
     private fun failNote(ctx: Context, tag: String, err: String) = runCatching {
         nm(ctx).notify(NID_DONE, NotificationCompat.Builder(ctx, CH).setSmallIcon(R.drawable.ic_notify)
-            .setContentTitle(tr("MicMask {0} 下载失败", tag)).setContentText(err).setAutoCancel(true).setContentIntent(openApp(ctx)).build())
+            .setContentTitle(tr("MicMask {0} 下载失败", tag))
+            .setContentText(err.lineSequence().firstOrNull() ?: err)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(err))
+            .setAutoCancel(true).setContentIntent(openApp(ctx)).build())
     }
 
     private fun cancelNote(ctx: Context) = runCatching { nm(ctx).cancel(NID) }

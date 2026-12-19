@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +67,47 @@ private fun Notes(md: String) {
     Text(text, fontSize = persFontSize(14f), lineHeight = persFontSize(19f, PERS_CAT_DESC))
 }
 
+/**
+ * Notas traducidas al idioma activo (ML Kit, por bloques, con caché).
+ * «Ver original» a un toque; si la traducción falla se muestra el error
+ * completo y el original, nunca una traducción inventada.
+ */
+@Composable
+private fun TranslatedNotes(tag: String, notes: String) {
+    val ctx = LocalContext.current
+    val lang = com.taocrypt.micmask.I18n.code
+    var translated by remember(tag, notes, lang) { mutableStateOf<String?>(null) }
+    var error by remember(tag, notes, lang) { mutableStateOf<String?>(null) }
+    var loading by remember(tag, notes, lang) { mutableStateOf(false) }
+    var showOriginal by remember(tag, notes, lang) { mutableStateOf(false) }
+    LaunchedEffect(tag, notes, lang) {
+        if (notes.isBlank()) return@LaunchedEffect
+        loading = true
+        NotesTranslator.translate(ctx, tag, notes)
+            .onSuccess { if (it != notes) translated = it }
+            .onFailure { error = NotesTranslator.formatError(it) }
+        loading = false
+    }
+    Column {
+        Notes(if (showOriginal || translated == null) notes else translated!!)
+        if (loading) {
+            Spacer(Modifier.height(6.dp))
+            Text(tr("Traduciendo notas…"), fontSize = persFontSize(13f),
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+        }
+        error?.let {
+            Spacer(Modifier.height(6.dp))
+            Text(tr("No se pudo traducir las notas; se muestra el original.") + "\n" + it,
+                fontSize = persFontSize(13f), color = MiuixTheme.colorScheme.error)
+        }
+        if (translated != null) {
+            Spacer(Modifier.height(4.dp))
+            TextButton(if (showOriginal) tr("Ver traducción") else tr("Ver original"),
+                onClick = { showOriginal = !showOriginal })
+        }
+    }
+}
+
 /** 全局更新对话框：V2App 里挂一次，Updater.dialog 控制显示。底部有推荐位 update（一行文字链接；强制更新与变声中不显示） */
 @Composable
 fun UpdateDialog(liveOn: Boolean = false) {
@@ -96,7 +138,7 @@ fun UpdateDialog(liveOn: Boolean = false) {
         onDismissRequest = { close() }) {
         Column {
             if (r.notes.isNotBlank()) {
-                Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState())) { Notes(r.notes) }
+                Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState())) { TranslatedNotes(r.tag, r.notes) }
                 Spacer(Modifier.height(12.dp))
             }
             when (val s = st) {
@@ -104,28 +146,45 @@ fun UpdateDialog(liveOn: Boolean = false) {
                     val p = if (s.total > 0) s.got.toFloat() / s.total else 0f
                     LinearProgressIndicator(progress = p)
                     Spacer(Modifier.height(6.dp))
-                    Text("${Updater.percent(s.got, s.total)}% · " + if (s.got == 0L) s.source else "${mb(s.got)} / ${mb(s.total)} · ${speed(s.bps)} · ${s.source}",
+                    Text("${Updater.percent(s.got, s.total)}% · " + if (s.got == 0L) s.source else
+                        "${mb(s.got)} / ${mb(s.total)} · ${speed(s.bps)} · " +
+                        tr("quedan ~{0}", Updater.fmtEta(s.etaSec)) + " · ${s.source}",
                         fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(tr("取消下载"), onClick = { Updater.cancelDownload(ctx) }, modifier = Modifier.weight(1f))
-                        if (!forced) TextButton(tr("后台下载"), onClick = { close() }, modifier = Modifier.weight(1f))
+                        TextButton(tr("Cancelar descarga"), onClick = { Updater.cancelDownload(ctx) }, modifier = Modifier.weight(1f))
+                        if (!forced) TextButton(tr("Descargar en segundo plano"), onClick = { close() }, modifier = Modifier.weight(1f))
                     }
                 }
-                is Updater.State.Downloaded -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!forced) TextButton(tr("稍后"), onClick = { close() }, modifier = Modifier.weight(1f))
-                    TextButton(tr("安装"), onClick = { Updater.install(ctx, s.file) }, modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.textButtonColorsPrimary())
+                is Updater.State.Downloaded -> Column {
+                    Text(tr("Descarga completa. Se instala solo si pulsas «Instalar»."),
+                        fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!forced) TextButton(tr("Más tarde"), onClick = { close() }, modifier = Modifier.weight(1f))
+                        TextButton(tr("Instalar"), onClick = { Updater.install(ctx, s.file) }, modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.textButtonColorsPrimary())
+                    }
                 }
                 else -> Column {
                     (st as? Updater.State.Fail)?.let {
-                        Text(tr("下载失败：{0}", it.msg), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.error)
+                        // Error completo (HTTP + cuerpo + URL por intento), con scroll.
+                        Column(Modifier.fillMaxWidth().heightIn(max = 200.dp).verticalScroll(rememberScrollState())) {
+                            Text(it.msg, fontSize = persFontSize(13f), color = MiuixTheme.colorScheme.error)
+                        }
                         Spacer(Modifier.height(8.dp))
                     }
+                    // Ambos botones visibles desde el inicio, sin esperar a
+                    // que empiece la descarga.
+                    TextButton(tr("Descargar actualización"), onClick = { startDl(r) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.textButtonColorsPrimary())
+                    Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (!forced) TextButton(tr("稍后"), onClick = { close() }, modifier = Modifier.weight(1f))
-                        TextButton(if (st is Updater.State.Fail) tr("重试") else tr("下载"), onClick = { startDl(r) }, modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.textButtonColorsPrimary())
+                        TextButton(tr("Descargar en segundo plano"),
+                            onClick = { startDl(r); if (!forced) close() },
+                            modifier = Modifier.weight(1f))
+                        if (!forced) TextButton(tr("Más tarde"), onClick = { close() }, modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -221,7 +280,7 @@ fun UpstreamNoticeDialog() {
             if (notice.notes.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
                 Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
-                    Notes(notice.notes)
+                    TranslatedNotes(notice.tag, notice.notes)
                 }
             }
             Spacer(Modifier.height(12.dp))
