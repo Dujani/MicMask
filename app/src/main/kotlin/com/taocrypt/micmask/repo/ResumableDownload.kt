@@ -124,15 +124,8 @@ object ResumableDownload {
         return done
     }
 
-    /** No.49: SHA-256 único de archivo. */
-    fun sha256Hex(file: java.io.File): String {
-        val md = java.security.MessageDigest.getInstance("SHA-256")
-        file.inputStream().buffered(1 shl 16).use { ins ->
-            val b = ByteArray(1 shl 16)
-            while (true) { val n = ins.read(b); if (n < 0) break; md.update(b, 0, n) }
-        }
-        return md.digest().joinToString("") { "%02x".format(it) }
-    }
+    /** No.49: SHA-256 único (FileHash). */
+    fun sha256Hex(file: java.io.File): String = com.taocrypt.micmask.FileHash.sha256(file)
 
     fun smoothSpeed(prevBps: Long, prevBytes: Long, prevMs: Long, bytes: Long, nowMs: Long): Long {
         val dt = nowMs - prevMs
