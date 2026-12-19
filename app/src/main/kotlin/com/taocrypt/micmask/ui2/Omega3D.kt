@@ -82,14 +82,6 @@ internal fun Omega3DHero(
     var angle by remember { mutableFloatStateOf(24f) }
     var lastNanos by remember { mutableFloatStateOf(0f) }
 
-    SideEffect {
-        filamentView.antiAliasing = View.AntiAliasing.NONE
-        filamentView.bloomOptions = View.BloomOptions().apply { enabled = false }
-        filamentView.ambientOcclusionOptions =
-            View.AmbientOcclusionOptions().apply { enabled = false }
-        filamentView.dynamicResolutionOptions =
-            View.DynamicResolutionOptions().apply { enabled = false }
-    }
     SceneView(
         modifier = modifier,
         engine = engine,
@@ -190,5 +182,13 @@ internal fun Omega3DHero(
                 position = Position(i * 0.16f, -0.58f, 0.18f),
             )
         }
+    }
+    SideEffect {
+        filamentView.antiAliasing = View.AntiAliasing.NONE
+        filamentView.bloomOptions = View.BloomOptions().apply { enabled = false }
+        filamentView.ambientOcclusionOptions =
+            View.AmbientOcclusionOptions().apply { enabled = false }
+        filamentView.dynamicResolutionOptions =
+            View.DynamicResolutionOptions().apply { enabled = false }
     }
 }
