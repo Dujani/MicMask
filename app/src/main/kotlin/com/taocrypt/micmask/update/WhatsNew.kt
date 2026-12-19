@@ -102,6 +102,8 @@ object WhatsNew {
         "No. 48: 3. FreeLLMAPI y proveedores claros — Descripción: cada cifra una sola vez, catálogo distinto de agentes utilizables, híbrido honesto con PRÓXIMAMENTE local, y probar o borrar la clave en cada proveedor con confirmación.",
         "No. 48: 4. ZIP dataset explicado — Descripción: si importas un ZIP de audios de entrenamiento sin modelo, un diálogo completo lo explica y ofrece Ir a Extraer timbre con MeanVC2, sin error truncado.",
         "No. 48: 5. Tema, copia y actualización — Descripción: precedencia Personalización, OLED, Monet y diseño declarada sin romper diseños 1 a 30; copia antes de actualizar funcionando, historial sin archivos meta, subida solo HTTPS y comprobación automática respetada.",
+        "No. 49: 1. Extraer voz desde comprimidos — Descripción: ELEGIR AUDIO, VÍDEO O ARCHIVO COMPRIMIDO acepta ZIP/TAR/GZ, detecta audios, vídeos o modelo dentro y se adapta; 7z/RAR con PRÓXIMAMENTE y motivo.",
+        "No. 49: 2. Motores internos únicos — Descripción: descarga/SHA, hash/WAV/coseno/protobuf, rutas seguras, prefijos de clave, copia, catálogos y Keystore fusionados conservando alias y claves guardadas, sin quitar descargas ni funciones.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -190,5 +192,7 @@ object WhatsNew {
         "No. 48: 3. Clear FreeLLMAPI and providers — Description: each figure once, catalogue distinct from usable agents, honest hybrid with local COMING SOON, and test or delete the key on each provider with confirmation.",
         "No. 48: 4. Dataset ZIP explained — Description: importing a training-audio ZIP with no model shows a full dialog explaining it and offering Go to Extract timbre with MeanVC2, with no truncated error.",
         "No. 48: 5. Theme, backup and updates — Description: declared Personalization, OLED, Monet and design precedence without breaking designs 1 to 30; working backup before update, history without meta files, HTTPS-only upload and respected automatic check.",
+        "No. 49: 1. Extract voice from archives — ZIP/TAR/GZ detected and adapted; 7z/RAR marked COMING SOON with reason.",
+        "No. 49: 2. Single internal engines — downloads/SHA, backup, catalogs and Keystore merged preserving aliases and saved keys, no functions removed.",
     )
 }
