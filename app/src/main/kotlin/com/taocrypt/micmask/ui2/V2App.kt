@@ -551,6 +551,15 @@ fun V2App(vm: MainViewModel) {
                 }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             }
         }
+        if (st.datasetZipDialog.isNotEmpty() && !st.importing) {
+            val parts = st.datasetZipDialog.split("\n")
+            WindowDialog(show = true, title = tr("Esto es un dataset de voz, no un modelo"), onDismissRequest = { vm.dismissDatasetZip() }) {
+                Text(tr("«{0}» contiene {1} audios de entrenamiento y ningún modelo. Importar ZIP necesita un modelo ya entrenado (.pth con su .index, o .onnx); un dataset sirve para entrenar fuera del teléfono y no se puede importar como voz.\n\nCon un audio limpio de esa voz sí puedes extraer su timbre con MeanVC2, sin entrenar.", parts.getOrElse(0){""}, parts.getOrElse(1){"0"}), fontSize = persFontSize(17f))
+                TextButton(tr("Ir a Extraer timbre"), onClick = { vm.dismissDatasetZip(); openSub("mv2extract") }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
+                TextButton(tr("Entendido"), onClick = { vm.dismissDatasetZip() }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            }
+        }
         // 音色独立配置：导入包带的配置与本机已有的不同，问覆盖还是保留
         st.vcfgImportAsk.firstOrNull()?.takeIf { !st.importing }?.let { vid ->
             WindowDialog(show = true, title = tr("导入的音色带有配置"), onDismissRequest = { vm.vcfgImportAnswer(vid, false) }) {
@@ -572,7 +581,7 @@ fun V2App(vm: MainViewModel) {
         var consentNeed by remember { mutableStateOf(com.taocrypt.micmask.BeaconHub.consentNeeded(ctx)) }
         var settled by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { kotlinx.coroutines.delay(1500); settled = true }
-        val otherDialog = st.importing || updShow || updForced != null || st.baseMissDialog || st.mv2MissDialog.isNotEmpty() || st.shellNoRouteAsk || st.shizukuCompatAsk || st.monSpeakerAsk || vm.shizukuMissing.value
+        val otherDialog = st.importing || st.datasetZipDialog.isNotEmpty() || updShow || updForced != null || st.baseMissDialog || st.mv2MissDialog.isNotEmpty() || st.shellNoRouteAsk || st.shizukuCompatAsk || st.monSpeakerAsk || vm.shizukuMissing.value
         // 阻断公告（停服维护）优先于同意弹窗与其他公告；变声中不打断，停止后再弹（期间不能开始新的变声，见 MainViewModel.toggleLive）
         val blockShown = BeaconBlockDialog(blocked = !settled || otherDialog || st.liveOn)
         BeaconConsentDialog(show = consentNeed && settled && !otherDialog && !blockShown) { consentNeed = false }

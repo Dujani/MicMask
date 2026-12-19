@@ -470,7 +470,6 @@ private fun LinkRecvCard(st: UiState) {
                 }
                 Text(tr("在发送端输入这 6 位数字，点数字可复制"), fontSize = persFontSize(14f), color = summary)
                 // No. 48 (A8): un solo QR, en la cabecera de Transmitir.
-                }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

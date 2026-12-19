@@ -3692,5 +3692,9 @@
  "En móvil manda el diseño elegido y la barra es opaca; este estilo solo se aplica en pantalla ancha.": "На телефоне действует выбранный дизайн, панель непрозрачна; этот стиль применяется только на широких экранах.",
  "La subida exige HTTPS; no se envían credenciales en claro.": "Загрузка требует HTTPS; учётные данные никогда не отправляются в открытом виде.",
  "RVC 音色要用到基础模型 HuBERT 和 RMVPE，这台手机上还缺：{0}\n\n点「下载」就在 App 内自动下载（校验完整性），不用去网页。之后你导入的音色就能用了。": "Голосу RVC нужны базовые модели HuBERT и RMVPE; на этом телефоне отсутствуют: {0}\n\nНажмите «Скачать», чтобы получить их в приложении (целостность проверена), без веба. Затем импортированный голос заработает.",
- "还缺：{0}。点「下载」自动下载（校验完整性），不用去网页。": "Отсутствует: {0}. Нажмите «Скачать» для автоматической загрузки (проверено), без веба."
+ "还缺：{0}。点「下载」自动下载（校验完整性），不用去网页。": "Отсутствует: {0}. Нажмите «Скачать» для автоматической загрузки (проверено), без веба.",
+ "Esto es un dataset de voz, no un modelo": "Это голосовой датасет, а не модель",
+ "«{0}» contiene {1} audios de entrenamiento y ningún modelo. Importar ZIP necesita un modelo ya entrenado (.pth con su .index, o .onnx); un dataset sirve para entrenar fuera del teléfono y no se puede importar como voz.\n\nCon un audio limpio de esa voz sí puedes extraer su timbre con MeanVC2, sin entrenar.": "«{0}» содержит {1} обучающих аудио и ни одной модели. Импорт ZIP требует уже обученной модели (.pth с .index или .onnx); датасет нужен для обучения вне телефона.\n\nС одним чистым аудио этого голоса можно извлечь тембр MeanVC2 без обучения.",
+ "Ir a Extraer timbre": "Перейти к извлечению тембра",
+ "Entendido": "Понятно"
 }

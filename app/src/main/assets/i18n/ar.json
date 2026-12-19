@@ -3692,5 +3692,9 @@
  "En móvil manda el diseño elegido y la barra es opaca; este estilo solo se aplica en pantalla ancha.": "على الهاتف يحكم التصميم المختار والشريط معتم؛ هذا الأسلوب ينطبق فقط على الشاشات العريضة.",
  "La subida exige HTTPS; no se envían credenciales en claro.": "الرفع يتطلب HTTPS؛ لا تُرسل بيانات الاعتماد بنص واضح أبدًا.",
  "RVC 音色要用到基础模型 HuBERT 和 RMVPE，这台手机上还缺：{0}\n\n点「下载」就在 App 内自动下载（校验完整性），不用去网页。之后你导入的音色就能用了。": "يحتاج صوت RVC إلى النماذج الأساسية HuBERT وRMVPE؛ المفقود على هذا الهاتف: {0}\n\nاضغط تنزيل لجلبها داخل التطبيق (تم التحقق من السلامة) دون ويب. بعدها سيعمل صوتك المستورد.",
- "还缺：{0}。点「下载」自动下载（校验完整性），不用去网页。": "المفقود: {0}. اضغط تنزيل للجلب التلقائي (تم التحقق) دون ويب."
+ "还缺：{0}。点「下载」自动下载（校验完整性），不用去网页。": "المفقود: {0}. اضغط تنزيل للجلب التلقائي (تم التحقق) دون ويب.",
+ "Esto es un dataset de voz, no un modelo": "هذا مجموعة بيانات صوتية، وليس نموذجًا",
+ "«{0}» contiene {1} audios de entrenamiento y ningún modelo. Importar ZIP necesita un modelo ya entrenado (.pth con su .index, o .onnx); un dataset sirve para entrenar fuera del teléfono y no se puede importar como voz.\n\nCon un audio limpio de esa voz sí puedes extraer su timbre con MeanVC2, sin entrenar.": "«{0}» يحتوي على {1} ملفات صوتية للتدريب ولا نموذج. استيراد ZIP يحتاج نموذجًا مدرّبًا (.pth مع .index أو .onnx)؛ مجموعة البيانات للتدريب خارج الهاتف.\n\nبصوت نظيف واحد من ذلك الصوت يمكنك استخراج نبرته بـ MeanVC2 دون تدريب.",
+ "Ir a Extraer timbre": "الذهاب إلى استخراج النبرة",
+ "Entendido": "فهمت"
 }

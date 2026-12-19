@@ -3692,5 +3692,9 @@
  "En móvil manda el diseño elegido y la barra es opaca; este estilo solo se aplica en pantalla ancha.": "Auf dem Handy bestimmt das gewählte Design, die Leiste ist undurchsichtig; dieser Stil gilt nur für breite Bildschirme.",
  "La subida exige HTTPS; no se envían credenciales en claro.": "Upload erfordert HTTPS; Zugangsdaten werden nie im Klartext gesendet.",
  "RVC 音色要用到基础模型 HuBERT 和 RMVPE，这台手机上还缺：{0}\n\n点「下载」就在 App 内自动下载（校验完整性），不用去网页。之后你导入的音色就能用了。": "Die RVC-Stimme braucht die Basismodelle HuBERT und RMVPE; auf diesem Telefon fehlen: {0}\n\nTippe auf Herunterladen, um sie in der App zu laden (Integrität geprüft), ohne Web. Danach funktioniert deine importierte Stimme.",
- "还缺：{0}。点「下载」自动下载（校验完整性），不用去网页。": "Fehlt: {0}. Tippe auf Herunterladen für automatischen Download (geprüft), ohne Web."
+ "还缺：{0}。点「下载」自动下载（校验完整性），不用去网页。": "Fehlt: {0}. Tippe auf Herunterladen für automatischen Download (geprüft), ohne Web.",
+ "Esto es un dataset de voz, no un modelo": "Das ist ein Sprachdatensatz, kein Modell",
+ "«{0}» contiene {1} audios de entrenamiento y ningún modelo. Importar ZIP necesita un modelo ya entrenado (.pth con su .index, o .onnx); un dataset sirve para entrenar fuera del teléfono y no se puede importar como voz.\n\nCon un audio limpio de esa voz sí puedes extraer su timbre con MeanVC2, sin entrenar.": "„{0}“ enthält {1} Trainingsaudios und kein Modell. ZIP-Import braucht ein trainiertes Modell (.pth mit .index oder .onnx); ein Datensatz ist zum Trainieren außerhalb des Telefons.\n\nMit einer sauberen Aufnahme dieser Stimme kannst du mit MeanVC2 ihr Timbre extrahieren, ohne Training.",
+ "Ir a Extraer timbre": "Zu Timbre extrahieren",
+ "Entendido": "Verstanden"
 }

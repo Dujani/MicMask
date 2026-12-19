@@ -38,6 +38,8 @@ data class UiState(
     val importName: String = "",
     /** Progreso real de importación 0-100 por bytes leídos (corrección 2026-12-16). */
     val importPercent: Int = 0,
+    /** No. 48: ZIP dataset de audios sin modelo: nombre + nº audios para diálogo completo. */
+    val datasetZipDialog: String = "",
     val engineLoaded: Boolean = false,
 
     val loadingEngine: Boolean = false,
@@ -836,7 +838,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             if (detected.isNotEmpty()) zipNotes += tr("{0}：zip 里检测到 {1}", base,
                                 detected.entries.joinToString("、") { "${it.key}×${it.value}" })
                             if (!hasModel) {
-                                compatErr = listOfNotNull(compatErr, tr("{0}：zip 里没有模型文件（要 .pth/.index、.onnx 或 MicMask 模型包）", base)).joinToString("；")
+                                if (ZipImport.isAudioDataset(inspection.entries)) {
+                                    // Dataset de entrenamiento, no modelo: diálogo completo, sin truncar en toast.
+                                    _state.value = _state.value.copy(datasetZipDialog =
+                                        base + "\n" + ZipImport.audioCount(inspection.entries))
+                                } else {
+                                    compatErr = listOfNotNull(compatErr, tr("{0}：zip 里没有模型文件（要 .pth/.index、.onnx 或 MicMask 模型包）", base)).joinToString("；")
+                                }
                                 continue
                             }
                             shownTotal = maxOf(shownTotal, inspection.entries.size)
@@ -3957,6 +3965,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (ModelStore.locate(ctx, ModelStore.RMVPE) == null) add("RMVPE（${ModelStore.RMVPE}）")
     }
     fun dismissBaseDialog() { _state.value = _state.value.copy(baseMissDialog = false) }
+    fun dismissDatasetZip() { _state.value = _state.value.copy(datasetZipDialog = "") }
     /** alpha.10：安卓 13 以下 + Magisk Alpha（刷模块卡开机高发），下载模块提示里加醒目警告 */
     val magiskAlphaRisk = androidx.compose.runtime.mutableStateOf(false)
     fun refreshMagiskAlphaRisk() { Thread { val r = runCatching { com.taocrypt.micmask.inject.MicInjector.magiskAlphaRisk(ctx) }.getOrDefault(false); android.os.Handler(android.os.Looper.getMainLooper()).post { magiskAlphaRisk.value = r } }.start() }

@@ -69,6 +69,11 @@ A45-A58 y A61-A68. A7-A10 seguían reales en forma alterada.
 | A67 Preset RedMagic | Cerrado | Monitorización con aviso de altavoz; fuera preset de Ajustes. |
 | A68 Ruido/eco | Cerrado parcial | Etiqueta honesta del micrófono sin reducción; algoritmo intacto sin prueba de altavoz/auriculares. |
 
+Añadido por captura de Dujani: ZIP dataset de audios (WAV) sin modelo
+muestra diálogo completo en español —material de entrenamiento, no
+modelo; Importar ZIP necesita .pth+.index/.onnx— con Ir a Extraer
+timbre (MeanVC2 desde un audio) y Entendido, sin truncar la causa.
+
 ## Verificación
 
 - Tests `Fase48RepetidosVisiblesTest` y suite unitaria en CI Build.

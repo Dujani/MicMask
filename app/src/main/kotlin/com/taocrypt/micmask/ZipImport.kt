@@ -47,6 +47,18 @@ object ZipImport {
 
     enum class Kind { MANIFEST, PTH, INDEX, ONNX, OTHER }
 
+    private val AUDIO_EXT = setOf("wav", "mp3", "flac", "ogg", "oga", "m4a", "aac", "opus", "wma", "aiff", "aif")
+
+    /** ZIP de audios (dataset de entrenamiento) sin ningún modelo: audios y ningún .pth/.index/.onnx/manifest. */
+    fun isAudioDataset(entries: List<EntryInfo>): Boolean {
+        if (entries.isEmpty()) return false
+        if (entries.any { kind(it.base) != Kind.OTHER }) return false
+        val audio = entries.count { it.base.substringAfterLast('.', "").lowercase() in AUDIO_EXT }
+        return audio > 0 && audio * 2 >= entries.size
+    }
+    fun audioCount(entries: List<EntryInfo>): Int =
+        entries.count { it.base.substringAfterLast('.', "").lowercase() in AUDIO_EXT }
+
     fun kind(base: String): Kind = when {
         base.equals("micmask-voice.json", ignoreCase = true) -> Kind.MANIFEST
         base.endsWith(".pth", ignoreCase = true) -> Kind.PTH

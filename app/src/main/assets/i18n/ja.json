@@ -3692,5 +3692,9 @@
  "En móvil manda el diseño elegido y la barra es opaca; este estilo solo se aplica en pantalla ancha.": "モバイルでは選択したデザインが優先されバーは不透明です。このスタイルはワイド画面のみに適用されます。",
  "La subida exige HTTPS; no se envían credenciales en claro.": "アップロードには HTTPS が必要です。認証情報が平文で送信されることはありません。",
  "RVC 音色要用到基础模型 HuBERT 和 RMVPE，这台手机上还缺：{0}\n\n点「下载」就在 App 内自动下载（校验完整性），不用去网页。之后你导入的音色就能用了。": "RVC 音声には HuBERT と RMVPE のベースモデルが必要です。この電話に不足: {0}\n\n「ダウンロード」をタップするとアプリ内で取得できます（整合性検証済み）。その後インポートした音声が使えます。",
- "还缺：{0}。点「下载」自动下载（校验完整性），不用去网页。": "不足: {0}。「ダウンロード」で自動取得できます（検証済み）。"
+ "还缺：{0}。点「下载」自动下载（校验完整性），不用去网页。": "不足: {0}。「ダウンロード」で自動取得できます（検証済み）。",
+ "Esto es un dataset de voz, no un modelo": "これは音声データセットで、モデルではありません",
+ "«{0}» contiene {1} audios de entrenamiento y ningún modelo. Importar ZIP necesita un modelo ya entrenado (.pth con su .index, o .onnx); un dataset sirve para entrenar fuera del teléfono y no se puede importar como voz.\n\nCon un audio limpio de esa voz sí puedes extraer su timbre con MeanVC2, sin entrenar.": "「{0}」には学習用音声が{1}件あり、モデルがありません。ZIPインポートには学習済みモデル（.pthと.index、または.onnx）が必要です。データセットは電話外での学習用です。\n\nその声のクリーンな音声1つで、学習なしにMeanVC2で音色を抽出できます。",
+ "Ir a Extraer timbre": "音色抽出へ",
+ "Entendido": "了解"
 }
