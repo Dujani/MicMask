@@ -68,8 +68,8 @@ private fun bandFadeBrush(color: Color): Brush =
     Brush.verticalGradient(*BandStops.zip(BandOpacities).map { (s, a) -> s to color.copy(alpha = color.alpha * a) }.toTypedArray())
 
 private fun bandScrimBrush(color: Color): Brush = Brush.verticalGradient(
-    0f to color.copy(alpha = 0.56f), 0.25f to color.copy(alpha = 0.48f), 0.5f to color.copy(alpha = 0.34f),
-    0.75f to color.copy(alpha = 0.16f), 0.9f to color.copy(alpha = 0.05f), 1f to Color.Transparent,
+    0f to color.copy(alpha = 0.56f * color.alpha), 0.25f to color.copy(alpha = 0.48f * color.alpha), 0.5f to color.copy(alpha = 0.34f * color.alpha),
+    0.75f to color.copy(alpha = 0.16f * color.alpha), 0.9f to color.copy(alpha = 0.05f * color.alpha), 1f to Color.Transparent,
 )
 
 /**

@@ -203,7 +203,6 @@ fun AboutPage(vm: MainViewModel, openLogs: () -> Unit, openMirrors: () -> Unit =
     val icon = remember {
         runCatching { ctx.packageManager.getApplicationIcon(ctx.packageName).toBitmap(288, 288).asImageBitmap() }.getOrNull()
     }
-    LaunchedEffect(Unit) { if (upd is Updater.State.Idle || upd is Updater.State.Fail) Updater.check(ctx, silent = true) }
     val summary = MiuixTheme.colorScheme.onSurfaceVariantSummary
     val pad = PaddingValues(horizontal = 12.dp)
     var stars by remember { mutableStateOf(com.taocrypt.micmask.Prefs.main(ctx).getInt("gh_stars", -1).takeIf { it >= 0 }) }
@@ -238,7 +237,7 @@ fun AboutPage(vm: MainViewModel, openLogs: () -> Unit, openMirrors: () -> Unit =
         }
 
         // ---- 版本信息（更新 + 设备信息，设备信息默认折叠） ----
-        SmallTitle(tr("版本信息"))
+        AnchorBox("about-version") { SmallTitle(tr("版本信息")) }
         Card(Modifier.fillMaxWidth().padding(pad)) {
             val (t, s) = when (val u = upd) {
                 Updater.State.Idle -> tr("检查更新") to tr("点此检查")
@@ -277,8 +276,8 @@ fun AboutPage(vm: MainViewModel, openLogs: () -> Unit, openMirrors: () -> Unit =
         // ---- 反馈 ----
         SmallTitle(tr("交流反馈"))
         Card(Modifier.fillMaxWidth().padding(pad)) {
-            ArrowPreference(title = tr("加群交流"), summary = tr("加入MicMask用户交流Q群"), onClick = { openQqGroup(ctx) })
-            ArrowPreference(title = tr("加入频道"), summary = tr("群满请加入频道{0}", AboutLinks.QQ_CHANNEL_NO), onClick = { openQqChannel(ctx) })
+            ArrowPreference(title = tr("加群交流"), summary = tr("Comunidad original de Taocrypt en QQ (en chino), no del fork en español."), onClick = { openQqGroup(ctx) })
+            ArrowPreference(title = tr("加入频道"), summary = tr("Canal original de Taocrypt en QQ (en chino): {0}", AboutLinks.QQ_CHANNEL_NO), onClick = { openQqChannel(ctx) })
             ArrowPreference(title = tr("反馈问题"), summary = if (com.taocrypt.micmask.BeaconHub.enabled) tr("描述问题，可附带日志和截图")
                 else tr("QQ 群 {0} · 频道 {1} · GitHub Issues", AboutLinks.QQ_GROUP_NO, AboutLinks.QQ_CHANNEL_NO), onClick = openFeedback)
         }

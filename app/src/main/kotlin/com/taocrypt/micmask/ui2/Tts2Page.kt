@@ -302,7 +302,7 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
                         Text("${(flow.progress * 100).roundToInt()}%", Modifier.padding(top = 6.dp), fontSize = persFontSize(14f), color = Dim)
                         TextButton(tr("取消"), onClick = { vm.tts2Cancel() }, modifier = Modifier.fillMaxWidth())
                     }
-                    is TtsFlowState.Error -> Text(
+                    is TtsFlowState.Error -> if (flow.origin == "tts2") Text(
                         flow.message, Modifier.padding(top = 10.dp), fontSize = persFontSize(14f), color = Color(0xFFE5484D),
                     )
                     is TtsFlowState.Cancelled -> Text(
@@ -317,7 +317,7 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
         }
 
         // ---- Resultado ----
-        (t2.flow as? TtsFlowState.Done)?.let { done ->
+        (t2.flow as? TtsFlowState.Done)?.takeIf { it.origin == "tts2" }?.let { done ->
             SmallTitle(tr("合成结果"))
             Card(Modifier.fillMaxWidth().padding(Pad2)) {
                 Column(Modifier.padding(16.dp)) {
@@ -334,15 +334,15 @@ internal fun Tts2Page(vm: MainViewModel, st: UiState) {
                             onClick = { clip.toggle(ctx, "tts2", done.file) }, modifier = Modifier.weight(1f),
                         )
                         TextButton(
-                            tr("送麦"), onClick = { clip.stop(); vm.tts2SendToMic() },
+                            tr("送麦"), onClick = { clip.stop(); vm.tts2SendToMic("tts2") },
                             modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary(),
                         )
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton("WAV", onClick = { vm.tts2Export(AudioFormats.WAV) }, modifier = Modifier.weight(1f))
-                        TextButton("M4A", onClick = { vm.tts2Export(AudioFormats.M4A) }, modifier = Modifier.weight(1f))
-                        TextButton("OGG", onClick = { vm.tts2Export(AudioFormats.OGG) }, modifier = Modifier.weight(1f))
+                        TextButton("WAV", onClick = { vm.tts2Export(AudioFormats.WAV, "tts2") }, modifier = Modifier.weight(1f))
+                        TextButton("M4A", onClick = { vm.tts2Export(AudioFormats.M4A, "tts2") }, modifier = Modifier.weight(1f))
+                        TextButton("OGG", onClick = { vm.tts2Export(AudioFormats.OGG, "tts2") }, modifier = Modifier.weight(1f))
                     }
                     Text(
                         tr("「送麦」会通过虚拟麦克风（Shizuku）播放，和音效板声音一样。"),

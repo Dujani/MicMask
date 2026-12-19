@@ -138,7 +138,7 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
         )
 
         // ---- AUTOMÁTICO: elección real con motivo ----
-        SmallTitle(tr("界面：AUTOMÁTICO"))
+        AnchorBox("cloud-auto") { SmallTitle(tr("界面：AUTOMÁTICO")) }
         Card(Modifier.fillMaxWidth().padding(Pad2)) {
             var autoTick by remember { mutableStateOf(0) }
             val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java)
@@ -248,6 +248,8 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
 
         // ---- AUTOMÁTICO por aplicación (llamada normal = destino propio) ----
         SmallTitle(tr("界面：Automático por aplicación"))
+        Text(tr("La regla por aplicación manda sobre el AUTOMÁTICO general para esa aplicación."),
+            Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontSize = persFontSize(14f), color = Dim)
         Card(Modifier.fillMaxWidth().padding(Pad2)) {
             Column(Modifier.padding(vertical = 8.dp)) {
                 var tick by remember { mutableStateOf(0) }
@@ -310,7 +312,7 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
         }
 
         // ---- Las tres opciones, cada una seleccionable ----
-        SmallTitle(tr("Dónde corre tu servidor"))
+        AnchorBox("cloud-server") { SmallTitle(tr("Dónde corre tu servidor")) }
         Card(Modifier.fillMaxWidth().padding(Pad2)) {
             Column(Modifier.padding(16.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -618,7 +620,13 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                                 )
                             }
                         }
-                        when (val flow = t2.flow) {
+                        when (val flow = t2.flow.takeIf { f -> when (f) {
+                            is TtsFlowState.Synthesizing -> f.origin == "cloud"
+                            is TtsFlowState.Converting -> f.origin == "cloud"
+                            is TtsFlowState.Error -> f.origin == "cloud"
+                            is TtsFlowState.Done -> f.origin == "cloud"
+                            else -> false
+                        } } ?: TtsFlowState.Idle) {
                             is TtsFlowState.Synthesizing, is TtsFlowState.Converting -> {
                                 Spacer(Modifier.height(10.dp))
                                 Text(tr("正在转换为你的语音…"), fontSize = persFontSize(14f), color = Dim)
@@ -637,18 +645,18 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                                     )
                                     TextButton(
                                         tr("送麦"),
-                                        onClick = { clip.stop(); vm.tts2SendToMic() },
+                                        onClick = { clip.stop(); vm.tts2SendToMic("cloud") },
                                         modifier = Modifier.weight(1f),
                                         colors = ButtonDefaults.textButtonColorsPrimary(),
                                     )
                                 }
                                 Spacer(Modifier.height(8.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    TextButton("WAV", onClick = { vm.tts2Export(AudioFormats.WAV) },
+                                    TextButton("WAV", onClick = { vm.tts2Export(AudioFormats.WAV, "cloud") },
                                         modifier = Modifier.weight(1f))
-                                    TextButton("M4A", onClick = { vm.tts2Export(AudioFormats.M4A) },
+                                    TextButton("M4A", onClick = { vm.tts2Export(AudioFormats.M4A, "cloud") },
                                         modifier = Modifier.weight(1f))
-                                    TextButton("OGG", onClick = { vm.tts2Export(AudioFormats.OGG) },
+                                    TextButton("OGG", onClick = { vm.tts2Export(AudioFormats.OGG, "cloud") },
                                         modifier = Modifier.weight(1f))
                                 }
                             }

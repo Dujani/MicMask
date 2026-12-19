@@ -279,6 +279,19 @@ fun V2App(vm: MainViewModel) {
             vm.handleShared(list, toSfx)?.let { if (it == "@sfx") { goHome(); PageJump.go(2) } else openSub(it) }
         }
         LaunchedEffect(sub) { com.taocrypt.micmask.L.i("打开页面：${sub ?: "主页"}") }
+        val lifeOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+        androidx.compose.runtime.DisposableEffect(lifeOwner) {
+            val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+                if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                    val ps = SubNav.pendingSub; val pp = SubNav.pendingPage
+                    if (SubNav.pendingAnchor.isNotEmpty()) { SubJump.go(SubNav.pendingAnchor); SubNav.pendingAnchor = "" }
+                    if (ps != null) { SubNav.pendingSub = null; openSub(ps) }
+                    else if (pp >= 0) { SubNav.pendingPage = -1; goHome(); PageJump.go(pp) }
+                }
+            }
+            lifeOwner.lifecycle.addObserver(obs)
+            onDispose { lifeOwner.lifecycle.removeObserver(obs) }
+        }
         // 系统返回（手势 / 返回键）与各二级页左上角返回走同一个 goBack：弹回打开它的页面，栈空回主页
         BackHandler(enabled = navStack.isNotEmpty()) { goBack() }
 
@@ -354,7 +367,7 @@ fun V2App(vm: MainViewModel) {
             val u = com.taocrypt.micmask.update.Updater.state.value
             if (u is com.taocrypt.micmask.update.Updater.State.Idle ||
                 u is com.taocrypt.micmask.update.Updater.State.Fail)
-                com.taocrypt.micmask.update.Updater.check(ctx, silent = true)
+                com.taocrypt.micmask.update.Updater.check(ctx, silent = true, automatic = true)
             com.taocrypt.micmask.update.UpstreamNotice.check(ctx)
         }
         // No. 25: detectar actualización aunque la app ya esté abierta:
@@ -523,7 +536,7 @@ fun V2App(vm: MainViewModel) {
             WindowDialog(show = true, title = tr("还缺基础模型"), onDismissRequest = { vm.dismissBaseDialog() }) {
                 // 用户 12-16 23:59：写明具体缺哪个
                 val baseMiss = remember(st.baseMissDialog, st.modelItems) { vm.baseMissingFiles() }
-                Text(redArg(tr("RVC 音色要用到基础模型 HuBERT 和 RMVPE，这台手机上还缺：{0}\n\n点「下载」就在 App 内自动下载（约 222 MB，校验完整性），不用去网页。之后你导入的音色就能用了。", RED_MARK),
+                Text(redArg(tr("RVC 音色要用到基础模型 HuBERT 和 RMVPE，这台手机上还缺：{0}\n\n点「下载」就在 App 内自动下载（校验完整性），不用去网页。之后你导入的音色就能用了。", RED_MARK),
                     baseMiss.joinToString("、").ifEmpty { "HuBERT、RMVPE" }), fontSize = persFontSize(17f))
                 // Corrección Dujani 2026-12-16: «Descargar» arriba sustituye a «Entendido»;
                 // un toque lleva al apartado de modelos y descarga automáticamente.
@@ -547,14 +560,6 @@ fun V2App(vm: MainViewModel) {
                 TextButton(tr("保留本机"), onClick = { vm.vcfgImportAnswer(vid, false) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             }
         }
-        if (st.dlId == "base") {
-            WindowDialog(show = true, title = tr("正在下载基础模型"),
-                summary = "${(st.dlProgress * 100).toInt()}%  ${st.dlName}") {
-                LinearProgressIndicator(progress = st.dlProgress.coerceIn(0f, 1f))
-                Text(tr("HuBERT 和 RMVPE，约 222 MB；下载完自动校验，不用去网页。"), fontSize = persFontSize(14f),
-                    modifier = Modifier.padding(top = 8.dp))
-            }
-        }
         if (st.importing && st.importTotal > 0) {
             WindowDialog(show = true, title = tr("正在导入模型"),
                 summary = "${st.importPercent}% · ${st.importDone}/${st.importTotal}  ${st.importName}") {
@@ -567,7 +572,7 @@ fun V2App(vm: MainViewModel) {
         var consentNeed by remember { mutableStateOf(com.taocrypt.micmask.BeaconHub.consentNeeded(ctx)) }
         var settled by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { kotlinx.coroutines.delay(1500); settled = true }
-        val otherDialog = st.importing || updShow || updForced != null
+        val otherDialog = st.importing || updShow || updForced != null || st.baseMissDialog || st.mv2MissDialog.isNotEmpty() || st.shellNoRouteAsk || st.shizukuCompatAsk || st.monSpeakerAsk || vm.shizukuMissing.value
         // 阻断公告（停服维护）优先于同意弹窗与其他公告；变声中不打断，停止后再弹（期间不能开始新的变声，见 MainViewModel.toggleLive）
         val blockShown = BeaconBlockDialog(blocked = !settled || otherDialog || st.liveOn)
         BeaconConsentDialog(show = consentNeed && settled && !otherDialog && !blockShown) { consentNeed = false }
@@ -1231,6 +1236,8 @@ private fun AiPostFxBody(vm: MainViewModel, st: UiState) {
 @Composable
 private fun AiAdvanced(vm: MainViewModel, st: UiState) {
     var open by rememberSaveable { mutableStateOf(false) }
+    val subReq = SubJump.req.intValue
+    LaunchedEffect(subReq) { if (SubJump.target == "perf" || SubJump.target == "voice-live") open = true }
     Row(Modifier.fillMaxWidth().padding(top = 14.dp).clip(persShape()).clickable { open = !open }.padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(tr("高级"), Modifier.weight(1f), fontWeight = persFontWeight(FontWeight.SemiBold))
@@ -1282,7 +1289,7 @@ private fun AiAdvanced(vm: MainViewModel, st: UiState) {
     // 绑大核 / ADPF 两个开关 alpha.31 起移到「实验功能 → 调度诊断」（与调度方式、积压处理放在一起，骁龙/天玑默认不同）
 
     // Fase 21: selector CPU/GPU/NPU/Automático, métricas reales y opciones de latencia extrema
-    PerfSection(vm, st)
+    AnchorBox("perf") { PerfSection(vm, st) }
 
     // ② 音质与音色：静音门限、检索比例最常用；检索条数上限只影响之后的导入，放最后
     AdvGroupTitle(tr("音质与音色"), tr("像不像原音色、吞字和底噪；多数可在变声中直接调"))
@@ -1774,7 +1781,7 @@ private fun LazyListScope.aiPage(vm: MainViewModel, st: UiState, open: (String) 
                     com.taocrypt.micmask.repo.BaseModels.missing(baseCtx).map { it.name }
                 }
                 Text(if (missingBase.isEmpty()) tr("HuBERT 和 RMVPE 已就绪，导入的 RVC 音色可用。")
-                    else tr("还缺：{0}。点「下载」自动下载（约 222 MB，校验完整性），不用去网页。", missingBase.joinToString("、")),
+                    else tr("还缺：{0}。点「下载」自动下载（校验完整性），不用去网页。", missingBase.joinToString("、")),
                     fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 4.dp))
                 if (st.dlId == "base") {
                     LinearProgressIndicator(progress = st.dlProgress.coerceIn(0f, 1f),
@@ -2321,7 +2328,7 @@ private fun SoundCardRack(vm: MainViewModel, st: UiState) {
 // ------------------------------------------------------------------ 语音包
 
 private fun LazyListScope.soundBoardPage(vm: MainViewModel, st: UiState, open: (String) -> Unit) {
-    item(key = "sfx_tabs") { SfxTabs(vm, st) }
+    item(key = "sfx_tabs") { AnchorBox("soundboard") { SfxTabs(vm, st) } }
     item(key = "sfx_head") { SfxHeader(vm, st, open) }
     val fx = st.sfxTab == 0
     val mine = st.sounds.filter { com.taocrypt.micmask.SoundBoard.isFx(it) == fx }
@@ -2811,7 +2818,7 @@ private fun VpSuggestRow(vm: MainViewModel, st: UiState, gen: Int, thr: Float, a
 }
 
 /** 设置栏分组在 LazyColumn 里的位置（[settingsPage] 增删 item 时同步改） */
-private val SETTINGS_INDEX = mapOf("repo" to 3)
+private val SETTINGS_INDEX = mapOf("repo" to 5, "backup" to 7)
 
 private fun LazyListScope.settingsPage(vm: MainViewModel, st: UiState, open: (String) -> Unit) {
     item {
@@ -2865,7 +2872,7 @@ private fun LazyListScope.settingsPage(vm: MainViewModel, st: UiState, open: (St
                     colors = ButtonDefaults.textButtonColorsPrimary())
             }
             SwitchPreference(checked = st.liveAec, onCheckedChange = { if (it != st.liveAec) vm.toggleLiveAecAnywhere() }, title = tr("降噪模式"),
-                summary = (if (st.liveAec) tr("已开：回声消除 + 降噪") else tr("已关：原始麦克风，音质优先")) + if (st.liveOn) tr("（切换会重启变声）") else "")
+                summary = (if (st.liveAec) tr("已开：回声消除 + 降噪") else tr("Apagado: sin reducción de ruido de MicMask; el sistema puede aplicar la suya según el teléfono.")) + if (st.liveOn) tr("（切换会重启变声）") else "")
             var aecOn by remember { mutableStateOf(vm.aecMode() != 0) }
             SwitchPreference(checked = aecOn, onCheckedChange = { aecOn = it; vm.setAecMode(if (it) 1 else 0) }, title = tr("回声消除"),
                 summary = if (aecOn) tr("实验功能，已开：消除耳返/录制预览外放进麦克风的回声；通话录音源的系统回声消除确实生效时、或耳返关闭时自动旁路。消不掉 QQ 等应用外放出来的对方声音，外放请戴耳机") else tr("实验功能，默认关闭。外放耳返时可打开试试"))
@@ -2924,7 +2931,6 @@ private fun LazyListScope.settingsPage(vm: MainViewModel, st: UiState, open: (St
                     TextButton(tr("重置"), onClick = { askReset = false; vm.clearSwitchRecords() }, modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
                 }
             }
-            ArrowPreference(title = tr("使用教程"), summary = tr("安装、模式、AI 变声与常见问题"), onClick = { open("manual") })
             var bw by remember { mutableStateOf(vm.batteryWhitelisted()) }
             ArrowPreference(title = tr("电池白名单"), summary = if (bw) tr("已加入。只影响 App 进程（界面、悬浮窗），不影响 shell 注入进程里的变声推理") else tr("未加入，点此一键加入。只影响 App 进程（界面、悬浮窗），对 shell 注入进程里的变声推理无效，切后台卡顿通常不是它造成的"),
                 onClick = { vm.addBatteryWhitelist { bw = it } })
@@ -3104,7 +3110,7 @@ private fun ThemePage(ui: UiPrefs, open: (String) -> Unit) {
     val ctx = LocalContext.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         com.taocrypt.micmask.ui2.chrome.ChromeTopSpacer()
-        SmallTitle(tr("语言"))
+        AnchorBox("theme-idioma") { SmallTitle(tr("语言")) }
         Card(Modifier.fillMaxWidth().padding(PagePad)) {
             val langOptions = listOf(0 to tr("跟随系统"), 3 to "Español", 2 to "English", 4 to "Português",
                 5 to "Français", 6 to "Deutsch", 7 to "Italiano", 8 to "日本語", 9 to "한국어",
@@ -3122,7 +3128,7 @@ private fun ThemePage(ui: UiPrefs, open: (String) -> Unit) {
         }
         SmallTitle(tr("主题"))
         Card(Modifier.fillMaxWidth().padding(PagePad)) {
-            GlassDropdownPreference(items = listOf(tr("跟随系统"), tr("浅色"), tr("深色")), selectedIndex = ui.mode, title = tr("深浅色"),
+            GlassDropdownPreference(items = listOf(tr("跟随系统"), tr("浅色"), tr("深色")), selectedIndex = ui.mode, title = tr("深浅色"), summary = tr("Solo alimenta la base Monet y las barras del sistema; el diseño y Personalización mandan en los colores."),
                 onSelectedIndexChange = { ui.mode = it; ui.save() })
             SwitchPreference(checked = ui.oled, onCheckedChange = { ui.oled = it; ui.save() }, title = tr("纯黑背景"),
                 summary = tr("深色模式下背景改为纯黑，OLED 屏更省电"), enabled = ui.mode != 1)
@@ -3133,14 +3139,13 @@ private fun ThemePage(ui: UiPrefs, open: (String) -> Unit) {
         }
         // No. 25: Personalización unificada (letra, compactación, contornos,
         // colores, por apartado y perfiles) con vista previa en vivo.
-        SmallTitle(tr("界面：Personalización"))
         Card(Modifier.fillMaxWidth().padding(PagePad)) {
             ArrowPreference(title = tr("界面：Personalización"),
                 summary = tr("界面：Letra, compactación, contornos, colores y perfiles para toda la interfaz, con vista previa en vivo."),
                 onClick = { open("personalization") })
         }
         // Fase 22: Temas → Diseño, 21 diseños con vista previa, descripción y Aplicar
-        SmallTitle(tr("界面：Apariencia"))
+        AnchorBox("theme-disenos") { SmallTitle(tr("界面：Apariencia")) }
         Text(tr("界面：Diseños"), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold),
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
         DesignPalettes.forEachIndexed { i, pal ->
@@ -3187,7 +3192,8 @@ private fun ThemePage(ui: UiPrefs, open: (String) -> Unit) {
             // uiround2：「柔光玻璃」「液态玻璃」合并为一个下拉，去掉原「高斯模糊」；液态玻璃不可用时只能选柔光玻璃
             val liquidOk = ChromeCaps.liquidGlass
             GlassDropdownPreference(items = listOf(tr("柔光玻璃"), tr("液态玻璃")), selectedIndex = ui.navEff, title = tr("底栏样式"),
-                summary = if (!liquidOk) tr("本机低于 Android 13，液态玻璃不可用，只能使用柔光玻璃")
+                summary = tr("En móvil manda el diseño elegido y la barra es opaca; este estilo solo se aplica en pantalla ancha.") + " " +
+                    if (!liquidOk) tr("本机低于 Android 13，液态玻璃不可用，只能使用柔光玻璃")
                     else if (ui.navEff == ChromeStyle.NAV_LIQUID) tr("液态玻璃：透镜折射的悬浮底栏（默认）")
                     else tr("柔光玻璃：磨砂模糊的悬浮底栏，所有 Android 版本都能用"),
                 itemEnabled = { it == ChromeStyle.NAV_SOFT || liquidOk },

@@ -356,7 +356,13 @@ internal fun TranslatePage(vm: MainViewModel, st: UiState) {
                     if (trState.error.isNotEmpty()) {
                         Text(trState.error, fontSize = persFontSize(14f), color = Color(0xFFE5484D))
                     }
-                    when (val flow = t2.flow) {
+                    when (val flow = t2.flow.takeIf { f -> when (f) {
+                            is TtsFlowState.Synthesizing -> f.origin == "translate"
+                            is TtsFlowState.Converting -> f.origin == "translate"
+                            is TtsFlowState.Error -> f.origin == "translate"
+                            is TtsFlowState.Done -> f.origin == "translate"
+                            else -> false
+                        } } ?: TtsFlowState.Idle) {
                         is TtsFlowState.Synthesizing, is TtsFlowState.Converting -> {
                             Spacer(Modifier.height(10.dp))
                             Text(tr("正在转换为你的语音…"), fontSize = persFontSize(14f), color = Dim)
@@ -375,18 +381,18 @@ internal fun TranslatePage(vm: MainViewModel, st: UiState) {
                                 )
                                 TextButton(
                                     tr("送麦"),
-                                    onClick = { clip.stop(); vm.tts2SendToMic() },
+                                    onClick = { clip.stop(); vm.tts2SendToMic("translate") },
                                     modifier = Modifier.weight(1f),
                                     colors = ButtonDefaults.textButtonColorsPrimary(),
                                 )
                             }
                             Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton("WAV", onClick = { vm.tts2Export(AudioFormats.WAV) },
+                                TextButton("WAV", onClick = { vm.tts2Export(AudioFormats.WAV, "translate") },
                                     modifier = Modifier.weight(1f))
-                                TextButton("M4A", onClick = { vm.tts2Export(AudioFormats.M4A) },
+                                TextButton("M4A", onClick = { vm.tts2Export(AudioFormats.M4A, "translate") },
                                     modifier = Modifier.weight(1f))
-                                TextButton("OGG", onClick = { vm.tts2Export(AudioFormats.OGG) },
+                                TextButton("OGG", onClick = { vm.tts2Export(AudioFormats.OGG, "translate") },
                                     modifier = Modifier.weight(1f))
                             }
                         }

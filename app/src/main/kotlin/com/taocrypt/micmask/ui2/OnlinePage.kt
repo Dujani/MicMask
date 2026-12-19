@@ -195,8 +195,7 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
         Text(when {
             !on.freeLlmOn -> tr("Sin iniciar")
             on.freeLlmAgents.isEmpty() -> tr("Sin agentes utilizables todavía")
-            else -> tr("Sin clave utilizables: {0} · Con tu clave: {1}",
-                on.freeLlmKeylessAgents.size, on.freeLlmKeyAgents.size)
+            else -> tr("Agentes utilizables detectados")
         }, fontSize = persFontSize(11f), color = Dim)
         Text(tr("Tiempo activo {0}",
             com.taocrypt.micmask.online.FreeLlmApi.formatUptime(
@@ -205,10 +204,7 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
         Text(tr("{0} peticiones al motor", on.freeLlmRequests),
             fontSize = persFontSize(14f))
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip(if (on.freeLlmCatalogEndpoints > 0)
-                    tr("Datos catálogo {0}", on.freeLlmCatalogEndpoints)
-                else tr("Datos catálogo sin datos"), false) {}
-            Chip(if (pingMs >= 0) tr("Red {0} ms", pingMs) else tr("Red sin datos"),
+Chip(if (pingMs >= 0) tr("Red {0} ms", pingMs) else tr("Red sin datos"),
                 false) {}
         }
         Spacer(Modifier.height(12.dp))
@@ -252,15 +248,15 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                 else "Agentes con tu clave", false)
             ServerCard("ANDROID", "Servidor local", "Android",
                 "Sin IA local instalada", true)
-            ServerCard("HIBRIDO", "Servidor híbrido", "Local + Nube",
-                "Solo Online", false)
+            ServerCard("HIBRIDO", "Servidor híbrido", "Online ahora",
+                "Local aún no conectado", true)
         }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Familia Endpoints"), fontSize = persFontSize(17f),
                 fontWeight = persFontWeight(FontWeight.SemiBold),
                 modifier = Modifier.weight(1f))
-            Text(tr("{0} activos utilizables", on.freeLlmModels.size),
+            Text(tr("{0} modelos utilizables", on.freeLlmModels.size),
                 fontSize = persFontSize(11f), color = Dim)
         }
         Text(tr("Catálogo del repositorio: {0} endpoints conocidos y {1} proveedores listados. Son catálogo, no agentes utilizables: sin tu clave compatible guardada en Online no dan tokens ni chat.",
@@ -272,18 +268,14 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                 .background(MiuixTheme.colorScheme.secondaryContainer).padding(12.dp)) {
                 Text(tr("Endpoints"), fontSize = persFontSize(14f),
                     fontWeight = persFontWeight(FontWeight.SemiBold))
-                Text(if (on.freeLlmCatalogEndpoints > 0)
-                        on.freeLlmCatalogEndpoints.toString() + " " + tr("de catálogo")
-                    else "—", fontSize = persFontSize(20f),
-                    fontWeight = persFontWeight(FontWeight.SemiBold))
                 Text("/v1/chat/completions · /v1/models",
-                    fontSize = persFontSize(11f), color = Dim)
-                Text(tr("Utilizables con tu clave: {0}", on.freeLlmModels.size),
+                    fontSize = persFontSize(14f), color = Dim)
+                Text(tr("Rutas del motor interno"),
                     fontSize = persFontSize(11f), color = Dim)
             }
             Column(Modifier.weight(1f).clip(persShape())
                 .background(MiuixTheme.colorScheme.secondaryContainer).padding(12.dp)) {
-                Text(tr("Proveedores"), fontSize = persFontSize(14f),
+                Text(tr("Agentes utilizables"), fontSize = persFontSize(14f),
                     fontWeight = persFontWeight(FontWeight.SemiBold))
                 Text(on.freeLlmAgents.size.toString(), fontSize = persFontSize(20f),
                     fontWeight = persFontWeight(FontWeight.SemiBold))
@@ -413,6 +405,28 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                         Text(tr("Proveedor principal actual"), fontSize = persFontSize(14f),
                             color = MiuixTheme.colorScheme.primary)
                     }
+                    if (on.providerKeys[prov.id] == true) {
+                        var askDelete by androidx.compose.runtime.remember(prov.id) {
+                            androidx.compose.runtime.mutableStateOf(false) }
+                        Row(Modifier.padding(top = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(tr("Probar conexión"),
+                                onClick = { vm.onTestConnection(prov.id) },
+                                enabled = !busy && !on.blocked, modifier = Modifier.weight(1f))
+                            TextButton(tr("Borrar clave"),
+                                onClick = { askDelete = true },
+                                enabled = !busy, modifier = Modifier.weight(1f))
+                        }
+                        if (askDelete) Row(Modifier.padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(tr("¿Borrar la clave de {0}?", prov.name),
+                                Modifier.weight(1f), fontSize = persFontSize(14f),
+                                color = Color(0xFFE5484D))
+                            TextButton(tr("Borrar"), onClick = {
+                                askDelete = false; vm.onDeleteKey(prov.id) })
+                            TextButton(tr("取消"), onClick = { askDelete = false })
+                        }
+                    }
                 }
             }
         }
@@ -470,9 +484,6 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                 Text(tr("Motor FreeLLMAPI dentro de MicMask: sin URL ni clave que escribir. Al activarlo se conecta solo, detecta los agentes de tus claves guardadas en Online y, si un agente agota sus tokens, pasa automáticamente al siguiente. No es una bolsa automática de cuota y no se promete cuota. Audio FreeLLMAPI no conectado: no se simula."),
                     Modifier.padding(top = 6.dp), fontSize = persFontSize(14f), color = Dim)
                 FreeLlmPanel()
-                if (on.freeLlmOn && on.freeLlmAgents.isNotEmpty())
-                    Text(tr("Agentes utilizables detectados: {0}", on.freeLlmAgents.joinToString()),
-                        Modifier.padding(top = 8.dp), fontSize = persFontSize(14f))
                 if (on.freeLlmLastUsed.isNotEmpty())
                     Text(tr("Último modelo usado: {0}", on.freeLlmLastUsed),
                         Modifier.padding(top = 4.dp), fontSize = persFontSize(14f), color = Dim)
@@ -486,6 +497,9 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                 Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Chip("auto", on.freeLlmModel == "auto") { vm.onSetFreeLlmModel("auto") }
                 }
+                if (on.freeLlmModels.size > 12)
+                    Text(tr("+{0} modelos más", on.freeLlmModels.size - 12),
+                        Modifier.padding(top = 4.dp), fontSize = persFontSize(11f), color = Dim)
                 if (on.freeLlmModels.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -745,7 +759,13 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                             )
                         }
                     }
-                    when (val flow = t2.flow) {
+                    when (val flow = t2.flow.takeIf { f -> when (f) {
+                            is TtsFlowState.Synthesizing -> f.origin == "online"
+                            is TtsFlowState.Converting -> f.origin == "online"
+                            is TtsFlowState.Error -> f.origin == "online"
+                            is TtsFlowState.Done -> f.origin == "online"
+                            else -> false
+                        } } ?: TtsFlowState.Idle) {
                         is TtsFlowState.Synthesizing, is TtsFlowState.Converting -> {
                             Spacer(Modifier.height(10.dp))
                             Text(tr("正在转换为你的语音…"), fontSize = persFontSize(14f), color = Dim)
@@ -764,18 +784,18 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                                 )
                                 TextButton(
                                     tr("送麦"),
-                                    onClick = { clip.stop(); vm.tts2SendToMic() },
+                                    onClick = { clip.stop(); vm.tts2SendToMic("online") },
                                     modifier = Modifier.weight(1f),
                                     colors = ButtonDefaults.textButtonColorsPrimary(),
                                 )
                             }
                             Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton("WAV", onClick = { vm.tts2Export(AudioFormats.WAV) },
+                                TextButton("WAV", onClick = { vm.tts2Export(AudioFormats.WAV, "online") },
                                     modifier = Modifier.weight(1f))
-                                TextButton("M4A", onClick = { vm.tts2Export(AudioFormats.M4A) },
+                                TextButton("M4A", onClick = { vm.tts2Export(AudioFormats.M4A, "online") },
                                     modifier = Modifier.weight(1f))
-                                TextButton("OGG", onClick = { vm.tts2Export(AudioFormats.OGG) },
+                                TextButton("OGG", onClick = { vm.tts2Export(AudioFormats.OGG, "online") },
                                     modifier = Modifier.weight(1f))
                             }
                         }

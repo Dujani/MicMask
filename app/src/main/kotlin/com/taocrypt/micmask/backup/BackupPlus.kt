@@ -35,7 +35,7 @@ object BackupPlus {
 
     fun historyDir(ctx: Context) = File(ctx.filesDir, "backups").apply { mkdirs() }
     fun history(ctx: Context): List<File> =
-        historyDir(ctx).listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() } ?: emptyList()
+        historyDir(ctx).listFiles()?.filter { it.isFile && !it.name.endsWith(".meta") && !it.name.endsWith(".tmp") }?.sortedByDescending { it.lastModified() } ?: emptyList()
 
     fun sha256(f: File): String {
         val d = MessageDigest.getInstance("SHA-256")
@@ -45,10 +45,18 @@ object BackupPlus {
 
     /** Crea la copia en el historial local y aplica el límite. Devuelve el archivo. */
     fun create(ctx: Context, complete: Boolean, password: String, destination: String): File {
-        val name = "MicMask-copia-" + java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US)
+        val name = "MicMask-copia-" + java.text.SimpleDateFormat("yyyyMMdd-HHmmss-SSS", java.util.Locale.US)
             .format(java.util.Date()) + if (complete) "-completa" else "-ligera"
         val tmp = File(historyDir(ctx), "$name.zip.tmp")
-        val prefs = BackupCodec.PREF_FILES.associateWith { ctx.getSharedPreferences(it, 0).all }
+        val prefs = BackupCodec.PREF_FILES.associateWith { f ->
+            val all = ctx.getSharedPreferences(f, 0).all
+            // No. 48 (A62): sin contraseña no van secretos en claro.
+            if (password.isNotEmpty()) all else all.filterKeys { k ->
+                val lk = k.lowercase()
+                !lk.contains("key") && !lk.contains("token") && !lk.contains("pass") &&
+                    !lk.contains("secret") && !lk.contains("credential")
+            }
+        }
         val files = if (!complete) emptyList() else BackupCodec.ROOTS.flatMap { r ->
             val d = BackupManager.rootDir(ctx, r) ?: return@flatMap emptyList()
             if (!d.isDirectory) emptyList() else d.walkTopDown().filter { it.isFile }.map { f ->
@@ -130,7 +138,10 @@ object BackupPlus {
 
     /** Subida HTTPS PUT a WebDAV/Nextcloud o servidor Casa/Rentado. */
     fun upload(url: String, user: String, pass: String, f: File): Int {
-        val c = (URL(url.trimEnd('/') + "/" + f.name).openConnection() as HttpURLConnection).apply {
+        require(url.trim().startsWith("https://", ignoreCase = true)) {
+            com.taocrypt.micmask.tr("La subida exige HTTPS; no se envían credenciales en claro.")
+        }
+        val c = (URL(url.trim().trimEnd('/') + "/" + f.name).openConnection() as HttpURLConnection).apply {
             requestMethod = "PUT"; doOutput = true
             connectTimeout = 15000; readTimeout = 60000
             if (user.isNotEmpty()) setRequestProperty("Authorization", "Basic " +

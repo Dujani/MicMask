@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -219,9 +220,10 @@ private fun PersCustomColorDialog(initial: Color, onDismiss: () -> Unit, onApply
 internal fun PersonalizationPage() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var target by remember { mutableStateOf(PersSection.GLOBAL) }
+    var targetName by rememberSaveable { mutableStateOf(PersSection.GLOBAL.name) }
+    val target = PersSection.entries.firstOrNull { it.name == targetName } ?: PersSection.GLOBAL
     var profileName by remember { mutableStateOf("") }
-    var pendingExport by remember { mutableStateOf<String?>(null) }
+    var pendingExport by rememberSaveable { mutableStateOf<String?>(null) }
     var previewSlider by remember { mutableFloatStateOf(0.6f) }
     var previewSwitch by remember { mutableStateOf(true) }
     var previewButton by remember { mutableStateOf(1) }
@@ -231,6 +233,8 @@ internal fun PersonalizationPage() {
     ) { uri ->
         val text = pendingExport
         pendingExport = null
+        if (uri != null && text == null) Toast.makeText(ctx,
+            tr("No se pudo exportar: vuelve a tocar Exportar."), Toast.LENGTH_SHORT).show()
         if (uri != null && text != null) scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
@@ -280,7 +284,6 @@ internal fun PersonalizationPage() {
     PersonalizationPreviewScope(cfg) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
         ChromeTopSpacer()
-        SmallTitle(tr("界面：Personalización"))
         Card(Modifier.fillMaxWidth().padding(PersPad)) {
             Column(Modifier.padding(16.dp)) {
                 Text(
@@ -310,7 +313,7 @@ internal fun PersonalizationPage() {
                 Box(
                     Modifier.clip(shape).background(c.buttonBg)
                         .border(persBorderWidth(if (selected) 2f else 1f), if (selected) c.accent else c.contour, shape)
-                        .clickable { target = sec }
+                        .clickable { targetName = sec.name }
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
                     Text(
@@ -433,7 +436,7 @@ internal fun PersonalizationPage() {
         Card(Modifier.fillMaxWidth().padding(PersPad)) {
             GlassDropdownPreference(
                 items = listOf(tr("界面：Compacto"), tr("界面：Medio"), tr("界面：Amplio")),
-                selectedIndex = cfg.compaction, title = tr("界面：Compactación"),
+                selectedIndex = cfg.compaction, title = tr("界面：Densidad de la interfaz"),
                 onSelectedIndexChange = { update { c -> c.copy(compaction = it) } },
             )
         }
@@ -493,7 +496,7 @@ internal fun PersonalizationPage() {
             Column {
                 PersSection.entries.filter { it != PersSection.GLOBAL }.forEach { sec ->
                     Row(
-                        Modifier.fillMaxWidth().clickable { target = sec }
+                        Modifier.fillMaxWidth().clickable { targetName = sec.name }
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

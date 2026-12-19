@@ -214,7 +214,7 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
         // ---- 结果 ----
         var addOpen by remember { mutableStateOf(false) }
         st.resultFile?.let { rf ->
-            SmallTitle(tr("结果"))
+            AnchorBox("file-results") { SmallTitle(tr("结果")) }
             Card(Modifier.fillMaxWidth().padding(Pad2)) {
                 Column(Modifier.padding(16.dp)) {
                     Text(tr("时长 %.1f 秒 · 用时 %.1f 秒").format(st.resultSeconds, st.elapsedMs / 1000.0), fontWeight = persFontWeight(FontWeight.Medium))

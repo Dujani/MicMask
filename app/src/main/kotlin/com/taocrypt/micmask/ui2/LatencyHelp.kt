@@ -251,7 +251,7 @@ internal fun LatencyHelpDialog(vm: MainViewModel, st: UiState, openLink: () -> U
                                 L.i("延迟自检：一键换档 → ${rep.fasterTier}")
                                 vm.setAiTune(tier = rep.fasterTier); vm.commitAiTune(); close()
                             }, modifier = Modifier.fillMaxWidth())
-                            LatTip.USE_LINK -> TextButton(tr("打开传音"), onClick = { close(); openLink() }, modifier = Modifier.fillMaxWidth())
+                            LatTip.USE_LINK -> {} // No. 48 (A61): un solo «Abrir Transmitir» arriba
                             LatTip.APP_THROTTLED -> if (vm.aiSchedMode() != com.taocrypt.micmask.RvcSched.AUTO || vm.aiBacklog() != com.taocrypt.micmask.RvcBacklog.CAP_3)
                                 TextButton(tr("调度改自动、积压 3 块"), onClick = {
                                     L.i("延迟自检：限频应用一键 → 调度自动、积压 3 块")

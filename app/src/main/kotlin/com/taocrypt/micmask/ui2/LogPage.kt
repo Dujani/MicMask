@@ -81,6 +81,8 @@ private fun copy(ctx: Context, text: String, what: String) {
 fun LogPage(vm: MainViewModel) {
     val ctx = LocalContext.current
     var selfCheck by remember { mutableStateOf(false) }
+    val subReq = SubJump.req.intValue
+    LaunchedEffect(subReq) { if (SubJump.target == "logs-diag") selfCheck = true }
     var exportAsk by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     fun doExport(title: String, problem: String, quick: Boolean, qq: String = "", kind: String = "") = doExportImpl(ctx, scope, title, problem, quick, qq, kind)

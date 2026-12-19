@@ -179,6 +179,7 @@ internal fun LocalStudioPage(vm: MainViewModel, st: UiState, open: (String) -> U
         }
 
         // ---- Perfiles autorizados ----
+        AnchorBox("studio-perfiles") { Spacer(Modifier.height(1.dp)) }
         Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 12.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text(tr("已授权声音档案"), fontWeight = persFontWeight(FontWeight.Medium))
@@ -218,6 +219,7 @@ internal fun LocalStudioPage(vm: MainViewModel, st: UiState, open: (String) -> U
         }
 
         // ---- Comparador A/B ----
+        AnchorBox("studio-ab") { Spacer(Modifier.height(1.dp)) }
         Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 12.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text(tr("A/B 对比"), fontWeight = persFontWeight(FontWeight.Medium))
@@ -242,6 +244,7 @@ internal fun LocalStudioPage(vm: MainViewModel, st: UiState, open: (String) -> U
         }
 
         // ---- Presets por juego/app + calibración ----
+        AnchorBox("studio-presets") { Spacer(Modifier.height(1.dp)) }
         Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 12.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text(tr("按包名的预设"), fontWeight = persFontWeight(FontWeight.Medium))

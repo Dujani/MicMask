@@ -97,6 +97,10 @@ object WhatsNew {
         "No. 47: 2. Voz consecutiva y Bluetooth — Descripción: grabar varias notas seguidas ya no corta la inyección y, si el sistema pone la app objetivo en el micrófono real fuera de llamada, se vuelve a tomar con aviso si sigue fijada.",
         "No. 47: 3. Applio y latencia — Descripción: modelos RVC de un solo hablante importan con mucha menos memoria y aviso claro de vocoder; con RVC y retraso de 2500 ms o más aparece Probar MeanVC2.",
         "No. 47: 4. Transmitir y comentarios — Descripción: interruptor No apagar pantalla al transmitir bajo Túnel sin cifrar, capturas de comentarios comprimidas en el teléfono, descripción sin relleno y nombre visible de voz en avisos.",
+        "No. 48: 1. Repetidos visibles restantes — Descripción: selector de entorno único con selección real, atajos que aterrizan en su sección, Transmitir con un solo QR e interruptor de recepción, y controles inertes conectados o retirados sin perder funciones.",
+        "No. 48: 2. Descargas y resultados únicos — Descripción: Whisper, Opus-MT, modelos base y análisis no se descargan dos veces; texto, velocidad y frase compartidos, y cada Resultado muestra solo su audio de Traducción, Online, NUBE o voz clonada.",
+        "No. 48: 3. FreeLLMAPI y proveedores claros — Descripción: cada cifra una sola vez, catálogo distinto de agentes utilizables, híbrido honesto con PRÓXIMAMENTE local, y probar o borrar la clave en cada proveedor con confirmación.",
+        "No. 48: 4. Tema, copia y actualización — Descripción: precedencia Personalización, OLED, Monet y diseño declarada sin romper diseños 1 a 30; copia antes de actualizar funcionando, historial sin archivos meta, subida solo HTTPS y comprobación automática respetada.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -180,5 +184,9 @@ object WhatsNew {
         "No. 47: 2. Consecutive voice and Bluetooth — Description: recording several voice notes in a row no longer drops injection and, if the system puts the target app on the real microphone outside a call, it is taken back with a warning if still pinned.",
         "No. 47: 3. Applio and latency — Description: single-speaker RVC models import with far less memory and a clear vocoder warning; with RVC and delay of 2500 ms or more, Try MeanVC2 appears.",
         "No. 47: 4. Transmit and feedback — Description: Keep screen on while linking switch under Unencrypted tunnel, feedback screenshots compressed on the phone, no filler descriptions and visible voice name in notices.",
+        "No. 48: 1. Remaining visible duplicates — Description: single environment selector with real selection, shortcuts landing on their section, Link with one QR and one receive switch, and inert controls connected or removed without losing functions.",
+        "No. 48: 2. Single downloads and results — Description: Whisper, Opus-MT, base models and analysis never download twice; shared text, speed and phrase, and each Result shows only its own Translation, Online, CLOUD or cloned-voice audio.",
+        "No. 48: 3. Clear FreeLLMAPI and providers — Description: each figure once, catalogue distinct from usable agents, honest hybrid with local COMING SOON, and test or delete the key on each provider with confirmation.",
+        "No. 48: 4. Theme, backup and updates — Description: declared Personalization, OLED, Monet and design precedence without breaking designs 1 to 30; working backup before update, history without meta files, HTTPS-only upload and respected automatic check.",
     )
 }

@@ -576,8 +576,9 @@ class LiveFloatService : Service() {
         // también sin Shizuku: Tarjeta avisa en vez de desaparecer.
         MODES.forEachIndexed { i, n ->
             val sel = st != null && mode == i
-            modeRow.addView(chip(if (on && sel) "■ $n" else n, if (on && sel) ACCENT else if (sel) 0x55FF1F4D else 0x33FFFFFF, R1) {
-                if (vm == null) openApp() else if (speaker && i < 2) vm.pickMode(i) else vm.startMode(i)
+            modeRow.addView(chip(n, if (sel) 0x55FF1F4D else 0x33FFFFFF, R1) {
+                // No. 48 (A25): los modos solo seleccionan; Iniciar es único.
+                if (vm == null) openApp() else vm.pickMode(i)
             })
         }
         if (speaker) paintRec(st)
@@ -608,13 +609,17 @@ class LiveFloatService : Service() {
         quickRow.addView(chip(if (on) "■ " + tr("界面：Detener") else "⏻ " + tr("界面：Iniciar"), if (on) MUTE_RED else ACCENT_GREEN, R1) {
             if (vm == null) openApp() else vm.startMode(mode) })
         val voiceName = st?.liveVoice?.takeIf { it.isNotEmpty() }?.let { vm?.voiceLabel(it) } ?: tr("界面：Sin voz")
-        quickRow.addView(chip(tr("界面：Voz activa") + ": " + voiceName, 0x33FFFFFF, R1) { openApp() })
-        quickRow.addView(chip(tr("界面：Monitorización"), if (st?.liveMonitor == true) ACCENT_GREEN else 0x33FFFFFF, R1) {
-            if (vm == null) openApp() else vm.requestLiveMonitor(st?.liveMonitor != true, fromFloat = true) })
-        quickRow.addView(chip(tr("界面：Presets por paquete"), 0x33FFFFFF, R1) { openApp() })
-        quickRow.addView(chip(tr("界面：Texto a voz clonada"), 0x33FFFFFF, R1) { openApp() })
-        quickRow.addView(chip(tr("Traducción local"), 0x33FFFFFF, R1) { openApp() })
-        quickRow.addView(chip(tr("界面：Entorno") + " LOCAL", 0x33FFFFFF, R1) { openApp() })
+        quickRow.addView(chip(tr("界面：Voz activa") + ": " + voiceName, 0x33FFFFFF, R1) {
+            com.taocrypt.micmask.ui2.SubNav.pendingPage = 2; openApp() })
+        quickRow.addView(chip(tr("界面：Presets por paquete"), 0x33FFFFFF, R1) {
+            com.taocrypt.micmask.ui2.SubNav.pendingSub = "localstudio"
+            com.taocrypt.micmask.ui2.SubNav.pendingAnchor = "studio-presets"; openApp() })
+        quickRow.addView(chip(tr("界面：Texto a voz clonada"), 0x33FFFFFF, R1) {
+            com.taocrypt.micmask.ui2.SubNav.pendingSub = "tts2"; openApp() })
+        quickRow.addView(chip(tr("Traducción local"), 0x33FFFFFF, R1) {
+            com.taocrypt.micmask.ui2.SubNav.pendingSub = "translate"; openApp() })
+        quickRow.addView(chip(tr("界面：Entorno") + " LOCAL", 0x33FFFFFF, R1) {
+            com.taocrypt.micmask.ui2.SubNav.pendingPage = 0; openApp() })
         // 语音包。round5：播放 / 停止只改按钮文字和颜色，不再整栏重建——以前每次开始 / 结束播放都 removeAllViews 重建，
         // 各分组的横向滚动和面板的纵向滚动都被重置回开头（用户看到的「播放后悬浮窗位置重置」）。素材 / 分组变化需要重建时也先记下滚动位置再恢复。
         val sk = "${st?.sounds?.joinToString(",") { it.id }}|${st?.packsOff}|${vm != null}"

@@ -8,6 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -293,22 +295,55 @@ internal fun DesignHeader(page: Int, mode: UiMode, onToggleMode: () -> Unit, sta
     }
 }
 
+/** No. 48: ancla a una sección concreta de la subpágina destino,
+ * para que cada atajo aterrice en su función y no arriba de la página. */
+internal object SubJump {
+    val req = androidx.compose.runtime.mutableIntStateOf(0)
+    var target = ""
+    fun go(t: String) { target = t; req.intValue++ }
+}
+
+@Composable
+internal fun AnchorBox(id: String, content: @Composable () -> Unit) {
+    val biv = remember { BringIntoViewRequester() }
+    val req = SubJump.req.intValue
+    LaunchedEffect(req) {
+        if (req > 0 && SubJump.target == id) {
+            kotlinx.coroutines.delay(250)
+            runCatching { biv.bringIntoView() }
+        }
+    }
+    Box(Modifier.bringIntoViewRequester(biv)) { content() }
+}
+
 @Composable
 private fun EnvSelector(vm: MainViewModel, open: (String) -> Unit) {
     val labels = listOf("LOCAL", "ONLINE", tr("界面：NUBE"), tr("界面：AUTOMÁTICO"))
     val icons = listOf(Icons.Outlined.Memory, Icons.Outlined.Public, Icons.Outlined.Cloud, Icons.Outlined.AutoAwesome)
+    // No. 48 (A6): selección única persistida; LOCAL selecciona de
+    // verdad, ONLINE/NUBE/AUTOMÁTICO abren su apartado (AUTOMÁTICO
+    // ancla en su sección de NUBE, no lo mismo que NUBE).
+    val ctxEnv = LocalContext.current
+    var sel by remember { mutableIntStateOf(ctxEnv.getSharedPreferences("ui", 0).getInt("env_sel", 0)) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp)
         .futuristicSurface(designShape()).padding(designPad(4f, 0.25f))) {
         labels.forEachIndexed { i, label ->
-            val enabled = UiModeLogic.environmentEnabled(i)
-            Row(Modifier.weight(1f).futuristicButton(designShape(), selected = enabled)
-                .clickable { if (i == 1) open("online") else if (i == 2 || i == 3) open("cloud") else if (!enabled) vm.toast(tr("界面：En preparación: este entorno aún no está implementado")) }
+            Row(Modifier.weight(1f).futuristicButton(designShape(), selected = sel == i)
+                .clickable {
+                    sel = i
+                    ctxEnv.getSharedPreferences("ui", 0).edit().putInt("env_sel", i).apply()
+                    when (i) {
+                        1 -> open("online")
+                        2 -> { SubJump.go("cloud-server"); open("cloud") }
+                        3 -> { SubJump.go("cloud-auto"); open("cloud") }
+                    }
+                }
                 .padding(vertical = 6.dp), horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(icons[i], null, tint = DesignGreen, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.widthMod(4.dp))
                 Text(label, fontSize = persFontSize(14f, PERS_CAT_BUTTON), fontWeight = persFontWeight(FontWeight.SemiBold),
-                    color = if (enabled) DesignText else DesignMuted, maxLines = 1)
+                    color = if (sel == i) DesignText else DesignMuted, maxLines = 1)
             }
         }
     }
@@ -445,21 +480,28 @@ private fun RefEnvSelector(vm: MainViewModel, open: (String) -> Unit) {
     val labels = listOf("LOCAL", "ONLINE", tr("界面：NUBE"), tr("界面：AUTOMÁTICO"))
     val icons = listOf(Icons.Outlined.PhoneAndroid, Icons.Outlined.Public,
         Icons.Outlined.Cloud, Icons.Outlined.AutoAwesome)
+    val ctxEnv = LocalContext.current
+    var sel by remember { mutableIntStateOf(ctxEnv.getSharedPreferences("ui", 0).getInt("env_sel", 0)) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         labels.forEachIndexed { i, label ->
-            val enabled = UiModeLogic.environmentEnabled(i)
-            val pc = persColors()
-            Column(Modifier.weight(1f).futuristicButton(designShape(), selected = i == 0)
-                .clickable { if (i == 1) open("online") else if (i == 2 || i == 3) open("cloud")
-                    else if (!enabled) vm.toast(tr("界面：En preparación: este entorno aún no está implementado")) }
+            Column(Modifier.weight(1f).futuristicButton(designShape(), selected = sel == i)
+                .clickable {
+                    sel = i
+                    ctxEnv.getSharedPreferences("ui", 0).edit().putInt("env_sel", i).apply()
+                    when (i) {
+                        1 -> open("online")
+                        2 -> { SubJump.go("cloud-server"); open("cloud") }
+                        3 -> { SubJump.go("cloud-auto"); open("cloud") }
+                    }
+                }
                 .padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(icons[i], null, tint = if (i == 0) DesignText else DesignGreen,
+                Icon(icons[i], null, tint = if (sel == i) DesignText else DesignGreen,
                     modifier = Modifier.size(22.dp))
                 Spacer(Modifier.heightMod(4.dp))
                 Text(label, fontSize = persFontSize(11f, PERS_CAT_BUTTON),
                     fontWeight = persFontWeight(FontWeight.SemiBold),
-                    color = if (enabled || i == 0) DesignText else DesignMuted,
+                    color = if (sel == i) DesignText else DesignMuted,
                     maxLines = 1, softWrap = false)
             }
         }
@@ -582,12 +624,12 @@ private fun ReferenceVoicePage(vm: MainViewModel, st: UiState, open: (String) ->
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AccessTile(Icons.Outlined.WaterDrop, "Shizuku", on = !st.speakerMode, modifier = Modifier.weight(1f)) {
-                vm.toast(if (st.speakerMode) tr("界面：Shizuku no autorizado: modo normal") else tr("界面：Shizuku activo"))
+                if (st.speakerMode) vm.requestShizuku() else vm.toast(tr("界面：Shizuku activo"))
             }
-            // No. 46 (A3): un solo interruptor de escucha por pantalla,
-            // ALTAVOZ en la fila inferior; aquí ventana flotante real.
-            AccessTile(Icons.Outlined.PhoneAndroid, tr("界面：Ventana flotante"), on = st.liveFloat, modifier = Modifier.weight(1f)) {
-                vm.setLiveFloat(!st.liveFloat)
+            // No. 48 (A11): ventana flotante una sola vez en Ajustes;
+            // aquí acceso único a descargar voces.
+            AccessTile(Icons.Outlined.CloudDownload, tr("界面：Descargar voces"), modifier = Modifier.weight(1f)) {
+                open("voicedownload")
             }
             AccessTileContent(tr("界面：Preset {0}", com.taocrypt.micmask.DeviceBrand.currentBrand()),
                 sub = com.taocrypt.micmask.DeviceBrand.currentModelName(), modifier = Modifier.weight(1f),
@@ -598,21 +640,18 @@ private fun ReferenceVoicePage(vm: MainViewModel, st: UiState, open: (String) ->
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AccessTile(Icons.Outlined.AutoAwesome, tr("界面：Efectos"), modifier = Modifier.weight(1f)) { vm.setVoiceTab(1) }
-            AccessTile(Icons.Outlined.GraphicEq, "SoundBoard", modifier = Modifier.weight(1f)) { goTab(2) }
+            AccessTile(Icons.Outlined.GraphicEq, "SoundBoard", modifier = Modifier.weight(1f)) { SubJump.go("soundboard"); goTab(2) }
             AccessTile(Icons.Outlined.Mic, tr("界面：Voz activa"), on = mine, modifier = Modifier.weight(1f)) { goTab(2) }
         }
         RefSliders(vm, st)
         RefMonitor(vm, st, mine)
         RefCta(mine, onStart)
+        // No. 48 (A12): sin segundo Shizuku ni LOCAL inerte en la fila
+        // inferior; Shizuku real arriba, entorno en el selector.
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AccessTile(Icons.Outlined.WaterDrop, "Shizuku",
-                on = !st.speakerMode, modifier = Modifier.weight(1f)) {
-                vm.toast(if (st.speakerMode) tr("界面：Shizuku no autorizado: modo normal") else tr("界面：Shizuku activo"))
-            }
-            AccessTile(Icons.Outlined.PhoneAndroid, "LOCAL", on = true, modifier = Modifier.weight(1f)) { }
             AccessTile(Icons.Outlined.Memory, if (vm.aiHubNpu()) "NPU" else tr("界面：Sin usar"),
-                on = vm.aiHubNpu(), modifier = Modifier.weight(1f)) { goTab(3) }
+                on = vm.aiHubNpu(), modifier = Modifier.weight(1f)) { SubJump.go("perf"); goTab(0) }
             // No. 34: ALTAVOZ cuarto botón — oír la voz procesada por el
             // altavoz (como un vídeo); sin seleccionar se transmite sin
             // oírse. Estado persistido (monitor), aviso/forzar sin
@@ -704,7 +743,7 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AccessTile(Icons.Outlined.WaterDrop, "Shizuku", on = !st.speakerMode, modifier = Modifier.weight(1f)) {
-                    vm.toast(if (st.speakerMode) tr("界面：Shizuku no autorizado: modo normal") else tr("界面：Shizuku activo"))
+                    if (st.speakerMode) vm.requestShizuku() else vm.toast(tr("界面：Shizuku activo"))
                 }
                 AccessTile(Icons.Outlined.VolumeUp, tr("界面：Altavoz"), on = st.liveMonitor, modifier = Modifier.weight(1f)) {
                     vm.requestLiveMonitor(!st.liveMonitor)
@@ -715,7 +754,7 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                     BrandHexIcon(com.taocrypt.micmask.DeviceBrand.currentBrand(), 44.dp)
                 }
                 AccessTile(Icons.Outlined.AutoAwesome, tr("界面：Efectos"), modifier = Modifier.weight(1f)) { vm.setVoiceTab(1) }
-                AccessTile(Icons.Outlined.GraphicEq, "SoundBoard", modifier = Modifier.weight(1f)) { goTab(2) }
+                AccessTile(Icons.Outlined.GraphicEq, "SoundBoard", modifier = Modifier.weight(1f)) { SubJump.go("soundboard"); goTab(2) }
             }
         } else {
             // Panel profesional (imagen 5): datos reales o «sin medir»
@@ -793,7 +832,7 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
             Spacer(Modifier.heightMod(10.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AccessTile(Icons.Outlined.AutoAwesome, tr("界面：Efectos"), tr("界面：CADENA FX"), modifier = Modifier.weight(1f)) { vm.setVoiceTab(1) }
-                AccessTile(Icons.Outlined.GraphicEq, "SoundBoard", tr("界面：ATAJOS RÁPIDOS"), modifier = Modifier.weight(1f)) { goTab(2) }
+                AccessTile(Icons.Outlined.GraphicEq, "SoundBoard", tr("界面：ATAJOS RÁPIDOS"), modifier = Modifier.weight(1f)) { SubJump.go("soundboard"); goTab(2) }
                 AccessTile(Icons.Outlined.VolumeUp, tr("界面：Altavoz"), on = st.liveMonitor, modifier = Modifier.weight(1f)) {
                     vm.requestLiveMonitor(!st.liveMonitor) }
             }
@@ -840,8 +879,8 @@ internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: 
     val ls by LinkHub.state.collectAsStateWithLifecycle()
     val connected = ls.rxPeer != null || ls.txOn
     Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
-        EnvSelector(vm, open)
-        Spacer(Modifier.heightMod(14.dp))
+        // No. 48 (A6/A7/A8): sin selector de entorno repetido aquí; el
+        // interruptor real de recepción y un solo QR (solo recibiendo).
         DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text((if (connected) "● " + tr("界面：Conectado") else "● " + tr("界面：Sin conectar")) + " · " + tr("界面：Red local"),
@@ -851,8 +890,14 @@ internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: 
                 Text(tr("界面：Muestra este código para conectar y transmitir tu voz en tiempo real"),
                     fontSize = persFontSize(14f), color = DesignMuted, textAlign = TextAlign.Center)
                 Spacer(Modifier.heightMod(12.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Este teléfono recibe"), fontSize = persFontSize(17f),
+                        fontWeight = persFontWeight(FontWeight.SemiBold), color = DesignText,
+                        modifier = Modifier.weight(1f))
+                    Switch(checked = ls.rxOn, onCheckedChange = { LinkHub.setReceive(it) })
+                }
                 val qr = remember(ls.addrs, ls.code, ls.name) { runCatching { LinkHub.pairUri() }.getOrDefault("") }
-                if (qr.isNotEmpty()) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { QrImage(qr, Modifier.size(210.dp)) }
+                if (ls.rxOn && qr.isNotEmpty()) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { QrImage(qr, Modifier.size(210.dp)) }
                 else Text(tr("界面：Activa «Este teléfono recibe» para generar tu código real."), fontSize = persFontSize(14f), color = DesignMuted)
                 if (ls.code.isNotEmpty()) {
                     Text(tr("界面：Código de vinculación"), fontSize = persFontSize(14f), color = DesignMuted,
@@ -865,24 +910,12 @@ internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: 
         // sola vez en las secciones de abajo de este mismo cuerpo; aquí
         // solo quedan accesos sin duplicado.
         Spacer(Modifier.heightMod(12.dp))
+        // No. 48 (A9/A10): Enviar y Escanear anclan a su sección de
+        // abajo; fuera Aplicaciones/Ventana flotante repetidas y la
+        // tarjeta de estado que repetía la cabecera.
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AccessTile(Icons.Outlined.Apps, tr("界面：Aplicaciones objetivo"), tr("界面：Elige dónde transmitir"), modifier = Modifier.weight(1f)) { open("whitelist") }
-            AccessTile(Icons.Outlined.PhoneAndroid, tr("界面：Ventana flotante"), tr("界面：Control superpuesto"), on = st.liveFloat, modifier = Modifier.weight(1f)) {
-                vm.setLiveFloat(!st.liveFloat) }
-        }
-        Spacer(Modifier.heightMod(12.dp))
-        DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                HexIcon(Icons.Outlined.Mic, null, 52.dp)
-                Spacer(Modifier.widthMod(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(tr("界面：Red local") + " · Wi-Fi", fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold), color = DesignText)
-                    Text("⚡ " + tr("界面：Latencia") + ": " + if (connected) tr("界面：conectado") else tr("界面：sin conectar"),
-                        fontSize = persFontSize(14f), color = DesignRed)
-                }
-                Text(if (connected) tr("界面：CONECTADO") else tr("界面：SIN CONEXIÓN"), fontSize = persFontSize(14f),
-                    color = if (connected) DesignGreen else DesignRed)
-            }
+            AccessTile(Icons.Outlined.Upload, tr("Enviar a otro dispositivo"), modifier = Modifier.weight(1f)) { SubJump.go("link-send") }
+            AccessTile(Icons.Outlined.QrCodeScanner, tr("Escanear código QR"), modifier = Modifier.weight(1f)) { SubJump.go("link-send") }
         }
     }
 }
@@ -933,20 +966,20 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
         }
         Spacer(Modifier.heightMod(12.dp))
         val tools = mutableListOf<Triple<ImageVector, String, () -> Unit>>()
-        if (mode == UiMode.ADVANCED) tools += Triple(Icons.Outlined.Storage, tr("界面：Repositorio de voces")) { goTab(0) }
+        if (mode == UiMode.ADVANCED) tools += Triple(Icons.Outlined.Storage, tr("界面：Repositorio de voces")) { VoiceJump.go(); goTab(0) }
         tools += Triple(Icons.Outlined.GraphicEq, tr("界面：Texto a voz clonada")) { open("tts2") }
         tools += Triple(Icons.Outlined.Fingerprint, tr("界面：Extraer timbre")) { open("mv2extract") }
         tools += Triple(Icons.Outlined.Article, tr("界面：Cambiar voz de archivo")) { open("file") }
-        tools += Triple(Icons.Outlined.Mic, tr("界面：Grabación rápida")) { open("mv2extract") }
+        tools += Triple(Icons.Outlined.Mic, tr("界面：Grabación rápida")) { SubJump.go("quickrec"); open("mv2extract") }
         tools += Triple(Icons.Outlined.Language, tr("Traducción local")) { open("translate") }
         tools += Triple(Icons.Outlined.Storage, tr("通用导入器")) { open("importer") }
         tools += Triple(Icons.Outlined.Public, tr("ONLINE (Deepgram u OpenAI)")) { open("online") }
         tools += Triple(Icons.Outlined.Cloud, tr("界面：NUBE")) { open("cloud") }
         tools += Triple(Icons.Outlined.Speed, tr("本地加强")) { open("localstudio") }
         if (mode == UiMode.ADVANCED) {
-            tools += Triple(Icons.Outlined.People, tr("界面：Perfiles de voz")) { open("localstudio") }
-            tools += Triple(Icons.Outlined.GraphicEq, tr("界面：Comparador A/B")) { open("localstudio") }
-            tools += Triple(Icons.Outlined.SportsEsports, tr("界面：Presets por juego")) { open("localstudio") }
+            tools += Triple(Icons.Outlined.People, tr("界面：Perfiles de voz")) { SubJump.go("studio-perfiles"); open("localstudio") }
+            tools += Triple(Icons.Outlined.GraphicEq, tr("界面：Comparador A/B")) { SubJump.go("studio-ab"); open("localstudio") }
+            tools += Triple(Icons.Outlined.SportsEsports, tr("界面：Presets por juego")) { SubJump.go("studio-presets"); open("localstudio") }
         }
         tools.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -958,7 +991,7 @@ internal fun DesignVoiceLibPage(vm: MainViewModel, st: UiState, mode: UiMode, op
             Spacer(Modifier.heightMod(10.dp))
         }
         if (mode == UiMode.ADVANCED) {
-            DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp), onClick = { open("file") }) {
+            DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp), onClick = { SubJump.go("file-results"); open("file") }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     HexIcon(Icons.Outlined.Upload, null, 52.dp)
                     Spacer(Modifier.widthMod(12.dp))
@@ -1199,26 +1232,29 @@ internal fun DesignSettingsPage(vm: MainViewModel, st: UiState, mode: UiMode, op
                 Spacer(Modifier.heightMod(10.dp))
             }
         }
+        // No. 48 (A22/A23/A67): Preset solo en Cambiar voz; Apps con
+        // la misma guarda que Ajustes clásicos; Panel ancla en vivo.
         val voiceItems = mutableListOf(
             Triple(Icons.Outlined.Tune, tr("界面：Calidad y voz")) { goTab(0) },
-            Triple(Icons.Outlined.PhoneAndroid, tr("界面：Preset {0}", com.taocrypt.micmask.DeviceBrand.currentBrand()) + " " + com.taocrypt.micmask.DeviceBrand.currentModelName()) { vm.applyRedMagicPreset() },
-            Triple(Icons.Outlined.Apps, tr("界面：Aplicaciones objetivo")) { open("whitelist") })
-        if (mode == UiMode.ADVANCED) voiceItems += Triple(Icons.Outlined.GraphicEq, tr("界面：Panel profesional")) { goTab(0) }
+            Triple(Icons.Outlined.Apps, tr("界面：Aplicaciones objetivo")) {
+                if (st.liveOn) vm.toast(tr("Detén el cambio de voz para editar las aplicaciones objetivo."))
+                else open("whitelist") })
+        if (mode == UiMode.ADVANCED) voiceItems += Triple(Icons.Outlined.GraphicEq, tr("界面：Panel profesional")) { SubJump.go("voice-live"); goTab(0) }
         group(tr("界面：Voz"), voiceItems)
         val appItems = mutableListOf(
-            Triple(Icons.Outlined.Language, tr("界面：Idioma")) { open("theme") },
-            Triple(Icons.Outlined.Palette, tr("界面：Apariencia")) { open("theme") },
+            Triple(Icons.Outlined.Language, tr("界面：Idioma")) { SubJump.go("theme-idioma"); open("theme") },
+            Triple(Icons.Outlined.Palette, tr("界面：Apariencia")) { SubJump.go("theme-disenos"); open("theme") },
             Triple(Icons.Outlined.Storage, tr("界面：Recursos y modelos")) { open("resources") },
-            Triple(Icons.Outlined.CloudUpload, tr("界面：Copia de seguridad")) { goTab(3) },
-            Triple(Icons.Outlined.Refresh, tr("界面：Actualizaciones")) { open("about") })
-        if (mode == UiMode.ADVANCED) appItems += Triple(Icons.Outlined.Speed, tr("界面：Rendimiento")) { open("localstudio") }
+            Triple(Icons.Outlined.CloudUpload, tr("界面：Copia de seguridad")) { SettingsJump.go("backup"); goTab(3) },
+            Triple(Icons.Outlined.Refresh, tr("界面：Actualizaciones")) { SubJump.go("about-version"); open("about") })
+        if (mode == UiMode.ADVANCED) appItems += Triple(Icons.Outlined.Speed, tr("界面：Rendimiento")) { SubJump.go("perf"); goTab(0) }
         group(tr("界面：Aplicación"), appItems)
         val helpItems = mutableListOf(
             Triple(Icons.Outlined.Book, tr("界面：Manual")) { open("manual") },
             Triple(Icons.Outlined.Shield, tr("界面：Privacidad")) { open("privacy") },
             Triple(Icons.Outlined.Article, tr("界面：Registros")) { open("logs") },
             Triple(Icons.Outlined.Info, tr("界面：Acerca de") + " v" + BuildConfig.VERSION_NAME) { open("about") })
-        if (mode == UiMode.ADVANCED) helpItems.add(3, Triple(Icons.Outlined.Bolt, tr("界面：Diagnóstico")) { open("logs") })
+        if (mode == UiMode.ADVANCED) helpItems.add(3, Triple(Icons.Outlined.Bolt, tr("界面：Diagnóstico")) { SubJump.go("logs-diag"); open("logs") })
         group(tr("界面：Ayuda"), helpItems)
     }
 }

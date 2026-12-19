@@ -102,8 +102,8 @@ internal fun Mv2ExtractPage(vm: MainViewModel, st: UiState) {
                         }, enabled = !busy && !live, modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
                     }
                     // P3：悬浮窗快捷录音（可切到别的 App 录它正在播放的声音），录完自动回来提取
-                    QuickRecButton(vm, com.taocrypt.micmask.QuickRec.TARGET_MV2, Modifier.fillMaxWidth().padding(top = 8.dp), enabled = !busy && !live,
-                        precheck = { if (!encReady || !vm.mvxConsented()) { ask = true; false } else true })
+                    AnchorBox("quickrec") { QuickRecButton(vm, com.taocrypt.micmask.QuickRec.TARGET_MV2, Modifier.fillMaxWidth().padding(top = 8.dp), enabled = !busy && !live,
+                        precheck = { if (!encReady || !vm.mvxConsented()) { ask = true; false } else true }) }
                 }
                 if (busy && !recording) {
                     Spacer(Modifier.height(10.dp))

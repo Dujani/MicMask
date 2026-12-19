@@ -98,7 +98,7 @@ private val Amber = Color(0xFFF29A0C)
 
 internal fun LazyListScope.linkPage(vm: MainViewModel, st: UiState) {
     // alpha.25：回到 alpha.17 的布局——「发送」「接收」两张卡，可以同时开（去掉 alpha.19 的四选一模式）；「为对方变声」移到高级区
-    item(key = "link_send_t") { SmallTitle(tr("发送")) }
+    item(key = "link_send_t") { AnchorBox("link-send") { SmallTitle(tr("发送")) } }
     item(key = "link_send") { LinkSendCard(st) }
     item(key = "link_recv_t") { SmallTitle(tr("接收")) }
     item(key = "link_recv") { LinkRecvCard(st) }
@@ -426,8 +426,8 @@ private fun LinkRecvCard(st: UiState) {
     val mm = ls.proto == LinkHub.PROTO_MM
     LaunchedEffect(Unit) { LinkHub.refreshIps() }
     Card(Modifier.fillMaxWidth().padding(LinkPad)) {
-        SwitchPreference(checked = ls.rxWant, onCheckedChange = { LinkHub.setReceive(it) }, title = tr("接收"),
-            summary = if (st.speakerMode) tr("普通模式只能外放播放，不能注入其他应用") else tr("收到的声音替代麦克风送进目标应用"))
+        Text(if (st.speakerMode) tr("普通模式只能外放播放，不能注入其他应用") else tr("收到的声音替代麦克风送进目标应用"),
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = persFontSize(14f), color = summary)
         // alpha.25：「为对方变声」开关在高级区；开着时监听端也在运行，这里只显示一行状态
         if (mm && ls.vcNode) Text(when {
                 ls.vcServing.isNotEmpty() -> tr("正在为「{0}」变声 · {1}", ls.vcServing, ls.vcNodeLine.ifEmpty { tr("运行中") })
@@ -469,14 +469,7 @@ private fun LinkRecvCard(st: UiState) {
                         }.padding(horizontal = 8.dp, vertical = 6.dp))
                 }
                 Text(tr("在发送端输入这 6 位数字，点数字可复制"), fontSize = persFontSize(14f), color = summary)
-                if (ls.rxOn) {
-                    val qr = remember(ls.addrs, ls.code, ls.name) { LinkHub.pairUri() }
-                    Spacer(Modifier.height(6.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        QrImage(qr, Modifier.size(176.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Text(tr("或在发送端点「扫码」扫这个二维码：自动填好本机地址和配对码，连上后记住本机"), Modifier.weight(1f), fontSize = persFontSize(14f), color = summary)
-                    }
+                // No. 48 (A8): un solo QR, en la cabecera de Transmitir.
                 }
             }
 

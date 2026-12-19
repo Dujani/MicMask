@@ -311,7 +311,11 @@ private fun persColor(value: Long, fallback: Color): Color =
 internal fun PersConfig.resolve(pal: DesignPalette, monet: PersColors? = null, oled: Boolean = false): PersColors {
     // No. 37: Monet sustituye la paleta base solo en campos sin personalizar;
     // un color elegido en Personalización siempre manda sobre Monet/diseño.
-    val bgC = if (oled && !pal.light) Color.Black else persColor(bg, monet?.bg ?: pal.bg)
+    // No. 48 (A56) precedencia: Personalización explícita > OLED (solo
+    // sin fondo elegido y fondo efectivo oscuro) > Monet heredado > diseño.
+    val inheritedBg = monet?.bg ?: pal.bg
+    val bgC = if (oled && bg == -1L && inheritedBg.luminance() < 0.5f) Color.Black
+        else persColor(bg, inheritedBg)
     val cardBase = persColor(card, monet?.card ?: pal.card)
     val accentC = persColor(accent, monet?.accent ?: pal.primary)
     val textC = persColor(text, monet?.text ?: pal.text)
@@ -319,7 +323,7 @@ internal fun PersConfig.resolve(pal: DesignPalette, monet: PersColors? = null, o
     // usuario haya fijado fondo/acento/icono en Personalización.
     return PersColors(
         bg = bgC,
-        bgEnd = if (oled && !pal.light) Color.Black else if (bg == -1L) (monet?.bgEnd ?: pal.bgEnd) else lerp(bgC, accentC, 0.16f),
+        bgEnd = if (bgC == Color.Black && bg == -1L) Color.Black else if (bg == -1L) (monet?.bgEnd ?: pal.bgEnd) else lerp(bgC, accentC, 0.16f),
         card = cardBase.copy(alpha = cardAlpha / 100f),
         surface = cardBase.copy(alpha = surfaceAlpha / 100f),
         text = textC,
@@ -646,7 +650,9 @@ internal fun personalizationAndroid(ctx: Context, section: PersSection): PersAnd
         argb(c.muted), argb(c.accent), argb(c.accentDark), argb(c.icon), argb(c.contour),
         argb(c.buttonBg), argb(c.buttonText), pal.structure.borderDp,
         bgEnd = argb(c.bgEnd), glow = argb(c.glow),
-        iconShape = pal.structure.iconShape, heroShape = pal.hero,
+        iconShape = when (cfg.shape) { 1 -> DesignIconShape.SQUARE; 2 -> DesignIconShape.ROUNDED_SQUARE
+            3 -> DesignIconShape.CIRCLE; 4 -> DesignIconShape.HEXAGON; else -> pal.structure.iconShape },
+        heroShape = pal.hero,
         glowAlpha = pal.glowAlpha, designNumber = pal.number)
 }
 

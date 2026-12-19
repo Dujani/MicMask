@@ -7,6 +7,10 @@ package com.taocrypt.micmask.ui2
  * 左上角返回按钮与系统返回（手势 / 返回键）都走 pop，返回目标一致。
  */
 object SubNav {
+    /** No. 48 (A25): destino pedido desde el panel flotante. */
+    @Volatile var pendingSub: String? = null
+    @Volatile var pendingPage: Int = -1
+    @Volatile var pendingAnchor: String = ""
     /** 防御性上限：正常操作最多两三层 */
     const val MAX_DEPTH = 16
 

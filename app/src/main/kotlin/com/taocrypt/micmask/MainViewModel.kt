@@ -542,7 +542,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             useIndex = prefs.getBoolean("useIndex", true),
             threads = prefs.getInt("threads", 0),
             ttsLang = prefs.getString("ttsLang", "zh") ?: "zh",
-            ttsSpeed = prefs.getFloat("ttsSpeed", 1.0f),
+            ttsSpeed = if (prefs.contains("tts2_speed")) prefs.getFloat("tts2_speed", 1.0f) else prefs.getFloat("ttsSpeed", 1.0f),
             ttsTemperature = prefs.getFloat("ttsTemperature", 1.0f),
             ttsTopK = prefs.getInt("ttsTopK", 15),
             ttsTopP = prefs.getFloat("ttsTopP", 1.0f),
@@ -2564,7 +2564,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Descarga el paquete de análisis (solo lo que falta; Whisper no se duplica). */
     fun vaDownloadPack() {
         if (vaJob?.isActive == true) return
+        if (pkgDownloads.value.containsKey(com.taocrypt.micmask.models.ModelCatalog.WHISPER) ||
+            pkgDownloads.value.containsKey(com.taocrypt.micmask.models.ModelCatalog.ANALYSIS)) {
+            toast(tr("Ese paquete ya se está descargando en otro apartado; su progreso se ve allí.")); return
+        }
         if (vaPackReady()) { vaMsg.value = tr("Paquete de análisis descargado: ya puedes analizar la voz extraída"); return }
+        if (!pkgClaim(com.taocrypt.micmask.models.ModelCatalog.ANALYSIS)) return
         vaCancel = false; vaMsg.value = null
         com.taocrypt.micmask.repo.DownloadNetHint.setResume { vaDownloadPack() }
         vaJob = viewModelScope.launch(Dispatchers.IO) {
@@ -2572,7 +2577,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 vaStage.value = tr("Descargando paquete de análisis {0}%", 0)
                 com.taocrypt.micmask.analysis.AnalysisPack.download(ctx, { p ->
-                    vaProgress.value = p
+                    vaProgress.value = p; pkgProgress(com.taocrypt.micmask.models.ModelCatalog.ANALYSIS, p)
                     vaStage.value = tr("Descargando paquete de análisis {0}%", (p * 100).toInt())
                     com.taocrypt.micmask.repo.DownloadService.progress(ctx, p, com.taocrypt.micmask.analysis.AnalysisPack.CAM_NAME)
                 }, { vaCancel })
@@ -2581,6 +2586,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (t is java.util.concurrent.CancellationException) vaMsg.value = tr("已取消下载，下次会接着下")
                 else { L.e("Análisis de voz: descarga del paquete falló", t); vaMsg.value = tr("失败：{0}", t.message ?: t.javaClass.simpleName) + dlNetNote(t) }
             } finally {
+                pkgRelease(com.taocrypt.micmask.models.ModelCatalog.ANALYSIS); catalogTick.value++
                 com.taocrypt.micmask.repo.DownloadService.stop(ctx)
                 vaStage.value = null; vaProgress.value = -1f
             }
@@ -2716,6 +2722,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val bytesPerSec: Long = 0L, val queued: Boolean = true,
     )
     val catalogDownloads = kotlinx.coroutines.flow.MutableStateFlow<Map<String, CatalogDl>>(emptyMap())
+    /** No. 48 (A30-A32/A49): registro único de paquetes en descarga. */
+    val pkgDownloads = kotlinx.coroutines.flow.MutableStateFlow<Map<String, Float>>(emptyMap())
+    @Synchronized fun pkgClaim(id: String): Boolean {
+        if (pkgDownloads.value.containsKey(id)) return false
+        pkgDownloads.value = pkgDownloads.value + (id to 0f); return true
+    }
+    fun pkgProgress(id: String, p: Float) {
+        if (pkgDownloads.value.containsKey(id)) pkgDownloads.value = pkgDownloads.value + (id to p.coerceIn(0f,1f))
+    }
+    @Synchronized fun pkgRelease(id: String) { pkgDownloads.value = pkgDownloads.value - id }
     val catalogTick = kotlinx.coroutines.flow.MutableStateFlow(0)
     private val catalogJobs = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Job>()
     private val catalogThreads = java.util.concurrent.ConcurrentHashMap<String, Thread>()
@@ -2759,7 +2775,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             F[1], 500, 92, "CPU", "MIT",
             "Reconocimiento e idioma local; compartido con traducción y análisis.")
         list += entry(E.ANALYSIS, "Paquete de análisis de voz (Whisper + CAM++)",
-            com.taocrypt.micmask.analysis.AnalysisPack.totalBytes, vaPackReady(),
+            com.taocrypt.micmask.analysis.AnalysisPack.missingBytes(ctx), vaPackReady(),
             F[2], 600, 92, "CPU", "Apache-2.0",
             "CAM++ de timbre; se usa junto a ECAPA, WeSpeaker y pyannote descargados.")
         // Análisis uno por uno: ECAPA-TDNN, WeSpeaker ResNet, pyannote.
@@ -2823,6 +2839,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // No. 46 (A29): no lanzar la segunda descarga del mismo paquete
         // si ya baja desde Texto a voz clonada; su progreso se ve allí.
         if (tts2CatalogId() == id) { toast(tr("Ese paquete ya se está descargando desde Texto a voz clonada.")); return }
+        if (pkgDownloads.value.containsKey(id)) { toast(tr("Ese paquete ya se está descargando en otro apartado; su progreso se ve allí.")); return }
+        if (id == com.taocrypt.micmask.models.ModelCatalog.BASE && _state.value.dlId?.startsWith("base") == true) { toast(tr("Ese paquete ya se está descargando en otro apartado; su progreso se ve allí.")); return }
         val entry = catalogEntries().firstOrNull { it.id == id } ?: return
         if (!entry.canDownload) { catalogTick.value++; return }
         when (id) {
@@ -2832,6 +2850,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             com.taocrypt.micmask.models.ModelCatalog.ANALYSIS -> { vaDownloadPack(); return }
         }
         catalogCancelled.remove(id)
+        if (!pkgClaim(id)) { toast(tr("Ese paquete ya se está descargando en otro apartado; su progreso se ve allí.")); return }
         catalogDownloads.value = catalogDownloads.value +
             (id to CatalogDl(totalBytes = entry.bytes, queued = true))
         com.taocrypt.micmask.repo.DownloadNetHint.setResume { catalogDownload(id) }
@@ -2852,6 +2871,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     if (smoothed != bps || now - lastMs >= 1000L) {
                         bps = smoothed; lastBytes = done; lastMs = now
                     }
+                    pkgProgress(id, p)
                     updateCatalogDl(id) {
                         it.copy(progress = p.coerceIn(0f, 1f), doneBytes = done,
                             totalBytes = entry.bytes, bytesPerSec = bps, queued = false)
@@ -2903,6 +2923,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (acquired) catalogSemaphore.release()
                 catalogThreads.remove(id); catalogJobs.remove(id); catalogCancelled.remove(id)
                 catalogDownloads.value = catalogDownloads.value - id
+                pkgRelease(id)
                 if (catalogDownloads.value.isEmpty())
                     com.taocrypt.micmask.repo.DownloadService.stop(ctx)
                 catalogTick.value++
@@ -3048,7 +3069,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         setAiProtect(0.33f)            // tiempo real: ai_protect
         setIndexRate(0.30f)            // archivo: indexRate
         setProtect(0.33f)              // archivo: protect
-        setLiveMonitor(true)           // monitorización (usar auriculares)
+        requestLiveMonitor(true)       // No. 48 (A67): con aviso de altavoz
         commitAiTune()
         aiResetGen.intValue++          // refresca sliders/selector que leen de prefs
         L.i("Preset RedMagic 10 Pro aplicado: RMVPE, índice 0.30, protección 0.33, monitorización activada")
@@ -3488,7 +3509,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         selectMode(mode); toggleLive()
     }
     /** 悬浮窗（普通模式）只切换录播用的模式，不启动 */
-    fun pickMode(mode: Int) { if (!_state.value.liveOn) selectMode(mode.coerceIn(0, 1)) }
+    fun pickMode(mode: Int) { if (!_state.value.liveOn) selectMode(mode.coerceIn(0, 2)) }
     private fun selectMode(mode: Int) {
         val semis = when (mode) { 0 -> prefs.getFloat("ai_semis", 0f); 1 -> _state.value.pitchSemis; else -> 0f }
         _state.value = _state.value.copy(liveMode = mode, liveAi = mode == 0, liveSemis = semis)
@@ -4400,7 +4421,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun dlResetSpeed() { dlCancel = false; dlSpeedBps = 0L; dlSpeedBytes = 0L; dlSpeedMs = 0L }
 
     fun downloadBaseModels() {
-        if (_state.value.dlId != null) return
+        if (_state.value.dlId != null) { toast(tr("Ese paquete ya se está descargando en otro apartado; su progreso se ve allí.")); return }
+        if (!pkgClaim(com.taocrypt.micmask.models.ModelCatalog.BASE)) { toast(tr("Ese paquete ya se está descargando en otro apartado; su progreso se ve allí.")); return }
         dlResetSpeed()
         _state.value = _state.value.copy(dlId = "base", dlProgress = 0f, dlName = "", baseMissDialog = false,
             dlDoneBytes = 0L, dlTotalBytes = 0L, dlBytesPerSec = 0L)
@@ -4411,7 +4433,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { com.taocrypt.micmask.repo.BaseModels.download(ctx) { p, n, done, total ->
                     dlTick(p, n, done, total)
                 } }
-            } } finally { com.taocrypt.micmask.repo.DownloadService.stop(ctx) }
+            } } finally { pkgRelease(com.taocrypt.micmask.models.ModelCatalog.BASE); catalogTick.value++; com.taocrypt.micmask.repo.DownloadService.stop(ctx) }
             _state.value = _state.value.copy(dlId = null, dlName = "",
                 toast = r.fold({ tr("基础模型已就绪") }, { L.e("基础模型下载失败", it); tr("下载失败：{0}", it.message) + dlNetNote(it) }))
             refreshModels()
@@ -4426,7 +4448,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * verificación final pasó (si Corregir falla, la interfaz ofrece Descargar).
      */
     fun repairBaseModels(reinstall: Boolean, onDone: (Boolean, String) -> Unit) {
-        if (_state.value.dlId != null) { onDone(false, tr("界面：Ya hay una descarga en curso.")); return }
+        if (_state.value.dlId != null || !pkgClaim(com.taocrypt.micmask.models.ModelCatalog.BASE)) { onDone(false, tr("界面：Ya hay una descarga en curso.")); return }
         dlResetSpeed()
         _state.value = _state.value.copy(
             dlId = if (reinstall) "base-reinstall" else "base-repair",
@@ -4450,7 +4472,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         dlTick(p, n, done, total)
                     }
                 }
-            } } finally { com.taocrypt.micmask.repo.DownloadService.stop(ctx) }
+            } } finally { pkgRelease(com.taocrypt.micmask.models.ModelCatalog.BASE); catalogTick.value++; com.taocrypt.micmask.repo.DownloadService.stop(ctx) }
             val statuses = r.getOrNull()
             val ok = statuses != null && statuses.all { it.ok }
             val msg = when {
@@ -4596,13 +4618,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _tts2 = MutableStateFlow(
         Tts2State(
+            text = prefs.getString("tts_shared_text", "") ?: "",
             providerId = prefs.getString("tts2_provider", "piper") ?: "piper",
             voiceId = prefs.getString("tts2_voice", "es_ES-sharvard-medium-f") ?: "es_ES-sharvard-medium-f",
             systemVoiceId = prefs.getString("tts2_system_voice", "system:es") ?: "system:es",
             pocketVoiceId = prefs.getString("tts2_pocket_voice", "pocket-lola") ?: "pocket-lola",
             chatterboxVoiceId = prefs.getString("tts2_chatterbox_voice", "chatterbox-es") ?: "chatterbox-es",
             convert = prefs.getBoolean("tts2_convert", true),
-            speed = prefs.getFloat("tts2_speed", 1.0f),
+            speed = if (prefs.contains("tts2_speed")) prefs.getFloat("tts2_speed", 1.0f) else prefs.getFloat("ttsSpeed", 1.0f),
         )
     )
     val tts2: StateFlow<Tts2State> = _tts2.asStateFlow()
@@ -4627,7 +4650,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun tts2SetText(v: String) { _tts2.value = _tts2.value.copy(text = v.take(2000)) }
+    fun tts2SetText(v: String) { val t=v.take(2000); prefs.edit().putString("tts_shared_text",t).apply(); _tts2.value=_tts2.value.copy(text=t); _state.value=_state.value.copy(ttsText=t) }
     fun tts2SetProvider(id: String) {
         prefs.edit().putString("tts2_provider", id).apply()
         _tts2.value = _tts2.value.copy(providerId = id)
@@ -4653,8 +4676,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _tts2.value = _tts2.value.copy(convert = v)
     }
     fun tts2SetSpeed(v: Float) {
-        prefs.edit().putFloat("tts2_speed", v).apply()
+        // No. 48 (A34): una sola velocidad compartida GPT/clonada.
+        prefs.edit().putFloat("tts2_speed", v).putFloat("ttsSpeed", v).apply()
         _tts2.value = _tts2.value.copy(speed = v)
+        _state.value = _state.value.copy(ttsSpeed = v)
     }
 
     private fun tts2Provider() = com.taocrypt.micmask.tts.TtsProviders.byId(_tts2.value.providerId)
@@ -4736,13 +4761,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * exacto, proveedor y voz base, velocidad, ajustes de conversión y
      * modo Calidad/Velocidad. Si algo cambia, no se reutiliza lo guardado.
      */
-    private fun tts2Fingerprint(mode: GenMode): List<String>? {
+    private fun tts2Fingerprint(mode: GenMode, textOverride: String? = null): List<String>? {
         val st = _tts2.value
         val provider = tts2Provider()
         val voice = tts2Voice() ?: return null
         val targetVoice = if (st.convert) ModelStore.currentVoice(ctx) else null
         val parts = mutableListOf(
-            "tts2-41", provider.id, voice.id, st.text.trim(),
+            "tts2-41", provider.id, voice.id, (textOverride ?: st.text).trim(),
             "speed=${st.speed}", "convert=${st.convert}",
             "target=${targetVoice ?: ""}", "mode=${mode.name}",
             "voc=${(aiTuneVoc() and 3.inv()) or mode.vocoder}",
@@ -4773,22 +4798,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * No. 41: si la huella ya está en caché se entrega al instante sin
      * reprocesar; si no, se genera con el modo elegido y se guarda.
      */
-    fun tts2Generate(mode: GenMode = GenCache.rememberedMode(ctx)) {
+    fun tts2Generate(mode: GenMode = GenCache.rememberedMode(ctx), origin: String = "tts2", textOverride: String? = null) {
         val st = _tts2.value
         if (!st.flow.canStart()) return
-        val text = st.text.trim()
+        if (_state.value.ttsBusy) { _tts2.value = st.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Error(tr("Ya hay una generación en curso en otro apartado; espera a que termine o cancélala allí."), origin, (textOverride ?: st.text).trim())); return }
+        val text = (textOverride ?: st.text).trim()
         if (text.isEmpty()) {
-            _tts2.value = st.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Error(tr("请先输入想说的话")))
+            _tts2.value = st.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Error(tr("请先输入想说的话"), origin, text))
             return
         }
         val provider = tts2Provider()
         val voice = tts2Voice()
         if (voice == null) {
-            _tts2.value = st.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Error(tr("没有可用的基础语音")))
+            _tts2.value = st.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Error(tr("没有可用的基础语音"), origin, text))
             return
         }
         if (voice.needsDownload && !provider.isInstalled(ctx, voice)) {
-            _tts2.value = st.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Error(tr("请先下载西班牙语基础语音")))
+            _tts2.value = st.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Error(tr("请先下载西班牙语基础语音"), origin, text))
             return
         }
         val targetVoice = if (st.convert) ModelStore.currentVoice(ctx) else null
@@ -4804,12 +4830,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         GenCache.rememberMode(ctx, mode)
         tts2Cancel = false
-        _tts2.value = st.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Synthesizing(0, 1, 0f))
+        _tts2.value = st.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Synthesizing(0, 1, 0f, origin, text))
         tts2Job = viewModelScope.launch(Dispatchers.Default) {
             val t0 = System.currentTimeMillis()
             try {
                 // Caché de resultados: exactamente lo mismo, al instante.
-                val cacheParts = tts2Fingerprint(mode)
+                val cacheParts = tts2Fingerprint(mode, text)
                 val cachedFile = cacheParts?.let { GenCache.store(ctx).get(it) }
                 if (cachedFile != null) {
                     val secs = runCatching {
@@ -4819,7 +4845,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     L.i("TTS2 caché: ${cachedFile.name} entregado sin reprocesar (modo=$mode)")
                     _tts2.value = _tts2.value.copy(
                         flow = com.taocrypt.micmask.tts.TtsFlowState.Done(
-                            cachedFile, secs, System.currentTimeMillis() - t0, st.convert))
+                            cachedFile, secs, System.currentTimeMillis() - t0, st.convert, origin, text))
                     toast(tr("界面：Entregado desde la caché, sin reprocesar."))
                     return@launch
                 }
@@ -4830,7 +4856,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 if (chunks.isEmpty()) throw IllegalStateException(tr("请先输入想说的话"))
                 val base = provider.synthesize(ctx, voice, chunks, st.speed, { c, n, p ->
-                    _tts2.value = _tts2.value.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Synthesizing(c, n, p))
+                    _tts2.value = _tts2.value.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Synthesizing(c, n, p, origin, text))
                 }, { tts2Cancel })
                 if (tts2Cancel) throw java.util.concurrent.CancellationException()
 
@@ -4838,7 +4864,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val outFile: File
                 val outSeconds: Float
                 if (st.convert && targetVoice != null) {
-                    _tts2.value = _tts2.value.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Converting(0f))
+                    _tts2.value = _tts2.value.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Converting(0f, origin, text))
                     val at48 = if (base.sampleRate == SoundBoard.SR) base.samples
                         else micmask.core.Resampler.convert(base.samples, base.sampleRate, SoundBoard.SR)
                     val pcm = ShortArray(at48.size) { i -> (at48[i].coerceIn(-1f, 1f) * 32767f).toInt().toShort() }
@@ -4857,7 +4883,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         e.load({ m -> L.i("TTS2 conversión: $m") })
                         val converted = e.offline(pcm) { p ->
                             if (tts2Cancel) throw java.util.concurrent.CancellationException()
-                            _tts2.value = _tts2.value.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Converting(p))
+                            _tts2.value = _tts2.value.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Converting(p, origin, text))
                         }
                         val floats = FloatArray(converted.size) { converted[it] / 32768f }
                         outFile = AudioIo.saveLocalWav(ctx, floats, SoundBoard.SR, "tts2", "tts2_$stamp", normalize = false)
@@ -4881,29 +4907,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 GenCache.recordRate(ctx, GenRoute.TTS2, mode, ms, text.length)
                 L.i("TTS2 generado: ${outFile.name} ${"%.1f".format(outSeconds)}s en ${ms}ms (proveedor=${provider.id} voz=${voice.id} convertido=${st.convert} modo=$mode)")
                 _tts2.value = _tts2.value.copy(
-                    flow = com.taocrypt.micmask.tts.TtsFlowState.Done(outFile, outSeconds, ms, st.convert)
+                    flow = com.taocrypt.micmask.tts.TtsFlowState.Done(outFile, outSeconds, ms, st.convert, origin, text)
                 )
             } catch (t: java.util.concurrent.CancellationException) {
                 _tts2.value = _tts2.value.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Cancelled)
             } catch (t: Throwable) {
                 L.e("TTS2 generar falló", t)
                 _tts2.value = _tts2.value.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Error(
-                    t.message ?: tr("无法生成音频")))
+                    t.message ?: tr("无法生成音频"), origin, text))
             }
         }
     }
 
     /** Exporta el resultado con el exportador existente (WAV/M4A/OGG a Música/MicMask). */
-    fun tts2Export(format: String) {
+    fun tts2Export(format: String, origin: String? = null) {
         val done = _tts2.value.flow as? com.taocrypt.micmask.tts.TtsFlowState.Done ?: return
+        if (origin != null && done.origin != origin) { toast(tr("Ese resultado es de otro apartado; genera uno aquí primero.")); return }
         exportResult(done.file, format)
     }
 
     /** Envía el resultado al micrófono virtual (SoundBoard/Shizuku); sin Shizuku
      *  queda pendiente de envío para la bola flotante, igual que el resultado de archivo. */
-    fun tts2SendToMic() {
+    fun tts2SendToMic(origin: String? = null) {
         val done = _tts2.value.flow as? com.taocrypt.micmask.tts.TtsFlowState.Done ?: return
-        sendOrArm(done.file, _tts2.value.text.ifBlank { done.file.nameWithoutExtension })
+        if (origin != null && done.origin != origin) { toast(tr("Ese resultado es de otro apartado; genera uno aquí primero.")); return }
+        sendOrArm(done.file, done.text.ifBlank { done.file.nameWithoutExtension })
     }
 
     // ---------------------------------------------------------------- Traducción local (fase 7)
@@ -4983,7 +5011,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun trSetSrc(code: String) = setSharedLangs(code, null)
     fun trSetDst(code: String) = setSharedLangs(null, code)
 
-    fun trSetInput(v: String) { _translate.value = _translate.value.copy(inputText = v.take(1000)) }
+    fun trSetInput(v: String) { val t=v.take(1000); _translate.value=_translate.value.copy(inputText=t); _online.value=_online.value.copy(inputText=t); _cloud.value=_cloud.value.copy(inputText=t) }
     fun trCancel() { trCancel = true }
 
     /** Descarga de un toque del paquete que falte según el motor elegido. */
@@ -4991,6 +5019,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val st = _translate.value
         if (st.busy.isNotEmpty()) return
         val src = if (st.srcLang == "auto") "es" else st.srcLang
+        val pkgId = when (kind) {
+            "whisper" -> com.taocrypt.micmask.models.ModelCatalog.WHISPER
+            "opus" -> com.taocrypt.micmask.models.ModelCatalog.opus(src, st.dstLang)
+            else -> "mlkit:$src-${st.dstLang}"
+        }
+        if (!pkgClaim(pkgId)) { toast(tr("Ese paquete ya se está descargando en otro apartado; su progreso se ve allí.")); return }
         trCancel = false
         _translate.value = st.copy(busy = "download", downloadProgress = 0f, error = "")
         com.taocrypt.micmask.repo.DownloadNetHint.setResume { trDownload(kind) }
@@ -4999,11 +5033,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val eng = com.taocrypt.micmask.translate.TranslateEngine
                 when (kind) {
                     "whisper" -> eng.downloadWhisper(ctx, { p ->
-                        _translate.value = _translate.value.copy(downloadProgress = p)
+                        _translate.value = _translate.value.copy(downloadProgress = p); pkgProgress(pkgId, p)
                         com.taocrypt.micmask.repo.DownloadNetHint.progress(p)
                     }, { trCancel })
                     "opus" -> eng.downloadOpus(ctx, src, st.dstLang, { p ->
-                        _translate.value = _translate.value.copy(downloadProgress = p)
+                        _translate.value = _translate.value.copy(downloadProgress = p); pkgProgress(pkgId, p)
                         com.taocrypt.micmask.repo.DownloadNetHint.progress(p)
                     }, { trCancel })
                     else -> {
@@ -5013,11 +5047,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 _translate.value = _translate.value.copy(busy = "", downloadProgress = -1f)
+                pkgRelease(pkgId); catalogTick.value++
                 toast(tr("Paquete descargado y verificado."))
                 trRefresh()
             } catch (t: java.util.concurrent.CancellationException) {
+                pkgRelease(pkgId)
                 _translate.value = _translate.value.copy(busy = "", downloadProgress = -1f)
             } catch (t: Throwable) {
+                pkgRelease(pkgId)
                 L.e("Traducción descarga falló", t)
                 _translate.value = _translate.value.copy(
                     busy = "", downloadProgress = -1f,
@@ -5079,8 +5116,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     translated = out, elapsedMs = ms,
                 )
                 if (speak) {
-                    tts2SetText(out)
-                    tts2Generate()
+                    tts2Generate(origin = "translate", textOverride = out)
                 }
             } catch (t: java.util.concurrent.CancellationException) {
                 _translate.value = _translate.value.copy(busy = "")
@@ -5417,7 +5453,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putBoolean("on_feminine", v).apply()
         _online.value = _online.value.copy(feminine = v)
     }
-    fun onSetInput(v: String) { _online.value = _online.value.copy(inputText = v.take(1000)) }
+    fun onSetInput(v: String) { val t=v.take(1000); _online.value=_online.value.copy(inputText=t); _translate.value=_translate.value.copy(inputText=t); _cloud.value=_cloud.value.copy(inputText=t) }
 
     fun onSaveKey(key: String) {
         val st = _online.value
@@ -5437,14 +5473,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun onDeleteKey() {
-        com.taocrypt.micmask.online.OnlineEngine.deleteKey(ctx, _online.value.provider)
+    fun onDeleteKey(providerId: String = _online.value.provider) {
+        com.taocrypt.micmask.online.OnlineEngine.deleteKey(ctx, providerId)
         _online.value = _online.value.copy(status = tr("Clave borrada del teléfono."), error = "")
         onRefresh(); resyncFreeLlm()
     }
 
     /** Prueba real de conexión con la clave guardada (no envía audio). */
-    fun onTestConnection() {
+    fun onTestConnection(providerId: String = _online.value.provider) {
         val st = _online.value
         if (st.busy.isNotEmpty()) return
         if (st.blocked) {
@@ -5452,7 +5488,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val eng = com.taocrypt.micmask.online.OnlineEngine
-        val key = eng.loadKey(ctx, st.provider)
+        val key = eng.loadKey(ctx, providerId)
         if (key == null) {
             _online.value = st.copy(error = tr("Primero guarda tu clave del proveedor."))
             return
@@ -5460,7 +5496,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _online.value = st.copy(busy = "test", error = "", status = "")
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                eng.testConnection(st.provider, key)
+                eng.testConnection(providerId, key)
                 _online.value = _online.value.copy(
                     busy = "", status = tr("Conexión correcta: la clave funciona."),
                 )
@@ -5658,8 +5694,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (st.provider == "deepgram") {
                     onSpeakDeepgram(key!!, out, st.dstLang, st.feminine)
                 } else {
-                    tts2SetText(out)
-                    tts2Generate()
+                    tts2Generate(origin = "online", textOverride = out)
                 }
             } catch (t: Throwable) {
                 L.e("ONLINE falló", t)
@@ -5706,7 +5741,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 var converted = false
                 if (targetVoice != null && !_state.value.liveOn) {
                     _tts2.value = _tts2.value.copy(
-                        flow = com.taocrypt.micmask.tts.TtsFlowState.Converting(0f))
+                        flow = com.taocrypt.micmask.tts.TtsFlowState.Converting(0f, tag, text))
                     val at48 = if (rate == SoundBoard.SR) samples
                         else micmask.core.Resampler.convert(samples, rate, SoundBoard.SR)
                     val pcm = ShortArray(at48.size) { i ->
@@ -5725,7 +5760,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         e.load({ m -> L.i("$tag conversión: $m") })
                         val conv = e.offline(pcm) { p ->
                             _tts2.value = _tts2.value.copy(
-                                flow = com.taocrypt.micmask.tts.TtsFlowState.Converting(p))
+                                flow = com.taocrypt.micmask.tts.TtsFlowState.Converting(p, tag, text))
                         }
                         val floats = FloatArray(conv.size) { conv[it] / 32768f }
                         outFile = AudioIo.saveLocalWav(ctx, floats, SoundBoard.SR, tag, "${tag}_$stamp", normalize = false)
@@ -5738,10 +5773,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     outFile = AudioIo.saveLocalWav(ctx, samples, rate, tag, "${tag}_$stamp", normalize = false)
                     outSeconds = samples.size.toFloat() / rate
                 }
-                tts2SetText(text)
                 _tts2.value = _tts2.value.copy(
                     flow = com.taocrypt.micmask.tts.TtsFlowState.Done(
-                        outFile, outSeconds, elapsedMs.coerceAtLeast(0), converted,
+                        outFile, outSeconds, elapsedMs.coerceAtLeast(0), converted, tag, text,
                     ),
                 )
             } catch (t: Throwable) {
@@ -5896,7 +5930,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun clSetConsent(v: Boolean) = onSetConsent(v)
     fun clSetSrc(code: String) = setSharedLangs(code, null)
     fun clSetDst(code: String) = setSharedLangs(null, code)
-    fun clSetInput(v: String) { _cloud.value = _cloud.value.copy(inputText = v.take(1000)) }
+    fun clSetInput(v: String) { val t=v.take(1000); _cloud.value=_cloud.value.copy(inputText=t); _translate.value=_translate.value.copy(inputText=t); _online.value=_online.value.copy(inputText=t) }
 
     fun clSaveToken(token: String) {
         val st = _cloud.value
@@ -6040,8 +6074,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     speakWavBytes(result.audioWav, result.translated, "cloud", ms)
                     _cloud.value = _cloud.value.copy(busy = "", status = "")
                 } else {
-                    tts2SetText(result.translated)
-                    tts2Generate()
+                    tts2Generate(origin = "cloud", textOverride = result.translated)
                 }
             } catch (t: Throwable) {
                 L.e("NUBE falló", t)
@@ -6920,7 +6953,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = _state.value.copy(ttsEmotion = emo)
     }
 
-    fun setTtsText(v: String) { _state.value = _state.value.copy(ttsText = v) }
+    fun setTtsText(v: String) { val t=v.take(2000); prefs.edit().putString("tts_shared_text",t).apply(); _state.value=_state.value.copy(ttsText=t); _tts2.value=_tts2.value.copy(text=t) }
     fun setTtsRefText(v: String) { _state.value = _state.value.copy(ttsRefText = v) }
 
     fun setTtsLang(v: String) {
@@ -6929,8 +6962,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setTtsSpeed(v: Float) {
-        prefs.edit().putFloat("ttsSpeed", v).apply()
+        prefs.edit().putFloat("ttsSpeed", v).putFloat("tts2_speed", v).apply()
         _state.value = _state.value.copy(ttsSpeed = v)
+        _tts2.value = _tts2.value.copy(speed = v)
     }
 
     fun setTtsTemperature(v: Float) {
@@ -7022,6 +7056,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun synthesizeTts(mode: GenMode = GenCache.rememberedMode(ctx)) {
         val s = _state.value
         if (s.ttsBusy) return
+        if (!_tts2.value.flow.canStart()) { toast(tr("Ya hay una generación en curso en otro apartado; espera a que termine o cancélala allí.")); return }
 
         if (s.ttsText.isBlank()) {
             _state.value = s.copy(error = tr("请先输入要合成的文本"))

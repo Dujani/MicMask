@@ -400,10 +400,11 @@ object Updater {
         val interval = if (screenChange || foreground) MIN_INTERVAL_MS else PERIODIC_MS
         val busy = checkingNow || _state.value is State.Checking || _state.value is State.Downloading
         if (!shouldCheck(now, lastCheckAt, interval, autoCheck(ctx), busy)) return
-        check(ctx, silent = true, background = true)
+        check(ctx, silent = true, background = true, automatic = true)
     }
 
-    fun check(ctx: Context, silent: Boolean = false, background: Boolean = false) {
+    fun check(ctx: Context, silent: Boolean = false, background: Boolean = false, automatic: Boolean = false) {
+        if (automatic && !autoCheck(ctx)) return
         if (BuildConfig.PRUEBAS42) return // clon de pruebas: nunca se actualiza con la oficial
         val s = _state.value
         if (checkingNow || s is State.Checking || s is State.Downloading) return
@@ -485,6 +486,19 @@ object Updater {
         val asset = r.apk() ?: run { _state.value = State.Fail(tr("这个版本没有安卓安装包")); return }
         if (dlJob?.isActive == true) return
         dlJob = scope.launch {
+            // No. 48 (A63): copia antes de actualizar, una por versión,
+            // sin bloquear la descarga si la copia falla.
+            runCatching {
+                val sp = app.getSharedPreferences("ui", 0)
+                if (sp.getBoolean("bk_before_update", false) &&
+                    sp.getString("bk_before_tag", "") != r.tag) {
+                    withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        com.taocrypt.micmask.backup.BackupPlus.create(app, true, "", "local")
+                    }
+                    sp.edit().putString("bk_before_tag", r.tag).apply()
+                    L.i("Actualización: copia previa creada para ${r.tag}")
+                }
+            }.onFailure { L.w("Actualización: copia previa falló, se sigue descargando: ${it.message}") }
             val dir = File(app.cacheDir, "updates").apply { mkdirs() }
             dir.listFiles()?.filter { it.name != asset.name && it.name != asset.name + ".part" }?.forEach { it.delete() }
             val file = File(dir, asset.name)

@@ -68,10 +68,10 @@ class TtsAudio(val samples: FloatArray, val sampleRate: Int) {
 sealed interface TtsFlowState {
     data object Idle : TtsFlowState
     data class Downloading(val voiceId: String, val progress: Float) : TtsFlowState
-    data class Synthesizing(val chunk: Int, val chunks: Int, val progress: Float) : TtsFlowState
-    data class Converting(val progress: Float) : TtsFlowState
-    data class Done(val file: File, val seconds: Float, val elapsedMs: Long, val converted: Boolean) : TtsFlowState
-    data class Error(val message: String) : TtsFlowState
+    data class Synthesizing(val chunk: Int, val chunks: Int, val progress: Float, val origin: String = "tts2", val text: String = "") : TtsFlowState
+    data class Converting(val progress: Float, val origin: String = "tts2", val text: String = "") : TtsFlowState
+    data class Done(val file: File, val seconds: Float, val elapsedMs: Long, val converted: Boolean, val origin: String = "tts2", val text: String = "") : TtsFlowState
+    data class Error(val message: String, val origin: String = "tts2", val text: String = "") : TtsFlowState
     data object Cancelled : TtsFlowState
 }
 
