@@ -60,6 +60,9 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
     val clip = remember { ClipPlayer() }
     var msg by remember { mutableStateOf<String?>(null) }
     var keyInput by remember { mutableStateOf("") }
+    var freeKeyInput by remember { mutableStateOf("") }
+    var freeUrlInput by remember(on.freeLlmUrl) { mutableStateOf(on.freeLlmUrl) }
+    var freeModelInput by remember(on.freeLlmModel) { mutableStateOf(on.freeLlmModel) }
     DisposableEffect(Unit) { onDispose { recorder.release(); clip.stop() } }
     LaunchedEffect(Unit) { vm.onRefresh(); vm.tts2Refresh() }
 
@@ -235,6 +238,99 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                 }
                 if (on.teamReport.isNotEmpty())
                     Text(on.teamReport, Modifier.padding(top = 8.dp),
+                        fontSize = persFontSize(14f), color = Dim)
+            }
+        }
+        // No. 43: FreeLLMAPI autoalojado con un interruptor.
+        SmallTitle(tr("FREELLMAPI"))
+        Card(Modifier.fillMaxWidth().padding(Pad2)) {
+            Column(Modifier.padding(16.dp)) {
+                SwitchPreference(
+                    checked = on.freeLlmOn,
+                    onCheckedChange = { vm.onSetFreeLlm(it) },
+                    title = tr("Activar FreeLLMAPI"),
+                    summary = if (on.freeLlmOn)
+                        tr("Activado: el texto y el análisis ONLINE van a tu servidor FreeLLMAPI. El audio sigue con tu proveedor elegido.")
+                    else tr("Desactivado: tus proveedores como antes, cero llamadas a FreeLLMAPI."),
+                )
+                Text(tr("Router autoalojado en tu servidor de casa o rentado que suma los niveles gratuitos de tus proveedores con tus claves. No es una bolsa automática de cuota y no se promete cuota. Audio FreeLLMAPI no conectado: no se simula."),
+                    Modifier.padding(top = 6.dp), fontSize = persFontSize(14f), color = Dim)
+                Spacer(Modifier.height(10.dp))
+                val freeSurface = MiuixTheme.colorScheme.onSurface
+                Box(Modifier.fillMaxWidth().clip(persShape())
+                    .background(MiuixTheme.colorScheme.secondaryContainer)
+                    .border(1.5.dp, MiuixTheme.colorScheme.primary, persShape())
+                    .padding(horizontal = 12.dp, vertical = 12.dp)) {
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = freeUrlInput, onValueChange = { freeUrlInput = it.trim() },
+                        textStyle = persConfig().textStyle(17f, PERS_CAT_GENERAL, color = freeSurface),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(MiuixTheme.colorScheme.primary),
+                        singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        decorationBox = { inner -> Box {
+                            if (freeUrlInput.isEmpty())
+                                Text(tr("URL DE TU SERVIDOR (HTTPS://…/V1)"), fontSize = persFontSize(17f), color = Dim)
+                            inner() } },
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                TextButton(tr("Guardar URL"), onClick = { vm.onSetFreeLlmUrl(freeUrlInput) },
+                    enabled = !busy && freeUrlInput.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.textButtonColorsPrimary())
+                Spacer(Modifier.height(10.dp))
+                if (on.freeLlmHasKey) {
+                    Text(tr("Clave unificada guardada cifrada (••••)."), fontSize = persFontSize(14f))
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(if (on.busy == "freellm") tr("Probando…") else tr("Probar conexión"),
+                            onClick = { vm.onTestFreeLlm() },
+                            enabled = !busy && !on.blocked, modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.textButtonColorsPrimary())
+                        TextButton(tr("Borrar clave"), onClick = { vm.onDeleteFreeLlmKey() },
+                            enabled = !busy, modifier = Modifier.weight(1f))
+                    }
+                } else {
+                    Box(Modifier.fillMaxWidth().clip(persShape())
+                        .background(MiuixTheme.colorScheme.secondaryContainer)
+                        .border(1.5.dp, MiuixTheme.colorScheme.primary, persShape())
+                        .padding(horizontal = 12.dp, vertical = 12.dp)) {
+                        androidx.compose.foundation.text.BasicTextField(
+                            value = freeKeyInput, onValueChange = { freeKeyInput = it.trim() },
+                            textStyle = persConfig().textStyle(17f, PERS_CAT_GENERAL, color = freeSurface),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(MiuixTheme.colorScheme.primary),
+                            visualTransformation = PasswordVisualTransformation(),
+                            singleLine = true, modifier = Modifier.fillMaxWidth(),
+                            decorationBox = { inner -> Box {
+                                if (freeKeyInput.isEmpty())
+                                    Text(tr("CLAVE UNIFICADA FREELLMAPI-…"), fontSize = persFontSize(17f), color = Dim)
+                                inner() } },
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    TextButton(tr("Guardar clave cifrada"),
+                        onClick = { vm.onSaveFreeLlmKey(freeKeyInput); freeKeyInput = "" },
+                        enabled = !busy && freeKeyInput.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.textButtonColorsPrimary())
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(tr("Modelo: auto o uno real de tu servidor"), fontSize = persFontSize(14f), color = Dim)
+                Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Chip("auto", on.freeLlmModel == "auto") { vm.onSetFreeLlmModel("auto"); freeModelInput = "auto" }
+                }
+                if (on.freeLlmModels.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        on.freeLlmModels.take(12).chunked(2).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                row.forEach { m -> Chip(m, on.freeLlmModel == m) {
+                                    vm.onSetFreeLlmModel(m); freeModelInput = m } }
+                            }
+                        }
+                    }
+                }
+                if (on.freeLlmStatus.isNotEmpty())
+                    Text(on.freeLlmStatus, Modifier.padding(top = 8.dp),
                         fontSize = persFontSize(14f), color = Dim)
             }
         }

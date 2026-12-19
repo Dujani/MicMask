@@ -81,6 +81,9 @@ object WhatsNew {
         "No. 42: 1. OMEGA 300 Visual Only — Descripción: diseños 01 a 30 con motores visuales externos compatibles integrados físicamente en la APK y manifiesto de dependencias; funciones, datos, API y lógica intactos.",
         "No. 42: 2. Cristal y animación reales — Descripción: Haze Materials en navegación, barra superior y desplegables, Miuix Blur para vidrio líquido Lottie local y motor 3D real SceneView/Filament en el héroe con anillos, prisma hexagonal, núcleo y onda PBR, sin descargas posteriores.",
         "No. 42: 3. Material por diseño — Descripción: perfiles de cristal, metal, carbono, pastel, perla, madera y mate con textura, reflejos, bisel, relieve y fondo 2.5D, medidos en CI con SSIM y Delta E honestos.",
+        "No. 43: 1. FreeLLMAPI con interruptor — Descripción: en Online, tarjeta FREELLMAPI con un interruptor persistido; desactivado, tus proveedores quedan como antes y no se hace ninguna llamada a FreeLLMAPI.",
+        "No. 43: 2. Tu servidor, tus claves — Descripción: URL de tu servidor en casa o rentado y clave unificada cifrada con Keystore; activado, el texto y el análisis ONLINE van a su /v1/chat/completions con modelo auto o el que elijas de los reales que devuelva /v1/models.",
+        "No. 43: 3. Honesto y sin simular — Descripción: prueba real de conexión, errores 401/429/5xx claros, HTTPS salvo red local con aviso, bloqueo y consentimiento respetados; el audio sigue con tu proveedor elegido y no se promete cuota.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -148,5 +151,8 @@ object WhatsNew {
         "No. 42: 1. OMEGA 300 Visual Only — Description: designs 01 to 30 with compatible external visual engines physically embedded in the APK and a dependency manifest; functions, data, APIs and logic unchanged.",
         "No. 42: 2. Real glass and animation — Description: Haze Materials in navigation, top bar and dropdowns, Miuix Blur for liquid glass local Lottie and a real SceneView/Filament 3D engine in the hero with PBR rings, hexagonal prism, core and waveform, with no post-install downloads.",
         "No. 42: 3. Material per design — Description: glass, metal, carbon, pastel, pearl, wood and matte profiles with texture, reflections, bevel, relief and a 2.5D background, measured in CI with honest SSIM and Delta E.",
+        "No. 43: 1. FreeLLMAPI switch — Description: in Online, a FREELLMAPI card with one persisted switch; off, your providers stay as before and no FreeLLMAPI calls are made.",
+        "No. 43: 2. Your server, your keys — Description: your home or rented server URL and unified key encrypted with Keystore; on, ONLINE text and analysis go to its /v1/chat/completions with auto model or one you pick from the real /v1/models list.",
+        "No. 43: 3. Honest, no simulation — Description: real connection test, clear 401/429/5xx errors, HTTPS except local network with warning, block and consent respected; audio stays with your chosen provider and no quota is promised.",
     )
 }
