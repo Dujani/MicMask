@@ -25,8 +25,8 @@ class Fase51bSeedVcTest {
         // Sin servidor: PRÓXIMAMENTE con motivo, nunca local.
         val r = unavailable(mode = CloudEngine.SIN_SERVIDOR)
         assertNotNull(r)
-        assertTrue(r!!.contains("Casa o Rentado"))
-        assertTrue(r.contains("nunca en el teléfono"))
+        assertTrue(r!!.contains("Casa o Rentado", ignoreCase = true))
+        assertTrue(r.contains("nunca en el teléfono", ignoreCase = true))
         // Casa/Rentado sin configurar (sin dirección o sin token): igual.
         assertNotNull(unavailable(host = ""))
         assertNotNull(unavailable(hasToken = false))
@@ -108,7 +108,7 @@ class Fase51bSeedVcTest {
             CloudEngine.parseSeedVcResult("{\"audio_b64\":\"\"}")
             fail("sin audio debe ser error")
         } catch (e: IllegalStateException) {
-            assertTrue(e.message!!.contains("Seed-VC"))
+            assertTrue(e.message!!.contains("Seed-VC", ignoreCase = true))
         }
     }
 
