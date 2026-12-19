@@ -485,7 +485,7 @@ object MmNet {
     /** 本机地址：接口名、IP、类型（wifi/hotspot/usb/ethernet/vpn/cellular/other）、VPN 提示（Tailscale/ZeroTier/EasyTier/空） */
     data class LocalAddr(val iface: String, val ip: String, val kind: String, val vpn: String, val v6: Boolean)
 
-    fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
+    fun hex(b: ByteArray) = com.taocrypt.micmask.FileHash.hex(b)
 
     /** Windows 等平台的虚拟网卡显示名关键字 → 隧道名（Windows 上接口名是 ethN / netN，只有显示名能认出 EasyTier / ZeroTier / WireGuard） */
     private val VPN_DISPLAY = listOf("easytier" to "EasyTier", "zerotier" to "ZeroTier", "tailscale" to "Tailscale", "wireguard" to "WireGuard",

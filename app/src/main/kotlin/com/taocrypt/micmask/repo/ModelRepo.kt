@@ -363,8 +363,8 @@ object ModelRepo {
      */
     fun downloadSound(ctx: Context, s: RSound, progress: (Long) -> Unit = {}): com.taocrypt.micmask.SoundBoard.Sound {
         // Nombre estable por素材: el `.part` persiste y la descarga se reanuda (fase 16).
-        val tag = MessageDigest.getInstance("SHA-256").digest(s.id.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }.take(16)
+        val tag = com.taocrypt.micmask.FileHash.hex(
+            MessageDigest.getInstance("SHA-256").digest(s.id.toByteArray(Charsets.UTF_8))).take(16)
         val ext = s.url.substringAfterLast('.').take(5).ifBlank { "bin" }
         val tmp = File(ctx.cacheDir, "sfx_$tag.$ext")
         receive(listOf(s.url), tmp, s.size, s.sha256) { bytes -> progress(bytes) }
@@ -483,9 +483,8 @@ object ModelRepo {
     private fun receiveLocked(urls: List<String>, dst: File, size: Long, expectedSha: String, hint: Boolean, progress: (Long) -> Unit) {
         val part = File(dst.parentFile, dst.name + ".part")
         val meta = File(dst.parentFile, dst.name + ".part.meta")
-        val key = MessageDigest.getInstance("SHA-256")
-            .digest((urls.joinToString("\n") + "|" + size + "|" + expectedSha.lowercase()).toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+        val key = com.taocrypt.micmask.FileHash.hex(MessageDigest.getInstance("SHA-256")
+            .digest((urls.joinToString("\n") + "|" + size + "|" + expectedSha.lowercase()).toByteArray(Charsets.UTF_8)))
         // Segmentos (partes) ya completos según el meta de esta misma fuente.
         var segs: MutableList<Long> = ArrayList()
         val metaOk = part.isFile && meta.isFile && runCatching {
@@ -716,9 +715,5 @@ object ModelRepo {
         L.i("Descarga paralela ${dst.name}: ${urls.size} partes, ${part.length()} bytes")
     }
 
-    private fun sha256(f: File): String {
-        val md = MessageDigest.getInstance("SHA-256")
-        f.inputStream().use { ins -> val b = ByteArray(1 shl 16); while (true) { val n = ins.read(b); if (n < 0) break; md.update(b, 0, n) } }
-        return md.digest().joinToString("") { "%02x".format(it) }
-    }
+    private fun sha256(f: File): String = com.taocrypt.micmask.FileHash.sha256(f)
 }

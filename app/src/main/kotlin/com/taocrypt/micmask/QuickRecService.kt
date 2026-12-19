@@ -451,11 +451,7 @@ class QuickRecService : Service() {
 
     /** 回填 44 字节 WAV 头（PCM 16 bit 单声道 [SR]） */
     private fun wavHeader(raf: RandomAccessFile, pcm: Long) {
-        val b = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-        b.put("RIFF".toByteArray()); b.putInt((36 + pcm).toInt()); b.put("WAVEfmt ".toByteArray()); b.putInt(16)
-        b.putShort(1); b.putShort(1); b.putInt(SR); b.putInt(SR * 2); b.putShort(2); b.putShort(16)
-        b.put("data".toByteArray()); b.putInt(pcm.toInt())
-        raf.seek(0); raf.write(b.array())
+        raf.seek(0); raf.write(AudioIo.wavHeader(SR, pcm.toInt()))
     }
 
     private fun tick() {

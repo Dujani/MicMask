@@ -2,7 +2,6 @@ package com.taocrypt.micmask.repo
 
 import java.io.File
 import java.net.URL
-import java.security.MessageDigest
 
 /**
  * 模型仓库「音色试听」的纯逻辑（不碰 Android / org.json，便于单测）。
@@ -66,11 +65,7 @@ object VoicePreview {
     /** 播放 / 状态用的键：「音色id/male」，原声「.source/male」 */
     fun token(voiceId: String?, key: String): String = (voiceId ?: SOURCE_DIR) + "/" + key
 
-    fun sha256(f: File): String {
-        val md = MessageDigest.getInstance("SHA-256")
-        f.inputStream().use { ins -> val b = ByteArray(1 shl 16); while (true) { val n = ins.read(b); if (n < 0) break; md.update(b, 0, n) } }
-        return md.digest().joinToString("") { "%02x".format(it) }
-    }
+    fun sha256(f: File): String = com.taocrypt.micmask.FileHash.sha256(f)
 
     /** 缓存命中：文件在、长度等于 size、sha256 一致 */
     fun cacheHit(f: File, c: Clip): Boolean = f.isFile && f.length() == c.size && sha256(f).equals(c.sha256, true)

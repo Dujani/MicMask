@@ -447,7 +447,7 @@ object RvcProfileCache {
             digest.update(':'.code.toByte())
             digest.update(bytes)
         }
-        return digest.digest().joinToString("") { "%02x".format(it) }
+        return FileHash.hex(digest.digest())
     }
 
     private fun file(dir: File, key: String, suffix: String = "txt"): File {

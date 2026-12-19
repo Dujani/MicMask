@@ -15,11 +15,6 @@ object MeanVc2Clip {
     }
 
     internal fun writeWav(f: File, pcm: ByteArray) {
-        val sr = MeanVc2Stream.SR
-        val h = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-        h.put("RIFF".toByteArray()); h.putInt(36 + pcm.size); h.put("WAVEfmt ".toByteArray()); h.putInt(16)
-        h.putShort(1); h.putShort(1); h.putInt(sr); h.putInt(sr * 2); h.putShort(2); h.putShort(16)
-        h.put("data".toByteArray()); h.putInt(pcm.size)
-        f.outputStream().use { it.write(h.array()); it.write(pcm) }
+        f.outputStream().use { it.write(AudioIo.wavHeader(MeanVc2Stream.SR, pcm.size)); it.write(pcm) }
     }
 }

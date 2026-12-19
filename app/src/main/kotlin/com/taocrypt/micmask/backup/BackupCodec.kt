@@ -249,7 +249,7 @@ object BackupCodec {
                     is Entry.Data -> {
                         if (!keepFile(kind.root, kind.rel)) { ignored++; z.closeEntry(); continue }
                         val dst = File(base, "${kind.root}/${kind.rel}").canonicalFile
-                        if (!dst.path.startsWith(base.path + File.separator)) throw BadBackup("unsafe entry: $name")
+                        if (!com.taocrypt.micmask.PathGuard.inside(base, dst)) throw BadBackup("unsafe entry: $name")
                         dst.parentFile?.mkdirs()
                         var n = 0L
                         dst.outputStream().use { o ->

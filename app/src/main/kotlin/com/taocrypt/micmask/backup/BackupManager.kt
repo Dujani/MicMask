@@ -119,7 +119,7 @@ object BackupManager {
             val src = File(u.staging, r)
             for (rel in u.files[r].orEmpty()) {
                 val s = File(src, rel); val d = File(dst, rel)
-                if (!d.canonicalPath.startsWith(dst.canonicalPath + File.separator)) continue
+                if (!com.taocrypt.micmask.PathGuard.inside(dst, d)) continue
                 d.parentFile?.mkdirs()
                 s.copyTo(d, overwrite = true); files++
             }

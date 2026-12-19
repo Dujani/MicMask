@@ -213,7 +213,7 @@ object MeanVc2Store {
                 pf.delete()   // 边拼边删，峰值占用约一份文件
             }
         }
-        val got = md.digest().joinToString("") { "%02x".format(it) }
+        val got = FileHash.hex(md.digest())
         pd.deleteRecursively()
         if (tmp.length() != size || !got.equals(sha, true)) {
             tmp.delete()
@@ -275,9 +275,5 @@ object MeanVc2Store {
         return miss
     }
 
-    private fun sha256(f: File): String {
-        val md = java.security.MessageDigest.getInstance("SHA-256")
-        f.inputStream().use { i -> val b = ByteArray(1 shl 16); while (true) { val n = i.read(b); if (n < 0) break; md.update(b, 0, n) } }
-        return md.digest().joinToString("") { "%02x".format(it) }
-    }
+    private fun sha256(f: File): String = FileHash.sha256(f)
 }

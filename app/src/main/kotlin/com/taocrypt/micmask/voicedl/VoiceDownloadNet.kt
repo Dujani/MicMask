@@ -349,7 +349,7 @@ object VoiceDownloadNet {
                 val buf = ByteArray(1 shl 16)
                 while (true) { val n = ins.read(buf); if (n < 0) break; digest.update(buf, 0, n) }
             }
-            val got = digest.digest().joinToString("") { "%02x".format(it) }
+            val got = com.taocrypt.micmask.FileHash.hex(digest.digest())
             if (!got.equals(file.sha256, true)) {
                 part.delete()
                 throw VoiceDownloadException(ErrorKind.SHA_MISMATCH, "SHA-256 no coincide")

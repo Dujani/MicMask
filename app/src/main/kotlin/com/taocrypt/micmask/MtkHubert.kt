@@ -49,8 +49,7 @@ object MtkHubert {
         private var p = 0
 
         private fun varint(): Long {
-            var r = 0L; var sh = 0
-            while (true) { val x = b.get(p++).toInt() and 0xff; r = r or ((x and 0x7f).toLong() shl sh); if (x < 0x80) return r; sh += 7 }
+            val (v, np) = ProtoWire.varint({ b.get(it) }, p); p = np; return v
         }
         /** 遍历 [from,to) 的字段：f(num, wire, 值起点, 值终点, varint 值) */
         private inline fun each(from: Int, to: Int, f: (Int, Int, Int, Int, Long) -> Unit) {
@@ -313,15 +312,8 @@ object MtkHubert {
         }
     }
 
-    private fun cosine(a: FloatArray, b: FloatArray, dim: Int): Double {
-        val t = minOf(a.size, b.size) / dim; var sum = 0.0
-        for (i in 0 until t) {
-            var ab = 0.0; var aa = 0.0; var bb = 0.0
-            for (j in 0 until dim) { val x = a[i * dim + j].toDouble(); val y = b[i * dim + j].toDouble(); ab += x * y; aa += x * x; bb += y * y }
-            sum += ab / kotlin.math.sqrt(aa * bb + 1e-30)
-        }
-        return sum / maxOf(t, 1)
-    }
+    private fun cosine(a: FloatArray, b: FloatArray, dim: Int): Double =
+        Cosine.meanFramed(a, b, dim, minOf(a.size, b.size) / dim)
 
     /**
      * 打开天玑 NPU 版 HuBERT。dim = 256（v1）或 768（v2）；samples = 校验用的 16320 采样输入；ref = CPU 版输出（同布局）。

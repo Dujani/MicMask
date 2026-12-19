@@ -186,7 +186,7 @@ object QnnVocoder {
     }
     private fun tag(num: Int, w: Int) = ((num shl 3) or w).toLong()
     private fun vlen(v: Long): Long { var x = v; var n = 1L; while (x and 0x7fL.inv() != 0L) { x = x ushr 7; n++ }; return n }
-    private fun wv(o: DataOutputStream, v: Long) { var x = v; while (x and 0x7fL.inv() != 0L) { o.write(((x and 0x7f) or 0x80).toInt()); x = x ushr 7 }; o.write(x.toInt()) }
+    private fun wv(o: DataOutputStream, v: Long) = ProtoWire.writeVarint(o, v)
     private fun s(num: Int, v: String) = Bytes(num, v.toByteArray(Charsets.UTF_8))
 
     private class G {

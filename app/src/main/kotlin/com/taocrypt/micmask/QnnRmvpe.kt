@@ -204,15 +204,8 @@ object QnnRmvpe {
         override fun close() { runCatching { head.close() }; runCatching { closeTail(tail) } }
     }
 
-    private fun cosine(a: FloatArray, b: FloatArray, frames: Int): Double {
-        var sum = 0.0
-        for (i in 0 until frames) {
-            var ab = 0.0; var aa = 0.0; var bb = 0.0
-            for (j in 0 until 360) { val x = a[i * 360 + j].toDouble(); val y = b[i * 360 + j].toDouble(); ab += x * y; aa += x * x; bb += y * y }
-            sum += ab / kotlin.math.sqrt(aa * bb + 1e-30)
-        }
-        return sum / maxOf(frames, 1)
-    }
+    private fun cosine(a: FloatArray, b: FloatArray, frames: Int): Double =
+        Cosine.meanFramed(a, b, 360, frames)
 
     private fun opts(dir: File, gen: File?, threads: Int = 2, backend: QnnBackend = QnnBackend.HTP): OrtSession.SessionOptions = OrtSession.SessionOptions().apply {
         setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)

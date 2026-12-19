@@ -106,7 +106,7 @@ class GenCacheStore(val dir: File) {
             md.update(p.toByteArray(Charsets.UTF_8))
             md.update(0)
         }
-        return md.digest().joinToString("") { "%02x".format(it) }
+        return com.taocrypt.micmask.FileHash.hex(md.digest())
     }
 
     private fun dataFile(fp: String) = File(dir, "$fp.wav")

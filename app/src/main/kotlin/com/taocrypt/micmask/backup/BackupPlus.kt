@@ -6,7 +6,6 @@ import android.net.NetworkCapabilities
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import java.security.MessageDigest
 import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.SecretKeyFactory
@@ -37,11 +36,7 @@ object BackupPlus {
     fun history(ctx: Context): List<File> =
         historyDir(ctx).listFiles()?.filter { it.isFile && !it.name.endsWith(".meta") && !it.name.endsWith(".tmp") }?.sortedByDescending { it.lastModified() } ?: emptyList()
 
-    fun sha256(f: File): String {
-        val d = MessageDigest.getInstance("SHA-256")
-        f.inputStream().use { ins -> val b = ByteArray(65536); while (true) { val n = ins.read(b); if (n < 0) break; d.update(b, 0, n) } }
-        return d.digest().joinToString("") { "%02x".format(it) }
-    }
+    fun sha256(f: File): String = com.taocrypt.micmask.FileHash.sha256(f)
 
     /** Crea la copia en el historial local y aplica el límite. Devuelve el archivo. */
     fun create(ctx: Context, complete: Boolean, password: String, destination: String): File {

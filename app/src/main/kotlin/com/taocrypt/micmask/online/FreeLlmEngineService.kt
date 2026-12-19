@@ -213,8 +213,7 @@ class FreeLlmEngineService : Service() {
             cipher.init(Cipher.DECRYPT_MODE, clave, GCMParameterSpec(128, todo.copyOfRange(0, 12)))
             return String(cipher.doFinal(todo, 12, todo.size - 12), Charsets.UTF_8)
         }
-        val hex = ByteArray(32).also { SecureRandom().nextBytes(it) }
-            .joinToString("") { "%02x".format(it) }
+        val hex = com.taocrypt.micmask.FileHash.hex(ByteArray(32).also { SecureRandom().nextBytes(it) })
         cipher.init(Cipher.ENCRYPT_MODE, clave)
         archivo.writeBytes(cipher.iv + cipher.doFinal(hex.toByteArray(Charsets.UTF_8)))
         return hex

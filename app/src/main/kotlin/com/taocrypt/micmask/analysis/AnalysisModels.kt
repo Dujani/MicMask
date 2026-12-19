@@ -5,7 +5,6 @@ import com.taocrypt.micmask.L
 import com.taocrypt.micmask.repo.ModelRepo
 import com.taocrypt.micmask.translate.TranslateEngine
 import java.io.File
-import java.security.MessageDigest
 
 /**
  * Motores de análisis descargables uno por uno (fase 17), en el orden pedido:
@@ -54,14 +53,7 @@ object AnalysisModels {
 
     private fun ownFile(ctx: Context, m: Model): File = File(AnalysisPack.dir(ctx), m.fileName)
 
-    private fun sha256(f: File): String {
-        val d = MessageDigest.getInstance("SHA-256")
-        f.inputStream().buffered(1 shl 16).use { ins ->
-            val buf = ByteArray(1 shl 16)
-            while (true) { val n = ins.read(buf); if (n < 0) break; d.update(buf, 0, n) }
-        }
-        return d.digest().joinToString("") { "%02x".format(it) }
-    }
+    private fun sha256(f: File): String = com.taocrypt.micmask.FileHash.sha256(f)
 
     /**
      * Archivo usable del modelo: primero la copia propia; si no, cualquier

@@ -29,28 +29,11 @@ object PhaseLock {
             while (left > 0) { val k = minOf(left, tmp.size); d.get(tmp, 0, k); o.write(tmp, 0, k); left -= k }
         }
     }
-    private fun varint(b: B, p0: Int): Pair<Long, Int> {
-        var p = p0; var r = 0L; var sh = 0
-        while (true) { val x = b[p++].toInt() and 0xff; r = r or ((x and 0x7f).toLong() shl sh); if (x < 0x80) break; sh += 7 }
-        return r to p
-    }
-    private fun fields(b: B, from: Int, to: Int): List<F> {
-        val out = ArrayList<F>(); var p = from
-        while (p < to) {
-            val s = p; val (tag, p1) = varint(b, p); p = p1
-            val num = (tag ushr 3).toInt(); val w = (tag and 7).toInt()
-            when (w) {
-                0 -> { val (_, p2) = varint(b, p); out += F(num, w, s, p2, p, p2); p = p2 }
-                1 -> { out += F(num, w, s, p + 8, p, p + 8); p += 8 }
-                5 -> { out += F(num, w, s, p + 4, p, p + 4); p += 4 }
-                2 -> { val (len, p2) = varint(b, p); val e = p2 + len.toInt(); out += F(num, w, s, e, p2, e); p = e }
-                else -> throw IllegalStateException("wire $w")
-            }
-        }
-        return out
-    }
+    private fun fields(b: B, from: Int, to: Int): List<F> =
+        ProtoWire.fields({ b[it] }, from, to) { w -> throw IllegalStateException("wire $w") }
+            .map { F(it.num, it.wire, it.start, it.end, it.vStart, it.vEnd) }
     private fun str(b: B, f: F) = String(b.bytes(f.vs, f.ve), Charsets.UTF_8)
-    private fun wv(o: OutputStream, v: Long) { var x = v; while (x and 0x7fL.inv() != 0L) { o.write(((x and 0x7f) or 0x80).toInt()); x = x ushr 7 }; o.write(x.toInt()) }
+    private fun wv(o: OutputStream, v: Long) = ProtoWire.writeVarint(o, v)
     private fun wb(o: OutputStream, num: Int, b: ByteArray) { wv(o, (num shl 3 or 2).toLong()); wv(o, b.size.toLong()); o.write(b) }
     private fun wi(o: OutputStream, num: Int, v: Long) { wv(o, (num shl 3).toLong()); wv(o, v) }
     private fun msg(f: (ByteArrayOutputStream) -> Unit) = ByteArrayOutputStream().also(f).toByteArray()

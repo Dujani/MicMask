@@ -28,6 +28,26 @@ object AudioIo {
 
     const val TARGET_SR = 16000
 
+    /**
+     * No. 49 (B12): única cabecera WAV PCM16 mono (44 bytes). Antes estaba
+     * copiada en buildWav, MeanVc2Clip, QuickRecService, SoundBoard y
+     * OnlineEngine.wavBytes, cada una con su sampleRate/datos: una
+     * divergencia (byteRate, blockAlign, tamaños) producía WAV que otros
+     * reproductores/servicios rechazan o reproducen a otra velocidad.
+     * Bytes idénticos a los de las cinco copias para igual sr y dataLen.
+     */
+    internal fun wavHeader(sampleRate: Int, dataLen: Int): ByteArray {
+        val bb = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+        bb.put("RIFF".toByteArray(Charsets.US_ASCII)); bb.putInt(36 + dataLen)
+        bb.put("WAVE".toByteArray(Charsets.US_ASCII))
+        bb.put("fmt ".toByteArray(Charsets.US_ASCII)); bb.putInt(16)
+        bb.putShort(1); bb.putShort(1)
+        bb.putInt(sampleRate); bb.putInt(sampleRate * 2)
+        bb.putShort(2); bb.putShort(16)
+        bb.put("data".toByteArray(Charsets.US_ASCII)); bb.putInt(dataLen)
+        return bb.array()
+    }
+
     class Decoded(val samples: FloatArray, val sampleRate: Int, val originRate: Int, val sourceName: String)
 
     fun displayName(ctx: Context, uri: Uri): String {
@@ -266,13 +286,7 @@ object AudioIo {
         val gain = peak / maxAbs
         val dataLen = samples.size * 2
         val bb = ByteBuffer.allocate(44 + dataLen).order(ByteOrder.LITTLE_ENDIAN)
-        bb.put("RIFF".toByteArray(Charsets.US_ASCII)); bb.putInt(36 + dataLen)
-        bb.put("WAVE".toByteArray(Charsets.US_ASCII))
-        bb.put("fmt ".toByteArray(Charsets.US_ASCII)); bb.putInt(16)
-        bb.putShort(1); bb.putShort(1)
-        bb.putInt(sampleRate); bb.putInt(sampleRate * 2)
-        bb.putShort(2); bb.putShort(16)
-        bb.put("data".toByteArray(Charsets.US_ASCII)); bb.putInt(dataLen)
+        bb.put(wavHeader(sampleRate, dataLen))
         for (s in samples) {
             val v = (s * gain).coerceIn(-1f, 1f)
             bb.putShort((v * 32767f).toInt().toShort())

@@ -26,14 +26,8 @@ object ModelCheck {
     private fun walk(b: java.nio.ByteBuffer, from: Int, to: Int, cb: (Int, Int, Int, Int) -> Unit): String? {
         var p = from
         fun varint(): Long? {
-            var r = 0L; var sh = 0
-            while (true) {
-                if (p >= to || sh > 63) return null
-                val x = b.get(p++).toInt() and 0xff
-                r = r or ((x and 0x7f).toLong() shl sh)
-                if (x < 0x80) return r
-                sh += 7
-            }
+            val r = ProtoWire.varintOrNull({ b.get(it) }, p, to) ?: return null
+            p = r.second; return r.first
         }
         while (p < to) {
             val at = p

@@ -5,7 +5,6 @@ import com.taocrypt.micmask.L
 import com.taocrypt.micmask.ModelStore
 import com.taocrypt.micmask.tr
 import java.io.File
-import java.security.MessageDigest
 
 /**
  * Modelos base RVC (HuBERT + RMVPE) descargables de un toque dentro de la app
@@ -107,14 +106,7 @@ object BaseModels {
     fun planRepair(statuses: List<FileStatus>, reinstall: Boolean): List<String> =
         if (reinstall) CONVERSION_NAMES else statuses.filter { !it.ok }.map { it.name }
 
-    fun sha256File(f: File): String {
-        val md = MessageDigest.getInstance("SHA-256")
-        f.inputStream().use { ins ->
-            val b = ByteArray(1 shl 16)
-            while (true) { val n = ins.read(b); if (n < 0) break; md.update(b, 0, n) }
-        }
-        return md.digest().joinToString("") { "%02x".format(it) }
-    }
+    fun sha256File(f: File): String = com.taocrypt.micmask.FileHash.sha256(f)
 
     private fun checkFile(ctx: Context, name: String, size: Long, sha256: String): FileStatus {
         val cur = ModelStore.locate(ctx, name)

@@ -187,12 +187,7 @@ object OnlineEngine {
     fun wavBytes(samples16k: FloatArray): ByteArray {
         val dataSize = samples16k.size * 2
         val out = ByteArrayOutputStream(44 + dataSize)
-        fun u32(v: Int) { for (s in 0..24 step 8) out.write((v shr s) and 0xFF) }
-        fun u16(v: Int) { out.write(v and 0xFF); out.write((v shr 8) and 0xFF) }
-        out.write("RIFF".toByteArray()); u32(36 + dataSize)
-        out.write("WAVEfmt ".toByteArray()); u32(16); u16(1); u16(1)
-        u32(16000); u32(32000); u16(2); u16(16)
-        out.write("data".toByteArray()); u32(dataSize)
+        out.write(com.taocrypt.micmask.AudioIo.wavHeader(16000, dataSize))
         for (s in samples16k) {
             val v = (s.coerceIn(-1f, 1f) * 32767f).toInt()
             out.write(v and 0xFF); out.write((v shr 8) and 0xFF)

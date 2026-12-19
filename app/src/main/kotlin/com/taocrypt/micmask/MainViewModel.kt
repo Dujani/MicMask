@@ -2084,6 +2084,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val mvxResult = kotlinx.coroutines.flow.MutableStateFlow<Mv2Extracted?>(null)
     /** 给用户看的提示（失败原因 / 太短请重录 / 已保存） */
     val mvxMsg = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    /** No. 49: progreso real 0..1 de Extraer voz (archivo comprimido/dataset); null = indeterminado. */
+    val mvxProgress = kotlinx.coroutines.flow.MutableStateFlow<Float?>(null)
     /** Archivo con varias pistas de audio esperando elección (fase 15). */
     class TrackChoice(val uri: Uri, val tracks: List<AudioIo.TrackInfo>, val forMvx: Boolean)
     val trackChoice = kotlinx.coroutines.flow.MutableStateFlow<TrackChoice?>(null)
@@ -2292,16 +2294,149 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         mvxBlocked()?.let { mvxMsg.value = it; return }
         mvxStopRec = false; mvxCancel = false; mvxMsg.value = null; mvxResult.value = null
         mvxJob = viewModelScope.launch(Dispatchers.IO) {
+            try { mvxDecodeAndProcess(uri, srcName, trackIndex) }
+            catch (t: Throwable) { mvxFail(t) } finally { mvxStage.value = null; mvxProgress.value = null }
+        }
+    }
+
+    /** Decodifica un audio/vídeo suelto (hasta 180 s) y extrae el mejor tramo. Dentro de mvxJob. */
+    private fun mvxDecodeAndProcess(uri: Uri, srcName: String?, trackIndex: Int) {
+        mvxStage.value = tr("正在读取并解码…")
+        if (trackIndex < 0) { val tracks = AudioIo.probeAudioTracks(ctx, uri)
+            if (tracks.size > 1) { trackChoice.value = TrackChoice(uri, tracks, true); return } }
+        val d = AudioIo.decodeTo16k(ctx, uri, maxSec = 180, trackIndex = trackIndex)
+        L.i("提取声纹：解码 ${d.sourceName} 原采样率 ${d.originRate} → 16k ${d.samples.size * 1000L / MeanVc2Speaker.SR}ms")
+        if (mvxCancel) throw java.util.concurrent.CancellationException()
+        mvxProcess(d.samples, srcName ?: d.sourceName)
+    }
+
+    /**
+     * No. 49: botón «ELEGIR AUDIO, VÍDEO O ARCHIVO COMPRIMIDO» de Extraer voz.
+     * Detecta por firma: audio/vídeo suelto → mejor tramo MeanVC2; modelo suelto
+     * (.pth/.index/.onnx) → importación de modelos existente; ZIP/TAR/GZ/TAR.GZ →
+     * inventario (audios/vídeos/modelo/mixto/sin voz) con el motor seguro
+     * [ExtractArchive], mejores tramos de los archivos con voz concatenados
+     * hasta 20 s e importación del modelo si lo hay; 7z/RAR → PRÓXIMAMENTE con
+     * motivo (sin decodificador en la APK). Progreso real: bytes comprimidos
+     * leídos al extraer y archivos decodificados al analizar.
+     */
+    fun mvxPickArchive(uri: Uri) {
+        if (mvxLive()) { mvxMsg.value = tr("正在实时变声，请先停止变声再提取音色"); return }
+        if (mvxBusy()) { mvxMsg.value = tr("正在处理，请稍候"); return }
+        mvxStopRec = false; mvxCancel = false; mvxMsg.value = null; mvxResult.value = null
+        mvxJob = viewModelScope.launch(Dispatchers.IO) {
+            var staging: File? = null
+            var keepStaging = false
             try {
-                mvxStage.value = tr("正在读取并解码…")
-                if (trackIndex < 0) { val tracks = AudioIo.probeAudioTracks(ctx, uri)
-                    if (tracks.size > 1) { trackChoice.value = TrackChoice(uri, tracks, true); return@launch } }
-                // Se escanean hasta 180 s y se recorta el mejor tramo limpio de 5-30 s (vídeo incluido)
-                val d = AudioIo.decodeTo16k(ctx, uri, maxSec = 180, trackIndex = trackIndex)
-                L.i("提取声纹：解码 ${d.sourceName} 原采样率 ${d.originRate} → 16k ${d.samples.size * 1000L / MeanVc2Speaker.SR}ms")
-                if (mvxCancel) throw java.util.concurrent.CancellationException()
-                mvxProcess(d.samples, srcName ?: d.sourceName)
-            } catch (t: Throwable) { mvxFail(t) } finally { mvxStage.value = null }
+                val name = queryName(uri) ?: uri.lastPathSegment.orEmpty()
+                val head = runCatching {
+                    ctx.contentResolver.openInputStream(uri)!!.use { it.readNBytesCompat(512) }
+                }.getOrNull() ?: ByteArray(0)
+                when (val kind = ExtractArchive.detect(name, head)) {
+                    ExtractArchive.Kind.SEVEN_ZIP, ExtractArchive.Kind.RAR -> {
+                        val fmt = if (kind == ExtractArchive.Kind.SEVEN_ZIP) "7z" else "RAR"
+                        mvxMsg.value = tr("PRÓXIMAMENTE: {0} aún no se puede abrir dentro de MicMask (la aplicación no trae decodificador {0}); descomprime el archivo y elige el audio, el vídeo o el ZIP/TAR/GZ resultante.", fmt)
+                    }
+                    ExtractArchive.Kind.NOT_ARCHIVE -> {
+                        if (ZipImport.kind(name.substringAfterLast('/')) != ZipImport.Kind.OTHER) {
+                            mvxMsg.value = tr("Modelo detectado: se importa con el importador de modelos.")
+                            importModelFiles(listOf(uri))
+                        } else {
+                            mvxBlocked()?.let { mvxMsg.value = it; return@launch }
+                            mvxDecodeAndProcess(uri, null, -1)
+                        }
+                    }
+                    else -> {
+                        val totalCompressed = querySize(uri)
+                        var readCompressed = 0L
+                        val counting = ZipImport.Counting { b ->
+                            readCompressed += b
+                            if (totalCompressed > 0) {
+                                val pct = (readCompressed * 50 / totalCompressed).coerceIn(0, 50)
+                                mvxProgress.value = pct / 100f
+                                mvxStage.value = tr("Extrayendo {0}… {1}%", name, pct)
+                            }
+                        }
+                        mvxStage.value = tr("Extrayendo {0}…", name)
+                        mvxProgress.value = if (totalCompressed > 0) 0f else null
+                        val stage = File(ctx.cacheDir, "mvx-archive-${System.nanoTime()}").also { it.mkdirs() }
+                        staging = stage
+                        val inv = ctx.contentResolver.openInputStream(uri)!!.use { raw ->
+                            ExtractArchive.extract(counting.wrap(raw), kind, name, stage,
+                                shouldCancel = { mvxCancel }) { _, _ -> }
+                        }
+                        val inventory = tr("Inventario de {0}: {1} audios, {2} vídeos, {3} archivos de modelo, {4} otros ({5}).",
+                            name, inv.audios, inv.videos, inv.models, inv.others, SizeFmt.of(inv.totalBytes))
+                        L.i("Extraer voz archivo: $inventory veredicto=${inv.verdict}")
+                        when (inv.verdict) {
+                            ExtractArchive.Verdict.EMPTY, ExtractArchive.Verdict.NO_VOICE ->
+                                mvxMsg.value = inventory + " " + tr("Sin voz: no hay audios, vídeos ni modelo que extraer o importar.")
+                            ExtractArchive.Verdict.MODEL_ONLY -> {
+                                mvxMsg.value = inventory + " " + tr("Modelo detectado: se importa con el importador de modelos.")
+                                keepStaging = true // la importación lee los archivos en segundo plano
+                                importModelFiles(inv.modelFiles.map { Uri.fromFile(it.file) })
+                            }
+                            else -> {
+                                mvxBlocked()?.let { mvxMsg.value = inventory + " " + it; return@launch }
+                                // Mejores tramos por archivo con voz, concatenados hasta 20 s.
+                                val candidates = inv.media.take(200)
+                                val decoded = ArrayList<Pair<ExtractArchive.SegmentChoice, FloatArray>>()
+                                var failed = 0
+                                candidates.forEachIndexed { i, entry ->
+                                    if (mvxCancel) throw java.util.concurrent.CancellationException()
+                                    val pct = 50 + (i * 40 / maxOf(candidates.size, 1))
+                                    mvxProgress.value = pct / 100f
+                                    mvxStage.value = tr("Analizando voz {0}/{1}: {2}… {3}%", i + 1, candidates.size, entry.base, pct)
+                                    runCatching {
+                                        AudioIo.decodeTo16k(ctx, Uri.fromFile(entry.file), maxSec = 180)
+                                    }.onSuccess { d ->
+                                        decoded += ExtractArchive.bestSegmentOf(entry.base, d.samples) to d.samples
+                                    }.onFailure { failed++; L.w("Extraer voz: no decodifica ${entry.base}: ${it.message}") }
+                                }
+                                val ranked = ExtractArchive.rankSegments(decoded.map { it.first })
+                                val byName = decoded.associateBy { it.first }
+                                var voicedTotal = 0
+                                val parts = ArrayList<FloatArray>()
+                                for (choice in ranked) {
+                                    if (voicedTotal >= MeanVc2Speaker.MAX_INPUT_S * 1000) break
+                                    val samples = byName[choice]?.second ?: continue
+                                    parts += samples.copyOfRange(choice.start, choice.end)
+                                    voicedTotal += choice.voicedMs
+                                }
+                                if (parts.isEmpty() || voicedTotal < MeanVc2Speaker.MIN_VOICED_MS) {
+                                    mvxMsg.value = inventory + " " + tr("Sin voz suficiente: {0} segundos de voz efectiva en {1} archivos (mínimo 3); {2} no se pudieron decodificar.",
+                                        "%.1f".format(voicedTotal / 1000f), candidates.size, failed)
+                                    return@launch
+                                }
+                                val joined = FloatArray(parts.sumOf { it.size })
+                                var pos = 0
+                                for (part in parts) { part.copyInto(joined, pos); pos += part.size }
+                                mvxProgress.value = 0.95f
+                                mvxMsg.value = inventory + " " + tr("Mejores tramos de {0} archivo(s), {1} segundos de voz efectiva.",
+                                    parts.size, "%.1f".format(voicedTotal / 1000f))
+                                mvxProcess(joined, name)
+                                if (inv.models > 0) {
+                                    keepStaging = true
+                                    importModelFiles(inv.modelFiles.map { Uri.fromFile(it.file) })
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (t: Throwable) {
+                when (t) {
+                    is ExtractArchive.UnsafeException ->
+                        mvxMsg.value = tr("Archivo rechazado por seguridad: {0}", t.message ?: "")
+                    is ZipImport.LimitException ->
+                        mvxMsg.value = tr("Archivo demasiado grande o con demasiadas entradas: {0}", t.message ?: "")
+                    is ExtractArchive.CorruptException ->
+                        mvxMsg.value = tr("Archivo comprimido dañado o no válido: {0}", t.message ?: "")
+                    else -> mvxFail(t)
+                }
+            } finally {
+                if (!keepStaging) staging?.deleteRecursively()
+                mvxStage.value = null; mvxProgress.value = null
+            }
         }
     }
     private fun mvxFail(t: Throwable) {

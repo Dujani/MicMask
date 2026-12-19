@@ -4,7 +4,6 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
-import java.security.MessageDigest
 import java.util.zip.Inflater
 
 /**
@@ -369,11 +368,7 @@ object QnnPack {
         out.delete(); if (!tmp.renameTo(out)) throw IllegalStateException("写入 ${out.name} 失败")
     }
 
-    fun sha256(f: File): String {
-        val md = MessageDigest.getInstance("SHA-256")
-        f.inputStream().use { ins -> val b = ByteArray(256 * 1024); while (true) { val k = ins.read(b); if (k < 0) break; md.update(b, 0, k) } }
-        return md.digest().joinToString("") { "%02x".format(it) }
-    }
+    fun sha256(f: File): String = FileHash.sha256(f)
 
     // ------------------------------------------------------------ shell 侧
 

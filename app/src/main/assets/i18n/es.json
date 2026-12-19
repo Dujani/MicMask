@@ -3810,5 +3810,20 @@
  "Esto es un dataset de voz, no un modelo": "Esto es un dataset de voz, no un modelo",
  "«{0}» contiene {1} audios de entrenamiento y ningún modelo. Importar ZIP necesita un modelo ya entrenado (.pth con su .index, o .onnx); un dataset sirve para entrenar fuera del teléfono y no se puede importar como voz.\n\nCon un audio limpio de esa voz sí puedes extraer su timbre con MeanVC2, sin entrenar.": "«{0}» contiene {1} audios de entrenamiento y ningún modelo. Importar ZIP necesita un modelo ya entrenado (.pth con su .index, o .onnx); un dataset sirve para entrenar fuera del teléfono y no se puede importar como voz.\n\nCon un audio limpio de esa voz sí puedes extraer su timbre con MeanVC2, sin entrenar.",
  "Ir a Extraer timbre": "Ir a Extraer timbre",
- "Entendido": "Entendido"
+ "Entendido": "Entendido",
+ "7z y RAR: PRÓXIMAMENTE — la aplicación aún no trae decodificador 7z/RAR; descomprime antes y elige el contenido o un ZIP/TAR/GZ.": "7z y RAR: PRÓXIMAMENTE — la aplicación aún no trae decodificador 7z/RAR; descomprime antes y elige el contenido o un ZIP/TAR/GZ.",
+ "Analizando voz {0}/{1}: {2}… {3}%": "Analizando voz {0}/{1}: {2}… {3}%",
+ "Archivo comprimido dañado o no válido: {0}": "Archivo comprimido dañado o no válido: {0}",
+ "Archivo demasiado grande o con demasiadas entradas: {0}": "Archivo demasiado grande o con demasiadas entradas: {0}",
+ "Archivo rechazado por seguridad: {0}": "Archivo rechazado por seguridad: {0}",
+ "ELEGIR AUDIO, VÍDEO O ARCHIVO COMPRIMIDO": "ELEGIR AUDIO, VÍDEO O ARCHIVO COMPRIMIDO",
+ "Extrayendo {0}… {1}%": "Extrayendo {0}… {1}%",
+ "Extrayendo {0}…": "Extrayendo {0}…",
+ "Inventario de {0}: {1} audios, {2} vídeos, {3} archivos de modelo, {4} otros ({5}).": "Inventario de {0}: {1} audios, {2} vídeos, {3} archivos de modelo, {4} otros ({5}).",
+ "Mejores tramos de {0} archivo(s), {1} segundos de voz efectiva.": "Mejores tramos de {0} archivo(s), {1} segundos de voz efectiva.",
+ "Modelo detectado: se importa con el importador de modelos.": "Modelo detectado: se importa con el importador de modelos.",
+ "PRÓXIMAMENTE: {0} aún no se puede abrir dentro de MicMask (la aplicación no trae decodificador {0}); descomprime el archivo y elige el audio, el vídeo o el ZIP/TAR/GZ resultante.": "PRÓXIMAMENTE: {0} aún no se puede abrir dentro de MicMask (la aplicación no trae decodificador {0}); descomprime el archivo y elige el audio, el vídeo o el ZIP/TAR/GZ resultante.",
+ "Sin voz suficiente: {0} segundos de voz efectiva en {1} archivos (mínimo 3); {2} no se pudieron decodificar.": "Sin voz suficiente: {0} segundos de voz efectiva en {1} archivos (mínimo 3); {2} no se pudieron decodificar.",
+ "Sin voz: no hay audios, vídeos ni modelo que extraer o importar.": "Sin voz: no hay audios, vídeos ni modelo que extraer o importar.",
+ "También ZIP, TAR, GZ y TAR.GZ: se inventaría si trae audios, vídeos, un modelo (.pth/.index/.onnx, se importa) o mezcla, y se extraen los mejores tramos con voz. Todo local, con límites anti zip-bomb.": "También ZIP, TAR, GZ y TAR.GZ: se inventaría si trae audios, vídeos, un modelo (.pth/.index/.onnx, se importa) o mezcla, y se extraen los mejores tramos con voz. Todo local, con límites anti zip-bomb."
 }

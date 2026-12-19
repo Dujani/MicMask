@@ -48,7 +48,7 @@ object Mv2Import {
             if (n - last >= (4L shl 20)) { last = n; tick(n) }
         }
         tick(n)
-        return n to md.digest().joinToString("") { "%02x".format(it) }
+        return n to FileHash.hex(md.digest())
     }
 
     /** 校验结果：null = 通过；"size" = 大小不符；"sha" = 内容（sha256）不符 */

@@ -174,8 +174,7 @@ object PiperProvider : TtsProvider {
                 val rel = e.name.removePrefix("espeak-ng-data/")
                 if (rel.isBlank() || e.isDirectory) continue
                 val out = File(tmp, rel)
-                val canonTmp = tmp.canonicalPath
-                if (!out.canonicalPath.startsWith(canonTmp + File.separator)) {
+                if (!com.taocrypt.micmask.PathGuard.inside(tmp, out)) {
                     throw java.io.IOException(tr("数据包包含不安全的路径：{0}", e.name))
                 }
                 out.parentFile?.mkdirs()

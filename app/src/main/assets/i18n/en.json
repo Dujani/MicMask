@@ -3810,5 +3810,20 @@
  "Esto es un dataset de voz, no un modelo": "This is a voice dataset, not a model",
  "«{0}» contiene {1} audios de entrenamiento y ningún modelo. Importar ZIP necesita un modelo ya entrenado (.pth con su .index, o .onnx); un dataset sirve para entrenar fuera del teléfono y no se puede importar como voz.\n\nCon un audio limpio de esa voz sí puedes extraer su timbre con MeanVC2, sin entrenar.": "“{0}” contains {1} training audios and no model. Import ZIP needs an already trained model (.pth with its .index, or .onnx); a dataset is for training off the phone and cannot be imported as a voice.\n\nWith one clean audio of that voice you can extract its timbre with MeanVC2, without training.",
  "Ir a Extraer timbre": "Go to Extract timbre",
- "Entendido": "Understood"
+ "Entendido": "Understood",
+ "7z y RAR: PRÓXIMAMENTE — la aplicación aún no trae decodificador 7z/RAR; descomprime antes y elige el contenido o un ZIP/TAR/GZ.": "7z and RAR: COMING SOON — the app has no 7z/RAR decoder yet; extract it first and pick the contents or a ZIP/TAR/GZ.",
+ "Analizando voz {0}/{1}: {2}… {3}%": "Analysing voice {0}/{1}: {2}… {3}%",
+ "Archivo comprimido dañado o no válido: {0}": "Damaged or invalid archive: {0}",
+ "Archivo demasiado grande o con demasiadas entradas: {0}": "Archive too large or with too many entries: {0}",
+ "Archivo rechazado por seguridad: {0}": "Archive rejected for safety: {0}",
+ "ELEGIR AUDIO, VÍDEO O ARCHIVO COMPRIMIDO": "CHOOSE AUDIO, VIDEO OR ARCHIVE",
+ "Extrayendo {0}… {1}%": "Extracting {0}… {1}%",
+ "Extrayendo {0}…": "Extracting {0}…",
+ "Inventario de {0}: {1} audios, {2} vídeos, {3} archivos de modelo, {4} otros ({5}).": "Inventory of {0}: {1} audios, {2} videos, {3} model files, {4} others ({5}).",
+ "Mejores tramos de {0} archivo(s), {1} segundos de voz efectiva.": "Best segments from {0} file(s), {1} seconds of effective voice.",
+ "Modelo detectado: se importa con el importador de modelos.": "Model detected: importing with the model importer.",
+ "PRÓXIMAMENTE: {0} aún no se puede abrir dentro de MicMask (la aplicación no trae decodificador {0}); descomprime el archivo y elige el audio, el vídeo o el ZIP/TAR/GZ resultante.": "COMING SOON: {0} cannot be opened inside MicMask yet (the app has no {0} decoder); extract the archive and pick the audio, video or resulting ZIP/TAR/GZ.",
+ "Sin voz suficiente: {0} segundos de voz efectiva en {1} archivos (mínimo 3); {2} no se pudieron decodificar.": "Not enough voice: {0} seconds of effective voice in {1} files (minimum 3); {2} could not be decoded.",
+ "Sin voz: no hay audios, vídeos ni modelo que extraer o importar.": "No voice: there are no audios, videos or model to extract or import.",
+ "También ZIP, TAR, GZ y TAR.GZ: se inventaría si trae audios, vídeos, un modelo (.pth/.index/.onnx, se importa) o mezcla, y se extraen los mejores tramos con voz. Todo local, con límites anti zip-bomb.": "ZIP, TAR, GZ and TAR.GZ also work: the contents are inventoried (audios, videos, a model (.pth/.index/.onnx, imported) or a mix) and the best voiced segments are extracted. All local, with anti zip-bomb limits."
 }

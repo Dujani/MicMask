@@ -132,15 +132,8 @@ object QnnHubStatic {
         }
     }
 
-    private fun cosine(a: FloatArray, b: Array<FloatArray>, dim: Int): Double {
-        var sum = 0.0; val frames = minOf(a.size / dim, b.size)
-        for (i in 0 until frames) {
-            var ab = 0.0; var aa = 0.0; var bb = 0.0
-            for (j in 0 until dim) { val x = a[i * dim + j].toDouble(); val y = b[i][j].toDouble(); ab += x * y; aa += x * x; bb += y * y }
-            sum += ab / kotlin.math.sqrt(aa * bb + 1e-30)
-        }
-        return sum / maxOf(frames, 1)
-    }
+    private fun cosine(a: FloatArray, b: Array<FloatArray>, dim: Int): Double =
+        Cosine.meanFramedRows(a, b, dim, minOf(a.size / dim, b.size))
 
     class Opened(val session: OrtSession, val desc: String)
 

@@ -453,7 +453,7 @@ object LinkHub {
         val h = sp.getString("link_dev_id", null)
         if (h != null && h.length == 32) return P256.hex(h)
         val id = MmCrypto.random(16)
-        sp.edit().putString("link_dev_id", id.joinToString("") { "%02x".format(it) }).apply()
+        sp.edit().putString("link_dev_id", com.taocrypt.micmask.FileHash.hex(id)).apply()
         return id
     }
 
@@ -1374,7 +1374,7 @@ object LinkHub {
             runCatching { setAttribute("app", "micmask") }
             if (mm) runCatching {
                 setAttribute("v", MmLink.VERSION.toString()); setAttribute("plat", "android")
-                setAttribute("id", deviceId().copyOf(4).joinToString("") { "%02x".format(it) })
+                setAttribute("id", com.taocrypt.micmask.FileHash.hex(deviceId().copyOf(4)))
                 // round7：广播能力位（接收 + 是否开着「为对方变声」），发送端按模式过滤设备列表；旧版发送端忽略这个键
                 // alpha.25：「接收」关、只开「为对方变声」时不广播 CAP_RECV（发送端据此知道这台只帮变声、不注入）
                 setAttribute("caps", ((if (rxInj) MmLink.CAP_RECV else 0) or (if (vcNodeOn()) MmLink.CAP_VC_NODE else 0)).toString())

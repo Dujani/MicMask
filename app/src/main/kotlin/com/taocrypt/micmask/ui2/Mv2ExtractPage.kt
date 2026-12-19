@@ -50,6 +50,7 @@ internal fun Mv2ExtractPage(vm: MainViewModel, st: UiState) {
     val recDb by vm.mvxRecDb.collectAsStateWithLifecycle()
     val result by vm.mvxResult.collectAsStateWithLifecycle()
     val msg by vm.mvxMsg.collectAsStateWithLifecycle()
+    val mvxProgress by vm.mvxProgress.collectAsStateWithLifecycle()
     val busy = stage != null
     val recording = recMs >= 0
     // 下载完 / 删除后刷新
@@ -63,7 +64,9 @@ internal fun Mv2ExtractPage(vm: MainViewModel, st: UiState) {
         if (ok) vm.mvxRecord() else vm.toast(tr("没有麦克风权限，无法录音"))
     }
     var audioNoPick by remember { mutableStateOf(false) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.mvxPickFile(uri) else audioNoPick = true }
+    // No. 49: audio, vídeo o archivo comprimido (ZIP/TAR/GZ/TAR.GZ; 7z/RAR se
+    // detectan y avisan PRÓXIMAMENTE) o modelo suelto .pth/.index/.onnx.
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.mvxPickArchive(uri) else audioNoPick = true }
     if (audioNoPick) NoPickDialog(tr("没有想提取音色的音频？"), com.taocrypt.micmask.repo.ResourcePage.MV2_VOICE) { audioNoPick = false }
     // round5：MeanVC2 模型 / 说话人编码器手动导入（文件或 zip，可多选；按内置 size + sha256 校验）
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> vm.mv2ImportFiles(uris) }
@@ -78,6 +81,10 @@ internal fun Mv2ExtractPage(vm: MainViewModel, st: UiState) {
                 Spacer(Modifier.height(4.dp))
                 Text(tr("Audio o vídeo local: WAV, MP3, M4A, AAC, FLAC, OGG/Opus, AMR/AWB y vídeo MP4, MKV, WebM, MOV o 3GP si Android puede decodificar su códec. Se extrae la pista de audio y el mejor tramo limpio de 5 a 30 segundos, sin subir nada. Voz efectiva mínima: 3 segundos."),
                     fontSize = persFontSize(14f), color = Dim)
+                Text(tr("También ZIP, TAR, GZ y TAR.GZ: se inventaría si trae audios, vídeos, un modelo (.pth/.index/.onnx, se importa) o mezcla, y se extraen los mejores tramos con voz. Todo local, con límites anti zip-bomb."),
+                    fontSize = persFontSize(14f), color = Dim, modifier = Modifier.padding(top = 4.dp))
+                Text(tr("7z y RAR: PRÓXIMAMENTE — la aplicación aún no trae decodificador 7z/RAR; descomprime antes y elige el contenido o un ZIP/TAR/GZ."),
+                    fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp))
                 Text(tr("只提取你本人或已取得本人同意的声音，不得用于冒充、诈骗或侵犯他人权益。"), fontSize = persFontSize(14f), color = Dim, modifier = Modifier.padding(top = 4.dp))
                 if (live) Text(tr("El cambio de voz en tiempo real está activado; al tocar Descargar se detendrá para descargar y extraer"), fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
                 Spacer(Modifier.height(10.dp))
@@ -90,17 +97,20 @@ internal fun Mv2ExtractPage(vm: MainViewModel, st: UiState) {
                     TextButton(if (canStop) tr("停止录音") else tr("至少录 {0} 秒", MeanVc2Speaker.REC_MIN_S), onClick = { vm.mvxStopRecord() }, enabled = canStop,
                         modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.textButtonColorsPrimary())
                 } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(tr("Elegir audio o vídeo"), onClick = { if (!encReady || !vm.mvxConsented()) ask = true else picker.launch(com.taocrypt.micmask.UniversalAudio.PICKER_MIME_TYPES) },
-                            enabled = !busy && !live, modifier = Modifier.weight(1f))
-                        TextButton(tr("录音"), onClick = {
-                            when {
-                                !encReady || !vm.mvxConsented() -> ask = true
-                                vm.hasMicPermission() -> vm.mvxRecord()
-                                else -> perm.launch(android.Manifest.permission.RECORD_AUDIO)
-                            }
-                        }, enabled = !busy && !live, modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
-                    }
+                    TextButton(tr("ELEGIR AUDIO, VÍDEO O ARCHIVO COMPRIMIDO"),
+                        onClick = { if (!vm.mvxConsented()) ask = true else picker.launch(arrayOf(
+                            "audio/*", "video/*", "application/zip", "application/x-tar",
+                            "application/gzip", "application/x-gzip", "application/x-7z-compressed",
+                            "application/x-rar-compressed", "application/vnd.rar",
+                            "application/ogg", "application/x-matroska", "application/octet-stream")) },
+                        enabled = !busy && !live, modifier = Modifier.fillMaxWidth())
+                    TextButton(tr("录音"), onClick = {
+                        when {
+                            !encReady || !vm.mvxConsented() -> ask = true
+                            vm.hasMicPermission() -> vm.mvxRecord()
+                            else -> perm.launch(android.Manifest.permission.RECORD_AUDIO)
+                        }
+                    }, enabled = !busy && !live, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), colors = ButtonDefaults.textButtonColorsPrimary())
                     // P3：悬浮窗快捷录音（可切到别的 App 录它正在播放的声音），录完自动回来提取
                     AnchorBox("quickrec") { QuickRecButton(vm, com.taocrypt.micmask.QuickRec.TARGET_MV2, Modifier.fillMaxWidth().padding(top = 8.dp), enabled = !busy && !live,
                         precheck = { if (!encReady || !vm.mvxConsented()) { ask = true; false } else true }) }
@@ -109,7 +119,7 @@ internal fun Mv2ExtractPage(vm: MainViewModel, st: UiState) {
                     Spacer(Modifier.height(10.dp))
                     Text(stage ?: "", fontSize = persFontSize(14f))
                     Spacer(Modifier.height(6.dp))
-                    LinearProgressIndicator()
+                    LinearProgressIndicator(progress = mvxProgress)
                     Text(tr("取消"), Modifier.padding(top = 6.dp).clip(persShape()).clickable { vm.mvxCancelJob() }.padding(vertical = 4.dp),
                         fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.primary)
                 }

@@ -212,10 +212,7 @@ object SoundBoard {
             arr.put(org.json.JSONObject().put("file", fn).put("name", so.name))
             fn to { z: java.io.OutputStream ->
                 val n = so.file.length().toInt()
-                val hd = java.nio.ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
-                hd.put("RIFF".toByteArray()).putInt(36 + n).put("WAVE".toByteArray()).put("fmt ".toByteArray()).putInt(16)
-                    .putShort(1).putShort(1).putInt(SR).putInt(SR * 2).putShort(2).putShort(16).put("data".toByteArray()).putInt(n)
-                z.write(hd.array()); so.file.inputStream().use { it.copyTo(z) }; Unit
+                z.write(AudioIo.wavHeader(SR, n)); so.file.inputStream().use { it.copyTo(z) }; Unit
             }
         }
         val g = if (group == PACK_FX) "预设音效" else group
