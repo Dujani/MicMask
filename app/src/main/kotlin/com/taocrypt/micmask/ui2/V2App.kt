@@ -242,7 +242,7 @@ fun V2App(vm: MainViewModel) {
     // 从说明弹窗打开使用教程时要跳到的小节锚点（null = 从头看）
     var manualJump by rememberSaveable { mutableStateOf<String?>(null) }
     // 主页当前 tab 提到外层：进二级页再返回时 MainTabs 会重建，靠它回到原来的 tab
-    var mainPage by rememberSaveable { mutableStateOf(0) }
+    var mainPage by rememberSaveable { mutableStateOf(com.taocrypt.micmask.VisualCi.tab) }
     val controller = remember(ui.mode, ui.monet, ui.key) { ui.controller() }
     OledTheme(controller, ui.oled, ui.monet) {
     // 按钮弹簧按压（Miuix 的 Button / TextButton / 可点卡片默认读 LocalIndication）+ 顶栏 / 底栏 / 侧栏样式
@@ -759,6 +759,11 @@ private fun MainTabs(vm: MainViewModel, st: UiState, ui: UiPrefs, page0: Int, on
                                 },
                                 statusSub = if (st.liveOn) tr("界面：Cambio de voz activo") else tr("界面：Listo para usar"))
                         }
+                        // No. 46 (A1): un solo cuerpo por pestaña — resumen
+                        // de diseño sin controles duplicados y, en el mismo
+                        // scroll, las secciones únicas (antes «clásicas»)
+                        // migradas tal cual: IA/Normal/Tarjeta, envío/
+                        // recepción/Tailscale, samples/SoundBoard, ajustes.
                         item(key = "design_page") {
                             val goTab: (Int) -> Unit = { i -> scope.launch { pager.animateScrollToPage(i, animationSpec = tabSpring) } }
                             when (page) {
@@ -928,15 +933,10 @@ private fun HeroCard(vm: MainViewModel, st: UiState, mode: Int) {
             } else if (st.liveMsg.isNotEmpty() && (mine || !st.liveOn)) Text(com.taocrypt.micmask.I18n.localizeDynamic(st.liveMsg), fontSize = persFontSize(14f), color = fg2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             // Fase 21: métricas reales en la tarjeta Cambiar voz (CPU/GPU/NPU/temperatura, 1 s)
             if (ai && mine) PerfMetricsLine()
-            Button(
-                onClick = { vm.startMode(mode) },
-                enabled = !otherMode && !st.liveBenching,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColorsPrimary(),
-            ) {
-                Text(if (mine) tr("停止") else tr("开始"), fontWeight = persFontWeight(FontWeight.SemiBold),
-                    fontSize = persFontSize(17f, PERS_CAT_BUTTON), color = if (mine) pc.accent else pc.buttonText)
-            }
+            // No. 46 (A2): sin segundo Iniciar/Detener aquí; el único es
+            // el CTA/héroe de diseño de arriba, con las mismas guardas.
+            Text(tr("Inicia o detén con el botón principal de arriba."),
+                fontSize = persFontSize(14f), color = fg2)
         }
     }
     if (st.speakerMode && !st.liveOn && mode < 2) { ClipRecorder(vm, st, mode); return }
@@ -1298,22 +1298,13 @@ private fun AiAdvanced(vm: MainViewModel, st: UiState) {
     Text(tr("低于它的声音不送进模型（省电、去底噪）。越高越容易把说话当成静音：字被吞就调低，环境吵、有杂音才调高。默认 -60"), fontSize = persFontSize(14f), color = Summary)
 
     if (!mv2) {
-    var idx by remember(vm.aiResetGen.intValue) { mutableStateOf(vm.aiIndex()) }
+    // No. 46 (A4/A5): Índice/Protección en vivo viven una sola vez en los
+    // sliders de arriba de Cambiar voz; los de archivo, en Archivo.
     val hasIdx = remember(st.liveVoice, st.liveVoices) { vm.voiceHasIndex() }
-    Row(Modifier.padding(top = 14.dp)) { Text(tr("检索比例（index）"), Modifier.weight(1f), fontSize = persFontSize(17f))
-        Text(if (idx <= 0.01f) tr("关") else "%.2f".format(idx), color = Summary) }
-    Slider(value = idx, onValueChange = { idx = (it * 20).roundToInt() / 20f; vm.setAiIndex(idx) }, valueRange = 0f..1f, steps = 19,
-        onValueChangeFinished = { vm.commitAiTune() })
-    Text(if (hasIdx) tr("越高越像原音色、口音和原声漏出越少，但咬字可能变糊；默认 0.3") else tr("当前音色没有检索索引：导入模型时把 .index 和 .pth 一起选上即可"),
-        fontSize = persFontSize(14f), color = Summary)
-    // 无声段保护（RVC protect）：检索开启时清音 / 辅音 / 呼吸帧少用检索特征；0.5 = 关闭
-    var prot by remember(vm.aiResetGen.intValue) { mutableStateOf(vm.aiProtect()) }
-    Row(Modifier.padding(top = 14.dp)) { Text(tr("无声段保护"), Modifier.weight(1f), fontSize = persFontSize(17f))
-        Text(if (prot >= 0.5f) tr("关") else "%.2f".format(prot), color = Summary) }
-    Slider(value = prot, onValueChange = { prot = ((it * 100).roundToInt() / 100f).coerceIn(0f, 0.5f); vm.setAiProtect(prot) }, valueRange = 0f..0.5f, steps = 49,
-        onValueChangeFinished = { vm.commitAiTune() })
-    Text(tr("检索开着时，没有音高的字头、辅音和呼吸声少用检索特征，减少咬字发糊、气声被唱出音调。越小保护越强，0.5 为关闭；检索比例为 0 时不起作用。默认 0.33"),
-        fontSize = persFontSize(14f), color = Summary)
+    Text(tr("Índice y protección en vivo: sliders de arriba (protección 0,5 = apagada). Los de conversión de archivo están en Archivo y no se mezclan."),
+        fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 10.dp))
+    if (!hasIdx) Text(tr("当前音色没有检索索引：导入模型时把 .index 和 .pth 一起选上即可"),
+        fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 6.dp))
     }
     var dnIn by remember(vm.aiResetGen.intValue) { mutableStateOf(vm.aiDnIn()) }
     SwitchPreference(checked = dnIn, onCheckedChange = { dnIn = it; vm.setAiDnIn(it) }, title = tr("输入降噪"),
@@ -1361,13 +1352,19 @@ private fun AiAdvanced(vm: MainViewModel, st: UiState) {
     }
     if (mv2) Text(tr("声码器、音高算法和 NPU 加速只对 RVC 音色有效，对声纹音色无效"), fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 6.dp))
     else {
+    // No. 46 (A59): con motor CPU/GPU/NPU fijo, vocoder y HuBERT-NPU no
+    // mandan: se muestran atenuados y no se pueden mover en silencio; el
+    // ajuste guardado se respeta al volver a Automático.
+    val engineFixed = remember(vm.aiResetGen.intValue) { vm.computeMode() != com.taocrypt.micmask.ComputeMode.AUTO }
+    if (engineFixed) Text(tr("Motor de cálculo fijo: manda el motor elegido arriba y estos ajustes quedan en pausa. Vuelve a Automático para que vocoder y HuBERT NPU vuelvan a mandar; tu ajuste guardado no se borra."),
+        fontSize = persFontSize(14f), color = MiuixTheme.colorScheme.error, modifier = Modifier.padding(top = 10.dp))
     Text(tr("声码器"), Modifier.padding(top = 12.dp), fontSize = persFontSize(17f))
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         (listOf(tr("自动"), "ORT", "NEON") + if (npuArch != null || mtkNpu) listOf("NPU") else emptyList()).forEachIndexed { i, t ->
             val on = voc == i
             Box(Modifier.weight(1f).height(34.dp).clip(persShape())
                 .futuristicButton(persShape(), selected = on)
-                .clickable { voc = i; vm.setAiVocoder(i); vm.commitAiTune() }, contentAlignment = Alignment.Center) {
+                .clickable(enabled = !engineFixed) { voc = i; vm.setAiVocoder(i); vm.commitAiTune() }, contentAlignment = Alignment.Center) {
                 Text(t, fontSize = persFontSize(14f), maxLines = 1,
                     color = if (on) persColors().accent else MiuixTheme.colorScheme.onSecondaryContainer)
             }
@@ -1382,12 +1379,12 @@ private fun AiAdvanced(vm: MainViewModel, st: UiState) {
     }, fontSize = persFontSize(14f), color = Summary, modifier = Modifier.padding(top = 6.dp))
     F0Algo(vm)
     if (npuArch != null) {
-        SwitchPreference(checked = hubNpu, onCheckedChange = { hubNpu = it; vm.setAiHubNpu(it); vm.commitAiTune() }, title = tr("HuBERT / 音高用 NPU"),
+        SwitchPreference(checked = hubNpu, onCheckedChange = { hubNpu = it; vm.setAiHubNpu(it); vm.commitAiTune() }, enabled = !engineFixed, title = tr("HuBERT / 音高用 NPU"),
             summary = if (!npuHave) tr("还没下载 NPU 组件，先用 CPU")
                 else tr("内容特征（HuBERT）和音高（RMVPE 卷积部分）交给骁龙 NPU（测试中）；首次使用要在手机上生成并编译模型，约 10–40 秒，另占约 400 MB 存储；明显比 CPU 慢或校验不通过会自动留在 CPU"))
         NpuPack(vm, npuArch, npuHave) { npuHave = it }
     } else if (mtkNpu) {
-        SwitchPreference(checked = hubNpu, onCheckedChange = { hubNpu = it; vm.setAiHubNpu(it); vm.commitAiTune() }, title = tr("HuBERT / 音高用 NPU"),
+        SwitchPreference(checked = hubNpu, onCheckedChange = { hubNpu = it; vm.setAiHubNpu(it); vm.commitAiTune() }, enabled = !engineFixed, title = tr("HuBERT / 音高用 NPU"),
             summary = tr("内容特征（HuBERT）和音高（RMVPE）交给天玑 NPU（测试中）；首次使用要在手机上生成并编译模型，约 10–40 秒，另占约 1.2 GB 存储；校验不通过或出错会自动改用 CPU"))
     }
     }
@@ -1656,7 +1653,10 @@ private fun NpuPack(vm: MainViewModel, arch: String, have: Boolean, setHave: (Bo
             when {
                 busy -> vm.npuCancel()
                 have -> { vm.npuDelete(); setHave(false) }
-                else -> ask = true
+                // No. 46 (A60): licencia ya aceptada una vez = sin repetir
+                else -> if (vm.qnnLicenseAccepted()) {
+                    busy = true; vm.npuDownload { ok -> busy = false; setHave(ok) }
+                } else ask = true
             }
         }.padding(horizontal = 10.dp, vertical = 6.dp), fontSize = persFontSize(17f), color = MiuixTheme.colorScheme.primary)
     }
@@ -1670,6 +1670,7 @@ private fun NpuPack(vm: MainViewModel, arch: String, have: Boolean, setHave: (Bo
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TextButton(tr("取消"), onClick = { ask = false }, modifier = Modifier.weight(1f))
                 TextButton(tr("同意并下载"), onClick = {
+                    vm.setQnnLicenseAccepted()
                     ask = false; busy = true
                     vm.npuDownload { ok -> busy = false; setHave(ok) }
                 }, modifier = Modifier.weight(1f), colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())

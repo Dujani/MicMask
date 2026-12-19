@@ -11,11 +11,13 @@ package com.taocrypt.micmask
 object VisualCi {
     @Volatile var active = false
     @Volatile var screen: String? = null
+    @Volatile var tab: Int = 0
 
     fun handle(ctx: android.content.Context, i: android.content.Intent?) {
         if (i?.getBooleanExtra("visual_ci", false) != true) return
         active = true
         screen = i.getStringExtra("visual_screen")
+        tab = i.getIntExtra("visual_tab", 0).coerceIn(0, 3)
         I18n.set(ctx, 3) // español, como las referencias
         com.taocrypt.micmask.update.WhatsNew.accept(ctx)
         // No. 33: sin diálogo legal en la captura (oscurecía toda la pantalla

@@ -340,7 +340,8 @@ private fun AccessTileContent(label: String, sub: String = "", on: Boolean = fal
 }
 
 @Composable
-private fun BigSlider(title: String, desc: String, value: Float, icon: ImageVector, modifier: Modifier, onChange: (Float) -> Unit) {
+private fun BigSlider(title: String, desc: String, value: Float, icon: ImageVector, modifier: Modifier,
+                      range: ClosedFloatingPointRange<Float> = 0f..1f, onChange: (Float) -> Unit) {
     DesignCardBox(modifier) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             HexIcon(icon, title, 52.dp)
@@ -349,7 +350,7 @@ private fun BigSlider(title: String, desc: String, value: Float, icon: ImageVect
             Text(desc, fontSize = persFontSize(14f), color = DesignMuted, textAlign = TextAlign.Center)
             Text("%.2f".format(value), fontSize = persFontSize(30f), fontWeight = persFontWeight(FontWeight.Bold), color = DesignRed,
                 modifier = Modifier.padding(vertical = 6.dp))
-            Slider(value = value.coerceIn(0f, 1f), onValueChange = onChange, valueRange = 0f..1f)
+            Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range)
         }
     }
 }
@@ -390,7 +391,9 @@ private fun RefHero(vm: MainViewModel, st: UiState, mine: Boolean, onStart: () -
                     fontSize = persFontSize(11f), color = DesignMuted, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
             }
-            Box(Modifier.size(128.dp).clickable { onStart() }, contentAlignment = Alignment.Center) {
+            // No. 46 (A2): el héroe es estado visual; el único Iniciar/
+            // Detener de la pantalla es el CTA de abajo.
+            Box(Modifier.size(128.dp), contentAlignment = Alignment.Center) {
                 // No. 42 OMEGA 300: onda/anillos vectoriales renderizados por
                 // Lottie (motor externo local); el contorno sigue siendo el
                 // héroe medido de cada diseño y el toque conserva Iniciar.
@@ -478,12 +481,19 @@ private fun RefSliders(vm: MainViewModel, st: UiState) {
                         modifier = Modifier.widthMod(52.dp), textAlign = TextAlign.End, maxLines = 1)
                 }
             }
+            // No. 46 (A4/A5): Índice/Protección de Cambiar voz controlan
+            // el EN VIVO (ai_index/ai_protect, protección 0..0.5 con
+            // 0.5=off), no la conversión de archivo, que vive en Archivo.
             // En captura CI, valores de la referencia (65/35) solo visuales.
             val visual = com.taocrypt.micmask.VisualCi.active
-            row(tr("界面：Índice"), if (visual) "65%" else "${(st.indexRate * 100).toInt()}%",
-                if (visual) 0.65f else st.indexRate.coerceIn(0f, 1f), 0f..1f) { vm.setIndexRate(it) }
-            row(tr("界面：Protección"), if (visual) "35%" else "${(st.protect * 100).toInt()}%",
-                if (visual) 0.35f else st.protect.coerceIn(0f, 1f), 0f..1f) { vm.setProtect(it) }
+            var liveIdx by remember(vm.aiResetGen.intValue) { mutableStateOf(vm.aiIndex()) }
+            var liveProt by remember(vm.aiResetGen.intValue) { mutableStateOf(vm.aiProtect()) }
+            row(tr("界面：Índice") + " · " + tr("界面：EN VIVO"), if (visual) "65%" else "${(liveIdx * 100).toInt()}%",
+                if (visual) 0.65f else liveIdx.coerceIn(0f, 1f), 0f..1f) {
+                liveIdx = it; vm.setAiIndex(it); vm.commitAiTune() }
+            row(tr("界面：Protección") + " · " + tr("界面：EN VIVO"), if (visual) "35%" else "${(liveProt * 100).toInt()}%",
+                if (visual) 0.35f else liveProt.coerceIn(0f, 0.5f), 0f..0.5f) {
+                liveProt = it; vm.setAiProtect(it); vm.commitAiTune() }
             row(tr("界面：Tono"), "%+.1f".format(st.aiSemis),
                 st.aiSemis.coerceIn(-24f, 24f), -24f..24f) { vm.setAiSemis(it) }
         }
@@ -540,11 +550,16 @@ private fun RefCta(mine: Boolean, onStart: () -> Unit) {
 @Composable
 private fun ReferenceVoicePage(vm: MainViewModel, st: UiState, open: (String) -> Unit,
                                goTab: (Int) -> Unit, mine: Boolean) {
+    // No. 46 (A1/A2): un solo Iniciar/Detener, para el submodo elegido
+    // (IA/Normal/Tarjeta) y con las mismas guardas que la tarjeta clásica.
     val onStart: () -> Unit = {
         when {
-            mine -> vm.startMode(0)
-            st.liveVoice.isEmpty() -> { vm.toast(tr("界面：Primero descarga o importa una voz en la pestaña Voz")); goTab(2) }
-            else -> { vm.toast(tr("界面：Iniciando cambio de voz…")); vm.startMode(0) }
+            mine -> vm.startMode(st.voiceTab)
+            st.liveOn -> vm.toast(tr("Otro modo está en marcha: deténlo primero en su pestaña."))
+            st.liveBenching -> vm.toast(tr("Medición de rendimiento en curso: espera a que termine."))
+            st.speakerMode && st.voiceTab < 2 -> vm.toast(tr("Modo altavoz sin Shizuku: autoriza Shizuku o graba un clip en la tarjeta de abajo."))
+            st.voiceTab == 0 && st.liveVoice.isEmpty() -> { vm.toast(tr("界面：Primero descarga o importa una voz en la pestaña Voz")); goTab(2) }
+            else -> { vm.toast(tr("界面：Iniciando cambio de voz…")); vm.startMode(st.voiceTab) }
         }
     }
     // No. 33: distribución pantalla por pantalla de las referencias 1-30:
@@ -569,8 +584,10 @@ private fun ReferenceVoicePage(vm: MainViewModel, st: UiState, open: (String) ->
             AccessTile(Icons.Outlined.WaterDrop, "Shizuku", on = !st.speakerMode, modifier = Modifier.weight(1f)) {
                 vm.toast(if (st.speakerMode) tr("界面：Shizuku no autorizado: modo normal") else tr("界面：Shizuku activo"))
             }
-            AccessTile(Icons.Outlined.Headphones, tr("界面：Monitorización"), on = st.liveMonitor, modifier = Modifier.weight(1f)) {
-                vm.requestLiveMonitor(!st.liveMonitor)
+            // No. 46 (A3): un solo interruptor de escucha por pantalla,
+            // ALTAVOZ en la fila inferior; aquí ventana flotante real.
+            AccessTile(Icons.Outlined.PhoneAndroid, tr("界面：Ventana flotante"), on = st.liveFloat, modifier = Modifier.weight(1f)) {
+                vm.setLiveFloat(!st.liveFloat)
             }
             AccessTileContent(tr("界面：Preset {0}", com.taocrypt.micmask.DeviceBrand.currentBrand()),
                 sub = com.taocrypt.micmask.DeviceBrand.currentModelName(), modifier = Modifier.weight(1f),
@@ -611,7 +628,7 @@ private fun ReferenceVoicePage(vm: MainViewModel, st: UiState, open: (String) ->
 /** Imagen 1 (Normal) y 5 (Avanzada): Cambiar voz. */
 @Composable
 internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open: (String) -> Unit, goTab: (Int) -> Unit) {
-    val mine = st.liveOn && st.liveMode == 0
+    val mine = st.liveOn && st.liveMode == st.voiceTab
     // Medición preparada para lectura por ADB (autorizada por Dujani 2026-12-16, sin instalar
     // por ADB ni capturas): registro claro sin datos personales con motor, NPU, Shizuku y
     // latencia real del motor si hay datos, o «sin medir».
@@ -630,17 +647,22 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
         EnvSelector(vm, open)
         Spacer(Modifier.heightMod(16.dp))
         if (mode == UiMode.NORMAL) {
+            var liveIdx0 by remember(vm.aiResetGen.intValue) { mutableStateOf(vm.aiIndex()) }
+            var liveProt0 by remember(vm.aiResetGen.intValue) { mutableStateOf(vm.aiProtect()) }
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                BigSlider(tr("界面：Índice"), tr("界面：Afecta similitud de la voz"), st.indexRate, Icons.Outlined.Tune,
-                    Modifier.weight(1f)) { vm.setIndexRate(it) }
+                BigSlider(tr("界面：Índice"), tr("界面：Afecta similitud de la voz") + " · " + tr("界面：EN VIVO"), liveIdx0, Icons.Outlined.Tune,
+                    Modifier.weight(1f)) { liveIdx0 = it; vm.setAiIndex(it); vm.commitAiTune() }
                 // Botón central Iniciar/Detener real con la forma del diseño (hexagonal en el diseño 0;
                 // corrección Dujani: debe funcionar o guiar)
                 Box(Modifier.size(168.dp).clickable {
                     when {
-                        mine -> vm.startMode(0)
-                        st.liveVoice.isEmpty() -> { vm.toast(tr("界面：Primero descarga o importa una voz en la pestaña Voz")); goTab(2) }
-                        else -> { vm.toast(tr("界面：Iniciando cambio de voz…")); vm.startMode(0) }
+                        mine -> vm.startMode(st.voiceTab)
+                        st.liveOn -> vm.toast(tr("Otro modo está en marcha: deténlo primero en su pestaña."))
+                        st.liveBenching -> vm.toast(tr("Medición de rendimiento en curso: espera a que termine."))
+                        st.speakerMode && st.voiceTab < 2 -> vm.toast(tr("Modo altavoz sin Shizuku: autoriza Shizuku o graba un clip en la tarjeta de abajo."))
+                        st.voiceTab == 0 && st.liveVoice.isEmpty() -> { vm.toast(tr("界面：Primero descarga o importa una voz en la pestaña Voz")); goTab(2) }
+                        else -> { vm.toast(tr("界面：Iniciando cambio de voz…")); vm.startMode(st.voiceTab) }
                     }
                 }, contentAlignment = Alignment.Center) {
                     val pc = persColors(); val pBorder = persConfig().borderScale / 100f
@@ -675,8 +697,8 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                             fontSize = persFontSize(14f), color = DesignMuted)
                     }
                 }
-                BigSlider(tr("界面：Protección"), tr("界面：Evita artefactos y respiraciones"), st.protect, Icons.Outlined.Shield,
-                    Modifier.weight(1f)) { vm.setProtect(it) }
+                BigSlider(tr("界面：Protección"), tr("界面：Evita artefactos y respiraciones") + " · " + tr("界面：EN VIVO"), liveProt0, Icons.Outlined.Shield,
+                    Modifier.weight(1f), range = 0f..0.5f) { liveProt0 = it; vm.setAiProtect(it); vm.commitAiTune() }
             }
             Text(tr("界面：Pulsa para empezar a transformar tu voz"), fontSize = persFontSize(14f), color = DesignMuted,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
@@ -684,7 +706,7 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                 AccessTile(Icons.Outlined.WaterDrop, "Shizuku", on = !st.speakerMode, modifier = Modifier.weight(1f)) {
                     vm.toast(if (st.speakerMode) tr("界面：Shizuku no autorizado: modo normal") else tr("界面：Shizuku activo"))
                 }
-                AccessTile(Icons.Outlined.Headphones, tr("界面：Monitorización"), on = st.liveMonitor, modifier = Modifier.weight(1f)) {
+                AccessTile(Icons.Outlined.VolumeUp, tr("界面：Altavoz"), on = st.liveMonitor, modifier = Modifier.weight(1f)) {
                     vm.requestLiveMonitor(!st.liveMonitor)
                 }
                 AccessTileContent(tr("界面：Preset {0}", com.taocrypt.micmask.DeviceBrand.currentBrand()),
@@ -738,11 +760,13 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
                 }
             }
             Spacer(Modifier.heightMod(10.dp))
+            var liveIdxA by remember(vm.aiResetGen.intValue) { mutableStateOf(vm.aiIndex()) }
+            var liveProtA by remember(vm.aiResetGen.intValue) { mutableStateOf(vm.aiProtect()) }
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                BigSlider(tr("界面：Índice"), tr("界面：CONVERSIÓN DE VOZ"), st.indexRate, Icons.Outlined.GraphicEq,
-                    Modifier.weight(1f)) { vm.setIndexRate(it) }
-                BigSlider(tr("界面：Protección"), tr("界面：ESTABILIDAD"), st.protect, Icons.Outlined.Shield,
-                    Modifier.weight(1f)) { vm.setProtect(it) }
+                BigSlider(tr("界面：Índice"), tr("界面：CONVERSIÓN DE VOZ") + " · " + tr("界面：EN VIVO"), liveIdxA, Icons.Outlined.GraphicEq,
+                    Modifier.weight(1f)) { liveIdxA = it; vm.setAiIndex(it); vm.commitAiTune() }
+                BigSlider(tr("界面：Protección"), tr("界面：ESTABILIDAD") + " · " + tr("界面：EN VIVO"), liveProtA, Icons.Outlined.Shield,
+                    Modifier.weight(1f), range = 0f..0.5f) { liveProtA = it; vm.setAiProtect(it); vm.commitAiTune() }
             }
             Spacer(Modifier.heightMod(10.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -770,19 +794,25 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AccessTile(Icons.Outlined.AutoAwesome, tr("界面：Efectos"), tr("界面：CADENA FX"), modifier = Modifier.weight(1f)) { vm.setVoiceTab(1) }
                 AccessTile(Icons.Outlined.GraphicEq, "SoundBoard", tr("界面：ATAJOS RÁPIDOS"), modifier = Modifier.weight(1f)) { goTab(2) }
-                AccessTile(Icons.Outlined.Headphones, tr("界面：Monitorización"), on = st.liveMonitor, modifier = Modifier.weight(1f)) {
+                AccessTile(Icons.Outlined.VolumeUp, tr("界面：Altavoz"), on = st.liveMonitor, modifier = Modifier.weight(1f)) {
                     vm.requestLiveMonitor(!st.liveMonitor) }
             }
             Spacer(Modifier.heightMod(12.dp))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.weight(1.4f).futuristicButton(designShape(), primary = true)
-                    .clickable { if (!mine) { if (st.liveVoice.isEmpty()) { vm.toast(tr("界面：Primero descarga o importa una voz en la pestaña Voz")); goTab(2) } else vm.startMode(0) } }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
-                    Text("⏻ " + tr("界面：Iniciar"), fontSize = persFontSize(17f, PERS_CAT_BUTTON), fontWeight = persFontWeight(FontWeight.Bold), color = DesignGreen)
-                }
-                Box(Modifier.weight(1f).futuristicButton(designShape())
-                    .clickable { if (mine) vm.startMode(0) }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
-                    Text("■ " + tr("界面：Detener"), fontSize = persFontSize(17f, PERS_CAT_BUTTON), fontWeight = persFontWeight(FontWeight.SemiBold), color = persColors().buttonText)
-                }
+            // No. 46 (A2): un solo Iniciar/Detener, nunca los dos a la vez.
+            Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).futuristicButton(designShape(), primary = true)
+                .clickable {
+                    when {
+                        mine -> vm.startMode(st.voiceTab)
+                        st.liveOn -> vm.toast(tr("Otro modo está en marcha: deténlo primero en su pestaña."))
+                        st.liveBenching -> vm.toast(tr("Medición de rendimiento en curso: espera a que termine."))
+                        st.speakerMode && st.voiceTab < 2 -> vm.toast(tr("Modo altavoz sin Shizuku: autoriza Shizuku o graba un clip en la tarjeta de abajo."))
+                        st.voiceTab == 0 && st.liveVoice.isEmpty() -> { vm.toast(tr("界面：Primero descarga o importa una voz en la pestaña Voz")); goTab(2) }
+                        else -> vm.startMode(st.voiceTab)
+                    }
+                }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+                Text((if (mine) "■ " else "⏻ ") + if (mine) tr("界面：Detener") else tr("界面：Iniciar"),
+                    fontSize = persFontSize(17f, PERS_CAT_BUTTON), fontWeight = persFontWeight(FontWeight.Bold),
+                    color = if (mine) DesignRed else DesignGreen)
             }
         }
         Spacer(Modifier.heightMod(14.dp))
@@ -831,58 +861,14 @@ internal fun DesignLinkPage(vm: MainViewModel, st: UiState, mode: UiMode, open: 
                 }
             }
         }
-        Spacer(Modifier.heightMod(12.dp))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            DesignCardBox(Modifier.weight(1f), onClick = { if (ls.txOn) LinkHub.stopSend() else vm.toast(tr("界面：Elige un dispositivo abajo para enviar")) }) {
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { HexIcon(Icons.Outlined.Upload, null, 52.dp)
-                    Text(tr("界面：Este teléfono envía"), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold), color = DesignText, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                    Text(tr("界面：Envía la voz transformada"), fontSize = persFontSize(14f), color = DesignMuted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) } }
-            DesignCardBox(Modifier.weight(1f), onClick = { LinkHub.setReceive(!ls.rxWant) }) {
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { HexIcon(Icons.Outlined.CloudUpload, null, 52.dp)
-                    Text(tr("界面：Este teléfono recibe"), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold), color = DesignText, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                    Text(tr("界面：Recibe la voz de otro dispositivo"), fontSize = persFontSize(14f), color = DesignMuted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                    } }
-        }
+        // No. 46 (A1/A11): enviar/recibir, escaneo QR y códec viven una
+        // sola vez en las secciones de abajo de este mismo cuerpo; aquí
+        // solo quedan accesos sin duplicado.
         Spacer(Modifier.heightMod(12.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AccessTile(Icons.Outlined.QrCodeScanner, tr("界面：Escanear código"), tr("界面：Vincular como receptor"), modifier = Modifier.weight(1f)) {
-                vm.toast(tr("界面：Usa «Escanear» en la tarjeta de envío de abajo")) }
-            AccessTile(Icons.Outlined.Link, tr("界面：Crear enlace"), tr("界面：Compartir conexión"), modifier = Modifier.weight(1f)) {
-                vm.toast(tr("界面：Tu código real está arriba")) }
             AccessTile(Icons.Outlined.Apps, tr("界面：Aplicaciones objetivo"), tr("界面：Elige dónde transmitir"), modifier = Modifier.weight(1f)) { open("whitelist") }
-            AccessTile(Icons.Outlined.PhoneAndroid, tr("界面：Ventana flotante"), tr("界面：Control superpuesto"), modifier = Modifier.weight(1f)) {
+            AccessTile(Icons.Outlined.PhoneAndroid, tr("界面：Ventana flotante"), tr("界面：Control superpuesto"), on = st.liveFloat, modifier = Modifier.weight(1f)) {
                 vm.setLiveFloat(!st.liveFloat) }
-        }
-        if (mode == UiMode.ADVANCED) {
-            Spacer(Modifier.heightMod(12.dp))
-            DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                Column {
-                    Text(tr("界面：Calidad de audio"), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold), color = DesignText)
-                    Text(tr("界面：Equilibrio entre nitidez y latencia"), fontSize = persFontSize(14f), color = DesignMuted)
-                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        // Cableado real al códec existente: Alta=PCM, Equilibrada/Ahorro=Opus
-                        listOf(tr("界面：Alta") to 1, tr("界面：Equilibrada") to 0, tr("界面：Ahorro") to 0).forEach { (label, codec) ->
-                            val sel = LinkHub.codecPref() == codec && label != tr("界面：Ahorro")
-                            Box(Modifier.weight(1f).futuristicButton(designShape(), selected = sel)
-                                .clickable { LinkHub.setCodecPref(codec) }.padding(vertical = 8.dp),
-                                contentAlignment = Alignment.Center) {
-                                Text(label, fontSize = persFontSize(14f, PERS_CAT_BUTTON), color = if (sel) DesignGreen else persColors().buttonText) }
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.heightMod(10.dp))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                DesignCardBox(Modifier.weight(1f)) { Column {
-                    Text(tr("界面：Latencia de red"), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold), color = DesignText)
-                    Text(if (connected) tr("界面：Conectado") else "● " + tr("界面：sin conectar"), fontSize = persFontSize(14f), color = DesignRed) } }
-                DesignCardBox(Modifier.weight(1f)) { Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(tr("界面：Solo red local"), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold), color = DesignText)
-                        Text(tr("界面：Bloquea conexiones externas"), fontSize = persFontSize(14f), color = DesignMuted) }
-                    Switch(checked = true, onCheckedChange = { if (!it) vm.toast(tr("界面：En preparación: los externos siguen bloqueados")) })
-                } }
-            }
         }
         Spacer(Modifier.heightMod(12.dp))
         DesignCardBox(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {

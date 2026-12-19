@@ -304,7 +304,7 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                     checked = cl.consent,
                     onCheckedChange = { vm.clSetConsent(it) },
                     title = tr("Consiento enviar mi audio"),
-                    summary = tr("Necesario para grabar y enviar la frase a tu servidor."),
+                    summary = tr("Un solo consentimiento compartido con ONLINE: vale para tu servidor NUBE y tu proveedor ONLINE. Se retira al bloquear o cerrar la aplicación."),
                 )
             }
         }

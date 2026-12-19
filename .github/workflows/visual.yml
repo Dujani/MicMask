@@ -7,7 +7,7 @@ name: Visual CI
 # mapas de diferencias e informe.
 on:
   push:
-    branches: [fase33-distribucion, fase42-omega300, fase45-panel-freellmapi]
+    branches: [fase33-distribucion, fase42-omega300, fase45-panel-freellmapi, fase46-repetidos-prioritarios]
   workflow_dispatch:
 
 permissions:

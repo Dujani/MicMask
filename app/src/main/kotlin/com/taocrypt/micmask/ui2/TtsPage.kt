@@ -123,14 +123,14 @@ internal fun TtsPage(vm: MainViewModel, st: UiState) {
                         Text("%.0f%%  %s".format(st.dlProgress * 100, st.dlName), fontSize = persFontSize(14f), color = Dim)
                     }
                     Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(
-                            when { dl -> tr("下载中…"); st.repoTtsSize > 0 -> tr("从仓库下载（%.0f MB）").format(st.repoTtsSize / 1048576f); st.repoLoading -> tr("读取仓库…"); else -> tr("从仓库下载") },
-                            onClick = { vm.downloadTts() }, enabled = st.dlId == null && !st.repoLoading,
-                            modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
-                        TextButton(if (st.importing) tr("导入 {0}…", st.importDone) else tr("从手机导入"), onClick = { picker.launch(arrayOf("*/*")) },
-                            enabled = !st.importing && st.dlId == null, modifier = Modifier.weight(1f))
-                    }
+                    // No. 46 (A28): un solo «Descargar GPT-SoVITS» en esta
+                    // pantalla, el del catálogo de abajo; aquí solo estado
+                    // e importar desde el teléfono.
+                    Text(tr("Descárgalo con el botón del catálogo de modelos de abajo, o impórtalo desde el teléfono."),
+                        fontSize = persFontSize(14f), color = Dim)
+                    Spacer(Modifier.height(10.dp))
+                    TextButton(if (st.importing) tr("导入 {0}…", st.importDone) else tr("从手机导入"), onClick = { picker.launch(arrayOf("*/*")) },
+                        enabled = !st.importing && st.dlId == null, modifier = Modifier.fillMaxWidth())
                 }
             }
             // 推荐位 model_download：TTS 模型下载中显示在进度卡片下方，下载结束自动收起
