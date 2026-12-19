@@ -11,7 +11,7 @@ import java.net.URL
  * de cuota. Solo se usa con el interruptor activado, servicios externos
  * desbloqueados y consentimiento; la clave unificada se guarda cifrada
  * con Keystore (OnlineEngine.saveKey) y nunca se registra.
- * Audio: /v1/audio/* no se conecta (el reconocimiento sigue con el
+ * Audio: rutas de audio /v1 no se conecta (el reconocimiento sigue con el
  * proveedor elegido); se declara en la UI, sin simular.
  */
 object FreeLlmApi {
