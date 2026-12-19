@@ -34,6 +34,7 @@ shot() { # nombre diseño pantalla
   ls -l "$OUT/$1.png"
 }
 shot "calentamiento" 1 ""
+adb shell pm clear $PKG >/dev/null || true
 for n in $(seq 1 30); do shot "$(printf 'diseno-%02d' "$n")" "$n" ""; done
 shot "lista-disenos" 1 theme
 shot "principal" 0 ""
