@@ -44,11 +44,12 @@ jobs:
       - name: Capture on ephemeral emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 36
           target: google_apis
           arch: x86_64
           profile: pixel_6
           disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash tools/visual_capture.sh app/build/outputs/apk/debug/app-debug.apk visual-out/capturas
       - name: Compare vs references
         run: |

@@ -4,6 +4,7 @@
 set -u
 APK="$1"; OUT="$2"; PKG=com.taocrypt.micmask
 mkdir -p "$OUT"
+trap 'adb logcat -d > "$OUT/logcat-final.txt" 2>/dev/null || true' EXIT
 adb install -r "$APK" || exit 1
 # Misma resolución que las referencias 21-30 (1008x2240); densidad 420.
 adb shell wm size 1008x2240
@@ -38,4 +39,4 @@ shot "lista-disenos" 1 theme
 shot "principal" 0 ""
 adb shell wm size reset; adb shell wm density reset
 ls -l "$OUT"
-"$ADB" logcat -d > "$OUT/logcat-final.txt" 2>/dev/null || true
+adb logcat -d > "$OUT/logcat-final.txt" 2>/dev/null || true
