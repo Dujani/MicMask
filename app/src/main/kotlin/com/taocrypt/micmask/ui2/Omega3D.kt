@@ -85,6 +85,7 @@ internal fun Omega3DHero(
         modifier = modifier,
         engine = engine,
         view = filamentView,
+        renderQuality = null,
         cameraNode = cameraNode,
         cameraManipulator = null,
         surfaceType = SurfaceType.TextureSurface,
