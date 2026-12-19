@@ -60,6 +60,10 @@ internal fun Omega3DHero(
     remember(filamentView) {
         filamentView.applyRenderQuality(RenderQuality.Performance)
         filamentView.antiAliasing = View.AntiAliasing.NONE
+        // blitLow (resolución dinámica) también aborta en SwiftShader;
+        // héroe pequeño: resolución fija, sin coste apreciable.
+        filamentView.dynamicResolutionOptions =
+            View.DynamicResolutionOptions().apply { enabled = false }
         // GPU por software (emulador): los shaders de postproceso de
         // Filament abortan el proceso; sin postproceso la escena 3D
         // real se renderiza igual. En hardware real va completo.
