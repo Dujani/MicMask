@@ -2,6 +2,7 @@ package com.taocrypt.micmask.ui2
 
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +24,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,9 +33,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -151,16 +155,48 @@ fun ManualPage(jump: String? = null) {
         } else openUrl(ctx, url)
     }
     val summary = MiuixTheme.colorScheme.onSurfaceVariantSummary
-    LazyColumn(Modifier.fillMaxSize().navigationBarsPadding(), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp + com.taocrypt.micmask.ui2.chrome.LocalChromeTopInset.current, bottom = 32.dp)) {
-        item(key = "status") {
-            Text(when (net) {
-                0 -> tr("正在获取最新版…")
-                1 -> tr("已是最新版")
-                else -> if (first.second) tr("网络不通，显示上次获取的版本") else tr("网络不通，显示内置版本")
-            }, fontSize = persFontSize(14f), color = summary, modifier = Modifier.padding(bottom = 8.dp))
+    // No. 51: buscador fijo sobre la lista, insensible a mayúsculas y acentos.
+    var query by remember { mutableStateOf("") }
+    val shown = remember(blocks, query) { ManualSearch.filter(blocks, query) }
+    val sectionCount = remember(shown) { shown.count { it is Md.Block.Heading && it.level <= 2 } }
+    val cs = MiuixTheme.colorScheme
+    Column(Modifier.fillMaxSize().navigationBarsPadding()
+        .padding(top = 4.dp + com.taocrypt.micmask.ui2.chrome.LocalChromeTopInset.current)) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth()
+            .clip(persShape()).background(cs.surfaceContainer)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            BasicTextField(query, { query = it }, Modifier.weight(1f), singleLine = true,
+                textStyle = mdStyle(), cursorBrush = SolidColor(cs.primary),
+                decorationBox = { inner ->
+                    if (query.isEmpty()) Text(tr("搜索教程"), fontSize = persFontSize(15f), color = summary)
+                    inner()
+                })
+            if (query.isNotEmpty()) Text(tr("清除搜索"), fontSize = persFontSize(14f), color = cs.primary,
+                modifier = Modifier.padding(start = 12.dp).clickable { query = "" })
         }
-        if (blocks.isEmpty()) item(key = "empty") { Text(tr("教程内容为空"), color = summary) }
-        itemsIndexed(blocks) { _, b -> MdBlock(b, onLink, 0) }
+        if (query.isNotBlank()) Row(Modifier.padding(horizontal = 16.dp, vertical = 2.dp).fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("找到 {0} 个相关部分", sectionCount), fontSize = persFontSize(14f), color = summary,
+                modifier = Modifier.weight(1f))
+            Text(tr("显示全部教程"), fontSize = persFontSize(14f), color = cs.primary,
+                modifier = Modifier.clickable { query = "" })
+        }
+        LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list,
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp)) {
+            item(key = "status") {
+                Text(when (net) {
+                    0 -> tr("正在获取最新版…")
+                    1 -> tr("已是最新版")
+                    else -> if (first.second) tr("网络不通，显示上次获取的版本") else tr("网络不通，显示内置版本")
+                }, fontSize = persFontSize(14f), color = summary, modifier = Modifier.padding(bottom = 8.dp))
+            }
+            if (blocks.isEmpty()) item(key = "empty") { Text(tr("教程内容为空"), color = summary) }
+            else if (shown.isEmpty()) item(key = "no-results") {
+                Text(tr("没有找到相关内容，换个词试试"), color = summary, modifier = Modifier.padding(vertical = 12.dp))
+            }
+            itemsIndexed(shown) { _, b -> MdBlock(b, onLink, 0) }
+        }
     }
 }
 
@@ -445,5 +481,44 @@ internal object Md {
     private inline fun AnnotatedString.Builder.linkSpan(url: String, color: Color, noinline onLink: (String) -> Unit, body: AnnotatedString.Builder.() -> Unit) {
         val ann = LinkAnnotation.Clickable(url, TextLinkStyles(SpanStyle(color = color, textDecoration = TextDecoration.Underline))) { onLink(url) }
         withLink(ann) { body() }
+    }
+}
+
+/** No. 51: búsqueda en el manual, insensible a mayúsculas y acentos. */
+internal object ManualSearch {
+    fun normalize(s: String): String =
+        java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD)
+            .replace(Regex("\p{Mn}+"), "").lowercase()
+
+    private fun text(b: Md.Block): String = when (b) {
+        is Md.Block.Heading -> b.text
+        is Md.Block.Para -> b.text
+        is Md.Block.Code -> b.text
+        is Md.Block.Quote -> b.blocks.joinToString(" ") { text(it) }
+        is Md.Block.ListBlock -> b.items.joinToString(" ") { itemText(it) }
+        is Md.Block.Table -> (listOf(b.header) + b.rows).joinToString(" ") { it.joinToString(" ") }
+        Md.Block.Hr -> ""
+    }
+    private fun itemText(it: Md.Item): String =
+        it.text + " " + it.children.joinToString(" ") { itemText(it) }
+
+    /** Vacío = todo. Con consulta: cada sección (título + bloques hasta el
+     *  siguiente título de nivel ≤2) que contenga todas las palabras. */
+    fun filter(blocks: List<Md.Block>, query: String): List<Md.Block> {
+        val words = normalize(query).split(Regex("\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return blocks
+        val sections = ArrayList<List<Md.Block>>()
+        var cur = ArrayList<Md.Block>()
+        for (b in blocks) {
+            if (b is Md.Block.Heading && b.level <= 2 && cur.isNotEmpty()) {
+                sections += cur; cur = ArrayList()
+            }
+            cur += b
+        }
+        if (cur.isNotEmpty()) sections += cur
+        return sections.filter { sec ->
+            val hay = normalize(sec.joinToString(" ") { text(it) })
+            words.all { hay.contains(it) }
+        }.flatten()
     }
 }

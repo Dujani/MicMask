@@ -3927,5 +3927,10 @@
  "sin elegir": "sin elegir",
  "Convirtiendo en tu servidor…": "Convirtiendo en tu servidor…",
  "Convertir con Seed-VC en mi servidor": "Convertir con Seed-VC en mi servidor",
- "Esperando: {0} s": "Esperando: {0} s"
+ "Esperando: {0} s": "Esperando: {0} s",
+ "搜索教程": "Buscar en el manual",
+ "找到 {0} 个相关部分": "{0} apartados relacionados",
+ "没有找到相关内容，换个词试试": "Sin resultados, prueba otra palabra",
+ "清除搜索": "Borrar búsqueda",
+ "显示全部教程": "Mostrar todo el manual"
 }

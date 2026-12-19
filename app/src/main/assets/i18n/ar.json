@@ -3711,5 +3711,10 @@
  "PRÓXIMAMENTE: {0} aún no se puede abrir dentro de MicMask (la aplicación no trae decodificador {0}); descomprime el archivo y elige el audio, el vídeo o el ZIP/TAR/GZ resultante.": "PRÓXIMAMENTE: {0} aún no se puede abrir dentro de MicMask (la aplicación no trae decodificador {0}); descomprime el archivo y elige el audio, el vídeo o el ZIP/TAR/GZ resultante.",
  "Sin voz suficiente: {0} segundos de voz efectiva en {1} archivos (mínimo 3); {2} no se pudieron decodificar.": "Sin voz suficiente: {0} segundos de voz efectiva en {1} archivos (mínimo 3); {2} no se pudieron decodificar.",
  "Sin voz: no hay audios, vídeos ni modelo que extraer o importar.": "Sin voz: no hay audios, vídeos ni modelo que extraer o importar.",
- "También ZIP, TAR, GZ y TAR.GZ: se inventaría si trae audios, vídeos, un modelo (.pth/.index/.onnx, se importa) o mezcla, y se extraen los mejores tramos con voz. Todo local, con límites anti zip-bomb.": "También ZIP, TAR, GZ y TAR.GZ: se inventaría si trae audios, vídeos, un modelo (.pth/.index/.onnx, se importa) o mezcla, y se extraen los mejores tramos con voz. Todo local, con límites anti zip-bomb."
+ "También ZIP, TAR, GZ y TAR.GZ: se inventaría si trae audios, vídeos, un modelo (.pth/.index/.onnx, se importa) o mezcla, y se extraen los mejores tramos con voz. Todo local, con límites anti zip-bomb.": "También ZIP, TAR, GZ y TAR.GZ: se inventaría si trae audios, vídeos, un modelo (.pth/.index/.onnx, se importa) o mezcla, y se extraen los mejores tramos con voz. Todo local, con límites anti zip-bomb.",
+  "搜索教程": "البحث في الدليل",
+  "找到 {0} 个相关部分": "{0} أقسام ذات صلة",
+  "没有找到相关内容，换个词试试": "لا توجد نتائج، جرّب كلمة أخرى",
+  "清除搜索": "مسح البحث",
+  "显示全部教程": "عرض الدليل كاملاً"
 }

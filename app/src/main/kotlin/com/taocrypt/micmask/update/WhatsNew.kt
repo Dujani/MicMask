@@ -108,6 +108,10 @@ object WhatsNew {
         "No. 50: 2. Descargar de verdad — Descripción: Descargar actualización y Descargar en segundo plano visibles desde el inicio, progreso 0–100 con bytes, velocidad y tiempo restante en diálogo y notificación; al terminar se ofrece Instalar, nunca se instala sola, y los errores se muestran completos.",
         "No. 50: 3. Cambios oficiales traducidos — Descripción: las notas del proyecto oficial se traducen al idioma activo con ML Kit, con Ver original a un toque y caché; si la traducción falla se muestra el original con el error completo.",
         "No. 50: 4. Código menor y muerto — Descripción: formateadores y helpers únicos, chips/sliders/panel compartidos y 1.725 líneas muertas borradas sin cambio visual ni quitar funciones; cierre de la serie de repetidos 46 a 50.",
+        "No. 51: 1. Diagnóstico — Descripción: informe en un toque con voz, latencia, descargas, online, nube y actualización, sin claves ni grabaciones; cada dato medido de verdad o marcado sin medir.",
+        "No. 51: 2. Seed-VC en servidor — Descripción: conversión Seed-VC solo en tu servidor Casa o Rentado desde NUBE, con estado y latencia reales; sin servidor, PRÓXIMAMENTE en rojo con el motivo, sin prometer llamadas en tiempo real.",
+        "No. 51: 3. Manual completo en español — Descripción: manual entero dentro de la aplicación con buscador que ignora acentos, cubre voz, extraer, descargas, online, nube, actualización, diagnóstico, Seed-VC y privacidad; guía para sincronizar con el proyecto original sin perder el fork.",
+        "No. 51: 4. Reorganización — Descripción: botones en 4 columnas, CPU/RAM en la pantalla principal, un único selector de idiomas y Ajustes reorganizado con apartado Otros, sin quitar funciones.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -202,5 +206,9 @@ object WhatsNew {
         "No. 50: 2. Real download — Download update and Download in background visible from the start, 0-100 progress with bytes, speed and ETA in dialog and notification; Install is offered at the end, never auto-installed, errors shown in full.",
         "No. 50: 3. Official changes translated — official notes translated to the active language with ML Kit, View original one tap away, cached; on failure the original shows with the full error.",
         "No. 50: 4. Minor and dead code — single formatters/helpers, shared chips/sliders/panel and 1,725 dead lines removed with no visual change and no functions removed; closes the 46-50 duplicate series.",
+        "No. 51: 1. Diagnostics — Description: one-tap report with voice, latency, downloads, online, cloud and updates, with no keys or recordings; every figure really measured or marked not measured.",
+        "No. 51: 2. Seed-VC on a server — Description: Seed-VC conversion only on your Home or Rented server from CLOUD, with real state and latency; with no server, COMING SOON in red with the reason, no real-time call promises.",
+        "No. 51: 3. Complete Spanish manual — Description: the whole manual inside the app with accent-insensitive search, covering voice, extract, downloads, online, cloud, updates, diagnostics, Seed-VC and privacy; guide to sync with the original project without losing the fork.",
+        "No. 51: 4. Reorganization — Description: buttons in 4 columns, CPU/RAM on the main screen, a single language selector and Settings reorganized with an Others section, with no functions removed.",
     )
 }
