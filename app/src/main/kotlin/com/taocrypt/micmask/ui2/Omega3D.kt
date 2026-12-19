@@ -62,7 +62,7 @@ internal fun Omega3DHero(
     // abortan; Vulkan (SwiftShader) los compila. Hardware real: OpenGL.
     val engine = if (emulator) {
         rememberEngine(engineCreator = { ctx ->
-            Engine.Builder().backend(Engine.Backend.VULKAN).sharedContext(ctx).build()
+            Engine.Builder().backend(Engine.Backend.VULKAN).build()
         })
     } else {
         rememberEngine()
