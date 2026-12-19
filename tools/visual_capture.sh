@@ -48,6 +48,14 @@ for i in $(seq 1 80); do
 done
 adb shell screencap -p /sdcard/panel-freellmapi.png && adb pull /sdcard/panel-freellmapi.png "$OUT/panel-freellmapi.png" >/dev/null
 ls -l "$OUT/panel-freellmapi.png"
+# No. 46: las 4 pestañas con un solo cuerpo (diseño 0, emulador CI)
+for t in 0 1 2 3; do
+  adb shell am force-stop $PKG
+  adb shell am start -n $PKG/.MainActivity --ez visual_ci true --ei visual_design 0 --ei visual_tab "$t" >/dev/null
+  sleep 8
+  adb shell screencap -p /sdcard/no46-pestana-$t.png && adb pull /sdcard/no46-pestana-$t.png "$OUT/no46-pestana-$t.png" >/dev/null
+  ls -l "$OUT/no46-pestana-$t.png"
+done
 shot "principal" 0 ""
 adb shell wm size reset; adb shell wm density reset
 ls -l "$OUT"

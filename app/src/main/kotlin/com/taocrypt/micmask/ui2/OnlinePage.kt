@@ -326,7 +326,7 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                     checked = on.consent,
                     onCheckedChange = { vm.onSetConsent(it) },
                     title = tr("Consiento enviar mi audio"),
-                    summary = tr("Necesario para grabar y enviar la frase. Se retira al bloquear o cerrar la aplicación."),
+                    summary = tr("Un solo consentimiento compartido con NUBE: vale para tu proveedor ONLINE y tu servidor NUBE. Se retira al bloquear o cerrar la aplicación."),
                 )
             }
         }
@@ -406,13 +406,13 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                         if (on.team.containsKey(prov.id))
                             Chip(tr("Quitar"), false) { vm.onSetTeamSlot(prov.id, null) }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    TextButton(
-                        if (on.provider == prov.id) tr("Seleccionado") else tr("Seleccionar"),
-                        onClick = { vm.onSetProvider(prov.id); keyInput = "" },
-                        enabled = !busy && on.provider != prov.id,
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
-                    )
+                    // No. 46 (A44): un solo mecanismo — el Principal del
+                    // equipo es el proveedor seleccionado; sin botón aparte.
+                    if (on.provider == prov.id) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(tr("Proveedor principal actual"), fontSize = persFontSize(14f),
+                            color = MiuixTheme.colorScheme.primary)
+                    }
                 }
             }
         }
@@ -437,6 +437,22 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                 if (on.teamReport.isNotEmpty())
                     Text(on.teamReport, Modifier.padding(top = 8.dp),
                         fontSize = persFontSize(14f), color = Dim)
+            }
+        }
+        // No. 46 (A44): quién procesa de verdad, según el resolutor único.
+        SmallTitle(tr("Quién procesa"))
+        Card(Modifier.fillMaxWidth().padding(Pad2)) {
+            Column(Modifier.padding(16.dp)) {
+                val eff = com.taocrypt.micmask.online.EffectiveExecutor.resolve(
+                    on.provider, on.team, on.freeLlmOn, on.freeLlmModel) {
+                    on.providerKeys[it] == true }
+                Text(tr("Reconocimiento: {0}", eff.recognition), fontSize = persFontSize(14f))
+                Text(tr("Texto y análisis: {0}", eff.text),
+                    Modifier.padding(top = 4.dp), fontSize = persFontSize(14f))
+                Text(tr("Voz: {0}", if (eff.voice == "local") tr("local clonada") else eff.voice),
+                    Modifier.padding(top = 4.dp), fontSize = persFontSize(14f))
+                Text(tr("El Principal del equipo es el proveedor seleccionado. Con dos o más reconocimientos ejecutables manda el equipo; con FreeLLMAPI activo el texto va por sus agentes y el audio sigue con el Principal o el equipo."),
+                    Modifier.padding(top = 6.dp), fontSize = persFontSize(14f), color = Dim)
             }
         }
         // No. 44: motor FreeLLMAPI interno; solo interruptor y estado real.
@@ -522,34 +538,11 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                         Modifier.padding(top = 6.dp), fontSize = persFontSize(14f), color = Dim,
                     )
                 } else {
+                    // No. 46 (A42): un solo campo de clave en la pantalla,
+                    // el de abajo; esta tarjeta solo declara el estado.
                     Text(
-                        tr("Crea tu clave en la consola de {0} y pégala aquí. Se guarda cifrada con el Keystore de Android; nunca se muestra ni se registra.", providerName),
+                        tr("Sin clave guardada para {0}. Pégala en el campo único de abajo: se identifica a qué IA pertenece y se guarda cifrada; nunca se muestra ni se registra.", providerName),
                         fontSize = persFontSize(14f), color = Dim,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    val onSurface = MiuixTheme.colorScheme.onSurface
-                    androidx.compose.foundation.text.BasicTextField(
-                        value = keyInput, onValueChange = { keyInput = it.trim() },
-                        textStyle = persConfig().textStyle(17f, PERS_CAT_GENERAL, color = onSurface),
-                        cursorBrush = androidx.compose.ui.graphics.SolidColor(MiuixTheme.colorScheme.primary),
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true, modifier = Modifier.fillMaxWidth(),
-                        decorationBox = { inner ->
-                            Box {
-                                if (keyInput.isEmpty()) {
-                                    Text(tr("Pega tu clave aquí…"), fontSize = persFontSize(17f), color = Dim)
-                                }
-                                inner()
-                            }
-                        },
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    TextButton(
-                        tr("Guardar clave cifrada"),
-                        onClick = { vm.onSaveKey(keyInput); keyInput = "" },
-                        enabled = !busy && keyInput.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
                     )
                 }
             }

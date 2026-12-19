@@ -125,7 +125,7 @@ internal fun ImporterPage(vm: MainViewModel, st: UiState, open: (String) -> Unit
                     Spacer(Modifier.height(10.dp))
                     Text(tr(e.nameKey), fontSize = persFontSize(17f))
                     Text("${e.engine} · ${fmt(e.sizeBytes)}", fontSize = persFontSize(14f), color = Dim)
-                    Text(tr("下载"), Modifier.clip(persShape()).clickable {
+                    Text(if (e.route == "tts2") tr("Abrir") else tr("下载"), Modifier.clip(persShape()).clickable {
                         when (e.route) {
                             "mv2" -> vm.mv2ModelDownload()
                             else -> open(e.route)

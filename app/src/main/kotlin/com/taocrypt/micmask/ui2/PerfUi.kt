@@ -39,6 +39,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -140,6 +141,8 @@ internal fun PerfSection(vm: MainViewModel, st: UiState) {
     var npuHave by remember { mutableStateOf(vm.npuInstalled()) }
     var gpuHave by remember { mutableStateOf(vm.gpuInstalled()) }
     var dlBusy by remember { mutableStateOf(false) }
+    var qnnAsk by remember { mutableStateOf(false) }
+    val qnnCtx = LocalContext.current
 
     Text(tr("计算引擎"), Modifier.padding(top = 14.dp), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold))
     PerfChips(
@@ -169,16 +172,43 @@ internal fun PerfSection(vm: MainViewModel, st: UiState) {
         fontSize = persFontSize(14f), color = PerfSummary, modifier = Modifier.padding(top = 4.dp),
     )
     if (npuArch != null && (!npuHave || !gpuHave)) {
+        // No. 46 (A60): esta vía también pide la licencia QNN antes de
+        // descargar, y la etiqueta dice si incluye GPU de verdad.
+        val includesGpu = mode == ComputeMode.GPU || mode == ComputeMode.AUTO
         TextButton(
-            if (dlBusy) tr("下载中…") else tr("下载 QNN 组件（含 GPU）"),
+            if (dlBusy) tr("下载中…")
+            else if (includesGpu) tr("下载 QNN 组件（含 GPU）")
+            else tr("Descargar componentes QNN (sin GPU en este modo)"),
             onClick = {
                 if (!dlBusy) {
-                    dlBusy = true
-                    vm.npuDownload { ok -> dlBusy = false; npuHave = vm.npuInstalled(); gpuHave = vm.gpuInstalled() }
+                    if (vm.qnnLicenseAccepted()) {
+                        dlBusy = true
+                        vm.npuDownload { ok -> dlBusy = false; npuHave = vm.npuInstalled(); gpuHave = vm.gpuInstalled() }
+                    } else qnnAsk = true
                 }
             },
             modifier = Modifier.padding(top = 4.dp),
         )
+    }
+    if (qnnAsk) {
+        WindowDialog(show = true, title = tr("下载 NPU 组件"), onDismissRequest = { qnnAsk = false }) {
+            Text(tr("NPU 加速需要高通 QNN 运行库。它由高通按自己的许可发布，不属于 MicMask 的开源部分；App 会直接从 Maven Central 或其国内镜像下载官方包，逐个校验后只存在本机。"),
+                fontSize = persFontSize(17f))
+            Text(tr("继续即表示你同意高通的许可条款（禁止逆向等）。"),
+                fontSize = persFontSize(17f), modifier = Modifier.padding(top = 8.dp))
+            Text(tr("查看许可"), Modifier.padding(top = 8.dp).clip(persShape())
+                .clickable { openUrl(qnnCtx, com.taocrypt.micmask.QnnPack.LICENSE_URL) }
+                .padding(vertical = 4.dp),
+                fontSize = persFontSize(17f), color = MiuixTheme.colorScheme.primary)
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TextButton(tr("取消"), onClick = { qnnAsk = false }, modifier = Modifier.weight(1f))
+                TextButton(tr("同意并下载"), onClick = {
+                    vm.setQnnLicenseAccepted(); qnnAsk = false; dlBusy = true
+                    vm.npuDownload { ok -> dlBusy = false; npuHave = vm.npuInstalled(); gpuHave = vm.gpuInstalled() }
+                }, modifier = Modifier.weight(1f))
+            }
+        }
     }
     // Benchmark guardado por modelo
     val bench = remember(gen, st.liveVoice) { vm.perfBenchFor(st.liveVoice) }

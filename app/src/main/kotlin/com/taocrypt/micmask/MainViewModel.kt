@@ -2029,6 +2029,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setComputeMode(m: ComputeMode) {
         if (m == computeMode()) return
         prefs.edit().putInt("perf_compute_mode", m.v).apply()
+        aiResetGen.intValue++ // No. 46 (A59): vocoder/HuBERT se atenúan al momento
         com.taocrypt.micmask.inject.MicInjector.tuneVoc = aiTuneVoc()
         L.i("UI 计算模式 → $m（声码器设置=${aiVocoder()} HuBERT开关=${aiHubNpu()}）")
         commitAiTune()
@@ -2808,8 +2809,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Descarga una entrada del catálogo dentro de la app (solo si falta).
      *  No. 28: varias a la vez (máximo [CATALOG_MAX_CONCURRENT] en curso;
      *  el resto espera en cola con su CANCELAR visible). */
+    /** No. 46 (A29): id de catálogo equivalente a la descarga TTS en curso. */
+    fun tts2CatalogId(): String? {
+        val f = _tts2.value.flow as? com.taocrypt.micmask.tts.TtsFlowState.Downloading ?: return null
+        return when {
+            f.voiceId.startsWith("pocket") -> com.taocrypt.micmask.models.ModelCatalog.POCKET
+            f.voiceId.startsWith("chatterbox") -> com.taocrypt.micmask.models.ModelCatalog.CHATTERBOX
+            else -> com.taocrypt.micmask.models.ModelCatalog.piper(f.voiceId)
+        }
+    }
     fun catalogDownload(id: String) {
         if (catalogDownloads.value.containsKey(id)) return
+        // No. 46 (A29): no lanzar la segunda descarga del mismo paquete
+        // si ya baja desde Texto a voz clonada; su progreso se ve allí.
+        if (tts2CatalogId() == id) { toast(tr("Ese paquete ya se está descargando desde Texto a voz clonada.")); return }
         val entry = catalogEntries().firstOrNull { it.id == id } ?: return
         if (!entry.canDownload) { catalogTick.value++; return }
         when (id) {
@@ -3060,7 +3073,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun npuInstalled(): Boolean = npuArch()?.let { QnnPack.installedDir(npuDirs(it), it) != null } ?: false
     val npuProgress = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     @Volatile private var npuJob: kotlinx.coroutines.Job? = null
+    /** No. 46 (A60): consentimiento de la licencia QNN, persistido y
+     *  exigido en TODA vía de descarga, no solo en una tarjeta. */
+    fun qnnLicenseAccepted(): Boolean = prefs.getBoolean("qnn_license_ok", false)
+    fun setQnnLicenseAccepted() { prefs.edit().putBoolean("qnn_license_ok", true).apply() }
     fun npuDownload(onDone: (Boolean) -> Unit) {
+        if (!qnnLicenseAccepted()) { L.i("QNN: descarga rechazada sin aceptar la licencia"); return onDone(false) }
         val arch = npuArch() ?: return onDone(false)
         if (npuJob?.isActive == true) return
         com.taocrypt.micmask.repo.DownloadNetHint.setResume { npuDownload(onDone) }
@@ -4471,15 +4489,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (noRepoBlock("TTS 模型", topic = com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_TTS) { downloadTts() }) return
         val man = repoManifest
         if (man == null) { refreshRepo(); _state.value = _state.value.copy(toast = tr("正在获取仓库清单，稍后再点一次")); return }
+        dlCancel = false // No. 46 (A28): cancelar desde el catálogo sí cancela
         _state.value = _state.value.copy(dlId = "tts", dlProgress = 0f, dlName = "")
         com.taocrypt.micmask.repo.DownloadService.start(ctx, tr("TTS 模型"), com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_TTS)
         com.taocrypt.micmask.repo.DownloadNetHint.setResume { downloadTts() }
         viewModelScope.launch {
             val r = try { kotlinx.coroutines.withContext(Dispatchers.IO) {
-                runCatching { com.taocrypt.micmask.repo.ModelRepo.downloadTts(man, TtsAssetStore.dir(ctx)) { p, n -> _state.value = _state.value.copy(dlProgress = p, dlName = n); com.taocrypt.micmask.repo.DownloadService.progress(ctx, p, n) } }
+                runCatching { com.taocrypt.micmask.repo.ModelRepo.downloadTts(man, TtsAssetStore.dir(ctx)) { p, n ->
+                    if (dlCancel) throw java.util.concurrent.CancellationException()
+                    _state.value = _state.value.copy(dlProgress = p, dlName = n); com.taocrypt.micmask.repo.DownloadService.progress(ctx, p, n) } }
             } } finally { com.taocrypt.micmask.repo.DownloadService.stop(ctx) }
             _state.value = _state.value.copy(dlId = null, dlName = "",
-                toast = r.fold({ tr("TTS 模型已就绪") }, { L.e("TTS 下载失败", it); tr("TTS 下载失败：{0}", it.message) + dlFailNote(it, com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_TTS) }))
+                toast = if (dlCancel) tr("Descarga cancelada; el parcial se conserva para reanudar.")
+                    else r.fold({ tr("TTS 模型已就绪") }, { L.e("TTS 下载失败", it); tr("TTS 下载失败：{0}", it.message) + dlFailNote(it, com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_TTS) }))
+            dlCancel = false
+            catalogTick.value++
             refreshTtsModels()
         }
     }
@@ -4649,6 +4673,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val provider = tts2Provider()
         val voice = tts2Voice() ?: return
         if (!voice.needsDownload || provider.isInstalled(ctx, voice)) { tts2Refresh(); return }
+        // No. 46 (A29): si el catálogo ya descarga este paquete, no duplicar.
+        val catId = when (provider.id) {
+            "pocket" -> com.taocrypt.micmask.models.ModelCatalog.POCKET
+            "chatterbox" -> com.taocrypt.micmask.models.ModelCatalog.CHATTERBOX
+            else -> com.taocrypt.micmask.models.ModelCatalog.piper(voice.id)
+        }
+        if (catalogDownloads.value.containsKey(catId)) {
+            toast(tr("Ese paquete ya se está descargando desde Recursos y modelos.")); return
+        }
         tts2Cancel = false
         _tts2.value = st.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Downloading(voice.id, 0f))
         tts2Job = viewModelScope.launch(Dispatchers.IO) {
@@ -4665,6 +4698,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 _tts2.value = _tts2.value.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Idle)
                 toast(tr("基础语音已下载并校验"))
+                catalogTick.value++ // No. 46 (A29): el catálogo refleja el estado
                 tts2Refresh()
             } catch (t: java.util.concurrent.CancellationException) {
                 _tts2.value = _tts2.value.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Cancelled)
@@ -4682,12 +4716,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             val freed = runCatching { provider.delete(ctx, voice) }.getOrDefault(0L)
             toast(tr("语音包已删除（释放 {0} MB）", "%.0f".format(freed / 1048576.0)))
+            catalogTick.value++
             tts2Refresh()
         }
     }
 
     fun tts2Cancel() {
+        // No. 46 (A29): cancelar de verdad también el trabajo, no solo la
+        // bandera (Pocket es un solo fichero y no la volvía a comprobar).
         tts2Cancel = true
+        tts2Job?.cancel()
+        _tts2.value = _tts2.value.copy(flow = com.taocrypt.micmask.tts.TtsFlowState.Cancelled)
     }
 
     /**
@@ -4919,17 +4958,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         trRefresh()
     }
 
-    fun trSetSrc(code: String) {
-        prefs.edit().putString("tr_src", code).apply()
-        _translate.value = _translate.value.copy(srcLang = code, error = "")
+    /** No. 46 (A38): un solo par Desde/Hacia compartido por Traducción,
+     *  Online y NUBE. Cualquier cambio escribe las tres claves y actualiza
+     *  los tres estados; al actualizar no se pierde ningún par divergente
+     *  hasta el primer cambio, que sincroniza todo. */
+    private fun setSharedLangs(src: String?, dst: String?) {
+        val e = prefs.edit()
+        if (src != null) { e.putString("tr_src", src); e.putString("on_src", src); e.putString("cl_src", src) }
+        if (dst != null) { e.putString("tr_dst", dst); e.putString("on_dst", dst); e.putString("cl_dst", dst) }
+        e.apply()
+        _translate.value = _translate.value.copy(
+            srcLang = src ?: _translate.value.srcLang,
+            dstLang = dst ?: _translate.value.dstLang, error = "")
+        _online.value = _online.value.copy(
+            srcLang = src ?: _online.value.srcLang,
+            dstLang = dst ?: _online.value.dstLang, error = "")
+        _cloud.value = _cloud.value.copy(
+            srcLang = src ?: _cloud.value.srcLang,
+            dstLang = dst ?: _cloud.value.dstLang, error = "")
         trRefresh()
     }
-
-    fun trSetDst(code: String) {
-        prefs.edit().putString("tr_dst", code).apply()
-        _translate.value = _translate.value.copy(dstLang = code, error = "")
-        trRefresh()
-    }
+    fun trSetSrc(code: String) = setSharedLangs(code, null)
+    fun trSetDst(code: String) = setSharedLangs(null, code)
 
     fun trSetInput(v: String) { _translate.value = _translate.value.copy(inputText = v.take(1000)) }
     fun trCancel() { trCancel = true }
@@ -5194,7 +5244,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         _online.value = _online.value.copy(error = "",
             keyReport = report.toString().trim())
-        onRefresh()
+        onRefresh(); resyncFreeLlm() // No. 46 (A42): agentes al día también por esta vía
         if (pending.isEmpty()) return
         if (st.blocked) {
             pendingRawKeys.clear(); pendingRawKeys += pending.map { it.first }
@@ -5227,7 +5277,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 keyReport = (rep.toString() + if (still.isNotEmpty()) "\n" + tr(
                     "Claves ambiguas sin asignar: confirma a qué IA pertenece cada una.")
                     else "").trim())
-            onRefresh()
+            onRefresh(); resyncFreeLlm()
         }
     }
 
@@ -5243,7 +5293,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 com.taocrypt.micmask.online.Providers.byId(providerId).name + " " +
                 com.taocrypt.micmask.online.KeyParser.mask(key) + " · " +
                 tr("confirmada por ti")).trim())
-        onRefresh()
+        onRefresh(); resyncFreeLlm()
     }
 
     fun onSetProvider(id: String) {
@@ -5254,11 +5304,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onSetBlocked(v: Boolean) {
         prefs.edit().putBoolean("on_blocked", v).apply()
-        // Al bloquear se retira también el consentimiento de la sesión.
-        _online.value = _online.value.copy(blocked = v, consent = if (v) false else _online.value.consent)
+        // No. 46 (A41): al bloquear se retira el consentimiento compartido
+        // de la sesión en Online Y en NUBE; desbloquear no lo restaura.
+        if (v) {
+            _online.value = _online.value.copy(blocked = true, consent = false)
+            _cloud.value = _cloud.value.copy(consent = false)
+        } else {
+            _online.value = _online.value.copy(blocked = false)
+        }
     }
 
-    fun onSetConsent(v: Boolean) { _online.value = _online.value.copy(consent = v) }
+    /** No. 46 (A41): un solo consentimiento de sesión para Online y NUBE
+     *  (no persistido: nace apagado al abrir la app). */
+    fun onSetConsent(v: Boolean) {
+        _online.value = _online.value.copy(consent = v)
+        _cloud.value = _cloud.value.copy(consent = v)
+    }
 
     /** No. 34: fija principal/apoyo o quita del equipo; persiste selección. */
     fun onSetTeamSlot(id: String, slot: com.taocrypt.micmask.online.ProviderTeam.Slot?) {
@@ -5267,6 +5328,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString("on_team",
             com.taocrypt.micmask.online.ProviderTeam.serialize(team)).apply()
         _online.value = _online.value.copy(team = team)
+        // No. 46 (A44): el Principal del equipo ES el proveedor seleccionado;
+        // un solo mecanismo manda y no pueden discrepar.
+        if (slot == com.taocrypt.micmask.online.ProviderTeam.Slot.PRINCIPAL) onSetProvider(id)
     }
     fun onSetPayConfirmed(v: Boolean) { _online.value = _online.value.copy(payConfirmed = v) }
 
@@ -5345,14 +5409,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString("on_claude_model", model).apply()
         _online.value = _online.value.copy(claudeModel = model)
     }
-    fun onSetSrc(code: String) {
-        prefs.edit().putString("on_src", code).apply()
-        _online.value = _online.value.copy(srcLang = code, error = "")
-    }
-    fun onSetDst(code: String) {
-        prefs.edit().putString("on_dst", code).apply()
-        _online.value = _online.value.copy(dstLang = code, error = "")
-    }
+    fun onSetSrc(code: String) = setSharedLangs(code, null)
+    fun onSetDst(code: String) = setSharedLangs(null, code)
     fun onSetFeminine(v: Boolean) {
         prefs.edit().putBoolean("on_feminine", v).apply()
         _online.value = _online.value.copy(feminine = v)
@@ -5833,15 +5891,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun clSetConsent(v: Boolean) { _cloud.value = _cloud.value.copy(consent = v) }
-    fun clSetSrc(code: String) {
-        prefs.edit().putString("cl_src", code).apply()
-        _cloud.value = _cloud.value.copy(srcLang = code, error = "")
-    }
-    fun clSetDst(code: String) {
-        prefs.edit().putString("cl_dst", code).apply()
-        _cloud.value = _cloud.value.copy(dstLang = code, error = "")
-    }
+    fun clSetConsent(v: Boolean) = onSetConsent(v)
+    fun clSetSrc(code: String) = setSharedLangs(code, null)
+    fun clSetDst(code: String) = setSharedLangs(null, code)
     fun clSetInput(v: String) { _cloud.value = _cloud.value.copy(inputText = v.take(1000)) }
 
     fun clSaveToken(token: String) {

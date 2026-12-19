@@ -90,6 +90,9 @@ object WhatsNew {
         "No. 45: 1. Panel de control FreeLLMAPI — Descripción: dentro de FREELLMAPI, estado del servidor local, CPU y RAM reales, dirección interna, tiempo activo, peticiones al motor, datos de catálogo y red con latencia real.",
         "No. 45: 2. Tipo de servidor — Descripción: Servidor local online, Servidor local Android con PRÓXIMAMENTE hasta conectar IA local, y Servidor híbrido Solo Online; la selección persistida decide qué agentes participan.",
         "No. 45: 3. Catálogo no es agentes — Descripción: Familia Endpoints distingue endpoints de catálogo conocidos de agentes y modelos utilizables, que solo existen con tu clave compatible guardada en Online; el repositorio no da tokens sin clave.",
+        "No. 46: 1. Un solo cuerpo por pestaña — Descripción: Cambiar voz, Transmitir, Voz y Ajustes ya no repiten diseño y clásico; un solo Iniciar/Detener, un solo Altavoz y las secciones únicas siguen en el mismo scroll sin perder función.",
+        "No. 46: 2. Índice y protección en vivo — Descripción: los sliders de Cambiar voz controlan el vivo (protección 0 a 0,5) y los de archivo quedan en Archivo; códec único en Transmitir avanzado y descargas GPT-SoVITS/Piper/Pocket/Chatterbox sin duplicar ni cancelar en falso.",
+        "No. 46: 3. Preferencias únicas — Descripción: idiomas Desde/Hacia y consentimiento compartidos entre Traducción, Online y NUBE; un solo campo Guardar clave, Principal manda como proveedor con resumen Quién procesa, motor fijo no pisa vocoder/HuBERT en silencio y licencia QNN en toda descarga.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -166,5 +169,8 @@ object WhatsNew {
         "No. 45: 1. FreeLLMAPI control panel — Description: inside FREELLMAPI, local server state, real CPU and RAM, internal address, uptime, engine requests, catalog data and real network latency.",
         "No. 45: 2. Server type — Description: Local online server, Local Android server marked COMING SOON until local AI is connected, and Hybrid server Online only; the persisted choice decides which agents take part.",
         "No. 45: 3. Catalog is not agents — Description: Endpoint family separates known catalog endpoints from usable agents and models, which only exist with your compatible key saved in Online; the repository gives no tokens without a key.",
+        "No. 46: 1. One body per tab — Description: Change voice, Transmit, Voice and Settings no longer repeat design and classic; one Start/Stop, one Speaker switch and the unique sections stay in the same scroll without losing function.",
+        "No. 46: 2. Live index and protection — Description: Change voice sliders control live voice (protection 0 to 0.5) and file ones stay in File; single codec in Transmit advanced and GPT-SoVITS/Piper/Pocket/Chatterbox downloads without duplicates or fake cancel.",
+        "No. 46: 3. Single preferences — Description: From/To languages and consent shared across Translate, Online and CLOUD; one Save key field, Principal leads as provider with a Who processes summary, fixed engine does not silently override vocoder/HuBERT and QNN license on every download.",
     )
 }
