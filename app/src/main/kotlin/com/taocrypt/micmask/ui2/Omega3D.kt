@@ -58,7 +58,11 @@ internal fun Omega3DHero(
     // antialiasing y se conserva el resto del perfil Performance.
     val filamentView = rememberView(engine)
     remember(filamentView) {
-        filamentView.applyRenderQuality(RenderQuality.Performance)
+        // Sin preset Performance: su buffer HDR LOW usa el shader
+        // blitLow, que aborta en SwiftShader. Perfil manual equivalente.
+        filamentView.bloomOptions = View.BloomOptions().apply { enabled = false }
+        filamentView.ambientOcclusionOptions =
+            View.AmbientOcclusionOptions().apply { enabled = false }
         filamentView.antiAliasing = View.AntiAliasing.NONE
         // blitLow (resolución dinámica) también aborta en SwiftShader;
         // héroe pequeño: resolución fija, sin coste apreciable.
