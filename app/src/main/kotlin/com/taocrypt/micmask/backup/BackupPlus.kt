@@ -43,26 +43,12 @@ object BackupPlus {
         val name = "MicMask-copia-" + java.text.SimpleDateFormat("yyyyMMdd-HHmmss-SSS", java.util.Locale.US)
             .format(java.util.Date()) + if (complete) "-completa" else "-ligera"
         val tmp = File(historyDir(ctx), "$name.zip.tmp")
-        val prefs = BackupCodec.PREF_FILES.associateWith { f ->
-            val all = ctx.getSharedPreferences(f, 0).all
-            // No. 48 (A62): sin contraseña no van secretos en claro.
-            if (password.isNotEmpty()) all else all.filterKeys { k ->
-                val lk = k.lowercase()
-                !lk.contains("key") && !lk.contains("token") && !lk.contains("pass") &&
-                    !lk.contains("secret") && !lk.contains("credential")
-            }
-        }
-        val files = if (!complete) emptyList() else BackupCodec.ROOTS.flatMap { r ->
-            val d = BackupManager.rootDir(ctx, r) ?: return@flatMap emptyList()
-            if (!d.isDirectory) emptyList() else d.walkTopDown().filter { it.isFile }.map { f ->
-                BackupCodec.FileItem(r, f.relativeTo(d).path.replace(File.separatorChar, '/'), f)
-            }.toList()
-        }
-        val created = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", java.util.Locale.US).format(java.util.Date())
+        // No. 49 (B43): recolección y empaquetado únicos en
+        // BackupManager.packBackup. Sin contraseña no van secretos en
+        // claro (No. 48 A62); con contraseña van solo dentro del cifrado.
         tmp.outputStream().use { o ->
-            BackupCodec.pack(o, com.taocrypt.micmask.BuildConfig.VERSION_NAME,
-                com.taocrypt.micmask.BuildConfig.VERSION_CODE.toLong(),
-                System.currentTimeMillis(), created, prefs, files)
+            BackupManager.packBackup(ctx, o, complete = complete,
+                stripSecrets = password.isEmpty())
         }
         val out = File(historyDir(ctx), name + if (password.isNotEmpty()) ".mmbk" else ".zip")
         if (password.isNotEmpty()) {

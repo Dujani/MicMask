@@ -129,8 +129,12 @@ object UniversalImport {
     fun importable(v: Verdict): Boolean =
         v == Verdict.ZIP_PACKAGE || v == Verdict.CONVERT_PTH || v == Verdict.CONVERT_INDEX || v == Verdict.CHECK_ONNX
 
-    // ---- Catálogo local de modelos/dependencias: peso real fijado en código,
-    // descarga de un toque por los flujos existentes (SHA-256 verificado). ----
+    // ---- Catálogo local de modelos/dependencias: descarga de un toque
+    // por los flujos existentes (SHA-256 verificado). No. 49 (B42): los
+    // pesos ya no se copian aquí a mano (clonaban las especificaciones de
+    // cada proveedor y podían desincronizarse, p. ej. Piper omitía su
+    // .json); se derivan de la única fuente de cada paquete, la misma
+    // que usa el catálogo de modelos del ViewModel. ----
     data class CatalogEntry(
         val nameKey: String, val engine: String, val sizeBytes: Long,
         /** Ruta interna: "tts2" (Piper/Pocket/Chatterbox) o "mv2" (MeanVC2). */
@@ -138,11 +142,19 @@ object UniversalImport {
     )
 
     val CATALOG = listOf(
-        CatalogEntry("Piper 西班牙语女声 Sharvard", "Piper + RVC/MeanVC2", 76_753_841L + 9_037_020L, "tts2"),
-        CatalogEntry("Piper 西班牙语男声 Davefx", "Piper + RVC/MeanVC2", 63_221_984L + 9_037_020L, "tts2"),
-        CatalogEntry("Pocket TTS 西班牙语包", "Pocket + RVC/MeanVC2", 126_033_928L, "tts2"),
-        CatalogEntry("Chatterbox 西班牙语质量包", "Chatterbox ONNX q4 + RVC/MeanVC2", 828_667_325L, "tts2"),
-        CatalogEntry("MeanVC2 实时套装", "MeanVC2", 73_853_418L, "mv2"),
-        CatalogEntry("MeanVC2 说话人编码器", "MeanVC2", 387_106_790L, "mv2extract"),
+        CatalogEntry("Piper 西班牙语女声 Sharvard", "Piper + RVC/MeanVC2",
+            com.taocrypt.micmask.tts.PiperProvider.catalog()
+                .first { it.id == "es_ES-sharvard-medium-f" }.downloadBytes, "tts2"),
+        CatalogEntry("Piper 西班牙语男声 Davefx", "Piper + RVC/MeanVC2",
+            com.taocrypt.micmask.tts.PiperProvider.catalog()
+                .first { it.id == "es_ES-davefx-medium" }.downloadBytes, "tts2"),
+        CatalogEntry("Pocket TTS 西班牙语包", "Pocket + RVC/MeanVC2",
+            com.taocrypt.micmask.tts.PocketProvider.PACK_SIZE, "tts2"),
+        CatalogEntry("Chatterbox 西班牙语质量包", "Chatterbox ONNX q4 + RVC/MeanVC2",
+            com.taocrypt.micmask.tts.ChatterboxProvider.PACK_BYTES, "tts2"),
+        CatalogEntry("MeanVC2 实时套装", "MeanVC2",
+            Mv2Import.STREAM.sumOf { it.size }, "mv2"),
+        CatalogEntry("MeanVC2 说话人编码器", "MeanVC2",
+            Mv2Import.SPEAKER.size, "mv2extract"),
     )
 }

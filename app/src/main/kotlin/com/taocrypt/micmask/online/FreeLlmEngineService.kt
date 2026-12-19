@@ -11,19 +11,14 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
 import com.taocrypt.micmask.MainActivity
 import com.taocrypt.micmask.tr
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import java.security.KeyStore
 import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
 import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
@@ -219,18 +214,9 @@ class FreeLlmEngineService : Service() {
         return hex
     }
 
-    private fun claveKeystore(): SecretKey {
-        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        val alias = "micmask-freellmapi-motor"
-        (ks.getEntry(alias, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
-        val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-        gen.init(KeyGenParameterSpec.Builder(alias,
-            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-            .setKeySize(256).build())
-        return gen.generateKey()
-    }
+    // No. 49 (B19): alias exacto de siempre, vía KeystoreAes; la clave
+    // de cifrado ya guardada sigue descifrándose con la misma clave.
+    private fun claveKeystore() = KeystoreAes.secretKey(KeystoreAes.ALIAS_FREELLM_MOTOR)
 
     private fun liberarWakeLock() {
         runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }

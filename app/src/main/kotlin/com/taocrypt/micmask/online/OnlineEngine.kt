@@ -1,17 +1,12 @@
 package com.taocrypt.micmask.online
 
 import android.content.Context
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
 import android.util.Base64
 import com.taocrypt.micmask.tr
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
-import java.security.KeyStore
 import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
@@ -49,25 +44,12 @@ object OnlineEngine {
 
     // ---------------------------------------------------------------- claves
 
-    private const val KEY_ALIAS = "micmask_online_keys"
+    // No. 49 (B19): alias exacto de siempre, vía KeystoreAes; las
+    // claves ya guardadas siguen descifrándose con la misma clave.
+    private const val KEY_ALIAS = KeystoreAes.ALIAS_ONLINE_KEYS
     private const val PREFS = "online_keys"
 
-    private fun secretKey(): SecretKey {
-        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (ks.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
-        val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-        gen.init(
-            KeyGenParameterSpec.Builder(
-                KEY_ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
-            )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .build(),
-        )
-        return gen.generateKey()
-    }
+    private fun secretKey() = KeystoreAes.secretKey(KEY_ALIAS)
 
     /** Guarda la clave cifrada (AES-GCM con clave del Keystore). */
     fun saveKey(ctx: Context, provider: String, key: String) {

@@ -117,6 +117,9 @@ object PiperProvider : TtsProvider {
     override fun languages(): List<String> = listOf("es-ES")
     override fun voices(ctx: Context): List<TtsVoice> = VOICES
 
+    /** Catálogo sin contexto, para pruebas y tamaños únicos (No. 49 B42). */
+    internal fun catalog(): List<TtsVoice> = VOICES
+
     fun dir(ctx: Context): File = File(ctx.filesDir, "tts/piper")
     private fun espeakDir(ctx: Context): File = File(dir(ctx), "espeak-ng-data")
     private fun modelFile(ctx: Context, voice: TtsVoice): File =

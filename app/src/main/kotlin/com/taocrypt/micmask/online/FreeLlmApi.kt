@@ -29,25 +29,11 @@ object FreeLlmApi {
         "google" to "google",
     )
 
-    /** Plataforma sugerida por prefijo de clave; "" si ambiguo. */
-    fun detectPlatform(key: String): String {
-        val k = key.trim()
-        return when {
-            k.startsWith("sk-ant-") -> "anthropic"
-            k.startsWith("sk-or-") -> "openrouter"
-            k.startsWith("sk-proj-") -> "openai"
-            k.startsWith("gsk_") -> "groq"
-            k.startsWith("AIza") -> "google"
-            k.startsWith("hf_") -> "huggingface"
-            k.startsWith("xai-") -> "xai"
-            k.startsWith("pplx-") -> "perplexity"
-            k.startsWith("nvapi-") -> "nvidia"
-            k.startsWith("csk-") -> "cerebras"
-            k.startsWith("fw_") -> "fireworks"
-            k.startsWith("ghp_") || k.startsWith("github_pat_") -> "github"
-            else -> ""
-        }
-    }
+    /**
+     * Plataforma sugerida por prefijo de clave; "" si ambiguo.
+     * No. 49 (B46): la tabla vive una sola vez en [KeyParser.PREFIX_RULES].
+     */
+    fun detectPlatform(key: String): String = KeyParser.platform(key.trim())
 
     data class AgentKey(val platform: String, val key: String, val label: String)
 

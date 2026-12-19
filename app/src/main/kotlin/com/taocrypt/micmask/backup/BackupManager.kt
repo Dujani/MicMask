@@ -42,19 +42,51 @@ object BackupManager {
 
     class Done(val manifest: BackupCodec.Manifest, val bytes: Long)
 
-    /** 备份到 SAF 文件（阻塞，IO 线程调用）。失败抛异常 */
-    fun backup(ctx: Context, uri: Uri): Done {
-        val t0 = System.currentTimeMillis()
-        val prefs = BackupCodec.PREF_FILES.associateWith { ctx.getSharedPreferences(it, 0).all }
-        val files = BackupCodec.ROOTS.flatMap { r ->
+    /**
+     * No. 48 (A62): clave de preferencia que parece secreto. Sin
+     * contraseña de copia no va en claro en el paquete.
+     */
+    internal fun isSecretPrefKey(key: String): Boolean {
+        val lk = key.lowercase()
+        return lk.contains("key") || lk.contains("token") || lk.contains("pass") ||
+            lk.contains("secret") || lk.contains("credential")
+    }
+
+    /**
+     * No. 49 (B43): creación de copia en un solo sitio. Antes la
+     * recolección de prefs/archivos y el empaquetado estaban clonados
+     * en [backup] (SAF, completa) y en BackupPlus.create (historial,
+     * completa/ligera, cifrado opcional). [complete] false = solo
+     * ajustes; [stripSecrets] quita las claves que parecen secreto
+     * (copia sin contraseña). Un solo instante [now] para la fecha
+     * legible y la del manifiesto. No cierra [out]: lo hace el llamador.
+     */
+    internal fun packBackup(
+        ctx: Context, out: java.io.OutputStream,
+        complete: Boolean, stripSecrets: Boolean,
+        now: Long = System.currentTimeMillis(),
+    ): BackupCodec.Manifest {
+        val prefs = BackupCodec.PREF_FILES.associateWith { f ->
+            val all = ctx.getSharedPreferences(f, 0).all
+            if (stripSecrets) all.filterKeys { !isSecretPrefKey(it) } else all
+        }
+        val files = if (!complete) emptyList() else BackupCodec.ROOTS.flatMap { r ->
             val d = rootDir(ctx, r) ?: return@flatMap emptyList()
             listRoot(d).map { (rel, f) -> BackupCodec.FileItem(r, rel, f) }
         }
-        val created = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", java.util.Locale.US).format(java.util.Date(t0))
+        val created = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", java.util.Locale.US)
+            .format(java.util.Date(now))
+        return BackupCodec.pack(out, BuildConfig.VERSION_NAME,
+            BuildConfig.VERSION_CODE.toLong(), now, created, prefs, files)
+    }
+
+    /** 备份到 SAF 文件（阻塞，IO 线程调用）。失败抛异常 */
+    fun backup(ctx: Context, uri: Uri): Done {
+        val t0 = System.currentTimeMillis()
         val counter = CountingOut((runCatching { ctx.contentResolver.openOutputStream(uri, "wt") }.getOrNull() ?: ctx.contentResolver.openOutputStream(uri))
             ?: throw java.io.IOException("openOutputStream null"))   // 有的文档提供方不支持 "wt"（截断）模式
         val m = counter.use { o ->
-            BackupCodec.pack(o, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toLong(), t0, created, prefs, files)
+            packBackup(ctx, o, complete = true, stripSecrets = false, now = t0)
         }
         L.i("备份与恢复：备份完成 配置键=${m.prefs.values.sum()} 文件=${m.roots.values.sumOf { it.files }} 包大小=${counter.n}B 耗时=${System.currentTimeMillis() - t0}ms")
         return Done(m, counter.n)
