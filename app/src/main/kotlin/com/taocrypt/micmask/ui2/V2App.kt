@@ -325,8 +325,8 @@ fun V2App(vm: MainViewModel) {
                     "importer" -> SubPage(tr("通用导入器"), { goBack(page) }, underScroll = true) { ImporterPage(vm, st) { openSub(it) } }
                     "voicedownload" -> SubPage(tr("界面：Descargar voces"), { goBack(page) }, underScroll = true) { VoiceDownloadPage(vm, st) }
                     "translate" -> SubPage(tr("Traducción local"), { goBack(page) }, underScroll = true) { TranslatePage(vm, st) }
-                    "online" -> SubPage(tr("ONLINE (Deepgram u OpenAI)"), { goBack(page) }, underScroll = true) { OnlinePage(vm, st) }
-                    "cloud" -> SubPage(tr("界面：NUBE"), { goBack(page) }, underScroll = true) { CloudPage(vm, st) }
+                    "online" -> SubPage(tr("ONLINE (Deepgram u OpenAI)"), { goBack(page) }, underScroll = true) { OnlinePage(vm, st) { openSub(it) } }
+                    "cloud" -> SubPage(tr("界面：NUBE"), { goBack(page) }, underScroll = true) { CloudPage(vm, st) { openSub(it) } }
                     "whitelist" -> SubPage(tr("目标应用"), { goBack(page) }, underScroll = true) { WhitelistPage(vm) }
                     "zygtargets" -> SubPage(tr("进程内供音目标应用"), { goBack(page) }, underScroll = true) { WhitelistPage(vm, zyg = true, restart = st.zygRestart) }
                     "theme" -> SubPage(tr("外观"), { goBack(page) }, underScroll = true) { ThemePage(ui) { openSub(it) } }
@@ -783,6 +783,15 @@ private fun MainTabs(vm: MainViewModel, st: UiState, ui: UiPrefs, page0: Int, on
                                 },
                                 statusSub = if (st.liveOn) tr("界面：Cambio de voz activo") else tr("界面：Listo para usar"))
                         }
+                        // No. 51D: CPU/RAM reales al principio de la
+                        // pantalla principal Cambiar voz (antes en el
+                        // panel FreeLLMAPI de Online, de donde se quitaron).
+                        if (page == 0) item(key = "cpu_ram") {
+                            Card(Modifier.fillMaxWidth().padding(PagePad)
+                                .padding(bottom = 12.dp)) {
+                                CpuRamGauges(Modifier.padding(vertical = 10.dp))
+                            }
+                        }
                         // No. 46 (A1): un solo cuerpo por pestaña — resumen
                         // de diseño sin controles duplicados y, en el mismo
                         // scroll, las secciones únicas (antes «clásicas»)
@@ -864,8 +873,18 @@ private fun SubPage(title: String, onBack: () -> Unit, underScroll: Boolean = fa
         }
     }
     Scaffold(containerColor = Color.Transparent, topBar = {
-        ChromeTopBar(title = title, hazeState = haze, scrollBehavior = null, large = false,
-            contentScrolled = { scrolledPx < -1f }, onBack = onBack)
+        // No. 51D: cabecera fija con fondo OPACO (mismo degradado del
+        // diseño, alfa 1, como la barra inferior de la No. 40). Antes la
+        // banda era translúcida y el contenido al hacer scroll se
+        // encimaba con el título NUBE/ONLINE y el botón de volver.
+        Box(Modifier.fillMaxWidth().background(
+            Brush.verticalGradient(listOf(
+                persColors().bg.copy(alpha = 1f),
+                persColors().bgEnd.copy(alpha = 1f))))) {
+            ChromeTopBar(title = title, hazeState = haze, scrollBehavior = null,
+                large = false,
+                contentScrolled = { scrolledPx < -1f }, onBack = onBack)
+        }
     }) { pad ->
         CompositionLocalProvider(LocalChromeHaze provides haze,
             LocalChromeTopInset provides (if (underScroll) pad.calculateTopPadding() else 0.dp)) {
@@ -1797,31 +1816,14 @@ private fun LazyListScope.aiPage(vm: MainViewModel, st: UiState, open: (String) 
         }
     }
     item(key = "repo_title") {
-        // 「去查看」跳来时：标题行主色底闪三下 + 轻微放大（同「添加仓库」高亮）
-        val hl = remember { androidx.compose.animation.core.Animatable(0f) }
-        val pulse = remember { androidx.compose.animation.core.Animatable(1f) }
-        val hlColor = MiuixTheme.colorScheme.primary
+        // No. 51D: título «Repositorio de modelos» y círculo de
+        // sincronización ocultos aquí; la gestión (añadir, reordenar,
+        // Actualizar todo) sigue en Ajustes -> Repositorio de modelos.
+        // La clave repo_title se conserva como ancla invisible para que
+        // «Ir a ver» (VoiceJump) siga aterrizando en la lista.
         val flashOn = VoiceJump.flash.value
-        LaunchedEffect(flashOn) {
-            if (!flashOn) return@LaunchedEffect
-            kotlinx.coroutines.delay(200)
-            repeat(3) {
-                kotlinx.coroutines.coroutineScope {
-                    launch { hl.animateTo(1f, androidx.compose.animation.core.tween(260)); hl.animateTo(0.2f, androidx.compose.animation.core.tween(340)) }
-                    launch { pulse.animateTo(1.03f, androidx.compose.animation.core.tween(260)); pulse.animateTo(1f, androidx.compose.animation.core.tween(340)) }
-                }
-            }
-            hl.animateTo(0f, androidx.compose.animation.core.tween(400))
-            VoiceJump.flash.value = false
-        }
-        Row(Modifier.graphicsLayer { scaleX = pulse.value; scaleY = pulse.value }
-            .clip(persShape()).background(hlColor.copy(alpha = 0.30f * hl.value)),
-            verticalAlignment = Alignment.CenterVertically) {
-            SmallTitle(tr("模型仓库"), Modifier.weight(1f))
-            IconButton(onClick = { vm.refreshRepo(com.taocrypt.micmask.repo.RepoRefreshGate.Kind.MANUAL) }, enabled = !st.repoLoading, modifier = Modifier.padding(end = 12.dp)) {
-                Icon(MiuixIcons.Refresh, tr("刷新"))
-            }
-        }
+        LaunchedEffect(flashOn) { if (flashOn) VoiceJump.flash.value = false }
+        Spacer(Modifier.height(1.dp))
     }
     if (st.repoMsg.isNotEmpty() || st.repoLoading) item {
         Text(if (st.repoLoading) tr("正在获取…") else st.repoMsg, Modifier.padding(horizontal = 28.dp, vertical = 4.dp), fontSize = persFontSize(14f), color = Summary)
@@ -1857,20 +1859,8 @@ private fun LazyListScope.aiPage(vm: MainViewModel, st: UiState, open: (String) 
         }
         n++
     }
-    item { SmallTitle(tr("更多")) }
-    item {
-        Card(Modifier.fillMaxWidth().padding(PagePad)) {
-            ArrowPreference(title = tr("本地加强"), summary = tr("引导录音、档案、A/B 对比、游戏预设与性能"), onClick = { open("localstudio") })
-            ArrowPreference(title = tr("通用导入器"), summary = tr("按文件头识别模型，兼容性与本地目录"), onClick = { open("importer") })
-            ArrowPreference(title = tr("提取音色"), summary = tr("录音或选音频提取声纹，基于 MeanVC2"), onClick = { open("mv2extract") })
-            ArrowPreference(title = tr("文件变声"), summary = tr("导入或录制音频整段转换，基于 RVC 合成"), onClick = { open("file") })
-            ArrowPreference(title = tr("Traducción local"), summary = tr("Habla una frase y escúchala traducida con tu voz clonada (ML Kit u Opus-MT)"), onClick = { open("translate") })
-            ArrowPreference(title = tr("ONLINE (Deepgram u OpenAI)"), summary = tr("Habla una frase y el proveedor elegido la traduce con tu voz clonada"), onClick = { open("online") })
-            ArrowPreference(title = tr("界面：NUBE"), summary = tr("Tu servidor reconoce y traduce la frase con tu voz clonada"), onClick = { open("cloud") })
-            ArrowPreference(title = tr("克隆语音朗读"), summary = tr("用西班牙语输入，用你的克隆语音朗读（Piper 或系统语音）"), onClick = { open("tts2") })
-            ArrowPreference(title = tr("文字转语音"), summary = tr("输入文字合成语音，基于 GPT-SoVITS 合成"), onClick = { open("tts") })
-        }
-    }
+    // No. 51D: la lista «Más» ya no va aquí; está unificada con
+    // «Otros» en Ajustes -> Otros, sin duplicar entradas.
 }
 
 /** 搜索词 + 仓库筛选后的仓库模型（分类之前） */
@@ -2916,9 +2906,20 @@ private fun LazyListScope.settingsPage(vm: MainViewModel, st: UiState, open: (St
             FoldContent(!f) { RepoSetting(vm, st) }
         }
     }
-    item { SmallTitle(tr("其他")) }
+    // No. 51D: «Más» (antes en la lista de voces) + «Otros» unificados
+    // aquí, en Ajustes -> Otros, todas las entradas sin duplicar.
+    item { SmallTitle(tr("Otros")) }
     item {
         Card(Modifier.fillMaxWidth().padding(PagePad)) {
+            ArrowPreference(title = tr("本地加强"), summary = tr("引导录音、档案、A/B 对比、游戏预设与性能"), onClick = { open("localstudio") })
+            ArrowPreference(title = tr("通用导入器"), summary = tr("按文件头识别模型，兼容性与本地目录"), onClick = { open("importer") })
+            ArrowPreference(title = tr("提取音色"), summary = tr("录音或选音频提取声纹，基于 MeanVC2"), onClick = { open("mv2extract") })
+            ArrowPreference(title = tr("文件变声"), summary = tr("导入或录制音频整段转换，基于 RVC 合成"), onClick = { open("file") })
+            ArrowPreference(title = tr("Traducción local"), summary = tr("Habla una frase y escúchala traducida con tu voz clonada (ML Kit u Opus-MT)"), onClick = { open("translate") })
+            ArrowPreference(title = tr("ONLINE (Deepgram u OpenAI)"), summary = tr("Habla una frase y el proveedor elegido la traduce con tu voz clonada"), onClick = { open("online") })
+            ArrowPreference(title = tr("界面：NUBE"), summary = tr("Tu servidor reconoce y traduce la frase con tu voz clonada"), onClick = { open("cloud") })
+            ArrowPreference(title = tr("克隆语音朗读"), summary = tr("用西班牙语输入，用你的克隆语音朗读（Piper 或系统语音）"), onClick = { open("tts2") })
+            ArrowPreference(title = tr("文字转语音"), summary = tr("输入文字合成语音，基于 GPT-SoVITS 合成"), onClick = { open("tts") })
             ArrowPreference(title = tr("外观"), summary = tr("深浅色、莫奈取色、底栏样式"), onClick = { open("theme") })
             ArrowPreference(title = tr("日志"), summary = tr("查看、筛选、导出日志"), onClick = { open("logs") })
             ArrowPreference(title = tr("界面：Diagnóstico por aplicación"), summary = tr("界面：WhatsApp, Discord, Telegram, COD Mobile y llamada: estado real y prueba guiada"), onClick = { open("appdiag") })

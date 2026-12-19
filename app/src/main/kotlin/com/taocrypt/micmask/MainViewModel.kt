@@ -5040,8 +5040,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _translate = MutableStateFlow(
         TranslateState(
             engine = prefs.getString("tr_engine", "mlkit") ?: "mlkit",
-            srcLang = prefs.getString("tr_src", "auto") ?: "auto",
-            dstLang = prefs.getString("tr_dst", "en") ?: "en",
+            srcLang = universalLangSrc(),
+            dstLang = universalLangDst(),
         )
     )
     val translate: StateFlow<TranslateState> = _translate.asStateFlow()
@@ -5068,10 +5068,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         trRefresh()
     }
 
+    /** No. 51D: par universal al arrancar. Antes cada estado leía su
+     *  propia clave (tr_/on_/cl_), así que un par divergente anterior a
+     *  la No. 46 seguía vivo en cada pantalla aunque el selector ya
+     *  escribiera las tres. Ahora los tres estados nacen del mismo par:
+     *  manda el de Traducción si existe; si no, el de Online; si no, el
+     *  de Nube. Nada se borra de prefs hasta el primer cambio. */
+    private fun universalLangSrc(): String =
+        prefs.getString("tr_src", null) ?: prefs.getString("on_src", null)
+            ?: prefs.getString("cl_src", null) ?: "auto"
+    private fun universalLangDst(): String =
+        prefs.getString("tr_dst", null) ?: prefs.getString("on_dst", null)
+            ?: prefs.getString("cl_dst", null) ?: "en"
+
     /** No. 46 (A38): un solo par Desde/Hacia compartido por Traducción,
      *  Online y NUBE. Cualquier cambio escribe las tres claves y actualiza
-     *  los tres estados; al actualizar no se pierde ningún par divergente
-     *  hasta el primer cambio, que sincroniza todo. */
+     *  los tres estados. */
     private fun setSharedLangs(src: String?, dst: String?) {
         val e = prefs.edit()
         if (src != null) { e.putString("tr_src", src); e.putString("on_src", src); e.putString("cl_src", src) }
@@ -5273,8 +5285,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         OnlineState(
             provider = prefs.getString("on_provider", "deepgram") ?: "deepgram",
             blocked = prefs.getBoolean("on_blocked", true),
-            srcLang = prefs.getString("on_src", "auto") ?: "auto",
-            dstLang = prefs.getString("on_dst", "en") ?: "en",
+            srcLang = universalLangSrc(),
+            dstLang = universalLangDst(),
             feminine = prefs.getBoolean("on_feminine", true),
             claudeModel = prefs.getString("on_claude_model", "claude-sonnet-4-5")
                 ?: "claude-sonnet-4-5",
@@ -5960,8 +5972,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             hostRentado = prefs.getString("cl_host_rentado", "") ?: "",
             portRentado = prefs.getInt("cl_port_rentado", 443),
             httpsRentado = prefs.getBoolean("cl_https_rentado", true),
-            srcLang = prefs.getString("cl_src", "auto") ?: "auto",
-            dstLang = prefs.getString("cl_dst", "en") ?: "en",
+            srcLang = universalLangSrc(),
+            dstLang = universalLangDst(),
         )
     )
     val cloud: StateFlow<CloudState> = _cloud.asStateFlow()

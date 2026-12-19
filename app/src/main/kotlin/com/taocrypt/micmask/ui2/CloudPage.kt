@@ -53,7 +53,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * y el audio solo se envía con consentimiento explícito de la sesión.
  */
 @Composable
-internal fun CloudPage(vm: MainViewModel, st: UiState) {
+internal fun CloudPage(vm: MainViewModel, st: UiState, open: (String) -> Unit = {}) {
     val ctx = LocalContext.current
     val cl by vm.cloud.collectAsStateWithLifecycle()
     val on by vm.online.collectAsStateWithLifecycle()
@@ -77,10 +77,6 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
         ActivityResultContracts.OpenDocument()) { vm.clSeedVcPickReference(it) }
     val busy = cl.busy.isNotEmpty()
     val noServer = cl.mode == "sin-servidor"
-
-    @Composable
-    fun Chip(label: String, selected: Boolean, onClick: () -> Unit) =
-        LangChip(label, selected, busy = busy, onClick = onClick)
 
     @Composable
     fun Field(
@@ -159,44 +155,42 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                     modifier = Modifier.padding(top = 4.dp))
                 Text(tr("界面：Prioridad"), fontSize = persFontSize(14f), color = Dim,
                     modifier = Modifier.padding(top = 8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                UniformChipGrid(
                     listOf(0 to tr("界面：Privacidad"), 1 to tr("界面：Latencia"),
-                        2 to tr("界面：Calidad"), 3 to tr("界面：Costo")).forEach { (v, label) ->
-                        Chip(label, com.taocrypt.micmask.AutoEnv.priority(ctx) == v) {
+                        2 to tr("界面：Calidad"), 3 to tr("界面：Costo")).map { (v, label) ->
+                        UniformChipItem(label, com.taocrypt.micmask.AutoEnv.priority(ctx) == v) {
                             com.taocrypt.micmask.AutoEnv.setPriority(ctx, v); autoTick++ }
-                    }
-                }
+                    }, busy = busy)
                 Text(tr("界面：Límite de gasto mensual (usos ONLINE)"), fontSize = persFontSize(14f), color = Dim,
                     modifier = Modifier.padding(top = 8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                UniformChipGrid(
                     listOf(0 to tr("界面：Sin límite"), 50 to "50", 200 to "200", 1000 to "1000")
-                        .forEach { (v, label) ->
-                            Chip(label, com.taocrypt.micmask.AutoEnv.spendLimit(ctx) == v) {
+                        .map { (v, label) ->
+                            UniformChipItem(label, com.taocrypt.micmask.AutoEnv.spendLimit(ctx) == v) {
                                 com.taocrypt.micmask.AutoEnv.setSpendLimit(ctx, v); autoTick++ }
-                        }
-                }
+                        }, busy = busy)
                 Text(tr("界面：Bloqueo manual de sesión en"), fontSize = persFontSize(14f), color = Dim,
                     modifier = Modifier.padding(top = 8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Chip(tr("界面：Apagada"), com.taocrypt.micmask.AutoEnv.sessionLock == null) {
-                        com.taocrypt.micmask.AutoEnv.sessionLock = null; autoTick++ }
-                    com.taocrypt.micmask.AutoEnv.Choice.entries.forEach { c ->
-                        Chip(c.name, com.taocrypt.micmask.AutoEnv.sessionLock == c) {
+                UniformChipGrid(
+                    listOf(UniformChipItem(tr("界面：Apagada"),
+                        com.taocrypt.micmask.AutoEnv.sessionLock == null) {
+                        com.taocrypt.micmask.AutoEnv.sessionLock = null; autoTick++ }) +
+                    com.taocrypt.micmask.AutoEnv.Choice.entries.map { c ->
+                        UniformChipItem(c.name, com.taocrypt.micmask.AutoEnv.sessionLock == c) {
                             com.taocrypt.micmask.AutoEnv.sessionLock = c; autoTick++ }
-                    }
-                }
+                    }, busy = busy)
                 Text(tr("界面：Perfiles"), fontSize = persFontSize(14f), color = Dim,
                     modifier = Modifier.padding(top = 8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Chip(tr("界面：Juego"), false) {
+                UniformChipGrid(listOf(
+                    UniformChipItem(tr("界面：Juego"), false) {
                         com.taocrypt.micmask.AutoEnv.setPriority(ctx, 1)
-                        com.taocrypt.micmask.AutoAppRules.set(ctx, "cod", 1, 5); autoTick++ }
-                    Chip(tr("界面：Llamada"), false) {
+                        com.taocrypt.micmask.AutoAppRules.set(ctx, "cod", 1, 5); autoTick++ },
+                    UniformChipItem(tr("界面：Llamada"), false) {
                         com.taocrypt.micmask.AutoEnv.setPriority(ctx, 0)
-                        com.taocrypt.micmask.AutoAppRules.set(ctx, "llamada_normal", 1, 5); autoTick++ }
-                    Chip(tr("界面：Transmisión"), false) {
-                        com.taocrypt.micmask.AutoEnv.setPriority(ctx, 2); autoTick++ }
-                }
+                        com.taocrypt.micmask.AutoAppRules.set(ctx, "llamada_normal", 1, 5); autoTick++ },
+                    UniformChipItem(tr("界面：Transmisión"), false) {
+                        com.taocrypt.micmask.AutoEnv.setPriority(ctx, 2); autoTick++ },
+                ), busy = busy)
                 val histAll = remember(autoTick) { com.taocrypt.micmask.AutoEnv.history(ctx) }
                 Text(tr("界面：Estadísticas") + ": LOCAL " +
                     histAll.count { it.contains("|LOCAL|") } + " · ONLINE " +
@@ -244,25 +238,23 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                             fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold))
                         Text(tr("界面：Elegido") + ": " + dec.choice.name + " · " + tr(dec.reasonKey),
                             fontSize = persFontSize(14f), color = Dim)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(top = 4.dp)) {
-                            listOf(0 to tr("界面：AUTOMÁTICO"), 1 to "LOCAL", 2 to "ONLINE",
-                                3 to tr("界面：NUBE")).forEach { (v, label) ->
-                                Chip(label, rule == v) {
-                                    com.taocrypt.micmask.AutoAppRules.set(ctx, t.id, v, prio); tick++
-                                }
-                            }
+                        Box(Modifier.padding(top = 4.dp)) {
+                            UniformChipGrid(
+                                listOf(0 to tr("界面：AUTOMÁTICO"), 1 to "LOCAL", 2 to "ONLINE",
+                                    3 to tr("界面：NUBE")).map { (v, label) ->
+                                    UniformChipItem(label, rule == v) {
+                                        com.taocrypt.micmask.AutoAppRules.set(ctx, t.id, v, prio); tick++
+                                    }
+                                }, busy = busy)
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                            modifier = Modifier.padding(top = 4.dp)) {
-                            Text(tr("界面：Prioridad"), fontSize = persFontSize(14f), color = Dim)
-                            (1..5).forEach { p ->
-                                Chip("$p", prio == p) {
+                        Text(tr("界面：Prioridad"), fontSize = persFontSize(14f), color = Dim,
+                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                        UniformChipGrid(
+                            (1..5).map { p ->
+                                UniformChipItem("$p", prio == p) {
                                     com.taocrypt.micmask.AutoAppRules.set(ctx, t.id, rule, p); tick++
                                 }
-                            }
-                        }
+                            }, busy = busy)
                     }
                 }
             }
@@ -295,17 +287,14 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
         AnchorBox("cloud-server") { SmallTitle(tr("Dónde corre tu servidor")) }
         Card(Modifier.fillMaxWidth().padding(Pad2)) {
             Column(Modifier.padding(16.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.weight(1f)) {
-                        Chip(tr("Casa"), cl.mode == "casa") { vm.clSetMode("casa"); tokenInput = "" }
-                    }
-                    Box(Modifier.weight(1f)) {
-                        Chip(tr("Rentado"), cl.mode == "rentado") { vm.clSetMode("rentado"); tokenInput = "" }
-                    }
-                    Box(Modifier.weight(1f)) {
-                        Chip(tr("Sin servidor"), noServer) { vm.clSetMode("sin-servidor"); tokenInput = "" }
-                    }
-                }
+                UniformChipGrid(listOf(
+                    UniformChipItem(tr("Casa"), cl.mode == "casa") {
+                        vm.clSetMode("casa"); tokenInput = "" },
+                    UniformChipItem(tr("Rentado"), cl.mode == "rentado") {
+                        vm.clSetMode("rentado"); tokenInput = "" },
+                    UniformChipItem(tr("Sin servidor"), noServer) {
+                        vm.clSetMode("sin-servidor"); tokenInput = "" },
+                ), busy = busy)
                 Text(
                     when (cl.mode) {
                         "casa" -> tr("Casa: el servidor corre en tu computadora y el teléfono llega por tu red local o Tailscale, sin abrir puertos a internet. CPU basta para frases; GPU solo si la tienes.")
@@ -508,20 +497,39 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                 }
             }
 
-            // ---- Módulos NUBE uno por uno (No. 23) ----
+            // ---- Módulos NUBE uno por uno (No. 23); No. 51D: la lista
+            // larga queda oculta/colapsada tras un botón, sin perder la
+            // comprobación: el resumen dice el estado y al abrir se ve
+            // módulo por módulo igual que antes.
             SmallTitle(tr("Módulos de tu servidor"))
             Card(Modifier.fillMaxWidth().padding(Pad2)) {
                 Column(Modifier.padding(16.dp)) {
+                    var showModules by remember { mutableStateOf(false) }
+                    val modulesTotal =
+                        com.taocrypt.micmask.models.EngineCatalog.CLOUD_MODULES.size
+                    val modulesInstalled = if (cl.connected)
+                        com.taocrypt.micmask.models.EngineCatalog.CLOUD_MODULES
+                            .count { it.id in cl.modulesInstalled } else 0
                     Text(
                         when {
                             noServer -> tr("Sin servidor: los módulos se instalan uno por uno en tu Casa o Rentado con Docker; aquí se verá cuáles están instalados de verdad.")
                             cl.connected -> tr("Conectado") + " · " + cl.gpuText +
                                 (if (cl.ramText.isNotEmpty()) " · " + cl.ramText else "") +
-                                " · " + tr("Latencia: {0} ms", cl.latencyMs)
+                                " · " + tr("Latencia: {0} ms", cl.latencyMs) +
+                                " · " + tr("{0} de {1} módulos instalados",
+                                    modulesInstalled, modulesTotal)
                             else -> tr("Configurado, sin conectar: prueba la conexión para ver módulos, GPU, RAM y latencia reales.")
                         },
                         fontSize = persFontSize(14f), color = Dim,
                     )
+                    Spacer(Modifier.height(10.dp))
+                    TextButton(
+                        if (showModules) tr("Ocultar módulos de tu servidor")
+                        else tr("Ver módulos de tu servidor ({0})", modulesTotal),
+                        onClick = { showModules = !showModules },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (showModules) {
                     Spacer(Modifier.height(8.dp))
                     com.taocrypt.micmask.models.EngineCatalog.CLOUD_MODULES.forEach { m ->
                         val installed = cl.connected && m.id in cl.modulesInstalled
@@ -544,49 +552,14 @@ internal fun CloudPage(vm: MainViewModel, st: UiState) {
                             )
                         }
                     }
+                    }
                 }
             }
 
-            // ---- Idiomas ----
+            // ---- Idiomas: par universal, sin selector duplicado ----
             SmallTitle(tr("Idiomas"))
             Card(Modifier.fillMaxWidth().padding(Pad2)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(tr("Desde"), fontSize = persFontSize(14f), color = Dim)
-                    Row(
-                        Modifier.padding(top = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Chip(langName("auto"), cl.srcLang == "auto") { vm.clSetSrc("auto") }
-                        Chip(langName("es"), cl.srcLang == "es") { vm.clSetSrc("es") }
-                        Chip(langName("en"), cl.srcLang == "en") { vm.clSetSrc("en") }
-                    }
-                    Row(
-                        Modifier.padding(top = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        LangSrcExtra.forEach { code ->
-                            Chip(langName(code), cl.srcLang == code) { vm.clSetSrc(code) }
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Text(tr("Hacia"), fontSize = persFontSize(14f), color = Dim)
-                    Row(
-                        Modifier.padding(top = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        LangDstRow1.forEach { code ->
-                            Chip(langName(code), cl.dstLang == code) { vm.clSetDst(code) }
-                        }
-                    }
-                    Row(
-                        Modifier.padding(top = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        LangDstRow2.forEach { code ->
-                            Chip(langName(code), cl.dstLang == code) { vm.clSetDst(code) }
-                        }
-                    }
-                }
+                UniversalLangSummary(cl.srcLang, cl.dstLang) { open("translate") }
             }
 
             // ---- Frase ----

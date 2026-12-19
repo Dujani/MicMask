@@ -114,46 +114,18 @@ internal fun TranslatePage(vm: MainViewModel, st: UiState) {
             }
         }
 
-        // ---- Idiomas ----
+        // ---- Idiomas: único selector del par universal ----
+        // Había un selector igual en Traducción (fase 7), Online (fase 8)
+        // y Nube (fase 10); desde la No. 46 el par ya era el mismo dato
+        // (setSharedLangs), pero verlo en tres pantallas hacía parecer
+        // tres pares distintos. No. 51D: selector solo aquí; Online y
+        // Nube muestran el par vigente con botón a esta pantalla.
         SmallTitle(tr("Idiomas"))
         Card(Modifier.fillMaxWidth().padding(Pad2)) {
-            Column(Modifier.padding(16.dp)) {
-                Text(tr("Desde"), fontSize = persFontSize(14f), color = Dim)
-                Row(
-                    Modifier.padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Chip(langName("auto"), trState.srcLang == "auto") { vm.trSetSrc("auto") }
-                    Chip(langName("es"), trState.srcLang == "es") { vm.trSetSrc("es") }
-                    Chip(langName("en"), trState.srcLang == "en") { vm.trSetSrc("en") }
-                }
-                Row(
-                    Modifier.padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    LangSrcExtra.forEach { code ->
-                        Chip(langName(code), trState.srcLang == code) { vm.trSetSrc(code) }
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Text(tr("Hacia"), fontSize = persFontSize(14f), color = Dim)
-                Row(
-                    Modifier.padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    LangDstRow1.forEach { code ->
-                        Chip(langName(code), trState.dstLang == code) { vm.trSetDst(code) }
-                    }
-                }
-                Row(
-                    Modifier.padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    LangDstRow2.forEach { code ->
-                        Chip(langName(code), trState.dstLang == code) { vm.trSetDst(code) }
-                    }
-                }
-            }
+            UniversalLangSelector(
+                trState.srcLang, trState.dstLang, busy = busy,
+                onSrc = { vm.trSetSrc(it) }, onDst = { vm.trSetDst(it) },
+            )
         }
 
         // ---- Paquetes de un toque ----

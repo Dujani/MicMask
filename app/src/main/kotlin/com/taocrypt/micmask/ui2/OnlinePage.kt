@@ -2,8 +2,6 @@ package com.taocrypt.micmask.ui2
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import android.app.ActivityManager
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -56,7 +53,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * audio solo se envía con tu consentimiento explícito de la sesión.
  */
 @Composable
-internal fun OnlinePage(vm: MainViewModel, st: UiState) {
+internal fun OnlinePage(vm: MainViewModel, st: UiState, open: (String) -> Unit = {}) {
     val ctx = LocalContext.current
     val on by vm.online.collectAsStateWithLifecycle()
     val t2 by vm.tts2.collectAsStateWithLifecycle()
@@ -79,63 +76,27 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
         LangChip(label, selected, busy = busy, onClick = onClick)
 
     // No. 45: Panel de control FreeLLMAPI con datos reales del motor interno.
-    @Composable
-    fun Gauge(label: String, pct: Int?, detail: String, proximamente: Boolean) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(horizontal = 4.dp)) {
-            Box(contentAlignment = Alignment.Center) {
-                val track = MiuixTheme.colorScheme.secondaryContainer
-                val arc = MiuixTheme.colorScheme.primary
-                Canvas(Modifier.padding(2.dp).size(96.dp)) {
-                    drawArc(track, 135f, 270f, false,
-                        style = Stroke(width = 10f))
-                    if (pct != null) drawArc(arc, 135f, 270f * pct.coerceIn(0, 100) / 100f,
-                        false, style = Stroke(width = 10f))
-                }
-                Text(if (pct != null) "$pct %" else "—", fontSize = persFontSize(17f),
-                    fontWeight = persFontWeight(FontWeight.SemiBold))
-            }
-            Text(label, fontSize = persFontSize(14f),
-                fontWeight = persFontWeight(FontWeight.SemiBold))
-            Text(detail, fontSize = persFontSize(11f), color = Dim)
-            if (proximamente) Text(tr("PRÓXIMAMENTE"), fontSize = persFontSize(11f),
-                color = Color(0xFFE5484D), fontWeight = persFontWeight(FontWeight.SemiBold))
-        }
-    }
-
+    // No. 51D: los medidores CPU/RAM ya no van aquí; están al principio
+    // de la pantalla principal Cambiar voz (CpuRamGauges en SharedUi).
     @Composable
     fun FreeLlmPanel() {
         var tick by remember { mutableStateOf(0) }
         var pingMs by remember { mutableStateOf(-1L) }
-        var cpuPct by remember { mutableStateOf<Int?>(null) }
         LaunchedEffect(on.freeLlmOn) {
-            var lastCpu = android.os.Process.getElapsedCpuTime()
-            var lastWall = android.os.SystemClock.elapsedRealtime()
             while (true) {
                 kotlinx.coroutines.delay(1000)
                 tick++
                 if (on.freeLlmOn) {
                     pingMs = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         com.taocrypt.micmask.online.FreeLlmEngineService.pingMs() }
-                    val cpu = android.os.Process.getElapsedCpuTime()
-                    val wall = android.os.SystemClock.elapsedRealtime()
-                    val cores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
-                    if (wall > lastWall) cpuPct =
-                        (((cpu - lastCpu).toFloat() / (wall - lastWall)) / cores * 100)
-                            .toInt().coerceIn(0, 100)
-                    lastCpu = cpu; lastWall = wall
-                } else { pingMs = -1L; cpuPct = null }
+                } else { pingMs = -1L }
             }
         }
-        val estadoMotor = if (!on.freeLlmOn) "DETENIDO"
+        // tick (cada segundo) refresca estado y tiempo activo del motor.
+        val estadoMotor = remember(tick, on.freeLlmOn) {
+            if (!on.freeLlmOn) "DETENIDO"
             else com.taocrypt.micmask.online.FreeLlmEngineService.estado
-        val mem = remember(tick) {
-            val am = ctx.getSystemService(ActivityManager::class.java)
-            val mi = ActivityManager.MemoryInfo(); am?.getMemoryInfo(mi); mi }
-        val ramPct = if (mem.totalMem > 0)
-            ((mem.totalMem - mem.availMem) * 100 / mem.totalMem).toInt() else null
-        val ramGb = "%.1f / %.1f GB".format(
-            (mem.totalMem - mem.availMem) / 1073741824.0, mem.totalMem / 1073741824.0)
+        }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -154,14 +115,6 @@ internal fun OnlinePage(vm: MainViewModel, st: UiState) {
                 fontWeight = persFontWeight(FontWeight.SemiBold),
                 modifier = Modifier.weight(1f))
             Chip(tr(estadoMotor), estadoMotor == "ACTIVO") {}
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            Box(Modifier.weight(1f)) {
-                Gauge("CPU", cpuPct,
-                    if (cpuPct != null) tr("proceso MicMask") else tr("sin datos"),
-                    cpuPct == null)
-            }
-            Box(Modifier.weight(1f)) { Gauge("RAM", ramPct, ramGb, false) }
         }
         Spacer(Modifier.height(8.dp))
         Text(tr("Servidor local online"), fontSize = persFontSize(14f),
@@ -196,7 +149,7 @@ Chip(if (pingMs >= 0) tr("Red {0} ms", pingMs) else tr("Red sin datos"),
         fun RowScope.ServerCard(id: String, titulo: String, subtitulo: String,
                        detalle: String, proximamente: Boolean) {
             val sel = tipo == id
-            Box(Modifier.weight(1f).clip(persShape())
+            Box(Modifier.weight(1f).height(136.dp).clip(persShape())
                 .background(if (sel) MiuixTheme.colorScheme.primaryContainer
                     else MiuixTheme.colorScheme.secondaryContainer)
                 .border(if (sel) 2.dp else 1.dp,
@@ -207,13 +160,16 @@ Chip(if (pingMs >= 0) tr("Red {0} ms", pingMs) else tr("Red sin datos"),
                     Text(if (sel) "✓" else "○", fontSize = persFontSize(17f),
                         color = MiuixTheme.colorScheme.primary)
                     Text(tr(titulo), fontSize = persFontSize(11f),
-                        fontWeight = persFontWeight(FontWeight.SemiBold))
+                        fontWeight = persFontWeight(FontWeight.SemiBold),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Text(tr(subtitulo), fontSize = persFontSize(11f),
-                        color = MiuixTheme.colorScheme.primary)
+                        color = MiuixTheme.colorScheme.primary,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     if (proximamente) Text(tr("PRÓXIMAMENTE"),
                         fontSize = persFontSize(11f), color = Color(0xFFE5484D),
                         fontWeight = persFontWeight(FontWeight.SemiBold))
-                    Text(tr(detalle), fontSize = persFontSize(11f), color = Dim)
+                    Text(tr(detalle), fontSize = persFontSize(11f), color = Dim,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
         }
@@ -226,6 +182,7 @@ Chip(if (pingMs >= 0) tr("Red {0} ms", pingMs) else tr("Red sin datos"),
                 "Sin IA local instalada", true)
             ServerCard("HIBRIDO", "Servidor híbrido", "Online ahora",
                 "Local aún no conectado", true)
+            Spacer(Modifier.weight(1f)) // 4ª columna: mismo tamaño de celda
         }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -239,18 +196,18 @@ Chip(if (pingMs >= 0) tr("Red {0} ms", pingMs) else tr("Red sin datos"),
             on.freeLlmCatalogEndpoints, on.freeLlmCatalogProviders),
             Modifier.padding(top = 4.dp), fontSize = persFontSize(11f), color = Dim)
         Row(Modifier.fillMaxWidth().padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f).clip(persShape())
-                .background(MiuixTheme.colorScheme.secondaryContainer).padding(12.dp)) {
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.weight(1f).height(156.dp).clip(persShape())
+                .background(MiuixTheme.colorScheme.secondaryContainer).padding(8.dp)) {
                 Text(tr("Endpoints"), fontSize = persFontSize(14f),
                     fontWeight = persFontWeight(FontWeight.SemiBold))
-                Text("/v1/chat/completions · /v1/models",
-                    fontSize = persFontSize(14f), color = Dim)
+                Text("/v1/chat/\ncompletions\n/v1/models",
+                    fontSize = persFontSize(11f), color = Dim)
                 Text(tr("Rutas del motor interno"),
                     fontSize = persFontSize(11f), color = Dim)
             }
-            Column(Modifier.weight(1f).clip(persShape())
-                .background(MiuixTheme.colorScheme.secondaryContainer).padding(12.dp)) {
+            Column(Modifier.weight(1f).height(156.dp).clip(persShape())
+                .background(MiuixTheme.colorScheme.secondaryContainer).padding(8.dp)) {
                 Text(tr("Agentes utilizables"), fontSize = persFontSize(14f),
                     fontWeight = persFontWeight(FontWeight.SemiBold))
                 Text(on.freeLlmAgents.size.toString(), fontSize = persFontSize(20f),
@@ -262,6 +219,8 @@ Chip(if (pingMs >= 0) tr("Red {0} ms", pingMs) else tr("Red sin datos"),
                     .ifEmpty { tr("sin configurar") }),
                     fontSize = persFontSize(11f), color = Dim)
             }
+            Spacer(Modifier.weight(1f)) // rejilla de 4 columnas
+            Spacer(Modifier.weight(1f))
         }
     }
 
@@ -470,23 +429,23 @@ Chip(if (pingMs >= 0) tr("Red {0} ms", pingMs) else tr("Red sin datos"),
                         Modifier.padding(top = 4.dp), fontSize = persFontSize(14f), color = Dim)
                 Spacer(Modifier.height(10.dp))
                 Text(tr("Modelo: auto o uno real detectado por el motor"), fontSize = persFontSize(14f), color = Dim)
-                Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Chip("auto", on.freeLlmModel == "auto") { vm.onSetFreeLlmModel("auto") }
-                }
-                if (on.freeLlmModels.size > 12)
-                    Text(tr("+{0} modelos más", on.freeLlmModels.size - 12),
-                        Modifier.padding(top = 4.dp), fontSize = persFontSize(11f), color = Dim)
-                if (on.freeLlmModels.isNotEmpty()) {
-                    Spacer(Modifier.height(6.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        on.freeLlmModels.take(12).chunked(2).forEach { row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                row.forEach { m -> Chip(m, on.freeLlmModel == m) {
-                                    vm.onSetFreeLlmModel(m) } }
-                            }
-                        }
-                    }
-                }
+                Spacer(Modifier.height(6.dp))
+                // No. 51D: modelos en rejilla uniforme de 4 columnas,
+                // incluido el «+N modelos más» como celda del mismo
+                // tamaño (informativa). Sin el «auto» duplicado de antes:
+                // va dentro de la lista detectada, o solo si aún no hay
+                // modelos detectados.
+                UniformChipGrid(
+                    (if (on.freeLlmModels.isEmpty()) listOf("auto")
+                     else on.freeLlmModels.take(12)).map { m ->
+                        UniformChipItem(m, on.freeLlmModel == m) {
+                            vm.onSetFreeLlmModel(m) }
+                    } + if (on.freeLlmModels.size > 12) listOf(
+                        UniformChipItem(
+                            tr("+{0} modelos más", on.freeLlmModels.size - 12),
+                            selected = false, enabled = false),
+                    ) else emptyList(),
+                    busy = busy, cellHeight = 52.dp, fontSizeSp = 11f)
                 if (on.freeLlmStatus.isNotEmpty())
                     Text(on.freeLlmStatus, Modifier.padding(top = 8.dp),
                         fontSize = persFontSize(14f), color = Dim)
@@ -593,46 +552,10 @@ Chip(if (pingMs >= 0) tr("Red {0} ms", pingMs) else tr("Red sin datos"),
             }
         }
 
-        // ---- Idiomas ----
+        // ---- Idiomas: par universal, sin selector duplicado ----
         SmallTitle(tr("Idiomas"))
         Card(Modifier.fillMaxWidth().padding(Pad2)) {
-            Column(Modifier.padding(16.dp)) {
-                Text(tr("Desde"), fontSize = persFontSize(14f), color = Dim)
-                Row(
-                    Modifier.padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Chip(langName("auto"), on.srcLang == "auto") { vm.onSetSrc("auto") }
-                    Chip(langName("es"), on.srcLang == "es") { vm.onSetSrc("es") }
-                    Chip(langName("en"), on.srcLang == "en") { vm.onSetSrc("en") }
-                }
-                Row(
-                    Modifier.padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    LangSrcExtra.forEach { code ->
-                        Chip(langName(code), on.srcLang == code) { vm.onSetSrc(code) }
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Text(tr("Hacia"), fontSize = persFontSize(14f), color = Dim)
-                Row(
-                    Modifier.padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    LangDstRow1.forEach { code ->
-                        Chip(langName(code), on.dstLang == code) { vm.onSetDst(code) }
-                    }
-                }
-                Row(
-                    Modifier.padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    LangDstRow2.forEach { code ->
-                        Chip(langName(code), on.dstLang == code) { vm.onSetDst(code) }
-                    }
-                }
-            }
+            UniversalLangSummary(on.srcLang, on.dstLang) { open("translate") }
         }
 
         // ---- Frase ----
