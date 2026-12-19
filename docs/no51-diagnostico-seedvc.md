@@ -1,56 +1,33 @@
-# No. 51 — Diagnóstico + Seed-VC en servidor + manual (es.51/vc256)
+# No. 51 — Diagnóstico + Seed-VC en servidor + manual + reorganización (es.51/vc256)
 
-Base: No. 50 `efdb1c5` (es.50/vc255). Serie posterior a la 46–50 ya cerrada:
-diagnóstico ampliado, Seed-VC solo en servidor si viable, manual completo
-en español y guía de sincronización con el proyecto original. Autorizada por
-Dujani pese al aviso. Cada frente en su clon/rama; `main` y README intactos;
-nada instalado ni publicado sin autorización expresa de la versión.
+Base: No. 50 `efdb1c5` (es.50/vc255). Autorizada por Dujani pese al aviso.
+Rama `fase51-diagnostico-seedvc`, integrada por cherry-pick de los cuatro
+frentes locales conservando todo; conflictos solo en `i18n/en.json` y
+`i18n/es.json` (unión de claves, sin perder ninguna: 3.941 claves ES/EN).
+`main` y README intactos; nada instalado; nunca `emulator-5554`.
 
-| Frente | Alcance | Estado |
-|---|---|---|
-| A | Diagnóstico ampliado en la aplicación | En marcha (frente A) |
-| B | Seed-VC solo en servidor (Casa/Rentado), viabilidad y módulo NUBE | En marcha (frente B) |
-| C | Manual español completo buscable en la app + `docs/manual-es.md` + guía upstream + bump es.51/vc256 + WhatsNew No. 51 | Este frente (`fase51c-manual`) |
+| Frente | Commit origen | Integrado | Resultado |
+|---|---|---|---|
+| A | `23f900c` | `dec4208` | Diagnóstico por aplicación (WhatsApp/Discord/Telegram/COD/llamada): estado real de Shizuku/micrófono, latencia medida o «sin medir», prueba guiada con resultado registrado por el usuario, historial e informe sin secretos. Detalle: `docs/no51-diagnostico-aplicacion.md` |
+| B | `cfd3721` | `55351d8` | Seed-VC solo servidor NUBE Casa/Rentado: endpoint backend real, cliente con progreso por bytes y errores completos; sin servidor, PRÓXIMAMENTE en rojo con motivo. Nunca local ni en llamadas. Detalle: `docs/no51b-seedvc.md` |
+| C | `413504c` | `68fd059` | Manual español completo buscable en la app (insensible a acentos) + `docs/manual-es.md` + guía de sincronización upstream + bump es.51/vc256 + WhatsNew No. 51 |
+| D | `2d9bf6d` | `586e360` | Reorganización UI: botones uniformes en 4 columnas, CPU/RAM reales en la pantalla principal Cambiar voz, un único selector universal de idiomas, Más+Otros unificados en Ajustes → Otros, módulos del servidor colapsados, cabecera de subpágina opaca. Detalle: `docs/no51d-reorganizacion-ui.md` |
 
-## Frente A — Diagnóstico (esqueleto)
+## Límites honestos
 
-- [ ] Informe de diagnóstico en un toque: versión, voz activa, modo de
-      funcionamiento, latencia y bloques perdidos, estado de descargas,
-      ONLINE (proveedor activo, sin claves), NUBE (modo y latencia medida),
-      actualizador (última comprobación y resultado) y espacio libre.
-- [ ] Sin secretos: nunca claves, tokens ni grabaciones en el informe;
-      exportable junto al paquete de registros existente.
-- [ ] Cada dato medido de verdad o marcado «sin medir»; nada simulado.
-- [ ] Tests de redacción (sin claves) y de formato; comprobación en el
-      RedMagic pendiente de declarar.
-
-## Frente B — Seed-VC solo en servidor (esqueleto)
-
-- [ ] Viabilidad escrita antes de prometer: requisitos de GPU/RAM del
-      servidor, licencia, latencia de ida y vuelta esperada y por qué no va
-      en el teléfono ni en llamadas en tiempo real.
-- [ ] Módulo en NUBE (Casa/Rentado) con estado real de instalación,
-      GPU/RAM y latencia medida; sin servidor, **PRÓXIMAMENTE** en rojo con
-      el motivo.
-- [ ] Consentimiento y aviso de privacidad: el audio sale hacia el servidor
-      del usuario; nada se envía sin activarlo.
-- [ ] Prueba con servidor real del usuario antes de afirmar que funciona;
-      sin servidor de prueba, se declara no comprobado.
-
-## Frente C — Manual y guías (este frente)
-
-- Manual en español completo dentro de la app (Ajustes → Otros → Tutorial
-  de uso) con buscador insensible a mayúsculas y acentos; cubre voz,
-  extraer, descargas, online, nube, actualización, diagnóstico, Seed-VC en
-  servidor y privacidad, además de las secciones base.
-- `docs/manual-es.md`: mismo contenido completo en el repositorio.
-- `docs/guia-sincronizar-upstream.md`: método alpha.14, conflictos típicos
-  y reglas para no perder el fork.
-- Bump es.51/vc256 y WhatsNew No. 51 numerado ES/EN (diagnóstico, Seed-VC
-  servidor, manual).
+- El diagnóstico no prueba nada por sí solo: el resultado por aplicación lo
+  registra el usuario tras probarlo; la latencia es la estimada por el motor
+  en vivo, no extremo a extremo.
+- Seed-VC es experimental (repositorio archivado) y no se ha probado contra
+  un servidor real de Dujani ni con pesos reales; sin servidor configurado
+  se muestra PRÓXIMAMENTE en rojo y no se envía nada.
+- Textos nuevos de A/B/D solo en español e inglés; el resto de idiomas cae
+  a inglés por la cadena existente de `I18n`.
 
 ## Pendiente en el RedMagic
 
-Manual buscable (buscar «nube», «privacidad», sin resultados, borrar),
-diagnóstico del frente A, Seed-VC del frente B con servidor real si lo hay,
-y diseños/Personalización sin regresión.
+Diagnóstico por aplicación con prueba real en cada destino, Seed-VC con
+servidor Casa/Rentado real si lo hay, manual buscable (buscar «nube»,
+«privacidad», sin resultados), reorganización (4 columnas, CPU/RAM en
+principal, idiomas único, Ajustes → Otros) y diseños/Personalización sin
+regresión.
