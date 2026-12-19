@@ -129,3 +129,11 @@ Haze, Haze Materials, Miuix y Lottie Compose son Apache-2.0 y se
 redistribuyen dentro de la APK con atribución en `NOTICE.md` y en
 Acerca de → Referencias. La composición `omega_wave.json` es local y
 generada para MicMask; no contiene assets de terceros.
+
+
+## Verificación final No. 42
+
+- Build CI 50443621754 y Visual CI 50443605570 (emulador API 36) verdes en HEAD 6035be9.
+- APK CI arm64: 83.435.023 bytes, SHA-256 d46fee668287aabca5383a8adaebaba4a9a0eb37ba64cbf366beaf810c619419; verificador OMEGA verified:true (motores en DEX, .so Filament/gltfio, omega_wave).
+- Capturas reales 01-30: SSIM medio 0,143, DeltaE medio 29,93, clase E, DIFFERENCES_DETECTED; sin 1:1.
+- Filament en GPU por software aborta (fxaa/blitLow); respaldo solo emulador, 3D completo en hardware ARM64 pendiente de comprobación en RedMagic.

@@ -13,7 +13,7 @@
         "androidx.compose.ui",
         "androidx.compose.runtime"
       ],
-      "integration_state": "EMBEDDED_NOT_VERIFIED",
+      "integration_state": "EMBEDDED_VERIFIED",
       "license": "Apache-2.0",
       "limitations": "Real blur Android 12+; older versions use fallback tint.",
       "name": "Haze",
@@ -38,7 +38,7 @@
       "dependencies": [
         "dev.chrisbanes.haze:haze:1.7.3"
       ],
-      "integration_state": "EMBEDDED_NOT_VERIFIED",
+      "integration_state": "EMBEDDED_VERIFIED",
       "license": "Apache-2.0",
       "limitations": "Experimental materials API in 1.7.3; isolated behind omegaHazeStyle adapter.",
       "name": "Haze Materials",
@@ -64,7 +64,7 @@
         "top.yukonga.miuix.kmp:miuix-ui:0.9.4",
         "androidx.compose.ui"
       ],
-      "integration_state": "EMBEDDED_NOT_VERIFIED",
+      "integration_state": "EMBEDDED_VERIFIED",
       "license": "Apache-2.0",
       "limitations": "Liquid-glass RuntimeShader path requires Android 13+; fallback remains Haze/soft glass.",
       "name": "Miuix Blur",
@@ -89,7 +89,7 @@
         "com.airbnb.android:lottie:6.7.1",
         "androidx.compose.ui"
       ],
-      "integration_state": "EMBEDDED_NOT_VERIFIED",
+      "integration_state": "EMBEDDED_VERIFIED",
       "license": "Apache-2.0",
       "limitations": "Animation pauses when inactive/background; fixed frame in Visual CI for deterministic comparison.",
       "local_resource": "app/src/main/res/raw/omega_wave.json",
@@ -132,7 +132,7 @@
       },
       "apk_location": "classes*.dex (io/github/sceneview/, com/google/android/filament/) + lib/arm64-v8a/libfilament-jni.so and related .so",
       "selection": "REQUIRED",
-      "integration_state": "EMBEDDED_NOT_VERIFIED",
+      "integration_state": "EMBEDDED_VERIFIED",
       "redistribution": "allowed_apache_2_0_with_notice",
       "offline": true,
       "limitations": "On-demand rendering capped at 30 fps; animation only active+resumed; static frame in Visual CI/quality STATIC; Compose hero remains fallback."
@@ -140,13 +140,13 @@
   ],
   "manifest_version": "1.0",
   "packaging": {
-    "actual_apk_bytes": null,
-    "actual_apk_sha256": null,
+    "actual_apk_bytes": 83435023,
+    "actual_apk_sha256": "d46fee668287aabca5383a8adaebaba4a9a0eb37ba64cbf366beaf810c619419",
     "baseline_apk_bytes_no41": 76333042,
     "new_in_no42_aar_aggregate_bytes": 18664023,
     "profile": "ADVANCED",
     "selected_aar_aggregate_bytes": 19060489,
-    "verification_status": "pending_final_apk_inspection",
+    "verification_status": "verified_ci_build_50443621754_visual_50443605570",
     "verification_tool": "tools/omega_verify_apk.py"
   },
   "project": {
@@ -181,7 +181,8 @@
       }
     ],
     "last_checked": null,
-    "status": "pending_ci",
+    "status": "verified_ci_build_50443621754_visual_50443605570",
     "visual_validation": "tools/visual_compare.py; per-image original/capture/overlay/difference/informe-NN.md in Visual CI artifact"
-  }
+  },
+  "verification_note": "APK CI arm64 verificada con tools/omega_verify_apk.py: DEX Haze/Haze Materials/Miuix Blur/Lottie/Lottie Compose/SceneView/Filament/adaptadores, .so Filament/gltfio arm64, omega_wave en resources.arsc. Emulador API36 GPU software: Filament aborta (fxaa/blitLow, log CI), respaldo Compose/Lottie solo en emulador; 3D completo en hardware ARM64, pendiente RedMagic."
 }
