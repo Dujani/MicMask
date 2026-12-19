@@ -2,7 +2,6 @@ package com.taocrypt.micmask
 
 import com.taocrypt.micmask.inject.RvcPlayout
 import com.taocrypt.micmask.inject.ShortRing
-import kotlin.math.ceil
 
 /** A 48 kHz capture clock and a bounded, virtual 48 kHz output sink. No Android audio device is involved. */
 internal class RvcReplayClock(
@@ -125,8 +124,7 @@ internal class RvcReplayClock(
         private val EMPTY = ShortArray(0)
 
         // Nearest rank keeps the worst sample visible in short finalist replays.
-        fun percentile(values: List<Long>, p: Double): Long =
-            if (values.isEmpty()) 0 else values.sorted()[(ceil(p * values.size).toInt() - 1).coerceIn(values.indices)]
+        fun percentile(values: List<Long>, p: Double): Long = Percentile.nearestRank(values, p)
 
         fun validWave(y: FloatArray, expectedSamples: Int? = null): Boolean =
             y.size in 6 * 480..100 * 480 && y.size % 480 == 0 &&

@@ -99,11 +99,7 @@ object VpSuggest {
     /** [clamp]：-1 到了下限，1 到了上限，0 没夹 */
     data class Result(val thr: Float, val low: Float, val median: Float, val n: Int, val clamp: Int)
 
-    fun percentile(sorted: List<Float>, permille: Int): Float {
-        require(sorted.isNotEmpty())
-        val i = ((sorted.size - 1) * permille.toLong() / 1000).toInt().coerceIn(0, sorted.size - 1)
-        return sorted[i]
-    }
+    fun percentile(sorted: List<Float>, permille: Int): Float = Percentile.permilleSorted(sorted, permille)
 
     fun suggest(sims: List<Float>): Result? {
         val v = sims.filter { it.isFinite() }.sorted()

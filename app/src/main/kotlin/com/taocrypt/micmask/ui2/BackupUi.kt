@@ -32,7 +32,7 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private fun sizeText(b: Long) = if (b >= 1048576) "%.1f MB".format(b / 1048576.0) else "${(b + 1023) / 1024} KB"
+private fun sizeText(b: Long) = com.taocrypt.micmask.SizeFmt.ceilKbOrMb(b)
 
 /** 设置 → 其他 →「备份与恢复」（电池白名单下面）：纯本地，SAF 选位置，单个 zip，不含模型 */
 @Composable

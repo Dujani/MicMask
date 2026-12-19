@@ -414,13 +414,9 @@ fun driveConfirmUrl(html: String, base: String = "https://drive.google.com"): St
     }
 }
 
-/** Tamaño legible honesto: exacto tal cual; aproximado con «≈». */
-fun formatVoiceSize(bytes: Long?, exact: Boolean): String? {
-    if (bytes == null || bytes <= 0) return null
-    val mb = bytes / 1_000_000.0
-    val txt = if (mb >= 1000) "%.2f GB".format(mb / 1000) else "%.1f MB".format(mb)
-    return if (exact) txt else "≈ $txt"
-}
+/** Tamaño legible honesto: exacto tal cual; aproximado con «≈» (SizeFmt, No. 50 A). */
+fun formatVoiceSize(bytes: Long?, exact: Boolean): String? =
+    com.taocrypt.micmask.SizeFmt.decimalMbOrGb(bytes, exact)
 
 
 // ------------------------------------------------- fuentes agregadas (+)

@@ -196,8 +196,7 @@ object Updater {
         if (remoteCode > 0 && localCode > 0) remoteCode > localCode else isNewer(remoteTag, localTag)
 
     /** Progreso de descarga 0–100 para el diálogo; sin total conocido, 0. */
-    fun percent(got: Long, total: Long): Int =
-        if (total <= 0) 0 else ((got.coerceIn(0, total) * 100) / total).toInt()
+    fun percent(got: Long, total: Long): Int = com.taocrypt.micmask.Percent.of(got, total)
 
     private val minRe = Regex("""^[ \t]*(?:<!--[ \t]*)?(?:[-*][ \t]*)?(?:最低支持版本|min-version|min_supported_version)[ \t]*[:：][ \t]*[vV]?([0-9][0-9A-Za-z.\-]*)[ \t]*(?:-->)?[ \t]*$""",
         setOf(RegexOption.MULTILINE, RegexOption.IGNORE_CASE))
@@ -655,8 +654,8 @@ object Updater {
         nm(ctx).notify(NID, progressNotification(ctx))
     }
 
-    private fun fmtMb(b: Long) = String.format(java.util.Locale.US, "%.1fMB", b / 1048576.0)
-    private fun fmtSpeed(bps: Double) = if (bps >= 1048576) String.format(java.util.Locale.US, "%.1fMB/s", bps / 1048576) else String.format(java.util.Locale.US, "%.0fKB/s", bps / 1024)
+    private fun fmtMb(b: Long) = com.taocrypt.micmask.SizeFmt.mbCompact(b)
+    private fun fmtSpeed(bps: Double) = com.taocrypt.micmask.SizeFmt.speedCompact(bps)
 
     private fun doneNote(ctx: Context, tag: String) = runCatching {
         nm(ctx).cancel(NID)

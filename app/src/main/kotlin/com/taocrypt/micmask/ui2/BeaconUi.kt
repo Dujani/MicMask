@@ -678,7 +678,7 @@ private const val MAX_SHOTS = 3
 /** uri = 用户选的原图（判重用）；up = 实际上传的（压缩后的缓存文件，或原图）；size = 上传大小 */
 private data class Shot(val uri: Uri, val name: String, val size: Long, val up: Any = uri)
 
-private fun fmtSize(b: Long) = if (b >= MB) "%.1f MB".format(b / MB.toDouble()) else "${(b + 1023) / 1024} KB"
+private fun fmtSize(b: Long) = com.taocrypt.micmask.SizeFmt.ceilKbOrMb(b)
 
 @Composable
 fun FeedbackPage(liveTier: Int, speakerMode: Boolean) {

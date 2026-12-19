@@ -54,12 +54,7 @@ internal fun ImporterPage(vm: MainViewModel, st: UiState, open: (String) -> Unit
     var rows by remember { mutableStateOf<List<Row>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
 
-    fun fmt(bytes: Long): String = when {
-        bytes >= 1L shl 30 -> "%.2f GiB".format(bytes / (1L shl 30).toDouble())
-        bytes >= 1L shl 20 -> "%.1f MiB".format(bytes / (1L shl 20).toDouble())
-        bytes >= 1L shl 10 -> "%.1f KiB".format(bytes / (1L shl 10).toDouble())
-        else -> "$bytes B"
-    }
+    fun fmt(bytes: Long): String = com.taocrypt.micmask.SizeFmt.binary(bytes)
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult

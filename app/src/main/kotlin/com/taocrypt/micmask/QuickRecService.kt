@@ -457,7 +457,7 @@ class QuickRecService : Service() {
     private fun tick() {
         if (!recording) return
         val s = recMs / 1000
-        timeText = "%02d:%02d".format(java.util.Locale.ROOT, s / 60, s % 60)
+        timeText = TimeFmt.mmSsPadded(s)
         // 连续 3 秒全是静音（每 20 ms 一块，峰值都 < 4）→ 提示行用 error 色
         if (src == 1 && silentMs >= 3000) {
             hintText = tr("没有录到声音：抖音等 App 禁止录制，可切换到麦克风录音"); hintWarn = true; canSwitch = true
@@ -476,7 +476,7 @@ class QuickRecService : Service() {
         val silentAll = src == 1 && peak < 4
         phase = 2; doneOk = ok && !silentAll; canSwitch = silentAll
         val s = recMs / 1000
-        timeText = "%02d:%02d".format(java.util.Locale.ROOT, s / 60, s % 60)
+        timeText = TimeFmt.mmSsPadded(s)
         hintWarn = !ok || peak < 4
         hintText = when {
             !ok -> tr("太短了，至少录 1 秒")

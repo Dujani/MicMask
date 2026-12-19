@@ -315,7 +315,7 @@ object ModelRepo {
         val dir = ModelStore.internalDir(ctx).also { it.mkdirs() }
         for (f in need) {
             val dst = File(dir, f.name)
-            if (dst.exists() && f.size > 0 && dst.length() == f.size && (f.sha256.isEmpty() || sha256(dst) == f.sha256.lowercase())) {
+            if (dst.exists() && f.size > 0 && dst.length() == f.size && (f.sha256.isEmpty() || com.taocrypt.micmask.FileHash.sha256(dst) == f.sha256.lowercase())) {
                 done += f.size; progress(done.toFloat() / total, f.name); continue
             }
             receive(f.parts.ifEmpty { listOf(f.url) }, dst, f.size, f.sha256) { bytes ->
@@ -345,7 +345,7 @@ object ModelRepo {
         var done = 0L
         for (f in man.tts) {
             val out = File(dst, f.path).also { it.parentFile?.mkdirs() }
-            if (out.exists() && f.size > 0 && out.length() == f.size && (f.sha256.isEmpty() || sha256(out) == f.sha256.lowercase())) {
+            if (out.exists() && f.size > 0 && out.length() == f.size && (f.sha256.isEmpty() || com.taocrypt.micmask.FileHash.sha256(out) == f.sha256.lowercase())) {
                 done += f.size; progress(done.toFloat() / total, f.path); continue
             }
             receive(f.parts.ifEmpty { listOf(f.url) }, out, f.size, f.sha256) { bytes ->
@@ -421,7 +421,7 @@ object ModelRepo {
 
     /** [sources] 每项是同一文件的一个来源（单个地址或按顺序拼接的分片），按顺序试，第一个成功的为准 */
     private fun downloadMirrors(sources: List<List<String>>, dst: File, sha256: String, size: Long, hint: Boolean = true, progress: (Float) -> Unit) {
-        if (dst.isFile && dst.length() == size && sha256(dst) == sha256.lowercase()) { progress(1f); return }
+        if (dst.isFile && dst.length() == size && com.taocrypt.micmask.FileHash.sha256(dst) == sha256.lowercase()) { progress(1f); return }
         dst.parentFile?.mkdirs()
         val errs = ArrayList<String>()
         for (u in sources) {
@@ -602,7 +602,7 @@ object ModelRepo {
             if (size > 0 && part.length() > size) { part.delete(); meta.delete() }
             throw java.io.IOException(tr("{0} 下载不完整（文件长度不符），请重新下载", dst.name))
         }
-        if (expectedSha.isNotEmpty() && !sha256(part).equals(expectedSha, ignoreCase = true)) {
+        if (expectedSha.isNotEmpty() && !com.taocrypt.micmask.FileHash.sha256(part).equals(expectedSha, ignoreCase = true)) {
             part.delete(); meta.delete()
             throw java.io.IOException(tr("{0} 校验失败（sha256 不符）", dst.name))
         }
@@ -714,6 +714,4 @@ object ModelRepo {
         progress(part.length())
         L.i("Descarga paralela ${dst.name}: ${urls.size} partes, ${part.length()} bytes")
     }
-
-    private fun sha256(f: File): String = com.taocrypt.micmask.FileHash.sha256(f)
 }

@@ -1482,6 +1482,9 @@ class InjectorService : Binder {
         out("ROOT audio 策略: ${sh("dumpsys media.audio_policy 2>/dev/null | grep -iE 'silenc|Capture|uid 10' | head -15")}")
     }
 
+    /** No. 50 A: lectura de texto recortada única (antes 3 copias locales rd). */
+    private fun rd(path: String) = runCatching { java.io.File(path).readText().trim() }.getOrNull()
+
     /**
      * 后台诊断（每 10 s 一次）：cgroup、大核当前频率/上限、温度、App 是否在电池白名单、前台应用。读不到的项写 ?。
      * 2.1.1-alpha.6：shell 读不到 /sys/class/thermal（alpha.4 全是 ?），温度依次试：thermal zone → 系统温度服务（binder，
@@ -1489,7 +1492,6 @@ class InjectorService : Binder {
      * 白名单状态 60 s 查一次。都是 binder / 小文件读取，dumpsys 只在前三种都不行时才用
      */
     private fun bgDiag(): String {
-        fun rd(path: String) = runCatching { java.io.File(path).readText().trim() }.getOrNull()
         val cg = rd("/proc/self/cgroup")?.lines()?.filter { it.isNotBlank() }?.joinToString(";") { it.substringAfter(':') } ?: "?"
         val big = com.taocrypt.micmask.CpuPin.bigCores()
         val cores = (if (big.isEmpty()) (0 until Runtime.getRuntime().availableProcessors()).toList() else big.sorted())
@@ -1517,7 +1519,6 @@ class InjectorService : Binder {
     private var dumpTempV = "?"
 
     private fun diagTemp(): String {
-        fun rd(path: String) = runCatching { java.io.File(path).readText().trim() }.getOrNull()
         fun c(v: Float) = if (v > 1000f) v / 1000f else v
         if (tempSrcBad and 1 == 0) {
             val z = zoneTemp()
@@ -5356,7 +5357,6 @@ class InjectorService : Binder {
     private val zoneSame = HashMap<String, Pair<Float, Int>>()
     /** 读 thermal_zone：CPU/SoC 类优先取最大，没有再取其他有效节点最大（cpuOnly 时不退）；返回 (°C, 来源名)，没有有效值返回 null */
     private fun zoneTemp(cpuOnly: Boolean = false): Pair<Float, String>? {
-        fun rd(path: String) = runCatching { java.io.File(path).readText().trim() }.getOrNull()
         var cpu: Pair<Float, String>? = null; var other: Pair<Float, String>? = null
         java.io.File("/sys/class/thermal").listFiles { f -> f.name.startsWith("thermal_zone") }.orEmpty().forEach { z ->
             val raw = rd("${z.path}/temp")?.toFloatOrNull() ?: return@forEach

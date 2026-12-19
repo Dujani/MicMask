@@ -137,8 +137,7 @@ internal data class PersProfile(
 
     /** Archivo exportable legible y versionado; no contiene datos personales. */
     fun exportText(): String {
-        fun esc(s: String) = s.replace("\\", "\\\\").replace("\"", "\\\"")
-            .replace("\n", "\\n").replace("\r", "\\r")
+        fun esc(s: String) = com.taocrypt.micmask.JsonText.escape(s, escapeTab = false)
         val secs = sections.entries.sortedBy { it.key.ordinal }
             .joinToString(",") { "\"${it.key.ordinal}\":\"${it.value.encode()}\"" }
         return "{\n  \"format\": \"micmask-personalization\",\n  \"version\": 1,\n" +

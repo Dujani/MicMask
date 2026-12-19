@@ -369,14 +369,8 @@ object MiniJson {
         }
     }
 
-    private fun str(sb: StringBuilder, s: String) {
-        sb.append('"')
-        for (c in s) when (c) {
-            '"' -> sb.append("\\\""); '\\' -> sb.append("\\\\"); '\n' -> sb.append("\\n"); '\r' -> sb.append("\\r"); '\t' -> sb.append("\\t")
-            else -> if (c < ' ' || c == '\u2028' || c == '\u2029') sb.append("\\u%04x".format(c.code)) else sb.append(c)
-        }
-        sb.append('"')
-    }
+    private fun str(sb: StringBuilder, s: String) =
+        com.taocrypt.micmask.JsonText.appendQuoted(sb, s, escapeLineSeparators = true)
 
     fun parse(s: String): Any? {
         val p = P(s); p.ws(); val v = p.value(0); p.ws()

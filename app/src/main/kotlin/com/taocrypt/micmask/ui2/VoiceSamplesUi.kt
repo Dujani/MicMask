@@ -83,10 +83,7 @@ private fun sexLabel(s: VoiceSamples.Sex) = when (s) {
 private fun keyLabel(k: VoiceSamples.SampleKey) =
     "${kindLabel(k.kind)} · ${sexLabel(k.sex)} · ${pitchLabel(k.pitch)}"
 
-private fun fmtTime(ms: Int): String {
-    val s = (ms.coerceAtLeast(0) + 500) / 1000
-    return "%d:%02d".format(s / 60, s % 60)
-}
+private fun fmtTime(ms: Int): String = com.taocrypt.micmask.TimeFmt.mSsRoundedMs(ms)
 
 /** Reproductor local de samples: play/pausa, seek y cola en orden. Solo hilo principal. */
 private class SamplePlayer {

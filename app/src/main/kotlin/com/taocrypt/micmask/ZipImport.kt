@@ -135,7 +135,7 @@ object ZipImport {
     /** Porcentaje real leído (0-80; 80-99 es conversión/instalación), monótono. */
     fun percent(read: Long, totalWork: Long, previous: Int): Int =
         if (totalWork <= 0) previous
-        else maxOf(previous, ((read.coerceAtMost(totalWork) * 80) / totalWork).toInt()).coerceIn(0, 80)
+        else maxOf(previous, Percent.of(read, totalWork, scale = 80)).coerceIn(0, 80)
 
     class Counter(private val maxEntryBytes: Long = MAX_ENTRY_BYTES,
                   private val maxTotalBytes: Long = MAX_TOTAL_BYTES) {

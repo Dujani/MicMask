@@ -769,20 +769,5 @@ object VoiceJobCodec {
         )
     }
 
-    private fun str(s: String): String {
-        val b = StringBuilder(s.length + 2)
-        b.append('"')
-        for (c in s) {
-            when (c) {
-                '"' -> b.append("\\\"")
-                '\\' -> b.append("\\\\")
-                '\n' -> b.append("\\n")
-                '\r' -> b.append("\\r")
-                '\t' -> b.append("\\t")
-                else -> if (c < ' ') b.append("\\u%04x".format(c.code)) else b.append(c)
-            }
-        }
-        b.append('"')
-        return b.toString()
-    }
+    private fun str(s: String): String = com.taocrypt.micmask.JsonText.quote(s)
 }

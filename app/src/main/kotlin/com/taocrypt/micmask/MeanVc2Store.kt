@@ -164,7 +164,7 @@ object MeanVc2Store {
             dst.parentFile?.mkdirs()
             val parts = it.optJSONArray("parts")?.let { a -> List(a.length()) { i -> VoicePreview.resolve(hu, a.getString(i)) } }
                 ?: listOf(VoicePreview.resolve(hu, it.getString("url")))
-            if (!(dst.isFile && dst.length() == size && sha256(dst).equals(sha, true))) {
+            if (!(dst.isFile && dst.length() == size && FileHash.sha256(dst).equals(sha, true))) {
                 L.i("MeanVC2 模型：下载 $path ${size shr 20}MB（${parts.size} 段，${hu.substringAfter("://").substringBefore('/')}）")
                 val base = done
                 val tick = { b: Long -> progress(((base + b).toFloat() / total).coerceAtMost(1f), path) }
@@ -264,7 +264,7 @@ object MeanVc2Store {
             if (sp.name in ok) continue
             val f = File(d, sp.path)
             if (!f.isFile || f.length() != sp.size) continue
-            if (oldMeta?.optLong(sp.path, -1) == sp.size || sha256(f).equals(sp.sha256, true)) ok += sp.name
+            if (oldMeta?.optLong(sp.path, -1) == sp.size || FileHash.sha256(f).equals(sp.sha256, true)) ok += sp.name
         }
         val miss = Mv2Import.missingStream(ok)
         if (miss.isEmpty()) {
@@ -274,6 +274,4 @@ object MeanVc2Store {
         }
         return miss
     }
-
-    private fun sha256(f: File): String = FileHash.sha256(f)
 }

@@ -46,8 +46,8 @@ import com.taocrypt.micmask.ui2.chrome.GlassDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.taocrypt.micmask.ui2.WindowDialog
 
-private fun mb(b: Long) = "%.1f MB".format(b / 1048576.0)
-private fun speed(bps: Double) = if (bps >= 1048576) "%.1f MB/s".format(bps / 1048576) else "%.0f KB/s".format(bps / 1024)
+private fun mb(b: Long) = com.taocrypt.micmask.SizeFmt.mb(b)
+private fun speed(bps: Double) = com.taocrypt.micmask.SizeFmt.speed(bps)
 
 /** 发布说明（CHANGELOG 小节）简单渲染：### 标题加粗，- 列表变圆点 */
 @Composable

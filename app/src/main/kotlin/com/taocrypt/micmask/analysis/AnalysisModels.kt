@@ -53,7 +53,6 @@ object AnalysisModels {
 
     private fun ownFile(ctx: Context, m: Model): File = File(AnalysisPack.dir(ctx), m.fileName)
 
-    private fun sha256(f: File): String = com.taocrypt.micmask.FileHash.sha256(f)
 
     /**
      * Archivo usable del modelo: primero la copia propia; si no, cualquier
@@ -67,7 +66,7 @@ object AnalysisModels {
         val found = ctx.filesDir.walkTopDown().maxDepth(4)
             .firstOrNull { it.isFile && it.name == m.fileName && it.length() == m.sizeBytes }
             ?: return null
-        return if (runCatching { sha256(found) }.getOrNull() == m.sha256) {
+        return if (runCatching { com.taocrypt.micmask.FileHash.sha256(found) }.getOrNull() == m.sha256) {
             L.i("Análisis: ${m.name} ya estaba descargado en ${found.parentFile?.name}, se enlaza sin duplicar")
             found
         } else null

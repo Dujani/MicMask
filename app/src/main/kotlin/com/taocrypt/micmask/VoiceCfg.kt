@@ -214,14 +214,7 @@ object VoiceCfg {
 
     // ---------------------------------------------------------------- 工具
     private fun num(f: Float): String = if (f.isNaN() || f.isInfinite()) "0" else f.toString()
-    private fun str(s: String): String = buildString {
-        append('"')
-        for (c in s) when (c) {
-            '"' -> append("\\\""); '\\' -> append("\\\\"); '\n' -> append("\\n"); '\r' -> append("\\r"); '\t' -> append("\\t")
-            else -> if (c < ' ') append("\\u%04x".format(c.code)) else append(c)
-        }
-        append('"')
-    }
+    private fun str(s: String): String = JsonText.quote(s)
 
     /** 最小 JSON 解析（对象 → Map、数组 → List、数字 → Double、true/false/null、字符串）；只用来读配置与导出包说明文件 */
     internal object Json {

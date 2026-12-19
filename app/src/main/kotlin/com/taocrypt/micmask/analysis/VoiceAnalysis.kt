@@ -291,8 +291,7 @@ object VoiceAnalysis {
     }
 
     // ---------------------------------------------------------------- perfil
-    private fun esc(s: String): String = s.replace("\\", "\\\\").replace("\"", "\\\"")
-        .replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+    private fun esc(s: String): String = com.taocrypt.micmask.JsonText.escape(s)
 
     /** JSON del perfil (sin el embedding, que va aparte en el ZIP). */
     fun profileJson(p: Profile): String {

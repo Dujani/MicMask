@@ -69,8 +69,7 @@ object ResumableDownload {
     }
 
     /** Porcentaje entero 0–100 ya bajado (para «Reanudar desde el X %»). */
-    fun percent(done: Long, total: Long): Int =
-        if (total <= 0L) 0 else ((done.coerceIn(0L, total) * 100L) / total).toInt()
+    fun percent(done: Long, total: Long): Int = com.taocrypt.micmask.Percent.of(done, total)
 
     /** ¿Merece reintento con backoff? Red caída, timeouts, 408/429/5xx y cortes a mitad. */
     fun retryable(t: Throwable?): Boolean {
