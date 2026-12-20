@@ -39,6 +39,7 @@ import com.taocrypt.micmask.MainViewModel
 import com.taocrypt.micmask.R
 import com.taocrypt.micmask.UiState
 import com.taocrypt.micmask.tr
+import top.yukonga.miuix.kmp.basic.Text
 
 /**
  * No. 54 Opción 3 — primera imagen reconstruida desde cero:
