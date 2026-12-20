@@ -9,7 +9,7 @@ import org.junit.Test
 /** No. 52: 30 diseños futuristas realistas, mismos nombres 01-30. */
 class Fase52DisenosFuturistasTest {
     @Test fun treintaFuturistasCristalConRelieve() {
-        val d = DesignPalettes.drop(1)
+        val d = DesignPalettes.drop(1).take(30)
         assertEquals(30, d.size)
         assertEquals((1..30).toList(), d.map { it.number })
         assertTrue(d.all { it.material == DesignMaterial.NEON_GLASS })

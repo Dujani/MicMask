@@ -1,4 +1,7 @@
 {
+ "界面：Futurista": "Futuristic",
+ "界面：Diseño actual y los 30 diseños numerados 01–30, con vista previa.": "Current design and the 30 numbered designs 01–30, with preview.",
+ "界面：Tema de las 162 imágenes: cristal azul hexagonal con relieve, reflejos e iconos 3D en cada pantalla.": "Theme from the 162 images: blue hexagonal glass with relief, reflections and 3D icons on every screen.",
  "\n\n时间：{0}\n原因猜测：{1}\n\n建议先导出日志反馈，再逐项恢复：每次只恢复一项并重启，能正常开机再恢复另一项。恢复后如果再开机失败，模块会再次自动关闭。恢复需要 ROOT 授权，重启手机后生效。": "時間: {0} 同様に原因: {1} ログをエクスポートし、フィードバックを最初に送信し、一度に 1 つの項目を復元します。 1 つを復元し、再起動し、電話のブーツが正常に戻ったら、他の部分だけを復元します。 ブートが再び復元した後に失敗した場合、モジュールは再びオフになります。 復元は ROOT の許可を必要とし、再起動後に効果を取ります。",
  "\nRoot 未授权，点上方「ROOT 模式」重新申请。": "ルートは付与されません。 上記「ROOTモード」をタップして、再度リクエストします。",
  "\nShizuku 未授权，点上方「Shizuku 模式」申请。": "Shizuku は許可されていません。 上記「Shizuku モード」をタップしてリクエストします。",

@@ -113,6 +113,8 @@ object WhatsNew {
         "No. 51: 3. Manual completo en español — Descripción: manual entero dentro de la aplicación con buscador que ignora acentos, cubre voz, extraer, descargas, online, nube, actualización, diagnóstico, Seed-VC y privacidad; guía para sincronizar con el proyecto original sin perder el fork.",
         "No. 51: 4. Reorganización — Descripción: botones en 4 columnas, CPU/RAM en la pantalla principal, un único selector de idiomas y Ajustes reorganizado con apartado Otros, sin quitar funciones.",
         "No. 52: 1. Diseños futuristas — Descripción: los 30 temas de Apariencia → Diseños sustituidos elemento por elemento por los diseños futuristas realistas con los mismos nombres, colores HEX medidos de cada imagen, cristal y metal con relieve, reflejos y glow en toda la interfaz, diálogos y panel flotante, sin quitar funciones.",
+        "No. 53: 1. Apartado Futurista — Descripción: en Apariencia dos botones distintos, Diseños con los 30 temas y Futurista con el tema de las 162 imágenes realistas elemento por elemento en cada pantalla, cristal azul hexagonal con relieve y reflejos, sin quitar funciones.",
+        "No. 53: 2. Medición honesta — Descripción: capturas en CI con SSIM y Delta E contra las referencias; no se afirma 1:1 si la medición no lo demuestra.",
         "No. 52: 2. Medición honesta — Descripción: capturas en CI comparadas contra cada imagen con SSIM y Delta E; no se afirma 1:1 si la medición no lo demuestra y tu comprobación en el RedMagic manda.",
     )
     private val EN = listOf(
@@ -213,6 +215,8 @@ object WhatsNew {
         "No. 51: 3. Complete Spanish manual — Description: the whole manual inside the app with accent-insensitive search, covering voice, extract, downloads, online, cloud, updates, diagnostics, Seed-VC and privacy; guide to sync with the original project without losing the fork.",
         "No. 51: 4. Reorganization — Description: buttons in 4 columns, CPU/RAM on the main screen, a single language selector and Settings reorganized with an Others section, with no functions removed.",
         "No. 52: 1. Futuristic designs — Description: the 30 Appearance → Designs themes replaced element by element with the realistic futuristic designs under the same names, HEX colors measured from each image, glass and metal with relief, reflections and glow across the whole interface, dialogs and floating panel, with no functions removed.",
+        "No. 53: 1. Futuristic section — Description: in Appearance two distinct buttons, Designs with the 30 themes and Futuristic with the theme from the 162 realistic images element by element on every screen, blue hexagonal glass with relief and reflections, with no functions removed.",
+        "No. 53: 2. Honest measurement — Description: CI captures with SSIM and Delta E against the references; 1:1 is not claimed unless measurement proves it.",
         "No. 52: 2. Honest measurement — Description: CI captures compared against each image with SSIM and Delta E; 1:1 is not claimed unless measurement proves it and your RedMagic check decides.",
     )
 }

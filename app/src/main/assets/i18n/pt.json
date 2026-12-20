@@ -1,4 +1,7 @@
 {
+ "界面：Futurista": "Futurista",
+ "界面：Diseño actual y los 30 diseños numerados 01–30, con vista previa.": "Diseño actual y los 30 diseños numerados 01–30, con vista previa.",
+ "界面：Tema de las 162 imágenes: cristal azul hexagonal con relieve, reflejos e iconos 3D en cada pantalla.": "Tema de las 162 imágenes: cristal azul hexagonal con relieve, reflejos e iconos 3D en cada pantalla.",
  "\n\n时间：{0}\n原因猜测：{1}\n\n建议先导出日志反馈，再逐项恢复：每次只恢复一项并重启，能正常开机再恢复另一项。恢复后如果再开机失败，模块会再次自动关闭。恢复需要 ROOT 授权，重启手机后生效。": "Tempo: {0} Causa provável: {1} Por favor, exporte logs e envie feedback primeiro, então restaure um item de cada vez: restaure um, reinicie, e apenas restaure o outro uma vez que o telefone inicializa normalmente. Se o arranque falhar novamente após uma restauração, o módulo desliga-o novamente automaticamente. Restaurando precisa de permissão ROOT e faz efeito depois de uma reinicialização.",
  "\nRoot 未授权，点上方「ROOT 模式」重新申请。": "Raiz não concedida. Toque em \"MODO ROOT\" acima para solicitar novamente.",
  "\nShizuku 未授权，点上方「Shizuku 模式」申请。": "Shizuku não está autorizado; toque em \"Shizuku Mode\" acima para requisitá-lo.",

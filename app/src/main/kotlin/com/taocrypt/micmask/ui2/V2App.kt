@@ -331,6 +331,8 @@ fun V2App(vm: MainViewModel) {
                     "zygtargets" -> SubPage(tr("进程内供音目标应用"), { goBack(page) }, underScroll = true) { WhitelistPage(vm, zyg = true, restart = st.zygRestart) }
                     "theme" -> SubPage(tr("外观"), { goBack(page) }, underScroll = true) { ThemePage(ui) { openSub(it) } }
                     "personalization" -> SubPage(tr("界面：Personalización"), { goBack(page) }, underScroll = true) { PersonalizationPage() }
+                    "designs" -> SubPage(tr("界面：Diseños"), { goBack(page) }, underScroll = true) { DesignListPage(0..30) }
+                    "futuristic" -> SubPage(tr("界面：Futurista"), { goBack(page) }, underScroll = true) { DesignListPage(listOf(FUTURISTIC_DESIGN_INDEX)) }
                     "resources" -> SubPage(tr("界面：Recursos y modelos"), { goBack(page) }, underScroll = true) { ResourcesPage(vm, st) { openSub(it) } }
                     "about" -> SubPage(tr("关于"), { goBack(page) }, underScroll = true) { AboutPage(vm, { openSub("logs") }, { openSub("mirrors") }, { openSub("disclaimer") }, { openSub("refs") }, { openSub("privacy") }, { openSub("feedback") }) }
                     "disclaimer" -> SubPage(tr("免责声明"), { goBack(page) }, underScroll = true) { DisclaimerPage() }
@@ -3108,6 +3110,45 @@ private fun RepoSetting(vm: MainViewModel, st: UiState) {
     }
 }
 
+
+@Composable
+private fun DesignListPage(indices: Iterable<Int>) {
+    val ctx = LocalContext.current
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        com.taocrypt.micmask.ui2.chrome.ChromeTopSpacer()
+        indices.forEach { i ->
+            val pal = DesignPalettes[i]
+            Card(Modifier.fillMaxWidth().padding(PagePad)) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(76.dp).height(118.dp).clip(persShape())
+                        .border(1.5.dp, pal.primary, persShape())) {
+                        DesignPreviewThumbnail(pal, Modifier.fillMaxSize())
+                        if (pal.numberLabel.isNotEmpty()) Text(pal.numberLabel,
+                            fontSize = persFontSize(11f, PERS_CAT_BUTTON),
+                            fontWeight = persFontWeight(FontWeight.Bold), color = pal.secondary,
+                            modifier = Modifier.align(Alignment.TopStart).padding(5.dp))
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text((if (pal.numberLabel.isEmpty()) "" else pal.numberLabel + " · ") + tr(pal.name),
+                            fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Start, softWrap = true)
+                        Text(tr(pal.desc), fontSize = persFontSize(14f), color = Summary,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Justify, softWrap = true)
+                    }
+                    Box(Modifier.width(104.dp), contentAlignment = Alignment.Center) {
+                        if (CurrentDesign.index == i) Text(tr("界面：Actual"), fontSize = persFontSize(14f),
+                            color = pal.secondary, fontWeight = persFontWeight(FontWeight.SemiBold),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        else TextButton(tr("界面：Aplicar"), onClick = { CurrentDesign.apply(ctx, i) })
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(24.dp).navigationBarsPadding())
+    }
+}
+
 @Composable
 private fun ThemePage(ui: UiPrefs, open: (String) -> Unit) {
     val ctx = LocalContext.current
@@ -3149,40 +3190,13 @@ private fun ThemePage(ui: UiPrefs, open: (String) -> Unit) {
         }
         // Fase 22: Temas → Diseño, 21 diseños con vista previa, descripción y Aplicar
         AnchorBox("theme-disenos") { SmallTitle(tr("界面：Apariencia")) }
-        Text(tr("界面：Diseños"), fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold),
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
-        DesignPalettes.forEachIndexed { i, pal ->
-            Card(Modifier.fillMaxWidth().padding(PagePad)) {
-                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // No. 28: vista previa modular numerada con la geometría
-                    // real del diseño (fondo/patrón, héroe con onda, iconos
-                    // y botón principal), dibujada por código, sin captura.
-                    Box(Modifier.width(76.dp).height(118.dp).clip(persShape())
-                        .border(1.5.dp, pal.primary, persShape())) {
-                        DesignPreviewThumbnail(pal, Modifier.fillMaxSize())
-                        if (pal.numberLabel.isNotEmpty()) Text(pal.numberLabel,
-                            fontSize = persFontSize(11f, PERS_CAT_BUTTON),
-                            fontWeight = persFontWeight(FontWeight.Bold), color = pal.secondary,
-                            modifier = Modifier.align(Alignment.TopStart).padding(5.dp))
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    // No. 29 (captura): el título no se justifica ni invade el
-                    // botón; la columna reserva su ancho y la tarjeta crece.
-                    Column(Modifier.weight(1f).padding(end = 10.dp)) {
-                        Text((if (pal.numberLabel.isEmpty()) "" else pal.numberLabel + " · ") + tr(pal.name),
-                            fontSize = persFontSize(17f), fontWeight = persFontWeight(FontWeight.SemiBold),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Start, softWrap = true)
-                        Text(tr(pal.desc), fontSize = persFontSize(14f), color = Summary,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Justify, softWrap = true)
-                    }
-                    Box(Modifier.width(104.dp), contentAlignment = Alignment.Center) {
-                        if (CurrentDesign.index == i) Text(tr("界面：Actual"), fontSize = persFontSize(14f),
-                            color = pal.secondary, fontWeight = persFontWeight(FontWeight.SemiBold),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        else TextButton(tr("界面：Aplicar"), onClick = { CurrentDesign.apply(ctx, i) })
-                    }
-                }
-            }
+        Card(Modifier.fillMaxWidth().padding(PagePad)) {
+            ArrowPreference(title = tr("界面：Diseños"),
+                summary = tr("界面：Diseño actual y los 30 diseños numerados 01–30, con vista previa."),
+                onClick = { open("designs") })
+            ArrowPreference(title = tr("界面：Futurista"),
+                summary = tr(DesignPalettes[FUTURISTIC_DESIGN_INDEX].desc),
+                onClick = { open("futuristic") })
         }
         SmallTitle(tr("顶栏"))
         Card(Modifier.fillMaxWidth().padding(PagePad)) {

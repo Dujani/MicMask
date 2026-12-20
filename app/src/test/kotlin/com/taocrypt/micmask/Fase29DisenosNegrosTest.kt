@@ -19,8 +19,8 @@ class Fase29DisenosNegrosTest {
         return (max(la, lb) + 0.05f) / (min(la, lb) + 0.05f)
     }
     @Test fun diezNegrosNumerados21a30() {
-        assertEquals(31, DesignPalettes.size)
-        val pack = DesignPalettes.drop(21)
+        assertEquals(32, DesignPalettes.size) // No.53 +Futurista
+        val pack = DesignPalettes.drop(21).take(10)
         assertEquals((21..30).toList(), pack.map { it.number })
         assertEquals((21..30).map { it.toString() }, pack.map { it.numberLabel })
         assertTrue(pack[0].name.endsWith("Cian Violeta Negro"))
@@ -34,14 +34,14 @@ class Fase29DisenosNegrosTest {
         assertTrue(pack.all { it.structure.borderDp > 0f && it.structure.cornerDp > 0f })
     }
     @Test fun contrasteSobreNegro() {
-        DesignPalettes.drop(21).forEach { pal ->
+        DesignPalettes.drop(21).take(10).forEach { pal ->
             assertTrue("${pal.number}", contrast(pal.text, pal.bg) >= 7f)
             assertTrue("${pal.number}", contrast(pal.muted, pal.bg) >= 3.5f)
             assertTrue("${pal.number}", contrast(pal.primary, pal.bg) >= 2f)
         }
     }
     @Test fun tokensUnicosConEstados() {
-        DesignPalettes.drop(21).forEach { pal ->
+        DesignPalettes.drop(21).take(10).forEach { pal ->
             val tk = pal.tokens
             assertEquals(pal, tk.palette)
             assertEquals(pal.primary, tk.border)

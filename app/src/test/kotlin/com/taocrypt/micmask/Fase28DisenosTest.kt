@@ -33,7 +33,7 @@ class Fase28DisenosTest {
     }
 
     @Test fun paqueteOficialNumerado01a20() {
-        assertEquals(31, DesignPalettes.size)
+        assertEquals(32, DesignPalettes.size) // No.53 +Futurista
         assertEquals(0, DesignPalettes[0].number)
         assertEquals("", DesignPalettes[0].numberLabel)
         assertEquals((1..20).toList(), DesignPalettes.drop(1).take(20).map { it.number })

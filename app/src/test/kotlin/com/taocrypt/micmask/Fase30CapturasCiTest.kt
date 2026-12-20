@@ -11,8 +11,8 @@ import org.junit.Test
 class Fase30CapturasCiTest {
     @Test fun diseños21a30Capturables() {
         // Índices que usa el extra visual_design en el emulador de CI.
-        assertEquals((21..30).toList(), DesignPalettes.drop(21).map { it.number })
-        assertEquals(31, DesignPalettes.size)
+        assertEquals((21..30).toList(), DesignPalettes.drop(21).take(10).map { it.number })
+        assertEquals(32, DesignPalettes.size) // No.53 +Futurista
     }
     @Test fun visualCiInactivoPorDefecto() {
         assertFalse(VisualCi.active)

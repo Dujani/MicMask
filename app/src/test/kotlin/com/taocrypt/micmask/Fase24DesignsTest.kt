@@ -13,7 +13,7 @@ import org.junit.Test
 class Fase24DesignsTest {
 
     @Test fun veintiunaCombinacionesEstructuralesUnicas() {
-        assertEquals(31, DesignPalettes.size)
+        assertEquals(32, DesignPalettes.size) // No.53 +Futurista
         // Combinación estructural completa distinta en cada diseño.
         assertTrue(DesignPalettes.map { it.structure }.toSet().size >= 21)
         // Y también el triple forma de tarjeta + forma de icono + navegación.
