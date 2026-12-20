@@ -678,6 +678,11 @@ internal fun DesignVoicePage(vm: MainViewModel, st: UiState, mode: UiMode, open:
             " shizuku=" + (if (st.speakerMode) "no-autorizado" else "activo") +
             " enVivo=" + mine + " latencia=" + st.livePerf.ifEmpty { "sin medir" }) }
     }
+    // No. 54 Opción 3: Diseño 01 reconstruido desde cero (primera imagen).
+    if (mode == UiMode.NORMAL && CurrentDesign.palette.number == 1) {
+        Design01VoicePage(vm, st, mine, open, goTab)
+        return
+    }
     if (mode == UiMode.NORMAL && CurrentDesign.palette.number != 0) {
         ReferenceVoicePage(vm, st, open, goTab, mine)
         return

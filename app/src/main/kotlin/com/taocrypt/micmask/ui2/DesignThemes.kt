@@ -442,6 +442,10 @@ internal object CurrentDesign {
     }
     fun apply(ctx: Context, i: Int) {
         index = i.coerceIn(0, DesignPalettes.lastIndex)
-        ctx.getSharedPreferences("ui", 0).edit().putInt("design22", index).apply()
+        // No. 54: commit (no apply) para que sobreviva a cerrar al instante,
+        // y Monet/OLED apagados en disco: eran la capa que pisaba el tema
+        // elegido en el RedMagic (precedencia Monet > diseño en resolve()).
+        ctx.getSharedPreferences("ui", 0).edit().putInt("design22", index)
+            .putBoolean("monet", false).putBoolean("oled", false).commit()
     }
 }

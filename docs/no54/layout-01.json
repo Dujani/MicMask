@@ -1,0 +1,9 @@
+{"referencia":"01-Cian Violeta Neón.webp","tamano_px":[1008,2240],
+"hex_muestreados":{"fondo":"#000216","tarjeta":"#01061F","cian":"#002446","violeta":"#26076D"},
+"regiones_px":{
+"cabecera_logo":[28,68,192,252],"cabecera_titulo":[210,105,620,205],"cabecera_engranaje":[862,92,988,218],
+"heroe":[18,285,990,850],"heroe_onda":[18,420,990,770],"heroe_microfono":[405,375,615,650],
+"selector_entorno":[28,875,980,985],"shizuku":[28,1005,495,1135],"monitorizacion":[512,1005,980,1135],
+"preset":[28,1160,495,1310],"efectos":[512,1160,980,1310],"soundboard":[28,1330,980,1470],
+"sliders":[28,1495,980,1855],"cta_iniciar":[175,1875,835,2005],"navegacion":[18,2035,990,2195]},
+"assets_recortados":["design01_logo","design01_gear","design01_hero_wave","design01_hero_mic","design01_shizuku","design01_cube","design01_headphones","design01_preset","design01_eq","design01_efectos","design01_bubbles","design01_soundboard","design01_sb_buttons","design01_ic_indice","design01_ic_proteccion","design01_ic_tono"]}

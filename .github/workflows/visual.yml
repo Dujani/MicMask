@@ -7,7 +7,7 @@ name: Visual CI
 # mapas de diferencias e informe.
 on:
   push:
-    branches: [fase52-disenos-futuristas, fase53-futurista-162]
+    branches: [fase54-temas]
   workflow_dispatch:
 
 permissions:

@@ -57,7 +57,7 @@ internal fun OledTheme(
 fun MicMaskTheme(ctx: Context, content: @Composable () -> Unit) {
     remember { CurrentDesign.load(ctx); PersonalizationStore.load(ctx) }
     val sp = remember { ctx.getSharedPreferences("ui", 0) }
-    val mode = sp.getInt("mode", 0); val monet = sp.getBoolean("monet", true); val key = sp.getInt("key", 0); val oled = sp.getBoolean("oled", false)
+    val mode = sp.getInt("mode", 0); val monet = sp.getBoolean("monet", false); val key = sp.getInt("key", 0); val oled = sp.getBoolean("oled", false)
     val controller = remember(mode, monet, key) { micMaskThemeController(mode, monet, key) }
     OledTheme(controller, oled, monet, PersSection.FLOATING, content)
 }

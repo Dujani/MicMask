@@ -206,7 +206,7 @@ private class UiPrefs(ctx: Context) {
     fun toggleUiMode() { advanced = UiModeLogic.toStored(UiModeLogic.toggle(uiMode)); sp.edit().putBoolean("uimode_adv", advanced).apply() }
     fun save() = sp.edit().putInt("mode", mode).putBoolean("monet", monet).putInt("key", key).putBoolean("oled", oled)
         .putBoolean("topbar", topbar).putInt("navstyle", nav).putBoolean("rail", rail)
-        .putBoolean("squircle", squircle).putBoolean("psblur", saveBlur).apply()
+        .putBoolean("squircle", squircle).putBoolean("psblur", saveBlur).commit()
     /** 实际底栏样式（没选过 = 默认；液态玻璃不可用时只能柔光玻璃） */
     val navEff: Int get() = if (!ChromeCaps.liquidGlass) ChromeStyle.NAV_SOFT else if (nav < 0) ChromeStyle.defaultNav else nav
     fun chrome(powerSave: Boolean) = ChromeStyle(topBar = topbar, navStyle = navEff, rail = rail, blurOff = saveBlur && powerSave,
@@ -331,8 +331,8 @@ fun V2App(vm: MainViewModel) {
                     "zygtargets" -> SubPage(tr("进程内供音目标应用"), { goBack(page) }, underScroll = true) { WhitelistPage(vm, zyg = true, restart = st.zygRestart) }
                     "theme" -> SubPage(tr("外观"), { goBack(page) }, underScroll = true) { ThemePage(ui) { openSub(it) } }
                     "personalization" -> SubPage(tr("界面：Personalización"), { goBack(page) }, underScroll = true) { PersonalizationPage() }
-                    "designs" -> SubPage(tr("界面：Diseños"), { goBack(page) }, underScroll = true) { DesignListPage(0..30) }
-                    "futuristic" -> SubPage(tr("界面：Futurista"), { goBack(page) }, underScroll = true) { DesignListPage(listOf(FUTURISTIC_DESIGN_INDEX)) }
+                    "designs" -> SubPage(tr("界面：Diseños"), { goBack(page) }, underScroll = true) { DesignListPage(ui, 0..30) }
+                    "futuristic" -> SubPage(tr("界面：Futurista"), { goBack(page) }, underScroll = true) { DesignListPage(ui, listOf(FUTURISTIC_DESIGN_INDEX)) }
                     "resources" -> SubPage(tr("界面：Recursos y modelos"), { goBack(page) }, underScroll = true) { ResourcesPage(vm, st) { openSub(it) } }
                     "about" -> SubPage(tr("关于"), { goBack(page) }, underScroll = true) { AboutPage(vm, { openSub("logs") }, { openSub("mirrors") }, { openSub("disclaimer") }, { openSub("refs") }, { openSub("privacy") }, { openSub("feedback") }) }
                     "disclaimer" -> SubPage(tr("免责声明"), { goBack(page) }, underScroll = true) { DisclaimerPage() }
@@ -778,17 +778,21 @@ private fun MainTabs(vm: MainViewModel, st: UiState, ui: UiPrefs, page0: Int, on
                         contentPadding = PaddingValues(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 12.dp, bottom = bottom),
                     ) {
                         item(key = "design_header") {
+                          if (page == 0 && ui.uiMode == UiMode.NORMAL && CurrentDesign.palette.number == 1) {
+                            Design01Header { scope.launch { pager.animateScrollToPage(3) } }
+                          } else {
                             DesignHeader(page, ui.uiMode, { ui.toggleUiMode() },
                                 status = when (page) {
                                     1 -> if (st.liveOn) tr("界面：Transmitiendo") else tr("界面：Sin conectar")
                                     else -> if (st.liveOn) tr("界面：Motor en vivo") else tr("界面：Motor listo")
                                 },
                                 statusSub = if (st.liveOn) tr("界面：Cambio de voz activo") else tr("界面：Listo para usar"))
+                          }
                         }
                         // No. 51D: CPU/RAM reales al principio de la
                         // pantalla principal Cambiar voz (antes en el
                         // panel FreeLLMAPI de Online, de donde se quitaron).
-                        if (page == 0) item(key = "cpu_ram") {
+                        if (page == 0 && !(ui.uiMode == UiMode.NORMAL && CurrentDesign.palette.number == 1)) item(key = "cpu_ram") {
                             Card(Modifier.fillMaxWidth().padding(PagePad)
                                 .padding(bottom = 12.dp)) {
                                 CpuRamGauges(Modifier.padding(vertical = 10.dp))
@@ -3112,13 +3116,20 @@ private fun RepoSetting(vm: MainViewModel, st: UiState) {
 
 
 @Composable
-private fun DesignListPage(indices: Iterable<Int>) {
+private fun DesignListPage(ui: UiPrefs, indices: Iterable<Int>) {
     val ctx = LocalContext.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         com.taocrypt.micmask.ui2.chrome.ChromeTopSpacer()
         indices.forEach { i ->
             val pal = DesignPalettes[i]
-            Card(Modifier.fillMaxWidth().padding(PagePad)) {
+            // No. 54: toda la tarjeta aplica (antes solo el botón pequeño,
+            // y Monet/OLED/Personalización pisaban el tema en el teléfono).
+            val applyDesign: () -> Unit = {
+                ui.monet = false; ui.oled = false; ui.save()
+                PersonalizationStore.clearForDesign(ctx)
+                CurrentDesign.apply(ctx, i)
+            }
+            Card(Modifier.fillMaxWidth().padding(PagePad), onClick = applyDesign) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.width(76.dp).height(118.dp).clip(persShape())
                         .border(1.5.dp, pal.primary, persShape())) {
@@ -3140,7 +3151,7 @@ private fun DesignListPage(indices: Iterable<Int>) {
                         if (CurrentDesign.index == i) Text(tr("界面：Actual"), fontSize = persFontSize(14f),
                             color = pal.secondary, fontWeight = persFontWeight(FontWeight.SemiBold),
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        else TextButton(tr("界面：Aplicar"), onClick = { CurrentDesign.apply(ctx, i) })
+                        else TextButton(tr("界面：Aplicar"), onClick = applyDesign, minWidth = 96.dp)
                     }
                 }
             }

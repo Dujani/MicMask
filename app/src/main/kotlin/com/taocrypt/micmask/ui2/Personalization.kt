@@ -76,6 +76,16 @@ internal data class PersConfig(
     val cardAlpha: Int = 100,
     val surfaceAlpha: Int = 100,      // diálogos y barras
 ) {
+    /** No. 54: al aplicar un diseño, los colores/forma explícitos vuelven a
+     *  heredar del diseño (si no, Personalización tapaba el tema entero);
+     *  letra, escalas y compactación del usuario se conservan. */
+    fun forDesign(): PersConfig = copy(
+        shape = 0, roundness = 50, borderScale = 100,
+        bg = -1, card = -1, text = -1, muted = -1, accent = -1, icon = -1,
+        contour = -1, buttonBg = -1, buttonText = -1,
+        buttonBgAlpha = 0, cardAlpha = 100, surfaceAlpha = 100,
+    )
+
     fun normalized(): PersConfig = copy(
         fontFamily = fontFamily.coerceIn(0, 4),
         fontStyle = fontStyle.coerceIn(0, 3),
@@ -249,6 +259,15 @@ internal object PersonalizationStore {
         load(ctx)
         overrides = if (own) overrides + (section to (overrides[section] ?: global))
         else overrides - section
+        save(ctx)
+    }
+
+    /** No. 54: limpia las capas que pisan un diseño recién aplicado. */
+    @Synchronized
+    fun clearForDesign(ctx: Context) {
+        load(ctx)
+        global = global.forDesign()
+        overrides = overrides.mapValues { it.value.forDesign() }
         save(ctx)
     }
 
@@ -546,14 +565,16 @@ internal fun PersonalizationTheme(
     val cfg = config.normalized()
     val pal = CurrentDesign.palette
     val baseScheme = MiuixTheme.colorScheme
-    val monet = if (LocalPersMonet.current) PersColors(
+    // No. 54 precedencia: un diseño elegido (01-30/Futurista) manda sobre
+    // Monet y OLED; Monet solo alimenta el diseño actual (0).
+    val monet = if (LocalPersMonet.current && pal.number == 0) PersColors(
         bg = baseScheme.background, bgEnd = baseScheme.surface, card = baseScheme.surfaceContainer,
         surface = baseScheme.surface, text = baseScheme.onSurface, muted = baseScheme.onSurfaceVariantSummary,
         accent = baseScheme.primary, accentDark = baseScheme.secondaryContainer, icon = baseScheme.primary,
         contour = baseScheme.primary, glow = baseScheme.primary, buttonBg = baseScheme.primary,
         buttonText = baseScheme.onSurface, light = baseScheme.background.luminance() >= 0.5f,
     ) else null
-    val colors = cfg.resolve(pal, monet, oled)
+    val colors = cfg.resolve(pal, monet, oled && pal.number == 0)
     val scheme = baseScheme.copy(
         background = colors.bg,
         surface = colors.surface,
@@ -636,7 +657,8 @@ internal fun personalizationAndroid(ctx: Context, section: PersSection): PersAnd
     PersonalizationStore.load(ctx)
     CurrentDesign.load(ctx)
     val cfg = PersonalizationStore.effective(section)
-    val c = cfg.resolve(CurrentDesign.palette, oled = ctx.getSharedPreferences("ui", 0).getBoolean("oled", false))
+    val c = cfg.resolve(CurrentDesign.palette,
+        oled = CurrentDesign.palette.number == 0 && ctx.getSharedPreferences("ui", 0).getBoolean("oled", false))
     fun argb(color: Color): Int {
         val a = (color.alpha * 255f).roundToInt().coerceIn(0, 255)
         val r = (color.red * 255f).roundToInt().coerceIn(0, 255)

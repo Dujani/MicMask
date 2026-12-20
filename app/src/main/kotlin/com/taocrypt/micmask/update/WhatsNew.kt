@@ -115,6 +115,8 @@ object WhatsNew {
         "No. 52: 1. Diseños futuristas — Descripción: los 30 temas de Apariencia → Diseños sustituidos elemento por elemento por los diseños futuristas realistas con los mismos nombres, colores HEX medidos de cada imagen, cristal y metal con relieve, reflejos y glow en toda la interfaz, diálogos y panel flotante, sin quitar funciones.",
         "No. 53: 1. Apartado Futurista — Descripción: en Apariencia dos botones distintos, Diseños con los 30 temas y Futurista con el tema de las 162 imágenes realistas elemento por elemento en cada pantalla, cristal azul hexagonal con relieve y reflejos, sin quitar funciones.",
         "No. 53: 2. Medición honesta — Descripción: capturas en CI con SSIM y Delta E contra las referencias; no se afirma 1:1 si la medición no lo demuestra.",
+        "No. 54: 1. Temas que se aplican de verdad — Descripción: causa corregida (Monet, OLED y colores de Personalización pisaban el diseño elegido); toda la tarjeta de cada tema aplica al tocarla, Diseños 1 a 30 y Futurista mandan en toda la interfaz al instante y tras reiniciar.",
+        "No. 54: 2. Diseño 01 reconstruido píxel por píxel — Descripción: primera imagen de la Opción 3, Cambiar voz desde cero con assets recortados exactos de la imagen y el módulo real dentro de su organización; siguen las demás una por una con superposición y métricas.",
         "No. 52: 2. Medición honesta — Descripción: capturas en CI comparadas contra cada imagen con SSIM y Delta E; no se afirma 1:1 si la medición no lo demuestra y tu comprobación en el RedMagic manda.",
     )
     private val EN = listOf(
@@ -217,6 +219,8 @@ object WhatsNew {
         "No. 52: 1. Futuristic designs — Description: the 30 Appearance → Designs themes replaced element by element with the realistic futuristic designs under the same names, HEX colors measured from each image, glass and metal with relief, reflections and glow across the whole interface, dialogs and floating panel, with no functions removed.",
         "No. 53: 1. Futuristic section — Description: in Appearance two distinct buttons, Designs with the 30 themes and Futuristic with the theme from the 162 realistic images element by element on every screen, blue hexagonal glass with relief and reflections, with no functions removed.",
         "No. 53: 2. Honest measurement — Description: CI captures with SSIM and Delta E against the references; 1:1 is not claimed unless measurement proves it.",
+        "No. 54: 1. Themes that really apply — Description: root cause fixed (Monet, OLED and Personalization colors were overriding the chosen design); tapping a theme card applies it, Designs 1 to 30 and Futuristic rule the whole interface instantly and after restart.",
+        "No. 54: 2. Design 01 rebuilt pixel by pixel — Description: first Option 3 image, Change voice from scratch with exact cropped assets and the real module inside its layout; the rest follow one by one with overlay and metrics.",
         "No. 52: 2. Honest measurement — Description: CI captures compared against each image with SSIM and Delta E; 1:1 is not claimed unless measurement proves it and your RedMagic check decides.",
     )
 }
