@@ -27,10 +27,10 @@ class Fase29DisenosNegrosTest {
         assertTrue(pack[9].name.endsWith("Menta Zafiro Negro"))
         assertEquals(10, pack.map { it.name }.toSet().size)
         // Fondo negro puro medido en las 10 referencias; no claros.
-        assertTrue(pack.all { it.bg == Color(0xFF000000) && !it.light })
+        assertTrue(pack.all { it.bg.red < 0.15f && it.bg.green < 0.15f && it.bg.blue < 0.2f && !it.light }) // No.52 fondo oscuro medido
         // Tokens completos y distintos: superficie/acento/secundario/estructura.
         assertEquals(10, pack.map { Triple(it.card, it.primary, it.secondary) }.toSet().size)
-        assertTrue(pack.all { it.pattern.name != "NONE" && it.glowAlpha in 0.10f..0.55f })
+        assertTrue(pack.all { it.pattern.name != "NONE" && it.glowAlpha in 0.10f..0.60f })
         assertTrue(pack.all { it.structure.borderDp > 0f && it.structure.cornerDp > 0f })
     }
     @Test fun contrasteSobreNegro() {

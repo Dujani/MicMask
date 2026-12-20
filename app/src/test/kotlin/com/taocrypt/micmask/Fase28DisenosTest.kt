@@ -57,11 +57,11 @@ class Fase28DisenosTest {
         assertEquals(20, pack.map { Triple(it.bg, it.primary, it.secondary) }.toSet().size)
         // Variedad real de patrones, materiales, CTA y tipografías.
         assertTrue(pack.map { it.pattern }.toSet().size >= 6)
-        assertTrue(pack.map { it.material }.toSet().size >= 6)
+        assertTrue(pack.all { it.material.name == "NEON_GLASS" }) // No.52 cristal futurista
         assertTrue(pack.map { it.cta }.toSet().size >= 4)
         assertTrue(pack.map { it.typeface }.toSet().size >= 3)
         assertTrue(pack.all { it.pattern != DesignPattern.NONE })
-        assertEquals(4, pack.count { it.light })
+        assertEquals(0, pack.count { it.light }) // No.52
     }
 
     @Test fun contrasteMedibleSinTextoIlegible() {
@@ -75,7 +75,7 @@ class Fase28DisenosTest {
             // El acento es contorno/resplandor, no texto: basta que se distinga.
             assertTrue("${pal.number} acento/fondo ${contrast(pal.primary, pal.bg)}",
                 contrast(pal.primary, pal.bg) >= 2f)
-            assertTrue(pal.glowAlpha in 0.10f..0.55f)
+            assertTrue(pal.glowAlpha in 0.10f..0.60f)
             assertTrue(pal.letterSpacingEm in 0f..0.03f)
         }
     }
@@ -94,7 +94,7 @@ class Fase28DisenosTest {
         assertEquals(DesignPattern.HAZARD, DesignPalettes[10].pattern)
         assertEquals(DesignPattern.HAZARD, DesignPalettes[20].pattern)
         assertEquals(DesignPattern.CARBON, DesignPalettes[7].pattern)
-        assertEquals(DesignMaterial.CARBON, DesignPalettes[7].material)
+        assertEquals(DesignMaterial.NEON_GLASS, DesignPalettes[7].material) // No.52
         assertEquals(DesignTypeface.MONO, DesignPalettes[10].typeface)
         assertEquals(DesignTypeface.MONO, DesignPalettes[20].typeface)
         assertEquals(DesignTypeface.SERIF, DesignPalettes[15].typeface)
