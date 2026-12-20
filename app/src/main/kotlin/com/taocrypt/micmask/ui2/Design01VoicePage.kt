@@ -192,7 +192,7 @@ internal fun Design01VoicePage(
                     Image(painterResource(R.drawable.design01_headphones), null, Modifier.size(42.dp))
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(tr("界面：MONITORIZACIÓN"), fontSize = persFontSize(11f), fontWeight = persFontWeight(FontWeight.Bold), color = DesignText, maxLines = 1, softWrap = false)
+                        Text(tr("界面：MONITORIZACIÓN"), fontSize = persFontSize(9f), fontWeight = persFontWeight(FontWeight.Bold), color = DesignText, maxLines = 1, softWrap = false)
                         Text(tr("界面：ESCUCHA TU VOZ EN TIEMPO REAL"), fontSize = persFontSize(8f), color = DesignMuted, maxLines = 1, softWrap = false)
                     }
                     Switch(checked = st.liveMonitor, onCheckedChange = { vm.requestLiveMonitor(it) })
