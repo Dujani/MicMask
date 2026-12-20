@@ -45,26 +45,26 @@ class Fase24DesignsTest {
         val cristalClaro = DesignPalettes[6].structure
         assertEquals(DesignCardShape.ROUND, cristalClaro.cardShape)
         assertEquals(DesignIconShape.CIRCLE, cristalClaro.iconShape)
-        assertTrue(DesignPalettes[6].light)
+        assertFalse(DesignPalettes[6].light) // No.52 imagen cristal oscuro
 
         val militar = DesignPalettes[10].structure
         assertEquals(DesignCardShape.SHARP, militar.cardShape)
         // No. 28: en la imagen táctica los iconos van en hexágono.
         assertEquals(DesignIconShape.HEXAGON, militar.iconShape)
         assertEquals(DesignNavShape.SHARP_BAR, militar.navShape)
-        assertFalse(militar.gradient)
+        assertTrue(militar.gradient) // No.52 degradado cristal
 
         val pastel = DesignPalettes[13].structure
         assertEquals(DesignCardShape.PILL, pastel.cardShape)
         assertEquals(DesignNavShape.PILL_BAR, pastel.navShape)
-        assertTrue(DesignPalettes[13].light)
+        assertFalse(DesignPalettes[13].light) // No.52
 
         val samurai = DesignPalettes[14].structure
         assertEquals(DesignCardShape.SHARP, samurai.cardShape)
-        assertFalse(samurai.gradient)
+        assertTrue(samurai.gradient) // No.52
 
         val ejecutivo = DesignPalettes[17].structure
-        assertFalse(ejecutivo.gradient)
+        assertTrue(ejecutivo.gradient) // No.52
         assertTrue(ejecutivo.titleWeight <= 700)
         // No. 28: tarjetas biseladas como en la imagen ejecutiva.
         assertTrue(ejecutivo.cornerDp <= 16f)

@@ -13,7 +13,7 @@ class Fase22TemasTest {
         assertEquals(31, DesignPalettes.size)
         assertEquals(31, DesignPalettes.map { it.name }.toSet().size)
         assertTrue(DesignPalettes.all { it.desc.isNotBlank() })
-        assertEquals(4, DesignPalettes.count { it.light })
+        assertEquals(0, DesignPalettes.count { it.light }) // No.52: cristal oscuro futurista en los 30
     }
 
     @Test fun modeloComercialRedMagic() {
