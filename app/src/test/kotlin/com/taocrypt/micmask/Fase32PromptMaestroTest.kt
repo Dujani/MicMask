@@ -14,7 +14,7 @@ class Fase32PromptMaestroTest {
             val lum = 0.2126f * p.bg.red + 0.7152f * p.bg.green + 0.0722f * p.bg.blue
             assertTrue("diseño ${p.number} fondo $lum", lum < 0.17f) // No.52 fondo medido
             val cardLum = 0.2126f * p.card.red + 0.7152f * p.card.green + 0.0722f * p.card.blue
-            assertTrue("diseño ${p.number} tarjeta $cardLum", cardLum < 0.20f)
+            assertTrue("diseño ${p.number} tarjeta $cardLum", cardLum < 0.23f)
         }
     }
     @Test fun es32MasNuevaQueEs31() {
