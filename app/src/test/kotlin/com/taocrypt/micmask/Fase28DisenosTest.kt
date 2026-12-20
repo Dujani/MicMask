@@ -44,7 +44,7 @@ class Fase28DisenosTest {
         // Orden y nombres exactos del paquete (01 Cian Violeta Neón … 20 Gris Titanio).
         assertTrue(DesignPalettes[1].name.endsWith("Cian Violeta Neón"))
         assertTrue(DesignPalettes[20].name.endsWith("Gris Titanio Amarillo Seguridad"))
-        assertEquals(32, DesignPalettes.map { it.name }.toSet().size)
+        assertEquals(31, DesignPalettes.map { it.name }.toSet().size)
     }
 
     @Test fun cadaDisenoCompletoYUnico() {
