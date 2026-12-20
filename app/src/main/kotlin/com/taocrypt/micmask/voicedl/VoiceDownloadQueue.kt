@@ -183,6 +183,11 @@ class VoiceDownloadQueue(
                 )
                 if (state == VoiceJobState.INSTALLING) {
                     entry.downloadedFiles = filesOnDisk!!
+                    // No. 58: tras reiniciar, los originales ya bajados
+                    // siguen en disco; antes se perdían al instalar.
+                    entry.sampleFiles = File(dir, "official-samples").listFiles()
+                        ?.filter { it.isFile && it.length() > 0 && isAudioPath(it.name) }
+                        ?: emptyList()
                     installQueue.addLast(entry)
                 }
                 entries[p.voice.id] = entry
@@ -432,7 +437,11 @@ class VoiceDownloadQueue(
                 }
             }.getOrElse {
                 if (it is InterruptedException) throw it
-                samplesDir.listFiles()?.filter { f -> f.isFile && f.length() > 0 } ?: emptyList()
+                // No. 58: solo completos; un .part guardado como
+                // original no se reproduce (MediaPlayer falla).
+                samplesDir.listFiles()?.filter { f ->
+                    f.isFile && f.length() > 0 && isAudioPath(f.name)
+                } ?: emptyList()
             }
             synchronized(lock) {
                 e.thread = null

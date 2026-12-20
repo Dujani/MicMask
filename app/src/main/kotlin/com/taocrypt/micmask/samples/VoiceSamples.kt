@@ -111,6 +111,13 @@ object VoiceSamples {
      */
     fun cacheDir(ctx: Context, voice: String, mode: GenMode = GenMode.QUALITY): File =
         File(File(ctx.filesDir, "voice-samples-v3"),
+            // No. 58: huella del id exacto, como OfficialSamples; dos
+            // voces que saneaban igual compartían caché local.
+            OfficialSamples.voiceDirName(voice) +
+                if (mode == GenMode.SPEED) "__speed" else "")
+
+    private fun legacyCacheDir(ctx: Context, voice: String, mode: GenMode): File =
+        File(File(ctx.filesDir, "voice-samples-v3"),
             sanitizeVoice(voice) + if (mode == GenMode.SPEED) "__speed" else "")
 
     /**
@@ -153,6 +160,8 @@ object VoiceSamples {
         if (voice.isBlank()) return false
         // v3 (No. 36, modelo propio) + v2/v1 robotizadas: borrar todas sin residuos.
         val dirs = listOf(cacheDir(ctx, voice), cacheDir(ctx, voice, GenMode.SPEED),
+            legacyCacheDir(ctx, voice, GenMode.QUALITY),
+            legacyCacheDir(ctx, voice, GenMode.SPEED),
             File(File(ctx.filesDir, "voice-samples-v2"), sanitizeVoice(voice)),
             File(File(ctx.filesDir, "voice-samples"), sanitizeVoice(voice)))
         var ok = true; var existed = false
@@ -184,14 +193,17 @@ object VoiceSamples {
         // no es «exactamente lo mismo» y no se entrega como caché válida.
         val stored = runCatching { fingerprintFile(ctx, voice, mode).readText().trim() }
             .getOrNull()
-        if (stored != null && stored != fingerprint(ctx, voice, mode)) {
-            L.i("samples: huella distinta para $voice/$mode, caché invalidada")
+        // No. 58: sin huella o con huella distinta no se entrega nada.
+        // Antes, una caché sin huella (modelo cambiado, otra voz con el
+        // mismo nombre) se reproducía como si fuera de esta voz.
+        if (stored != fingerprint(ctx, voice, mode)) {
+            L.i("samples: huella ausente/distinta para $voice/$mode, caché invalidada")
             return emptyMap()
         }
         val out = LinkedHashMap<SampleKey, SampleInfo>()
         for (key in KEYS) {
             val f = fileFor(ctx, voice, key, mode)
-            if (!f.isFile || f.length() <= 44) continue
+            if (!f.isFile || f.length() <= 44 || !isWavFile(f)) continue
             var q = readQuality(f)
             // WAV propio: cabecera 44 B, PCM16 mono 48 kHz.
             var durMs = (f.length() - 44) / 2 * 1000L / OUT_SR
@@ -207,6 +219,16 @@ object VoiceSamples {
         }
         return out
     }
+
+    /** Cabecera RIFF/WAVE real; un parcial o corrupto no se ofrece. */
+    fun isWavFile(f: File): Boolean = runCatching {
+        f.inputStream().use { ins ->
+            val h = ByteArray(12); var n = 0
+            while (n < 12) { val r = ins.read(h, n, 12 - n); if (r < 0) break; n += r }
+            n == 12 && String(h, 0, 4, Charsets.US_ASCII) == "RIFF" &&
+                String(h, 8, 4, Charsets.US_ASCII) == "WAVE"
+        }
+    }.getOrDefault(false)
 
     private fun readQuality(wav: File): Quality? = runCatching {
         val p = qualityFile(wav).readText().trim().split(Regex("\\s+")).map { it.toFloat() }
@@ -288,8 +310,10 @@ object VoiceSamples {
         val fp = fingerprint(ctx, voice, mode)
         val storedFp = runCatching { fingerprintFile(ctx, voice, mode).readText().trim() }
             .getOrNull()
-        if (storedFp != null && storedFp != fp) {
-            L.i("samples: huella distinta para $voice/$mode, regenerando desde cero")
+        if (storedFp != fp) {
+            // Incluye caché sin huella: procedencia desconocida, no se
+            // reutiliza como si fuera de este modelo.
+            L.i("samples: huella ausente/distinta para $voice/$mode, regenerando desde cero")
             dir.listFiles()?.forEach { it.deleteRecursively() }
         }
         runCatching { fingerprintFile(ctx, voice, mode).writeText(fp) }

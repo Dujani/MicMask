@@ -126,11 +126,30 @@ fun groupHfVoices(entries: List<HfEntry>, repo: String = VoiceDownload.HF_REPO, 
     fun samplesFor(folder: String, stem: String): List<RemoteVoiceFile> = audios.filter { a ->
         val af = a.path.substringBeforeLast('/', "")
         val ab = a.path.substringAfterLast('/')
-        (folder.isNotEmpty() && af == folder) || ab.contains(stem, true) ||
-            stem.contains(ab.substringBeforeLast('.'), true)
+        // No. 58: coincidencia estricta. Antes cualquier audio de la
+        // carpeta (con varias voces) o con nombre corto contenido en el
+        // de la voz («a.mp3») entraba como original de esta voz: mezcla.
+        // Vale: subcarpeta samples/samples2/singing de la carpeta de la
+        // voz, o nombre que contiene el nombre completo de la voz.
+        val inSampleSub = folder.isNotEmpty() &&
+            (af == folder || af.startsWith("$folder/")) &&
+            af.substringAfterLast('/').lowercase() in
+                setOf("samples", "samples2", "sample", "singing", "cantados", "hablados")
+        val namedForVoice = stem.length >= 4 && ab.contains(stem, true)
+        // Carpeta dedicada a esta voz (Toji/Toji.zip + Toji/demo.mp3).
+        val folderBase = folder.substringAfterLast('/')
+        val dedicatedFolder = af == folder && folderBase.length >= 4 &&
+            (folderBase.contains(stem, true) || stem.contains(folderBase, true))
+        inSampleSub || namedForVoice || dedicatedFolder
     }.take(40).map {
         RemoteVoiceFile(VoiceDownload.hfResolveUrl(repo, revision, it.path),
-            it.path.substringAfterLast('/'), it.size, it.sha256)
+            // Conservar samples2/singing en el nombre para asignar
+            // femenina/cantados al botón correcto (No. 58).
+            it.path.substringBeforeLast('/', "").substringAfterLast('/').let { parent ->
+                val base = it.path.substringAfterLast('/')
+                if (parent.lowercase() in setOf("samples", "samples2", "sample",
+                        "singing", "cantados", "hablados")) parent + "_" + base else base
+            }, it.size, it.sha256)
     }
     val out = ArrayList<RemoteVoice>()
     for (e in files) {

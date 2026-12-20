@@ -124,6 +124,9 @@ object WhatsNew {
         "No. 57: 1. Descargas rápidas — Descripción: la actualización baja de GitHub directo primero, sin el sondeo que elegía espejos lentos; si una fuente rinde poco sostenido se cambia a otra reanudando lo bajado, nunca desde cero.",
         "No. 57: 2. Motor común por tramos — Descripción: actualización, voces y modelos grandes bajan en tramos en paralelo con reanudación por tramo, buffers grandes y progreso 0–100 real con velocidad y tiempo restante honestos; segundo plano como antes.",
         "No. 52: 2. Medición honesta — Descripción: capturas en CI comparadas contra cada imagen con SSIM y Delta E; no se afirma 1:1 si la medición no lo demuestra y tu comprobación en el RedMagic manda.",
+        "No. 58: 1. Samples por voz sin mezclar — Descripción: causa corregida (carpetas por nombre saneado compartidas, caché sin huella reutilizada, originales asignados a la voz activa como respaldo y estado de la voz anterior pisando la nueva); cada voz tiene su carpeta exacta, su caché con huella y su estado, y al cambiar de voz suenan solo sus samples.",
+        "No. 58: 2. Originales en cada descarga e importación — Descripción: toda voz nueva descargada o importada por ZIP incluye sus samples originales hablados y cantados si la fuente o el ZIP los exponen, tal cual y en sus botones de tono; al elegir una voz sin originales se buscan en su fuente guardada o su ficha exacta.",
+        "No. 58: 3. Sin fingir — Descripción: si la fuente no expone originales, o no expone cantados, se declara con el conteo hablados/cantados y quedan los generados localmente etiquetados Local, nunca como Original.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -233,6 +236,9 @@ object WhatsNew {
         "No. 56: 2. MeanVC2 LavaSR/NovaSR highs — Description: experimental high-frequency restoration off by default, Automatic/LavaSR/NovaSR engine and precision, on-demand downloadable model with size and license, 48 kHz vs 16 kHz A/B preview; without the model it degrades honestly to resampling.",
         "No. 57: 1. Fast downloads — Description: updates download from GitHub directly first, without the probe that picked slow mirrors; if a source stays slow it switches to another one resuming what was downloaded, never from zero.",
         "No. 57: 2. Common segmented engine — Description: updates, voices and large models download in parallel ranges with per-range resume, large buffers and real 0-100 progress with honest speed and ETA; background download as before.",
+        "No. 58: 1. Per-voice samples without mixing — Description: root cause fixed (shared sanitized-name folders, fingerprint-less cache reuse, originals assigned to the active voice as fallback, previous voice state overwriting the new one); each voice has its exact folder, fingerprinted cache and state.",
+        "No. 58: 2. Originals on every download and import — Description: every newly downloaded or ZIP-imported voice includes its original spoken and sung samples when the source or ZIP exposes them, as-is on their pitch buttons; selecting a voice without originals searches its saved source or exact catalogue entry.",
+        "No. 58: 3. No faking — Description: if the source exposes no originals, or no sung ones, it is declared with spoken/sung counts and locally generated samples remain labelled Local, never Original.",
         "No. 52: 2. Honest measurement — Description: CI captures compared against each image with SSIM and Delta E; 1:1 is not claimed unless measurement proves it and your RedMagic check decides.",
     )
 }

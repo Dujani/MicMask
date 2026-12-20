@@ -692,7 +692,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (uris.isEmpty() || _state.value.importing) return
         // Fase 14 (descargar voces): foto de voces antes de importar para
         // activar la nueva si aparece tras refreshModels.
-        val voicesBefore = if (activateNewVoice) ModelStore.voices(ctx).toSet() else emptySet()
+        // No. 58: siempre foto previa, también en importación manual,
+        // para asignar los samples originales del ZIP a la voz nueva
+        // exacta y a ninguna otra.
+        val voicesBefore = ModelStore.voices(ctx).toSet()
+        val zipSampleFiles = ArrayList<File>()
+        var importedPthVoices: List<String> = emptyList()
         val known0 = (ModelStore.required + ModelStore.optional + ModelStore.FCPE).toSet()
         // phone15：音色的检索索引（<音色>_stream_index.bin）也认，导出包里带着它（以前只能经 .index 转换得到）
         val known = object : AbstractSet<String>() { override val size get() = known0.size; override fun iterator() = known0.iterator(); override fun contains(element: String) = element in known0 || ModelStore.VOICE_RE.matches(element) || ModelStore.INDEX_RE.matches(element) || ModelStore.MV2_RE.matches(element) }
@@ -881,6 +886,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                                     tmp.outputStream().use { cs.copyTo(it, 1 shl 20) }
                                                     compatQueue += tmp to en
                                                 }
+                                                com.taocrypt.micmask.voicedl.isAudioPath(en) -> {
+                                                    // No. 58: el audio del ZIP son los
+                                                    // samples ORIGINALES de esta voz
+                                                    // (hablados/cantados tal cual);
+                                                    // antes se saltaba y la voz
+                                                    // importada quedaba sin originales.
+                                                    if (zipSampleFiles.size < 40) {
+                                                        val flat = e.name.trim('/').replace('/', '_')
+                                                            .replace(Regex("[\\\\:*?\"<>|]"), "_")
+                                                        val tmp = File(zipTmp, "sample_${zipSampleFiles.size}_$flat")
+                                                        tmp.outputStream().use { cs.copyTo(it, 1 shl 20) }
+                                                        if (tmp.length() > 0) zipSampleFiles += tmp
+                                                    } else cs.readBytes()
+                                                }
                                                 else -> L.i("导入 zip $base：跳过 $en")
                                             }
                                         }
@@ -939,7 +958,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             .onFailure { L.e("index 导入 $base 失败", it); compatErr = listOfNotNull(compatErr, "$base：${it.message}").joinToString("；") }
                     }
                     if (indexUris.isNotEmpty()) installTick()
-                    zipTmp.deleteRecursively()
+                    importedPthVoices = pthVids.toList()
+                    // No borrar zipTmp si trae samples: se guardan abajo
+                    // para la voz instalada y luego se limpia.
+                    if (zipSampleFiles.isEmpty()) zipTmp.deleteRecursively()
                     n
                 }
             }
@@ -950,6 +972,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             vcfgImportDone()
 
+            // No. 58: guardar originales del ZIP importado en su voz
+            // exacta (nueva única, .pth único o manifiesto único). Sin
+            // identificación segura no se asignan a otra voz.
+            if (result.isSuccess && zipSampleFiles.isNotEmpty()) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val installed = ModelStore.voices(ctx)
+                    val newOnes = installed.filter { it !in voicesBefore }
+                    val target = newOnes.singleOrNull()
+                        ?: importedPthVoices.filter { it in installed }.singleOrNull()
+                        ?: importAliases.keys.filter { it in installed }.singleOrNull()
+                    if (target != null) {
+                        val saved = com.taocrypt.micmask.samples.OfficialSamples.save(
+                            ctx, target, zipSampleFiles, "ZIP importado")
+                        L.i("samples No.58: $saved originales del ZIP guardados para $target")
+                    } else L.w("samples No.58: ZIP con audio sin voz única identificada; no se asigna a otra")
+                    zipSampleFiles.forEach { runCatching { it.delete() } }
+                }
+            }
             refreshModels()
             var activatedVoice: String? = null
             if (activateNewVoice && result.isSuccess) {

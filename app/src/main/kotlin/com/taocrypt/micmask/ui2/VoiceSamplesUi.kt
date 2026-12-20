@@ -177,6 +177,10 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
     var officialCandidates by remember {
         mutableStateOf<List<com.taocrypt.micmask.voicedl.RemoteVoice>>(emptyList())
     }
+    // No. 58: token por voz para originales; una descarga/carga de la
+    // voz anterior nunca pisa el estado de la voz elegida después.
+    var officialToken by remember { mutableIntStateOf(0) }
+    var officialTried by remember { mutableStateOf<Set<String>>(emptySet()) }
     var baseTick by remember { mutableIntStateOf(0) }
     // No. 41: modo Calidad/Velocidad recordado y aviso antes de generar largo.
     var genMode by remember { mutableStateOf(GenCache.rememberedMode(ctx)) }
@@ -293,17 +297,75 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
     // Al usar una voz: carga su caché y genera lo que falte; al cambiar de voz
     // se cancela la generación anterior (la caché parcial queda guardada).
     LaunchedEffect(voice) {
-        genToken++; genJob?.cancel(); genJob = null
+        genToken++; officialToken++; genJob?.cancel(); genJob = null
         generating = false; currentGen = null; etaMs = null; status = null
         samples = emptyMap(); doneCount = 0; availability = null
         officialFiles = emptyList(); officialOrigin = null; officialMsg = null
         officialCandidates = emptyList(); officialBusy = false; officialPct = null
         if (voice.isNotBlank()) {
-            val (of, oo) = withContext(Dispatchers.IO) {
-                com.taocrypt.micmask.samples.OfficialSamples.list(ctx, voice) to
-                    com.taocrypt.micmask.samples.OfficialSamples.origin(ctx, voice)
+            val myVoice = voice
+            val token = officialToken
+            val (of, oo, savedSource) = withContext(Dispatchers.IO) {
+                Triple(
+                    com.taocrypt.micmask.samples.OfficialSamples.list(ctx, myVoice),
+                    com.taocrypt.micmask.samples.OfficialSamples.origin(ctx, myVoice),
+                    com.taocrypt.micmask.samples.OfficialSamples.loadSource(ctx, myVoice))
             }
-            officialFiles = of; officialOrigin = oo
+            if (token == officialToken) { officialFiles = of; officialOrigin = oo }
+            // No. 58: cada voz, al elegirla, busca sus originales sin
+            // excepción: primero su fuente guardada; si no tiene, su
+            // ficha exacta en el catálogo (una sola vez por voz y
+            // sesión). Si la fuente no expone, se declara y quedan los
+            // locales etiquetados. Nunca se usan los de otra voz.
+            if (of.isEmpty() && myVoice !in officialTried) {
+                officialTried = officialTried + myVoice
+                officialBusy = true
+                scope.launch {
+                    val remote = savedSource ?: runCatching {
+                        withContext(Dispatchers.IO) {
+                            val found = com.taocrypt.micmask.voicedl.VoiceDownloadNet
+                                .fetchCatalog(myVoice).voices
+                            com.taocrypt.micmask.voicedl.exactVoiceMatches(myVoice, found)
+                                .singleOrNull()
+                        }
+                    }.getOrNull()
+                    if (token != officialToken) return@launch
+                    if (remote == null) {
+                        officialBusy = false
+                        officialMsg = tr("界面：La fuente no expone samples originales; abajo quedan los generados localmente.")
+                    } else {
+                        // downloadOfficial vive en la composición; aquí se
+                        // descarga directo con el mismo token de voz.
+                        val r = runCatching {
+                            withContext(Dispatchers.IO) {
+                                com.taocrypt.micmask.samples.OfficialSamples
+                                    .downloadFor(ctx, remote, myVoice) { done, total ->
+                                        val pct = total?.takeIf { it > 0 }
+                                            ?.let { ((done * 100) / it).toInt().coerceIn(0, 99) }
+                                        if (pct != null && token == officialToken)
+                                            officialPct = maxOf(officialPct ?: 0, pct)
+                                    }
+                            }
+                        }
+                        if (token != officialToken) return@launch
+                        officialBusy = false; officialPct = null
+                        r.onSuccess { n ->
+                            officialFiles = withContext(Dispatchers.IO) {
+                                com.taocrypt.micmask.samples.OfficialSamples.list(ctx, myVoice)
+                            }
+                            officialOrigin = withContext(Dispatchers.IO) {
+                                com.taocrypt.micmask.samples.OfficialSamples.origin(ctx, myVoice)
+                            }
+                            officialMsg = if (n > 0)
+                                tr("界面：Samples originales descargados: {0}. Se reproducen tal cual, sin convertir.", n)
+                            else tr("界面：La fuente no expone samples originales; abajo quedan los generados localmente.")
+                        }.onFailure {
+                            officialMsg = tr("界面：No se pudieron descargar los samples originales: {0}",
+                                it.message ?: it.javaClass.simpleName)
+                        }
+                    }
+                }
+            }
         }
         selected = VoiceSamples.SampleKey(VoiceSamples.Kind.SPEAKING, VoiceSamples.Sex.MALE, 0)
         player.stop()
@@ -357,32 +419,43 @@ private fun VoiceSamplesCard(vm: MainViewModel, st: UiState) {
                     Text(tr("界面：La fuente no expone samples originales; abajo quedan los generados localmente."),
                         fontSize = persFontSize(14f), color = Dim,
                         textAlign = TextAlign.Justify, modifier = Modifier.fillMaxWidth())
-                if (officialFiles.isNotEmpty())
+                if (officialFiles.isNotEmpty()) {
                     Text(tr("界面：Originales asignados a sus botones de tono: {0}. Toca un tono para oír el original; los huecos sin original suenan generados localmente y van etiquetados.",
                         officialByKey.size),
                         fontSize = persFontSize(14f), color = Dim,
                         textAlign = TextAlign.Justify, modifier = Modifier.fillMaxWidth())
+                    val (spoken, sung) = com.taocrypt.micmask.samples.OfficialSamples
+                        .coverage(officialFiles)
+                    Text(tr("界面：Originales hablados: {0}. Originales cantados: {1}.", spoken, sung) +
+                        if (sung == 0) " " + tr("界面：La fuente no expone cantados originales; los cantados quedan generados localmente y etiquetados Local, nunca como Original.")
+                        else "",
+                        fontSize = persFontSize(14f), color = Dim,
+                        textAlign = TextAlign.Justify, modifier = Modifier.fillMaxWidth())
+                }
                 fun downloadOfficial(remote: com.taocrypt.micmask.voicedl.RemoteVoice) {
+                    val targetVoice = voice
+                    val token = officialToken
                     officialBusy = true; officialMsg = null; officialCandidates = emptyList()
                     scope.launch {
                         val r = runCatching {
                             withContext(Dispatchers.IO) {
                                 com.taocrypt.micmask.samples.OfficialSamples.downloadFor(
-                                    ctx, remote, voice) { done, total ->
+                                    ctx, remote, targetVoice) { done, total ->
                                     val pct = total?.takeIf { it > 0 }
                                         ?.let { ((done * 100) / it).toInt().coerceIn(0, 99) }
-                                    if (pct != null) officialPct =
+                                    if (pct != null && token == officialToken) officialPct =
                                         maxOf(officialPct ?: 0, pct)
                                 }
                             }
                         }
+                        if (token != officialToken) return@launch
                         officialBusy = false; officialPct = null
                         r.onSuccess { n ->
                             officialFiles = withContext(Dispatchers.IO) {
-                                com.taocrypt.micmask.samples.OfficialSamples.list(ctx, voice)
+                                com.taocrypt.micmask.samples.OfficialSamples.list(ctx, targetVoice)
                             }
                             officialOrigin = withContext(Dispatchers.IO) {
-                                com.taocrypt.micmask.samples.OfficialSamples.origin(ctx, voice)
+                                com.taocrypt.micmask.samples.OfficialSamples.origin(ctx, targetVoice)
                             }
                             officialMsg = if (n > 0)
                                 tr("界面：Samples originales descargados: {0}. Se reproducen tal cual, sin convertir.", n)

@@ -18,19 +18,51 @@ import java.util.zip.ZipFile
  */
 object OfficialSamples {
 
+    /**
+     * No. 58: carpeta por voz EXACTA. Antes era solo el nombre saneado y
+     * dos voces que saneaban igual (espacios/acentos/símbolos) compartían
+     * samples originales y caché: al elegir otra voz sonaban los de la
+     * anterior o dejaban de funcionar. Ahora el nombre lleva huella del
+     * id exacto; la carpeta antigua solo se lee si la nueva está vacía
+     * (migración) y se borra con la voz.
+     */
+    fun voiceDirName(voice: String): String =
+        VoiceSamples.sanitizeVoice(voice) + "__" + sha256Hex(voice).take(10)
+
+    fun sha256Hex(text: String): String =
+        java.security.MessageDigest.getInstance("SHA-256")
+            .digest(text.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
     fun dir(ctx: Context, voice: String): File =
+        File(File(ctx.filesDir, "official-samples"), voiceDirName(voice))
+
+    private fun legacyDir(ctx: Context, voice: String): File =
         File(File(ctx.filesDir, "official-samples"), VoiceSamples.sanitizeVoice(voice))
 
-    /** Samples originales guardados de la voz, en orden de nombre. */
+    private fun audioIn(d: File): List<File> =
+        d.listFiles()?.filter {
+            it.isFile && it.length() > 0 && isAudioPath(it.name) &&
+                !it.name.endsWith(".part", true) && !it.name.endsWith(".tmp", true)
+        }?.sortedBy { it.name.lowercase() } ?: emptyList()
+
+    /** Samples originales guardados de ESTA voz, en orden de nombre. */
     fun list(ctx: Context, voice: String): List<File> =
-        dir(ctx, voice).listFiles()
-            ?.filter { it.isFile && it.length() > 0 && isAudioPath(it.name) }
-            ?.sortedBy { it.name.lowercase() } ?: emptyList()
+        audioIn(dir(ctx, voice)).ifEmpty { audioIn(legacyDir(ctx, voice)) }
 
     /** Origen declarado (fuente · ficha), o null si no hay samples. */
     fun origin(ctx: Context, voice: String): String? =
-        File(dir(ctx, voice), "origin.txt").takeIf { it.isFile }
-            ?.readText()?.trim()?.ifBlank { null }
+        listOf(dir(ctx, voice), legacyDir(ctx, voice)).firstNotNullOfOrNull { d ->
+            File(d, "origin.txt").takeIf { it.isFile }
+                ?.readText()?.trim()?.ifBlank { null }
+        }
+
+    /** Cobertura real por tipo: cuántos botones tienen original hablado/cantado. */
+    fun coverage(files: List<File>): Pair<Int, Int> {
+        val byKey = assignToKeys(files)
+        return byKey.keys.count { it.kind == VoiceSamples.Kind.SPEAKING } to
+            byKey.keys.count { it.kind == VoiceSamples.Kind.SINGING }
+    }
 
     /** Fuente guardada de la voz (para DESCARGAR DE NUEVO), o null. */
     fun saveSource(ctx: Context, voice: String, remote: RemoteVoice) {
@@ -44,15 +76,19 @@ object OfficialSamples {
     }
 
     fun loadSource(ctx: Context, voice: String): RemoteVoice? = runCatching {
-        val f = File(dir(ctx, voice), "source.json")
-        if (!f.isFile) null
-        else com.taocrypt.micmask.voicedl.VoiceJobCodec.decode(f.readText())
-            .firstOrNull()?.voice
+        listOf(dir(ctx, voice), legacyDir(ctx, voice)).firstNotNullOfOrNull { d ->
+            val f = File(d, "source.json")
+            if (!f.isFile) null
+            else com.taocrypt.micmask.voicedl.VoiceJobCodec.decode(f.readText())
+                .firstOrNull()?.voice
+        }
     }.getOrNull()
 
     fun deleteForVoice(ctx: Context, voice: String): Boolean {
-        val d = dir(ctx, voice)
-        return !d.exists() || d.deleteRecursively()
+        var ok = true
+        for (d in listOf(dir(ctx, voice), legacyDir(ctx, voice)))
+            if (d.exists()) ok = d.deleteRecursively() && ok
+        return ok
     }
 
     /**
@@ -60,12 +96,28 @@ object OfficialSamples {
      * origen. Solo audio; se copian tal cual. Devuelve cuántos quedaron.
      */
     fun save(ctx: Context, voice: String, files: List<File>, origin: String): Int {
-        val audio = files.filter { it.isFile && it.length() > 0 && isAudioPath(it.name) }
+        val audio = files.filter {
+            it.isFile && it.length() > 0 && isAudioPath(it.name) &&
+                !it.name.endsWith(".part", true)
+        }
         if (audio.isEmpty() || voice.isBlank()) return 0
         val d = dir(ctx, voice).apply { mkdirs() }
+        // No. 58: reemplazar, nunca mezclar. Antes los originales de una
+        // descarga anterior quedaban junto a los nuevos de otra ficha y
+        // los botones reproducían una mezcla. Se conserva source.json.
+        d.listFiles()?.filter { it.isFile && it.name != "source.json" }
+            ?.forEach { runCatching { it.delete() } }
         var n = 0
+        val used = HashSet<String>()
         for (f in audio) {
-            val dst = File(d, f.name.replace(Regex("[\\\\/:*?\"<>|]"), "_"))
+            var name = f.name.replace(Regex("[\\\\/:*?\"<>|]"), "_")
+            if (!used.add(name.lowercase())) {
+                val stem = name.substringBeforeLast('.'); val ext = name.substringAfterLast('.', "")
+                var i = 2
+                while (!used.add("${stem}_$i.$ext".lowercase())) i++
+                name = "${stem}_$i.$ext"
+            }
+            val dst = File(d, name)
             runCatching {
                 if (dst.absolutePath != f.absolutePath) f.copyTo(dst, overwrite = true)
                 if (dst.length() > 0) n++
@@ -86,10 +138,23 @@ object OfficialSamples {
                     .filter { !it.isDirectory && isAudioPath(it.name) && it.size in 1..50_000_000 }
                     .take(40)
                 into.mkdirs()
+                val usedNames = HashSet<String>()
                 for (e in entries) {
-                    val name = e.name.substringAfterLast('/')
-                        .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+                    if (e.name.contains("__MACOSX")) continue
+                    // No. 58: conservar carpetas en el nombre
+                    // (samples2/ = femenina, singing/ = cantados); antes
+                    // se perdían y todo caía en hablado masculino, además
+                    // de pisarse archivos con el mismo nombre base.
+                    var name = e.name.trim('/').replace('/', '_')
+                        .replace(Regex("[\\\\:*?\"<>|]"), "_")
                     if (name.isBlank()) continue
+                    if (!usedNames.add(name.lowercase())) {
+                        val stem = name.substringBeforeLast('.')
+                        val ext = name.substringAfterLast('.', "")
+                        var i = 2
+                        while (!usedNames.add("${stem}_$i.$ext".lowercase())) i++
+                        name = "${stem}_$i.$ext"
+                    }
                     val dst = File(into, name)
                     z.getInputStream(e).use { ins ->
                         dst.outputStream().use { ins.copyTo(it, 1 shl 16) }
@@ -116,7 +181,10 @@ object OfficialSamples {
         saveSource(ctx, installedVoice, remote)
         val sampleFiles = VoiceDownloadNet.resolveSampleFiles(remote)
         if (sampleFiles.isEmpty()) return 0
-        val tmp = File(ctx.cacheDir, "official-samples-tmp").apply { mkdirs() }
+        // Temporal por voz exacta y limpio: el compartido mezclaba
+        // archivos con el mismo nombre entre voces.
+        val tmp = File(ctx.cacheDir, "official-samples-tmp/" + voiceDirName(installedVoice))
+        tmp.deleteRecursively(); tmp.mkdirs()
         val downloaded = VoiceDownloadNet.download(sampleFiles, tmp, onProgress)
         val origin = listOf(remote.sourceLabel, remote.pageUrl ?: remote.directUrl ?: "")
             .filter { it.isNotBlank() }.joinToString(" · ")
@@ -179,9 +247,11 @@ object OfficialSamples {
             val sex = if ("samples2" in n || "sample2" in n || "female" in n ||
                 "femenin" in n || "woman" in n) VoiceSamples.Sex.FEMALE
                 else VoiceSamples.Sex.MALE
-            val kind = if ("sing" in n || "cant" in n) VoiceSamples.Kind.SINGING
+            val kind = if ("sing" in n || "cant" in n || "song" in n ||
+                "cancion" in n || "canción" in n || "melod" in n) VoiceSamples.Kind.SINGING
                 else VoiceSamples.Kind.SPEAKING
             val pitch = Regex("\\.p([+-]?\\d+)(?=\\.|_)").find(n)?.groupValues?.get(1)?.toIntOrNull()
+                ?: Regex("(?:^|[_-])p([+-]\\d+)(?=[_.-])").find(n)?.groupValues?.get(1)?.toIntOrNull()
                 ?: Regex("pitch[_-]?([+-]?\\d+)").find(n)?.groupValues?.get(1)?.toIntOrNull()
                 ?: Regex("_([+-]\\d+)\\.[a-z0-9]+$").find(n)?.groupValues?.get(1)?.toIntOrNull()
                 ?: if (Regex("\\.p\\d").containsMatchIn(n)) null else 0

@@ -98,15 +98,20 @@ internal suspend fun installDownloadedVoice(
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 val installed = com.taocrypt.micmask.ModelStore.voices(ctx)
                 val newOnes = installed.filter { it !in voicesBefore }
+                // No. 58: nunca la voz activa como respaldo. Si no se
+                // identifica la instalada, los originales NO se asignan
+                // a otra voz (antes podían caer en la anterior, p. ej.
+                // Toji, y al cambiar de voz dejaban de funcionar).
                 val target = newOnes.singleOrNull()
-                    ?: installed.firstOrNull {
+                    ?: installed.filter {
                         com.taocrypt.micmask.samples.OfficialSamples.matchesName(it, remote.name)
-                    }
-                    ?: vm.state.value.liveVoice.takeIf { it.isNotBlank() }
+                    }.singleOrNull()
                 if (target != null) {
+                    val zipTmp = File(ctx.cacheDir, "official-samples-zip/" +
+                        com.taocrypt.micmask.samples.OfficialSamples.voiceDirName(target))
+                    zipTmp.deleteRecursively(); zipTmp.mkdirs()
                     val fromZip = files.flatMap { f ->
-                        com.taocrypt.micmask.samples.OfficialSamples.extractFromZip(
-                            f, File(ctx.cacheDir, "official-samples-zip"))
+                        com.taocrypt.micmask.samples.OfficialSamples.extractFromZip(f, zipTmp)
                     }
                     val origin = listOf(remote.sourceLabel, remote.pageUrl ?: remote.directUrl ?: "")
                         .filter { it.isNotBlank() }.joinToString(" · ")

@@ -4009,5 +4009,7 @@
  "界面：TONO": "PITCH",
  "界面：TRANSFORMADA": "TRANSFORMED",
  "界面：TU VOZ": "YOUR VOICE",
- "界面：ÍNDICE": "INDEX"
+ "界面：ÍNDICE": "INDEX",
+ "界面：Originales hablados: {0}. Originales cantados: {1}.": "Original spoken: {0}. Original sung: {1}.",
+ "界面：La fuente no expone cantados originales; los cantados quedan generados localmente y etiquetados Local, nunca como Original.": "The source exposes no original sung samples; sung samples stay locally generated and labelled Local, never Original."
 }
