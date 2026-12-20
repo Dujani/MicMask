@@ -18,7 +18,7 @@ class FastDownloadTest {
     @Test fun segmentCountsAndRanges() {
         assertEquals(1, FastDownload.segmentsFor(1024))
         assertEquals(4, FastDownload.segmentsFor(16L * 1024 * 1024))
-        assertEquals(8, FastDownload.segmentsFor(120L * 1024 * 1024))
+        assertEquals(4, FastDownload.segmentsFor(120L * 1024 * 1024))
         val rs = FastDownload.ranges(1000, 4)
         assertEquals(0L, rs.first().first)
         assertEquals(999L, rs.last().last)
@@ -30,13 +30,15 @@ class FastDownloadTest {
         // Gracia inicial: no se juzga.
         assertFalse(FastDownload.shouldSwitchSource(true, 1000, 100_000, 100_000_000))
         // Sostenido bajo umbral con mucho por bajar y alternativa: cambiar.
-        assertTrue(FastDownload.shouldSwitchSource(true, 10_000, 193L * 1024, 100_000_000))
+        assertTrue(FastDownload.shouldSwitchSource(true, 30_000, 100L * 1024, 100_000_000))
+        // Arranque lento (TLS/redirección): a los 10 s aún no se abandona.
+        assertFalse(FastDownload.shouldSwitchSource(true, 10_000, 100L * 1024, 100_000_000))
         // Última fuente: nunca se corta por lenta.
-        assertFalse(FastDownload.shouldSwitchSource(false, 10_000, 100_000, 100_000_000))
+        assertFalse(FastDownload.shouldSwitchSource(false, 30_000, 100_000, 100_000_000))
         // Ya casi termina: no merece cambiar.
-        assertFalse(FastDownload.shouldSwitchSource(true, 10_000, 100_000, 1_000_000))
+        assertFalse(FastDownload.shouldSwitchSource(true, 30_000, 100_000, 1_000_000))
         // Rinde bien: se queda.
-        assertFalse(FastDownload.shouldSwitchSource(true, 10_000, 2_000_000, 100_000_000))
+        assertFalse(FastDownload.shouldSwitchSource(true, 30_000, 2_000_000, 100_000_000))
     }
 
     private fun serve(data: ByteArray, honorRange: Boolean = true): Pair<HttpServer, String> {

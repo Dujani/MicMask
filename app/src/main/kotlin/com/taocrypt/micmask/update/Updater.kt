@@ -95,11 +95,11 @@ object Updater {
         tags.filter { beta || !isPre(it) }
             .maxWithOrNull { a, b -> if (isNewer(a, b)) 1 else if (isNewer(b, a)) -1 else 0 }
     private const val MIRROR_LIST_API = "https://git.mxg.pub/api/github/list"
-    // No. 57: espejos solo como respaldo si GitHub directo falla o rinde
-    // poco sostenido; tvv.tw al final (en el RedMagic sostuvo 193 KB/s).
-    val BUILTIN_MIRRORS = listOf(
-        "https://gh-proxy.com", "https://fastgit.cc", "https://ghfile.geekertao.top", "https://git.yylx.win", "https://tvv.tw",
-    )
+    // No. 59: sin espejos integrados. En el RedMagic el directo era
+    // abandonado por lento en el arranque y la descarga quedaba colgada
+    // en gh-proxy.com al 0 % (antes tvv.tw a 193 KB/s). GitHub directo
+    // manda; solo quedan los espejos que el usuario configure, de respaldo.
+    val BUILTIN_MIRRORS = emptyList<String>()
     private const val CH = "micmask_update"
     const val NID = 7301
     private const val NID_DONE = 7302
@@ -603,10 +603,8 @@ object Updater {
      * cambia de fuente reanudando lo bajado. Espejos del usuario mandan.
      */
     internal suspend fun plan(ctx: Context, gh: String): List<String?> {
-        val users = userMirrors(ctx)
-        if (users.isNotEmpty()) return users + listOf(null)
         if (mode(ctx) == 1) return listOf(null)
-        return listOf<String?>(null) + BUILTIN_MIRRORS
+        return listOf<String?>(null) + userMirrors(ctx)
     }
 
     // ---------------------------------------------------------------- 下载与安装

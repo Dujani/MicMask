@@ -31,11 +31,13 @@ import java.util.concurrent.atomic.AtomicReference
 object FastDownload {
 
     /** Umbral de fuente lenta: por debajo, con alternativa, se cambia. */
-    const val SLOW_BPS = 256L * 1024
+    const val SLOW_BPS = 128L * 1024
     /** Gracia antes de juzgar la velocidad (conexión, TLS, arranque). */
-    const val SLOW_GRACE_MS = 6_000L
+    const val SLOW_GRACE_MS = 20_000L
     /** Ventana de medición de velocidad sostenida. */
     const val SLOW_WINDOW_MS = 4_000L
+    /** Sin bytes este tiempo: conexión colgada, se corta y reintenta. */
+    const val STALL_MS = 15_000L
     /** Desde este tamaño merece tramos en paralelo. */
     const val SEGMENT_MIN_BYTES = 8L * 1024 * 1024
 
@@ -45,8 +47,7 @@ object FastDownload {
     /** Tramos según tamaño: 1 si pequeño/desconocido, 4–8 si grande. */
     fun segmentsFor(size: Long): Int = when {
         size < SEGMENT_MIN_BYTES -> 1
-        size < 64L * 1024 * 1024 -> 4
-        else -> 8
+        else -> 4
     }
 
     /** [start, end] inclusivos de cada tramo; cubren [0, size) sin huecos. */
@@ -74,8 +75,8 @@ object FastDownload {
         var current = url
         repeat(8) {
             val c = (URL(current).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 20_000
-                readTimeout = 60_000
+                connectTimeout = 15_000
+                readTimeout = 30_000
                 instanceFollowRedirects = false
                 setRequestProperty("User-Agent", userAgent)
                 setRequestProperty("Accept", "*/*")
@@ -152,12 +153,21 @@ object FastDownload {
         // Vigilante de fuente lenta: ventana móvil sobre el total bajado.
         val watcher = Thread {
             var markMs = t0; var markBytes = startBytes
+            var lastByteMs = t0; var lastSeen = startBytes; var slowWindows = 0
             while (!stop.get()) {
                 Thread.sleep(500)
                 val now = System.currentTimeMillis()
+                if (done.get() != lastSeen) { lastSeen = done.get(); lastByteMs = now }
+                if (now - lastByteMs >= STALL_MS && done.get() < size) {
+                    failure.compareAndSet(null, IOException("Sin bytes durante ${STALL_MS / 1000} s; se reintenta reanudando"))
+                    stop.set(true)
+                    synchronized(active) { active.forEach { runCatching { it.disconnect() } } }
+                    break
+                }
                 if (now - markMs >= SLOW_WINDOW_MS) {
                     val bps = (done.get() - markBytes) * 1000 / (now - markMs).coerceAtLeast(1)
-                    if (shouldSwitchSource(abortIfSlow, now - t0, bps, size - done.get())) {
+                    slowWindows = if (shouldSwitchSource(abortIfSlow, now - t0, bps, size - done.get())) slowWindows + 1 else 0
+                    if (slowWindows >= 2) {
                         failure.compareAndSet(null, SlowSourceException(bps))
                         stop.set(true)
                         synchronized(active) { active.forEach { runCatching { it.disconnect() } } }
