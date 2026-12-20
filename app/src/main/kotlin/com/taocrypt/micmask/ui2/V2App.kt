@@ -3768,7 +3768,7 @@ private fun BweSettings(vm: MainViewModel) {
     if (on) {
         // 引擎 / 精度用与「高级」其它选项一致的按钮组（SchedChips），不用下拉菜单；文案不变
         Text(tr("引擎"), Modifier.padding(top = 10.dp), fontSize = 14.sp)
-        SchedChips(listOf(0 to tr("自动"), 1 to "LavaSR", 2 to "NovaSR"), eng) { if (it != eng) vm.setBweEngine(it) }
+        OptionChips(listOf(0 to tr("自动"), 1 to "LavaSR", 2 to "NovaSR"), eng) { if (it != eng) vm.setBweEngine(it) }
         Text(when (eng) {
                 1 -> tr("只用 LavaSR，手机跟不上时改为普通重采样")
                 2 -> tr("只用 NovaSR：模型很小、更省电，高频效果弱一些")
@@ -3776,7 +3776,7 @@ private fun BweSettings(vm: MainViewModel) {
             }, fontSize = 12.sp, color = Summary, modifier = Modifier.padding(top = 6.dp))
         if (eng != 2) {
             Text(tr("LavaSR 精度"), Modifier.padding(top = 10.dp), fontSize = 14.sp)
-            SchedChips(listOf(0 to tr("自动"), 1 to "fp16", 2 to "int8"), prec) { if (it != prec) vm.setBwePrec(it) }
+            OptionChips(listOf(0 to tr("自动"), 1 to "fp16", 2 to "int8"), prec) { if (it != prec) vm.setBwePrec(it) }
             Text(when (prec) {
                     1 -> tr("实时和整段处理都用 fp16：音质更好，实时更耗电")
                     2 -> tr("实时和整段处理都用 int8：最省电，高频细节差一些")
