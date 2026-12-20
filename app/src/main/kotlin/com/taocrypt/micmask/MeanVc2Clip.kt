@@ -14,7 +14,7 @@ object MeanVc2Clip {
         return FloatArray(b.size / 2) { i -> ((b[2 * i].toInt() and 0xff) or (b[2 * i + 1].toInt() shl 8)).toShort() / 32768f }
     }
 
-    internal fun writeWav(f: File, pcm: ByteArray) {
-        f.outputStream().use { it.write(AudioIo.wavHeader(MeanVc2Stream.SR, pcm.size)); it.write(pcm) }
+    internal fun writeWav(f: File, pcm: ByteArray, sr: Int = MeanVc2Stream.SR) {
+        f.outputStream().use { it.write(AudioIo.wavHeader(sr, pcm.size)); it.write(pcm) }
     }
 }

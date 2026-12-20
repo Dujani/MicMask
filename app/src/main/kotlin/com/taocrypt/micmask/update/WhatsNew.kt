@@ -119,6 +119,8 @@ object WhatsNew {
         "No. 54: 2. Diseño 01 reconstruido píxel por píxel — Descripción: primera imagen de la Opción 3, Cambiar voz desde cero con assets recortados exactos de la imagen y el módulo real dentro de su organización; siguen las demás una por una con superposición y métricas.",
         "No. 55: 1. Botón OTROS — Descripción: toda la lista de Otros (Local sólido, Importador universal, Extraer voz, Archivos, Traducción, Online, Nube, Texto a voz, Apariencia, Registros, Diagnóstico, Restaurar audio, Detener la inyección, Restablecer fuentes, Batería, Respaldo y Acerca de) queda dentro de un único botón OTROS en Ajustes; al presionarlo entra la lista completa, sin quitar funciones.",
         "No. 55: 2. Futurista retirado — Descripción: se quita la opción Futurista de Apariencia y su tema; si estaba aplicado se pasa al diseño actual. Los Diseños 1 a 30 siguen aplicándose de verdad en toda la interfaz y tras reiniciar.",
+        "No. 56: 1. Base oficial alpha.15 — Descripción: PCM retenido Snapdragon en inyección y escucha, volumen de escucha 0–100 % y volumen de sonidos en pasos de 1 % con entrada directa, espera de llamada de 8 s tomando el máximo de condiciones, aviso de silencio solo con silencio real sostenido y confirmaciones antes de borrar modelos FCPE, NPU y agudos.",
+        "No. 56: 2. MeanVC2 agudos LavaSR/NovaSR — Descripción: restauración de agudos experimental apagada por defecto, motor Automático/LavaSR/NovaSR y precisión, modelo descargable bajo demanda con tamaño y licencia, escucha A/B 48 kHz contra 16 kHz; sin modelo no se finge y se degrada a remuestreo.",
         "No. 52: 2. Medición honesta — Descripción: capturas en CI comparadas contra cada imagen con SSIM y Delta E; no se afirma 1:1 si la medición no lo demuestra y tu comprobación en el RedMagic manda.",
     )
     private val EN = listOf(
@@ -225,6 +227,8 @@ object WhatsNew {
         "No. 54: 2. Design 01 rebuilt pixel by pixel — Description: first Option 3 image, Change voice from scratch with exact cropped assets and the real module inside its layout; the rest follow one by one with overlay and metrics.",
         "No. 55: 1. OTHERS button — Description: the whole Others list sits inside a single OTHERS button in Settings; tapping it opens the complete list, with no functions removed.",
         "No. 55: 2. Futuristic removed — Description: the Futuristic option and its theme are removed from Appearance; if it was applied it moves to the current design. Designs 1 to 30 still really apply across the interface and after restart.",
+        "No. 56: 1. Official alpha.15 base — Description: Snapdragon retained PCM in injection and monitoring, monitor volume 0–100% and sound volume in 1% steps with direct input, 8 s call wait taking the maximum of conditions, silence notice only on sustained real silence, and confirmations before deleting FCPE, NPU and restoration models.",
+        "No. 56: 2. MeanVC2 LavaSR/NovaSR highs — Description: experimental high-frequency restoration off by default, Automatic/LavaSR/NovaSR engine and precision, on-demand downloadable model with size and license, 48 kHz vs 16 kHz A/B preview; without the model it degrades honestly to resampling.",
         "No. 52: 2. Honest measurement — Description: CI captures compared against each image with SSIM and Delta E; 1:1 is not claimed unless measurement proves it and your RedMagic check decides.",
     )
 }
