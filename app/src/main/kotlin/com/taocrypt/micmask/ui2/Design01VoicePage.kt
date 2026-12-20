@@ -99,7 +99,7 @@ internal fun Design01VoicePage(
     val visual = com.taocrypt.micmask.VisualCi.active
     val live = mine || visual
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 14.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
         // Héroe 18,285-990,850 de la referencia.
