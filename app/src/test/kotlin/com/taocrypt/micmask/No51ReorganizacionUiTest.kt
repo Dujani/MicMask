@@ -86,7 +86,8 @@ class No51ReorganizacionUiTest {
         assertTrue(app.contains("刷新全部"))
         // «Más» fuera de la lista de voces; entradas en Ajustes -> Otros.
         assertFalse(app.contains("SmallTitle(tr(\"更多\"))"))
-        assertTrue(app.contains("SmallTitle(tr(\"Otros\"))"))
+        assertTrue(app.contains("open(\"others\")"))
+        assertTrue(app.contains("private fun OtrosPage"))
         listOf("localstudio", "importer", "mv2extract", "file", "translate",
             "online", "cloud", "tts2", "tts").forEach { route ->
             assertTrue(route, app.contains("open(\"$route\")"))

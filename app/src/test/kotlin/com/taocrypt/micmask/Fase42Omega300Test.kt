@@ -34,7 +34,7 @@ class Fase42Omega300Test {
         assertEquals(DesignMaterial.entries.size, profiles.toSet().size)
         assertTrue(profiles.all { it.textureAlpha > 0f && it.sheenAlpha > 0f && it.bevelAlpha > 0f })
         // Los 30 diseños oficiales siguen presentes, más el diseño 0.
-        assertEquals((0..30).toList() + 162, DesignPalettes.map { it.number })
+        assertEquals((0..30).toList(), DesignPalettes.map { it.number })
     }
 
     @Test fun whatsNew42Numerado() {
