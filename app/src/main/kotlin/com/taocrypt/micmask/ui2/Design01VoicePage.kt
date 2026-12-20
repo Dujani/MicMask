@@ -192,7 +192,7 @@ internal fun Design01VoicePage(
                     Image(painterResource(R.drawable.design01_headphones), null, Modifier.size(42.dp))
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(tr("界面：MONITORIZACIÓN"), fontSize = persFontSize(13f), fontWeight = persFontWeight(FontWeight.Bold), color = DesignText, maxLines = 1, softWrap = false)
+                        Text(tr("界面：MONITORIZACIÓN"), fontSize = persFontSize(11f), fontWeight = persFontWeight(FontWeight.Bold), color = DesignText, maxLines = 1, softWrap = false)
                         Text(tr("界面：ESCUCHA TU VOZ EN TIEMPO REAL"), fontSize = persFontSize(8f), color = DesignMuted, maxLines = 1, softWrap = false)
                     }
                     Switch(checked = st.liveMonitor, onCheckedChange = { vm.requestLiveMonitor(it) })
@@ -250,9 +250,9 @@ internal fun Design01VoicePage(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Image(painterResource(icon), null, Modifier.size(38.dp))
                         Spacer(Modifier.width(9.dp))
-                        Column(Modifier.width(104.dp)) {
+                        Column(Modifier.width(122.dp)) {
                             Text(label, fontSize = persFontSize(13f), fontWeight = persFontWeight(FontWeight.Bold), color = DesignText, maxLines = 1)
-                            Text(desc, fontSize = persFontSize(8f), color = DesignMuted, maxLines = 1, softWrap = false)
+                            Text(desc, fontSize = persFontSize(7f), color = DesignMuted, maxLines = 1, softWrap = false)
                         }
                         Box(Modifier.weight(1f)) { Slider(value = v, onValueChange = on, valueRange = range) }
                         Text(pct, fontSize = persFontSize(15f), fontWeight = persFontWeight(FontWeight.Bold),
@@ -269,7 +269,7 @@ internal fun Design01VoicePage(
                 }
                 sliderRow(R.drawable.design01_ic_tono, tr("界面：TONO"), tr("界面：GRAVE / AGUDO"),
                     "%+.1f".format(st.aiSemis), st.aiSemis.coerceIn(-24f, 24f), -24f..24f) { vm.setAiSemis(it) }
-                Row(Modifier.fillMaxWidth().padding(start = 151.dp, end = 46.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth().padding(start = 169.dp, end = 46.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(tr("界面：GRAVE"), fontSize = persFontSize(8f), color = DesignMuted)
                     Text(tr("界面：AGUDO"), fontSize = persFontSize(8f), color = DesignMuted)
                 }

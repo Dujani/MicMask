@@ -1301,7 +1301,7 @@ internal fun DesignBottomBar(page: Int, onClick: (Int) -> Unit) {
                 }
                 Icon(icon, label, tint = pc.icon, modifier = Modifier.size(26.dp))
             }
-            Text(label, fontSize = persFontSize(14f, PERS_CAT_BUTTON), color = if (sel) pc.accent else pc.muted, maxLines = 1)
+            Text(label, fontSize = persFontSize(11f, PERS_CAT_BUTTON), color = if (sel) pc.accent else pc.muted, maxLines = 1, softWrap = false)
             if (nav == DesignNavShape.MINIMAL_LINE) {
                 Spacer(Modifier.heightMod(4.dp))
                 Box(Modifier.widthMod(28.dp).heightMod(3.dp).clip(persShape())
