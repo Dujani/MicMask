@@ -424,9 +424,10 @@ object ModelRepo {
         if (dst.isFile && dst.length() == size && com.taocrypt.micmask.FileHash.sha256(dst) == sha256.lowercase()) { progress(1f); return }
         dst.parentFile?.mkdirs()
         val errs = ArrayList<String>()
-        for (u in sources) {
+        for ((srcIdx, u) in sources.withIndex()) {
             val r = runCatching {
-                receive(u, dst, size, sha256, hint) { bytes ->
+                // No. 57: si esta fuente rinde poco sostenido y queda otra, se cambia reanudando.
+                receive(u, dst, size, sha256, hint, abortIfSlow = srcIdx < sources.lastIndex) { bytes ->
                     progress((bytes.toFloat() / size.coerceAtLeast(1L)).coerceAtMost(1f))
                 }
             }
@@ -472,15 +473,16 @@ object ModelRepo {
      * [progress] recibe bytes totales ya en disco, incluido lo reanudado.
      */
     @JvmName("receive")
-    internal fun receive(urls: List<String>, dst: File, size: Long, expectedSha: String, hint: Boolean = true, progress: (Long) -> Unit) {
+    internal fun receive(urls: List<String>, dst: File, size: Long, expectedSha: String, hint: Boolean = true,
+                         abortIfSlow: Boolean = false, progress: (Long) -> Unit) {
         require(urls.isNotEmpty())
         dst.parentFile?.mkdirs()
         synchronized(receiveLocks.computeIfAbsent(dst.absolutePath) { Any() }) {
-            receiveLocked(urls, dst, size, expectedSha, hint, progress)
+            receiveLocked(urls, dst, size, expectedSha, hint, abortIfSlow, progress)
         }
     }
 
-    private fun receiveLocked(urls: List<String>, dst: File, size: Long, expectedSha: String, hint: Boolean, progress: (Long) -> Unit) {
+    private fun receiveLocked(urls: List<String>, dst: File, size: Long, expectedSha: String, hint: Boolean, abortIfSlow: Boolean, progress: (Long) -> Unit) {
         val part = File(dst.parentFile, dst.name + ".part")
         val meta = File(dst.parentFile, dst.name + ".part.meta")
         val key = com.taocrypt.micmask.FileHash.hex(MessageDigest.getInstance("SHA-256")
@@ -497,8 +499,10 @@ object ModelRepo {
         when (ResumableDownload.plan(if (part.isFile) part.length() else 0L, size, metaOk)) {
             ResumableDownload.ResumePlan.DISCARD -> {
                 part.delete(); meta.delete(); segs = ArrayList()
-                // Segmentos paralelos de otra fuente: fuera, no se mezclan.
-                part.parentFile?.listFiles { f -> f.name.startsWith(part.name + ".seg") }
+                // No. 57: tramos de otra fuente del MISMO archivo (SHA fijado)
+                // se conservan para reanudar al cambiar de fuente; la
+                // verificación final de tamaño+SHA manda. Sin SHA, fuera.
+                if (expectedSha.isEmpty()) part.parentFile?.listFiles { f -> f.name.startsWith(part.name + ".seg") }
                     ?.forEach { it.delete() }
             }
             ResumableDownload.ResumePlan.FRESH -> { segs = ArrayList() }
@@ -523,7 +527,43 @@ object ModelRepo {
         // de una versión anterior, se sigue por la vía secuencial para no
         // perder lo ya bajado.
         val parallel = urls.size > 1 && segs.isEmpty() && part.length() == 0L
-        if (parallel) {
+        if (urls.size == 1 && size > 0 && !alreadyComplete) {
+            // No. 57: motor común rápido (tramos en paralelo, buffers
+            // grandes, cambio de fuente si rinde poco). Reintentos de red
+            // con backoff conservando tramos; SlowSource sube tal cual para
+            // que downloadMirrors pruebe la siguiente fuente reanudando.
+            var attempt = 0
+            var lastTick = 0L; var lastBytes = part.length()
+            while (true) {
+                if (Thread.currentThread().isInterrupted) throw InterruptedException(tr("已取消"))
+                try {
+                    FastDownload.download(urls[0], part, size, abortIfSlow = abortIfSlow) { bytes ->
+                        if (hint && bytes > lastBytes) DownloadNetHint.bytes(bytes - lastBytes)
+                        lastBytes = maxOf(lastBytes, bytes)
+                        val now = System.nanoTime()
+                        if (now - lastTick >= 200_000_000L || bytes >= size) { lastTick = now; progress(bytes) }
+                    }
+                    break
+                } catch (e: InterruptedException) { throw e
+                } catch (e: FastDownload.SlowSourceException) { throw e
+                } catch (e: java.io.IOException) {
+                    if (attempt >= ResumableDownload.MAX_RETRIES || !ResumableDownload.retryable(e) ||
+                        Thread.currentThread().isInterrupted) throw e
+                    attempt++
+                    if (hint) DownloadNetHint.retry(e)
+                    L.w("Descarga rápida: ${dst.name} reintento $attempt (${e.message})")
+                    Thread.sleep(ResumableDownload.backoffMs(attempt))
+                }
+            }
+            // Puntero LFS en vez del archivo: se descarta entero.
+            val head = ByteArray(24)
+            val hn = part.inputStream().use { it.read(head) }
+            if (hn == head.size && String(head, Charsets.UTF_8).startsWith("version https://git-lfs")) {
+                part.delete(); meta.delete()
+                throw java.io.IOException(tr("{0} 下到的是 LFS 指针，仓库里这个对象还没上传", dst.name))
+            }
+            progress(part.length())
+        } else if (parallel) {
             receiveParallel(urls, dst, part, hint, progress)
         } else java.io.RandomAccessFile(part, "rw").use { out ->
             val buf = ByteArray(1 shl 18)

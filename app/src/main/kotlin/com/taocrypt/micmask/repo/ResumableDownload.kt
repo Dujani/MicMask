@@ -114,7 +114,7 @@ object ResumableDownload {
     fun pump(input: java.io.InputStream, out: java.io.OutputStream, start: Long = 0L,
              isCancelled: () -> Boolean = { Thread.currentThread().isInterrupted },
              onBytes: (Long) -> Unit = {}): Long {
-        var done = start; val buf = ByteArray(1 shl 16)
+        var done = start; val buf = ByteArray(1 shl 18)
         while (true) {
             if (isCancelled()) throw InterruptedException()
             val n = input.read(buf); if (n < 0) break

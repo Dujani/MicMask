@@ -27,6 +27,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -94,8 +95,10 @@ object Updater {
         tags.filter { beta || !isPre(it) }
             .maxWithOrNull { a, b -> if (isNewer(a, b)) 1 else if (isNewer(b, a)) -1 else 0 }
     private const val MIRROR_LIST_API = "https://git.mxg.pub/api/github/list"
+    // No. 57: espejos solo como respaldo si GitHub directo falla o rinde
+    // poco sostenido; tvv.tw al final (en el RedMagic sostuvo 193 KB/s).
     val BUILTIN_MIRRORS = listOf(
-        "https://gh-proxy.com", "https://fastgit.cc", "https://ghfile.geekertao.top", "https://tvv.tw", "https://git.yylx.win",
+        "https://gh-proxy.com", "https://fastgit.cc", "https://ghfile.geekertao.top", "https://git.yylx.win", "https://tvv.tw",
     )
     private const val CH = "micmask_update"
     const val NID = 7301
@@ -592,20 +595,18 @@ object Updater {
         bases.map { b -> async(Dispatchers.IO) { f(b) } }.awaitAll()
     }
 
+    /**
+     * No. 57: GitHub directo PRIMERO, sin sondeo previo. El sondeo de 64 KB
+     * elegía espejos que luego sostenían ~193 KB/s (tvv.tw en el RedMagic,
+     * 10 min para 114 MB) y además retrasaba el arranque. Los espejos quedan
+     * como respaldo: si el directo falla o rinde poco sostenido, la descarga
+     * cambia de fuente reanudando lo bajado. Espejos del usuario mandan.
+     */
     internal suspend fun plan(ctx: Context, gh: String): List<String?> {
         val users = userMirrors(ctx)
         if (users.isNotEmpty()) return users + listOf(null)
         if (mode(ctx) == 1) return listOf(null)
-        val ms = mirrorCandidates(ctx)
-        val res = probeAll(listOf<String?>(null) + ms) { probe(it, gh) }
-        val direct = res.first()
-        val good = res.drop(1).filter { it.ok }.sortedByDescending { it.bps }
-        val bad = res.drop(1).filter { !it.ok }
-        L.i("更新：测速 " + res.joinToString { "${nameOf(it.base)}=${if (it.ok) "%.0fKB/s".format(it.bps / 1024) else "×"}" })
-        // 直连够快（>300KB/s）优先直连
-        return if (direct.ok && (good.isEmpty() || direct.bps >= 300 * 1024 || direct.bps >= good.first().bps))
-            listOf<String?>(null) + good.map { it.base } + bad.map { it.base }
-        else good.map { it.base } + listOf(null) + bad.map { it.base }
+        return listOf<String?>(null) + BUILTIN_MIRRORS
     }
 
     // ---------------------------------------------------------------- 下载与安装
@@ -631,7 +632,7 @@ object Updater {
                 }
             }.onFailure { L.w("Actualización: copia previa falló, se sigue descargando: ${it.message}") }
             val dir = File(app.cacheDir, "updates").apply { mkdirs() }
-            dir.listFiles()?.filter { it.name != asset.name && it.name != asset.name + ".part" }?.forEach { it.delete() }
+            dir.listFiles()?.filter { it.name != asset.name && !it.name.startsWith(asset.name + ".part") }?.forEach { it.delete() }
             val file = File(dir, asset.name)
             if (asset.size > 0 && file.length() == asset.size) { done(app, r, file); return@launch }
             noteText = Triple("", 0L, asset.size); noteBps = 0.0
@@ -640,12 +641,13 @@ object Updater {
             // Error completo por fuente intentada (HTTP + cuerpo + URL),
             // no solo el último ni resumido.
             val errors = mutableListOf<String>()
-            for (b in plan(app, asset.url)) {
+            val sources = plan(app, asset.url)
+            for ((srcIdx, b) in sources.withIndex()) {
                 ensureActive()
                 val name = nameOf(b)
                 val url = mirrorUrl(b, asset.url)
                 try {
-                    fetchTo(url, file, asset.size) { got, total, bps ->
+                    fetchTo(url, file, asset.size, abortIfSlow = srcIdx < sources.lastIndex) { got, total, bps ->
                         _state.value = State.Downloading(r, got, total, name, bps, etaSeconds(got, total, bps))
                         progressNote(app, r.tag, got, total, name, bps)
                     }
@@ -676,57 +678,62 @@ object Updater {
      * servidor ignora el Range (200) se reinicia sin concatenar. Reintentos
      * de red con backoff exponencial; cancelar NO borra el parcial.
      */
-    private suspend fun fetchTo(url: String, file: File, size: Long, onProg: (Long, Long, Double) -> Unit) {
+    private suspend fun fetchTo(url: String, file: File, size: Long, abortIfSlow: Boolean = false,
+                                onProg: (Long, Long, Double) -> Unit) {
         val part = File(file.path + ".part")
         if (size > 0 && part.length() > size) part.delete()
+        // Velocidad suavizada sobre bytes reales; ETA honesto de esa velocidad.
+        var markMs = System.currentTimeMillis(); var markBytes = -1L; var bps = 0.0; var lastUi = 0L
+        val job = coroutineContext[Job]
+        @Synchronized fun report(got: Long) {
+            val now = System.currentTimeMillis()
+            if (markBytes < 0) { markBytes = got; markMs = now }
+            if (now - markMs >= 500) {
+                val inst = (got - markBytes) * 1000.0 / (now - markMs).coerceAtLeast(1)
+                bps = if (bps <= 0) inst else bps * 0.6 + inst * 0.4
+                markMs = now; markBytes = got
+            }
+            if (now - lastUi >= 250 || got >= size) { lastUi = now; onProg(got, size, bps) }
+        }
         var attempt = 0
         while (true) {
             coroutineContext.ensureActive()
-            var got = if (part.isFile) part.length() else 0L
-            if (size > 0 && got == size) break
             try {
-                val c = conn(url, 30000)
-                if (got > 0) c.setRequestProperty("Range", "bytes=$got-")
-                try {
-                    val code = c.responseCode
-                    if (code != 200 && code != 206) {
-                        val body = runCatching { (c.errorStream ?: c.inputStream).bufferedReader().readText() }.getOrDefault("")
-                        throw Exception(formatHttpError(code, url, body, c.contentType))
-                    }
-                    if (c.contentType?.startsWith("text/html") == true) {
-                        val body = runCatching { c.inputStream.bufferedReader().readText() }.getOrDefault("")
-                        throw Exception(formatHttpError(code, url, body, c.contentType) +
-                            "\n(Respuesta HTML en vez de la APK.)")
-                    }
-                    if (code == 206 && !com.taocrypt.micmask.repo.ResumableDownload.contentRangeOk(
-                            c.getHeaderField("Content-Range"), got, size))
-                        throw Exception("$url\nContent-Range no válido: ${c.getHeaderField("Content-Range")} (pedido desde $got)")
-                    if (code == 200 && got > 0) { part.delete(); got = 0L }
-                    val len = c.contentLengthLong
-                    if (size > 0 && len > 0 && got + len != size) throw Exception(tr("大小不对 {0}", got + len))
-                    val total = if (size > 0) size else if (len > 0) got + len else 0L
-                    val t0 = System.nanoTime(); var lastUi = 0L; var session = 0L
-                    onProg(got, total, 0.0)
-                    c.inputStream.use { ins ->
-                        java.io.FileOutputStream(part, got > 0).buffered().use { out ->
-                            val buf = ByteArray(64 * 1024)
-                            while (true) {
-                                coroutineContext.ensureActive()
-                                val n = ins.read(buf); if (n < 0) break
-                                out.write(buf, 0, n); got += n; session += n
-                                val now = System.nanoTime()
-                                if (now - lastUi > 500_000_000L) {
-                                    lastUi = now
-                                    onProg(got, total, session / ((now - t0) / 1e9).coerceAtLeast(1e-3))
+                if (size > 0) {
+                    // No. 57: motor común, tramos en paralelo y cambio de
+                    // fuente si esta rinde poco sostenido (SlowSource).
+                    com.taocrypt.micmask.repo.FastDownload.download(
+                        url, part, size, abortIfSlow = abortIfSlow,
+                        isCancelled = { job?.isActive != true },
+                    ) { got -> report(got) }
+                } else {
+                    val c = conn(url, 30000)
+                    try {
+                        val code = c.responseCode
+                        if (code != 200 && code != 206) {
+                            val body = runCatching { (c.errorStream ?: c.inputStream).bufferedReader().readText() }.getOrDefault("")
+                            throw Exception(formatHttpError(code, url, body, c.contentType))
+                        }
+                        if (c.contentType?.startsWith("text/html") == true)
+                            throw Exception(formatHttpError(code, url, "", c.contentType) + "\n(Respuesta HTML en vez de la APK.)")
+                        var got = 0L
+                        c.inputStream.buffered(1 shl 18).use { ins ->
+                            java.io.FileOutputStream(part).buffered(1 shl 18).use { out ->
+                                val buf = ByteArray(1 shl 18)
+                                while (true) {
+                                    coroutineContext.ensureActive()
+                                    val n = ins.read(buf); if (n < 0) break
+                                    out.write(buf, 0, n); got += n; report(got)
                                 }
                             }
                         }
-                    }
-                    if (total > 0 && got != total) throw java.io.EOFException(tr("没下完"))
-                    onProg(got, total, 0.0)
-                } finally { c.disconnect() }
+                    } finally { c.disconnect() }
+                }
                 break
             } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (e: com.taocrypt.micmask.repo.FastDownload.SlowSourceException) {
+                L.w("更新：fuente lenta (${e.bps / 1024} KB/s), se cambia reanudando desde ${part.length()} bytes")
+                throw e
             } catch (e: Exception) {
                 if (attempt >= com.taocrypt.micmask.repo.ResumableDownload.MAX_RETRIES ||
                     !com.taocrypt.micmask.repo.ResumableDownload.retryable(e)) throw e
@@ -735,6 +742,8 @@ object Updater {
                 kotlinx.coroutines.delay(com.taocrypt.micmask.repo.ResumableDownload.backoffMs(attempt))
             }
         }
+        if (size > 0 && part.length() != size) throw java.io.EOFException(tr("没下完"))
+        onProg(part.length(), size, 0.0)
         file.delete()
         if (!part.renameTo(file)) throw Exception(tr("保存失败"))
     }

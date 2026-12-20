@@ -121,6 +121,8 @@ object WhatsNew {
         "No. 55: 2. Futurista retirado — Descripción: se quita la opción Futurista de Apariencia y su tema; si estaba aplicado se pasa al diseño actual. Los Diseños 1 a 30 siguen aplicándose de verdad en toda la interfaz y tras reiniciar.",
         "No. 56: 1. Base oficial alpha.15 — Descripción: PCM retenido Snapdragon en inyección y escucha, volumen de escucha 0–100 % y volumen de sonidos en pasos de 1 % con entrada directa, espera de llamada de 8 s tomando el máximo de condiciones, aviso de silencio solo con silencio real sostenido y confirmaciones antes de borrar modelos FCPE, NPU y agudos.",
         "No. 56: 2. MeanVC2 agudos LavaSR/NovaSR — Descripción: restauración de agudos experimental apagada por defecto, motor Automático/LavaSR/NovaSR y precisión, modelo descargable bajo demanda con tamaño y licencia, escucha A/B 48 kHz contra 16 kHz; sin modelo no se finge y se degrada a remuestreo.",
+        "No. 57: 1. Descargas rápidas — Descripción: la actualización baja de GitHub directo primero, sin el sondeo que elegía espejos lentos; si una fuente rinde poco sostenido se cambia a otra reanudando lo bajado, nunca desde cero.",
+        "No. 57: 2. Motor común por tramos — Descripción: actualización, voces y modelos grandes bajan en tramos en paralelo con reanudación por tramo, buffers grandes y progreso 0–100 real con velocidad y tiempo restante honestos; segundo plano como antes.",
         "No. 52: 2. Medición honesta — Descripción: capturas en CI comparadas contra cada imagen con SSIM y Delta E; no se afirma 1:1 si la medición no lo demuestra y tu comprobación en el RedMagic manda.",
     )
     private val EN = listOf(
@@ -229,6 +231,8 @@ object WhatsNew {
         "No. 55: 2. Futuristic removed — Description: the Futuristic option and its theme are removed from Appearance; if it was applied it moves to the current design. Designs 1 to 30 still really apply across the interface and after restart.",
         "No. 56: 1. Official alpha.15 base — Description: Snapdragon retained PCM in injection and monitoring, monitor volume 0–100% and sound volume in 1% steps with direct input, 8 s call wait taking the maximum of conditions, silence notice only on sustained real silence, and confirmations before deleting FCPE, NPU and restoration models.",
         "No. 56: 2. MeanVC2 LavaSR/NovaSR highs — Description: experimental high-frequency restoration off by default, Automatic/LavaSR/NovaSR engine and precision, on-demand downloadable model with size and license, 48 kHz vs 16 kHz A/B preview; without the model it degrades honestly to resampling.",
+        "No. 57: 1. Fast downloads — Description: updates download from GitHub directly first, without the probe that picked slow mirrors; if a source stays slow it switches to another one resuming what was downloaded, never from zero.",
+        "No. 57: 2. Common segmented engine — Description: updates, voices and large models download in parallel ranges with per-range resume, large buffers and real 0-100 progress with honest speed and ETA; background download as before.",
         "No. 52: 2. Honest measurement — Description: CI captures compared against each image with SSIM and Delta E; 1:1 is not claimed unless measurement proves it and your RedMagic check decides.",
     )
 }

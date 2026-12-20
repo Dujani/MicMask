@@ -254,6 +254,41 @@ object VoiceDownloadNet {
             throw VoiceDownloadException(ErrorKind.MEGA, "Enlace de MEGA")
         }
         var url = hfBlobToResolve(driveDirectUrl(file.url) ?: file.url)
+        // No. 57: tamaño conocido y fuente directa -> motor común por
+        // tramos en paralelo con reanudación. Drive conserva su vía con
+        // detección de página de confirmación.
+        val knownSize = file.sizeBytes
+        if (knownSize != null && knownSize > 0 && "drive.google.com" !in url) {
+            val partFast = File(dst.parentFile, dst.name + ".part")
+            if (partFast.length() > knownSize) partFast.delete()
+            var attemptFast = 0
+            while (true) {
+                try {
+                    com.taocrypt.micmask.repo.FastDownload.download(url, partFast, knownSize) { done ->
+                        onProgress(done, knownSize)
+                    }
+                    break
+                } catch (e: InterruptedException) { throw e
+                } catch (e: IOException) {
+                    if (attemptFast >= com.taocrypt.micmask.repo.ResumableDownload.MAX_RETRIES ||
+                        !com.taocrypt.micmask.repo.ResumableDownload.retryable(e))
+                        throw VoiceDownloadException(ErrorKind.NETWORK, e.message ?: "Error de red")
+                    attemptFast++
+                    Thread.sleep(com.taocrypt.micmask.repo.ResumableDownload.backoffMs(attemptFast))
+                }
+            }
+            if (file.sha256 != null) {
+                val gotSha = com.taocrypt.micmask.repo.ResumableDownload.sha256Hex(partFast)
+                if (!gotSha.equals(file.sha256, true)) {
+                    partFast.delete()
+                    throw VoiceDownloadException(ErrorKind.SHA_MISMATCH, "SHA-256 no coincide")
+                }
+            }
+            dst.delete()
+            if (!partFast.renameTo(dst)) { partFast.copyTo(dst, overwrite = true); partFast.delete() }
+            onProgress(knownSize, knownSize)
+            return
+        }
         var driveRetried = false
         val part = File(dst.parentFile, dst.name + ".part")
         if (file.sizeBytes != null && part.length() > file.sizeBytes) part.delete()

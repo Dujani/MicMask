@@ -41,8 +41,9 @@ object AlkoveStore {
 
     /** 同一文件的下载地址，按顺序试：国内优先 hf-mirror，固定 revision */
     fun urls(s: Spec) = listOf(
-        "https://hf-mirror.com/alkove-ai/${s.repo}/resolve/${s.revision}/${s.file}",
+        // No. 57: directo primero; el espejo solo si el directo falla o rinde poco.
         "https://huggingface.co/alkove-ai/${s.repo}/resolve/${s.revision}/${s.file}",
+        "https://hf-mirror.com/alkove-ai/${s.repo}/resolve/${s.revision}/${s.file}",
     )
 
     // ---------------------------------------------------------------- 模型

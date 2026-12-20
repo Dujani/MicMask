@@ -19,11 +19,12 @@ object QnnPack {
     const val LICENSE_URL = "https://softwarecenter.qualcomm.com/api/download/software/licenses/ai_model_hub/v1/LICENSE.pdf"
     private const val PATH = "com/qualcomm/qti/qnn-runtime/$VERSION/qnn-runtime-$VERSION.aar"
     /** 同一个官方 AAR 的几个公开镜像（sha1 一致：ab1009dfc48ead8c096543a72d41a0e8ecd77d32） */
+    // No. 57: Maven Central directo primero; espejos solo de respaldo.
     val MIRRORS = listOf(
+        "https://repo1.maven.org/maven2",
         "https://maven.aliyun.com/repository/central",
         "https://repo.huaweicloud.com/repository/maven",
         "https://mirrors.cloud.tencent.com/nexus/repository/maven-public",
-        "https://repo1.maven.org/maven2",
     )
     private val SHA256 = mapOf(
         "libQnnHtp.so" to "429b74453f3dc95c6b94ca20894b4e5f08fbf8604bf339e37ef30fc17819e542",
@@ -179,11 +180,11 @@ object QnnPack {
         val logDir: (String) -> Unit = { L.w("$it；${dirState(dir, runCatching(storageState).getOrDefault("?"))}") }
         val reDir: () -> Unit = if (dir == primary) recreate else ({})
         File(dir, MARK).delete()
-        val mirrors = rankMirrors()
-        L.i("QNN 下载：镜像顺序 ${mirrors.joinToString { host(it.first) + " " + it.second + "ms" }}")
-        if (mirrors.isEmpty()) throw IllegalStateException("所有镜像都连不上")
+        // No. 57: sin ranking por sondeo de 1 KB (elegía espejos lentos
+        // sostenidos); directo primero y respaldo en orden si falla.
+        val mirrors = MIRRORS
         var lastErr: Throwable? = null
-        for ((base, _) in mirrors) {
+        for (base in mirrors) {
             try {
                 val url = "$base/$PATH"
                 val entries = centralDir(url)
@@ -231,22 +232,6 @@ object QnnPack {
     fun deleteAll(dirs: List<File>) = dirs.map { !it.exists() || it.deleteRecursively() }.all { it }
 
     private fun host(u: String) = runCatching { URL(u).host }.getOrDefault(u)
-
-    /** 并发试连每个镜像（取 1 KB），按耗时排序，连不上的剔除 */
-    private fun rankMirrors(): List<Pair<String, Long>> {
-        val res = java.util.concurrent.ConcurrentHashMap<String, Long>()
-        val ts = MIRRORS.map { m ->
-            Thread {
-                runCatching {
-                    val t = System.nanoTime()
-                    val b = range("$m/$PATH", 0, 1024)
-                    if (b.size == 1024) res[m] = (System.nanoTime() - t) / 1_000_000
-                }.onFailure { L.w("QNN 镜像 ${host(m)} 不可用：$it") }
-            }.also { it.start() }
-        }
-        ts.forEach { it.join(12_000) }
-        return res.entries.sortedBy { it.value }.map { it.key to it.value }
-    }
 
     private class Entry(val name: String, val method: Int, val csize: Long, val usize: Long, val lho: Long)
 
@@ -313,7 +298,7 @@ object QnnPack {
             if (raf.length() > len) raf.setLength(0)
             var got = raf.length()
             raf.seek(got)
-            val buf = ByteArray(64 * 1024)
+            val buf = ByteArray(1 shl 18)
             while (got < len) {
                 if (cancel) throw InterruptedException("已取消")
                 val end = minOf(len, got + 4L * 1024 * 1024)

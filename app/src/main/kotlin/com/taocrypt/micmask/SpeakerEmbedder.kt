@@ -22,9 +22,10 @@ class SpeakerEmbedder(file: File, threads: Int = 1) : java.io.Closeable {
         const val DIM = 192
         /** 下载地址（同一文件，按顺序试；国内优先 hf-mirror） */
         val URLS = listOf(
-            "https://hf-mirror.com/csukuangfj/speaker-embedding-models/resolve/main/$MODEL",
-            "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/$MODEL",
+            // No. 57: directos primero; hf-mirror solo de respaldo.
             "https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/main/$MODEL",
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/$MODEL",
+            "https://hf-mirror.com/csukuangfj/speaker-embedding-models/resolve/main/$MODEL",
         )
         /** 少于这么多帧（约 0.3 s）不算 */
         const val MIN_FRAMES = 30
