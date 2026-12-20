@@ -2164,6 +2164,7 @@ class InjectorService : Binder {
                                 if (d.dataAvail() >= 8) {
                                     tunePerfOptions = d.readInt(); tuneQualityGuard = d.readInt().coerceIn(0, 1)
                                     slog('I', "延迟选项 packed=$tunePerfOptions 音质保护=${if (tuneQualityGuard == 1) "手动" else "自动"} 计算模式=${com.taocrypt.micmask.ComputeMode.unpack(tuneVoc)}")
+                                }
                                 // MeanVC2 高频补全开关 / 引擎：追加在首句缓冲保护之后（旧版 App 不传 → -1，按收到的模型文件走「自动」）
                                 if (d.dataAvail() >= 4) {
                                     val bm = d.readInt().coerceIn(-1, 3)
