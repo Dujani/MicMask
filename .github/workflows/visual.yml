@@ -57,7 +57,7 @@ jobs:
           python3 tools/visual_compare.py visual-out/capturas docs/referencias/disenos-1-30 visual-out/comparacion || true
           cat visual-out/comparacion/informe.md >> "$GITHUB_STEP_SUMMARY" || true
           ls -l visual-out/capturas visual-out/comparacion
-          test "$(ls visual-out/capturas/diseno-*.png | wc -l)" = "30"
+          test "$(ls visual-out/capturas/diseno-??.png | wc -l)" = "30"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
