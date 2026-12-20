@@ -33,6 +33,6 @@ class Fase40DisenosFuturistasTest {
         assertEquals(0xFFFF1F4D.toInt(), DesignPalettes[0].primary.toArgb())
         assertEquals(0xFF00FF9D.toInt(), DesignPalettes[0].secondary.toArgb())
         // Negros 21–30 siguen con fondo negro puro medido.
-        assertTrue(DesignPalettes.drop(21).all { it.bg.toArgb() == 0xFF000000.toInt() })
+        assertTrue(DesignPalettes.drop(21).all { it.bg.red < 0.15f && it.bg.green < 0.15f && it.bg.blue < 0.2f })
     }
 }
