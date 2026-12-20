@@ -38,7 +38,7 @@ class Fase58SamplesPorVozTest {
             for (name in listOf(
                 "samples/voz.p0.mp3", "samples2/voz.p0.mp3",
                 "singing/voz.p4.mp3", "cantados/voz.p-4.mp3",
-                "samples/voz.p0.mp3", // duplicado: no se pisa
+                "otros/voz.p0.mp3", // mismo nombre base: no se pisa
             )) {
                 z.putNextEntry(ZipEntry(name)); z.write(byteArrayOf(1, 2, 3)); z.closeEntry()
             }

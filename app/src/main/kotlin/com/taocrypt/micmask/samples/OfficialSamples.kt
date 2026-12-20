@@ -30,9 +30,9 @@ object OfficialSamples {
         VoiceSamples.sanitizeVoice(voice) + "__" + sha256Hex(voice).take(10)
 
     fun sha256Hex(text: String): String =
-        java.security.MessageDigest.getInstance("SHA-256")
-            .digest(text.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+        com.taocrypt.micmask.FileHash.hex(
+            java.security.MessageDigest.getInstance("SHA-256")
+                .digest(text.toByteArray(Charsets.UTF_8)))
 
     fun dir(ctx: Context, voice: String): File =
         File(File(ctx.filesDir, "official-samples"), voiceDirName(voice))
