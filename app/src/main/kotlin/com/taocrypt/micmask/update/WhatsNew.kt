@@ -117,6 +117,8 @@ object WhatsNew {
         "No. 53: 2. Medición honesta — Descripción: capturas en CI con SSIM y Delta E contra las referencias; no se afirma 1:1 si la medición no lo demuestra.",
         "No. 54: 1. Temas que se aplican de verdad — Descripción: causa corregida (Monet, OLED y colores de Personalización pisaban el diseño elegido); toda la tarjeta de cada tema aplica al tocarla, Diseños 1 a 30 y Futurista mandan en toda la interfaz al instante y tras reiniciar.",
         "No. 54: 2. Diseño 01 reconstruido píxel por píxel — Descripción: primera imagen de la Opción 3, Cambiar voz desde cero con assets recortados exactos de la imagen y el módulo real dentro de su organización; siguen las demás una por una con superposición y métricas.",
+        "No. 55: 1. Botón OTROS — Descripción: toda la lista de Otros (Local sólido, Importador universal, Extraer voz, Archivos, Traducción, Online, Nube, Texto a voz, Apariencia, Registros, Diagnóstico, Restaurar audio, Detener la inyección, Restablecer fuentes, Batería, Respaldo y Acerca de) queda dentro de un único botón OTROS en Ajustes; al presionarlo entra la lista completa, sin quitar funciones.",
+        "No. 55: 2. Futurista retirado — Descripción: se quita la opción Futurista de Apariencia y su tema; si estaba aplicado se pasa al diseño actual. Los Diseños 1 a 30 siguen aplicándose de verdad en toda la interfaz y tras reiniciar.",
         "No. 52: 2. Medición honesta — Descripción: capturas en CI comparadas contra cada imagen con SSIM y Delta E; no se afirma 1:1 si la medición no lo demuestra y tu comprobación en el RedMagic manda.",
     )
     private val EN = listOf(
@@ -221,6 +223,8 @@ object WhatsNew {
         "No. 53: 2. Honest measurement — Description: CI captures with SSIM and Delta E against the references; 1:1 is not claimed unless measurement proves it.",
         "No. 54: 1. Themes that really apply — Description: root cause fixed (Monet, OLED and Personalization colors were overriding the chosen design); tapping a theme card applies it, Designs 1 to 30 and Futuristic rule the whole interface instantly and after restart.",
         "No. 54: 2. Design 01 rebuilt pixel by pixel — Description: first Option 3 image, Change voice from scratch with exact cropped assets and the real module inside its layout; the rest follow one by one with overlay and metrics.",
+        "No. 55: 1. OTHERS button — Description: the whole Others list sits inside a single OTHERS button in Settings; tapping it opens the complete list, with no functions removed.",
+        "No. 55: 2. Futuristic removed — Description: the Futuristic option and its theme are removed from Appearance; if it was applied it moves to the current design. Designs 1 to 30 still really apply across the interface and after restart.",
         "No. 52: 2. Honest measurement — Description: CI captures compared against each image with SSIM and Delta E; 1:1 is not claimed unless measurement proves it and your RedMagic check decides.",
     )
 }

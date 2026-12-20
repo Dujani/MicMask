@@ -10,7 +10,7 @@ import org.junit.Test
 /** Fase 22: 21 diseños y diálogo de actualización automático en la interfaz principal. */
 class Fase22TemasTest {
     @Test fun veintiunDisenosUnicos() {
-        assertEquals(32, DesignPalettes.size) // No.53 +Futurista
+        assertEquals(31, DesignPalettes.size) // No.55 sin Futurista
         assertEquals(32, DesignPalettes.map { it.name }.toSet().size)
         assertTrue(DesignPalettes.all { it.desc.isNotBlank() })
         assertEquals(0, DesignPalettes.count { it.light }) // No.52: cristal oscuro futurista en los 30

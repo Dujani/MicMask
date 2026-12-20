@@ -19,7 +19,7 @@ class Fase29DisenosNegrosTest {
         return (max(la, lb) + 0.05f) / (min(la, lb) + 0.05f)
     }
     @Test fun diezNegrosNumerados21a30() {
-        assertEquals(32, DesignPalettes.size) // No.53 +Futurista
+        assertEquals(31, DesignPalettes.size) // No.55 sin Futurista
         val pack = DesignPalettes.drop(21).take(10)
         assertEquals((21..30).toList(), pack.map { it.number })
         assertEquals((21..30).map { it.toString() }, pack.map { it.numberLabel })

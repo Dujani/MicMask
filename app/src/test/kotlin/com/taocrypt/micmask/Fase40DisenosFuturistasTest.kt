@@ -12,7 +12,7 @@ import org.junit.Test
 class Fase40DisenosFuturistasTest {
 
     @Test fun ningunDisenoPlanoNiApagado() {
-        assertEquals(32, DesignPalettes.size) // No.53 +Futurista
+        assertEquals(31, DesignPalettes.size) // No.55 sin Futurista
         // Glow efectivo fuerte en los 31, también en el diseño 0 y en claros.
         assertTrue(DesignPalettes.all { futuristicGlow(it) >= 0.30f })
         assertTrue(DesignPalettes.filter { !it.light }.all { futuristicGlow(it) >= 0.48f })

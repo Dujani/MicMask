@@ -416,29 +416,20 @@ internal val DesignPalettes: List<DesignPalette> = listOf(
         typeface = DesignTypeface.SANS, glowAlpha = 0.55f, letterSpacingEm = 0.0f,
         structure = s(DesignCardShape.ARCH, DesignIconShape.CIRCLE, DesignNavShape.ARCH_BAR,
             1.25f, 16f, 1.01f, 1.00f, 1.03f, 700, true, 26f)),
-    // No. 53: tema Futurista desde las 162 imágenes realistas (índice 31,
-    // número 162); HEX agregados medidos de las 162: fondo #040D33,
-    // acentos #1C3B7D/#37218C/#1D6EA0. Fuera del paquete Diseños 01-30.
-    p(162, "界面：Futurista", "界面：Tema de las 162 imágenes: cristal azul hexagonal con relieve, reflejos e iconos 3D en cada pantalla.",
-        0xFF040D33, 0xFF0A1747, 0xFF0A1B4D, 0xFF2E7DE0, 0xFF12265E, 0xFF6A3DF0,
-        text = 0xFFF4F7FF, muted = 0xFFA8B8E8, light = false,
-        pattern = DesignPattern.HEX_GRID, material = DesignMaterial.NEON_GLASS,
-        cta = DesignCta.ANGLED, hero = DesignIconShape.HEXAGON,
-        typeface = DesignTypeface.SANS, glowAlpha = 0.60f, letterSpacingEm = 0.01f,
-        structure = s(DesignCardShape.BEVEL, DesignIconShape.HEXAGON, DesignNavShape.BEVEL_BAR,
-            1.5f, 13f, 0.97f, 1.00f, 1.03f, 800, true, 18f)),
 )
 
-internal const val FUTURISTIC_DESIGN_INDEX = 31
-internal const val FUTURISTIC_DESIGN_NUMBER = 162
 
 /** Índice del diseño aplicado; estado Compose para repintar toda la interfaz al cambiar. */
 internal object CurrentDesign {
     var index by mutableIntStateOf(0)
     val palette: DesignPalette get() = DesignPalettes[index.coerceIn(0, DesignPalettes.lastIndex)]
     fun load(ctx: Context) {
-        index = ctx.getSharedPreferences("ui", 0).getInt("design22", 0)
-            .coerceIn(0, DesignPalettes.lastIndex)
+        // No. 55: Futurista (162, índice 31) retirado; si estaba aplicado
+        // se migra al diseño actual (0) y se persiste la migración.
+        val saved = ctx.getSharedPreferences("ui", 0).getInt("design22", 0)
+        index = saved.coerceIn(0, DesignPalettes.lastIndex)
+        if (saved != index) ctx.getSharedPreferences("ui", 0).edit()
+            .putInt("design22", index).commit()
     }
     fun apply(ctx: Context, i: Int) {
         index = i.coerceIn(0, DesignPalettes.lastIndex)

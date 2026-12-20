@@ -332,7 +332,7 @@ fun V2App(vm: MainViewModel) {
                     "theme" -> SubPage(tr("外观"), { goBack(page) }, underScroll = true) { ThemePage(ui) { openSub(it) } }
                     "personalization" -> SubPage(tr("界面：Personalización"), { goBack(page) }, underScroll = true) { PersonalizationPage() }
                     "designs" -> SubPage(tr("界面：Diseños"), { goBack(page) }, underScroll = true) { DesignListPage(ui, 0..30) }
-                    "futuristic" -> SubPage(tr("界面：Futurista"), { goBack(page) }, underScroll = true) { DesignListPage(ui, listOf(FUTURISTIC_DESIGN_INDEX)) }
+                    "others" -> SubPage(tr("Otros"), { goBack(page) }, underScroll = true) { OtrosPage(vm, st) { openSub(it) } }
                     "resources" -> SubPage(tr("界面：Recursos y modelos"), { goBack(page) }, underScroll = true) { ResourcesPage(vm, st) { openSub(it) } }
                     "about" -> SubPage(tr("关于"), { goBack(page) }, underScroll = true) { AboutPage(vm, { openSub("logs") }, { openSub("mirrors") }, { openSub("disclaimer") }, { openSub("refs") }, { openSub("privacy") }, { openSub("feedback") }) }
                     "disclaimer" -> SubPage(tr("免责声明"), { goBack(page) }, underScroll = true) { DisclaimerPage() }
@@ -2912,10 +2912,23 @@ private fun LazyListScope.settingsPage(vm: MainViewModel, st: UiState, open: (St
             FoldContent(!f) { RepoSetting(vm, st) }
         }
     }
-    // No. 51D: «Más» (antes en la lista de voces) + «Otros» unificados
-    // aquí, en Ajustes -> Otros, todas las entradas sin duplicar.
-    item { SmallTitle(tr("Otros")) }
+    // No. 55: un único botón OTROS; la lista completa va dentro (OtrosPage),
+    // no desplegada en la vista de Ajustes.
     item {
+        Card(Modifier.fillMaxWidth().padding(PagePad)) {
+            ArrowPreference(title = tr("Otros"),
+                summary = tr("本地加强") + " · " + tr("通用导入器") + " · " + tr("提取音色") + " · " + tr("外观"),
+                onClick = { open("others") })
+        }
+    }
+}
+
+/** No. 55: toda la lista de «Otros» dentro de su botón; Ajustes solo
+ * muestra el botón OTROS y al presionarlo entra esta lista completa. */
+@Composable
+private fun OtrosPage(vm: MainViewModel, st: UiState, open: (String) -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        com.taocrypt.micmask.ui2.chrome.ChromeTopSpacer()
         Card(Modifier.fillMaxWidth().padding(PagePad)) {
             ArrowPreference(title = tr("本地加强"), summary = tr("引导录音、档案、A/B 对比、游戏预设与性能"), onClick = { open("localstudio") })
             ArrowPreference(title = tr("通用导入器"), summary = tr("按文件头识别模型，兼容性与本地目录"), onClick = { open("importer") })
@@ -2947,6 +2960,7 @@ private fun LazyListScope.settingsPage(vm: MainViewModel, st: UiState, open: (St
             GenCachePreference()
             ArrowPreference(title = tr("关于 MicMask"), summary = tr("v{0} · 更新、反馈、赞赏", com.taocrypt.micmask.BuildConfig.VERSION_NAME), onClick = { open("about") })
         }
+        Spacer(Modifier.height(24.dp).navigationBarsPadding())
     }
 }
 
@@ -3205,9 +3219,6 @@ private fun ThemePage(ui: UiPrefs, open: (String) -> Unit) {
             ArrowPreference(title = tr("界面：Diseños"),
                 summary = tr("界面：Diseño actual y los 30 diseños numerados 01–30, con vista previa."),
                 onClick = { open("designs") })
-            ArrowPreference(title = tr("界面：Futurista"),
-                summary = tr(DesignPalettes[FUTURISTIC_DESIGN_INDEX].desc),
-                onClick = { open("futuristic") })
         }
         SmallTitle(tr("顶栏"))
         Card(Modifier.fillMaxWidth().padding(PagePad)) {

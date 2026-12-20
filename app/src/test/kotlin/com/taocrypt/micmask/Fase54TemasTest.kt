@@ -1,7 +1,6 @@
 package com.taocrypt.micmask
 
 import com.taocrypt.micmask.ui2.DesignPalettes
-import com.taocrypt.micmask.ui2.FUTURISTIC_DESIGN_INDEX
 import com.taocrypt.micmask.ui2.PersConfig
 import com.taocrypt.micmask.ui2.resolve
 import org.junit.Assert.assertEquals
@@ -15,14 +14,11 @@ class Fase54TemasTest {
         val cfg = PersConfig()
         val bgs = DesignPalettes.map { cfg.resolve(it).bg }
         val accents = DesignPalettes.map { cfg.resolve(it).accent }
-        // 01-30 + Futurista: fondos y acentos propios, no uno solo pisando.
+        // 01-30: fondos y acentos propios, no uno solo pisando.
         assertTrue(bgs.toSet().size >= 28)
         assertTrue(accents.toSet().size >= 28)
         assertEquals(DesignPalettes[1].bg, cfg.resolve(DesignPalettes[1]).bg)
-        assertEquals(
-            DesignPalettes[FUTURISTIC_DESIGN_INDEX].primary,
-            cfg.resolve(DesignPalettes[FUTURISTIC_DESIGN_INDEX]).accent,
-        )
+        assertEquals(DesignPalettes[30].primary, cfg.resolve(DesignPalettes[30]).accent)
     }
 
     @Test fun applyingDesignClearsOverridingLayersKeepsTypography() {

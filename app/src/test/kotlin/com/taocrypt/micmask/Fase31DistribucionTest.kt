@@ -11,7 +11,7 @@ import org.junit.Test
 class Fase31DistribucionTest {
     @Test fun disenos1a30Capturables() {
         assertEquals((1..30).toList(), DesignPalettes.drop(1).take(30).map { it.number })
-        assertEquals(32, DesignPalettes.size) // No.53 +Futurista
+        assertEquals(31, DesignPalettes.size) // No.55 sin Futurista
     }
     @Test fun es31MasNuevaQueEs30() {
         assertTrue(Updater.isNewer("v2.1.4-alpha.13-es.31", "2.1.4-alpha.13-es.30"))
