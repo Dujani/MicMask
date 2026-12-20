@@ -12,7 +12,7 @@ class Fase32PromptMaestroTest {
         // Dominante medido de píxeles: diseños oscuros con fondo casi negro.
         DesignPalettes.drop(1).filter { !it.light }.forEach { p ->
             val lum = 0.2126f * p.bg.red + 0.7152f * p.bg.green + 0.0722f * p.bg.blue
-            assertTrue("diseño ${p.number} fondo $lum", lum < 0.16f // No.52 fondo medido)
+            assertTrue("diseño ${p.number} fondo $lum", lum < 0.16f) // No.52 fondo medido
             val cardLum = 0.2126f * p.card.red + 0.7152f * p.card.green + 0.0722f * p.card.blue
             assertTrue("diseño ${p.number} tarjeta $cardLum", cardLum < 0.20f)
         }
