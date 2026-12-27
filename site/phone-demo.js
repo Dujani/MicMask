@@ -105,9 +105,9 @@ export async function mount(stage) {
   // The controls share local preview state. Device, file and network actions
   // end at the in-phone notice, without asking for browser permissions.
   const titleBar = screen.querySelector('.mm-title');
-  const initial = { mode:0, page:0, live:0, sound:0, basic:1, scene:2, post:0, tier:0, category:0,
+  const initial = { mode:0, page:0, live:0, sound:0, basic:1, scene:2, post:0, tier:0,
     pitch:5, semis:6, feat:3, synth:4, index:30, volume:100, denoise:true, recycle:true,
-    floatSize:52, opacity:85, auto:true, capture:0, input:0, scope:0, voiceprint:0 };
+    floatSize:45, opacity:90, windowScale:85, auto:true, latency:true, pin:true, askRemote:true, silent:true, vp:true, capture:0, input:0, scope:0, voiceprint:0 };
   const state = {...initial};
   const expanded = new Map();
   const offsets = [0,0,0,0];
@@ -202,9 +202,6 @@ export async function mount(stage) {
       section('音色与检索')+range('index','检索比例（index）',0,100,'',1,'slider',30)+
       help('当前音色没有检索索引：导入模型时把 .index 和 .pth 一起选上即可。')+
       select('backend','推理后端',['自动','CPU','NPU'])+button('恢复默认','reset-ai','mm-text');
-    const voices=['ECCO','ERON','正太音'];
-    const catalog=state.category===0 ? voices.map(name=>button(`<span><b>${name}</b>${help('作者 第三方（供模：MicMask） · 71 MB'+(name==='正太音'?' · 已安装':''))}${help('RVC v2 40k→48k 流式')}</span>`+
-      icon(name==='正太音'?'refresh':'download'),'download','mm-card mm-pref')).join('') : card(help('当前分类暂无模型'));
     state.shift=state.semis>=7?0:state.semis<=-7?2:1;
     return card(range('semis','音高偏移',-24,24,'半音',.1)+
       choice('shift',['男声→女声','同性别','女声→男声'])+
@@ -213,8 +210,7 @@ export async function mount(stage) {
       help('AI 输出后再套一层「普通变声」或「虚拟声卡」的效果，不另设参数。')+
       fold('advanced','高级',advanced))+
       section('本地音色')+card(pref('正太音','使用中 · 70.7 MB'))+
-      row(tile('导入模型'),tile('性能测试'))+section('模型仓库')+tile('搜索模型','mm-field')+
-      choice('category',['男声 3','女声 0','动漫 0','其他 0'],'compact four')+catalog+
+      row(tile('导入模型'),tile('性能测试'))+
       section('更多')+card(pref('提取音色','录音或导入音频提取声纹，实时和文件变声可用，基于 MeanVC2')+
         pref('文件变声','录音或导入音频整段变声，可选 RVC、声纹音色或 SVC 模型')+
         pref('文字转语音','即将推出 · 在 App、系统朗读引擎和本机接口中使用同一套音色'));
@@ -357,8 +353,8 @@ export async function mount(stage) {
       toggle('listen','实时耳返','将变声后的声音实时送入耳机')+
       (state.listen?range('ear','耳返音量',0,100,'%',1,'slider',100):'')+
       toggle('float','悬浮窗开关','单击展开 · 双击打开 App · 长按关闭')+
-      (state.float?range('floatSize','悬浮球大小',32,80,'dp',1,'slider',52)+
-        range('opacity','悬浮球不透明度',20,100,'%',5,'slider',85)+range('windowScale','控制窗内容缩放',70,130,'%',5,'slider',100):'');
+      (state.float?range('floatSize','悬浮球大小',32,80,'dp',1,'slider',45)+
+        range('opacity','悬浮球不透明度',20,100,'%',5,'slider',90)+range('windowScale','控制窗内容缩放',70,150,'%',5,'slider',85):'');
     const vp=['关','声纹门限','声纹聚焦'];
     return fold('voicePrefs','变声设置',card(voicePrefs),true,scope+' · '+(state.denoise?'降噪开':'降噪关'))+
       fold('voicePrint','声纹识别',card(select('voiceprint','声纹模式',vp,state.voiceprint?'未录入声纹，录入后生效。':'默认关闭。声纹门限：不像你的声音压低 20 dB；声纹聚焦：从混杂的声音里只留下你的声音再变声')+
