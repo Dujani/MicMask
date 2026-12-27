@@ -978,22 +978,27 @@ html[data-platform="win"] .not-win { display: none !important; }
         <h3 data-i18n="ft.float.t">悬浮窗</h3>
         <p data-i18n="ft.float.p">游戏里不用切回来：单击悬浮球切换模式、选预设、看性能，开关耳返和降噪。</p>
       </div>
-      <div class="card">
+            <div class="card">
         <div class="ico"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
-        <h3 data-i18n="ft.file.t">文件变声 · 音效包</h3>
-        <p data-i18n="ft.file.p">用 RVC 音色、声纹音色或 SVC 模型整段转换录音，歌曲可分离人声只换歌声，导出 WAV 或 M4A；内置和自制音效包一点就送进麦克风。</p>
+        <h3 data-i18n="use.sfx.t">音效包送麦</h3>
+        <p data-i18n="use.sfx.p">内置 CC0 音效，一点就送进麦克风，也可同时在本机播放。手机里的音频能打包成 .mim3 音效包分享，别人的音效包直接导入。</p>
       </div>
-      <div class="card">
-        <div class="ico"><svg viewBox="0 0 24 24"><path d="M3 9V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4M14 17h7m-3-3 3 3-3 3M5 11h4a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Zm16-1h-7m3-3-3 3 3 3"/></svg></div>
-        <h3 data-i18n="use.link.t">传音</h3>
-        <p data-i18n="use.link.p">用手机当电脑麦克风，或把电脑处理好的声音送回手机，在 QQ、微信或游戏里使用。两台装有 MicMask 的手机也能互传声音。</p>
+      <div class="card wide">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Zm0 0v7h7m-7 7v-4l3-1m-3 5a2.3 1.8 0 1 1-4.6 0 2.3 1.8 0 1 1 4.6 0"/></svg></div>
+        <h3 data-i18n="ft.file.t">文件变声</h3>
+        <p data-i18n="ft.file.p">用 RVC 音色、声纹音色或 SVC 模型整段转换录音，长音频自动分段。给歌曲换声时可以分离人声和伴奏，只换歌声，再混合导出 WAV 或 M4A，也能直接送麦。</p>
       </div>
-      <div class="card">
+      <div class="card wide">
         <div class="ico"><svg viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m4-15v18m4-14v10m4-7v4m3-3v2"/></svg></div>
         <h3><span data-i18n="use.mean.t">声纹音色</span> <small class="tag" data-i18n="use.experimental">实验性</small></h3>
         <p data-i18n="use.mean.p">基于 MeanVC2：在「提取音色」里录下自己的声音，或导入获准使用的音频，就能得到声纹音色，不用单独的模型文件。延迟低、机型要求低，实时通话和整段录音都能用。</p>
       </div>
-      <div class="card">
+      <div class="card wide">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M3 9V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4M14 17h7m-3-3 3 3-3 3M5 11h4a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Zm16-1h-7m3-3-3 3 3 3"/></svg></div>
+        <h3 data-i18n="use.link.t">传音</h3>
+        <p data-i18n="use.link.p">用手机当电脑麦克风，或把电脑处理好的声音送回手机，在 QQ、微信或游戏里使用。两台装有 MicMask 的手机也能互传声音。</p>
+      </div>
+      <div class="card wide">
         <div class="ico"><svg viewBox="0 0 24 24"><path d="M3 5h12m-6 0v14m-3 0h6m3-10a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/></svg></div>
         <h3 data-i18n="use.tts.t">文字转语音</h3>
         <p data-i18n="use.tts.p">基于 GPT-SoVITS 的本地中文语音合成。即将推出语音合成中枢：统一管理音色，App、系统朗读引擎和本机接口都能用，也可接入远程服务；可选 Ming 0.5B（实验性），录几秒声音就能离线克隆音色。</p>
@@ -1269,8 +1274,10 @@ html[data-platform="win"] .not-win { display: none !important; }
     "ft.basic.p6": "Robot",
     "ft.float.t": "Floating window",
     "ft.float.p": "No need to leave your game: tap the floating ball to switch modes, pick presets, check performance, and toggle monitoring and noise reduction.",
-    "ft.file.t": "File conversion · Sound packs",
-    "ft.file.p": "Convert whole recordings with an RVC voice, a voiceprint or an SVC model. For songs, separate the vocals and change just the singing voice, then export WAV or M4A. Built-in and custom sound packs play into the mic with one tap.",
+    "ft.file.t": "File conversion",
+    "ft.file.p": "Convert whole recordings with an RVC voice, a voiceprint or an SVC model, with long audio split automatically. For songs, separate the vocals, change just the singing voice and mix it back, then export WAV or M4A or send it straight to the mic.",
+    "use.sfx.t": "Sound packs to the mic",
+    "use.sfx.p": "Built-in CC0 sound effects play into the mic with one tap, and can play on your phone at the same time. Pack audio from your phone into a .mim3 sound pack to share, or import someone else's.",
     "sh.k": "Screenshots",
     "use.experimental": "Experimental",
     "use.link.t": "Link",
@@ -1936,13 +1943,13 @@ html[data-platform="win"] .not-win { display: none !important; }
           var nav = document.querySelector(".nav");
           var top0 = nav ? Math.max(0, Math.round(nav.getBoundingClientRect().bottom)) : 0;
           if (top0) box.style.top = top0 + "px";
-          var h = window.innerHeight - top0, rows = Math.max(3, Math.floor((h - 80) / 68)), end = 0;
+          var h = window.innerHeight - top0, rows = Math.max(3, Math.floor((h - 40) / 62)), end = 0;
           // 车道打散步长要和车道数互质；以前固定 ×7，车道数是 7 的倍数（如 1366×640）时全挤在同一行
           var stride = [7, 5, 3, 2, 1].filter(function (k) { for (var a = k, b = rows; b;) { var t = a % b; a = b; b = t; } return a === 1; })[0];
           items.forEach(function (s, i) {
             var c = chip(s, true);
             var dur = 8 + Math.random() * 4, delay = (i % rows) * 0.25 + Math.floor(i / rows) * 2.2 + Math.random() * 0.4;
-            c.style.top = (40 + (i * stride % rows) * ((h - 80) / rows)) + "px";
+            c.style.top = (20 + (i * stride % rows) * ((h - 40) / rows)) + "px";
             c.style.setProperty("--dur", dur.toFixed(2) + "s");
             c.style.setProperty("--delay", delay.toFixed(2) + "s");
             end = Math.max(end, dur + delay);
