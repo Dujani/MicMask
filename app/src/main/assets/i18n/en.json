@@ -3626,5 +3626,9 @@
   "系统降噪没生效，请用「清理」卡": "System noise suppression isn't active; please use the \"Cleanup\" card",
   "系统降噪没生效，请打开 AI 页「高级」里的「输入降噪」": "System noise suppression isn't active; please turn on \"Input noise reduction\" under \"Advanced\" on the AI page",
   "保留通话录音（源 7）": "Keep call recording (source 7)",
-  "只对有线 / USB 耳机麦生效，默认关。开局不再改用无障碍录音，系统降噪和回声消除保留；代价是目标应用同时录音时本机可能被系统静音（被静音时仍会自动改用无障碍录音）。下次开始变声生效": "Only for wired / USB headset mics; off by default. Recording no longer switches to accessibility recording at start, so system noise suppression and echo cancellation stay on. The trade-off: when the target app records at the same time, MicMask's own recording may be muted by the system (it still switches to accessibility recording automatically when muted). Takes effect the next time you start."
+  "只对有线 / USB 耳机麦生效，默认关。开局不再改用无障碍录音，系统降噪和回声消除保留；代价是目标应用同时录音时本机可能被系统静音（被静音时仍会自动改用无障碍录音）。下次开始变声生效": "Only for wired / USB headset mics; off by default. Recording no longer switches to accessibility recording at start, so system noise suppression and echo cancellation stay on. The trade-off: when the target app records at the same time, MicMask's own recording may be muted by the system (it still switches to accessibility recording automatically when muted). Takes effect the next time you start.",
+  "本机已知通话录音会和游戏等目标共用输入，已改用原始麦克风": "On this phone, call-mode recording is known to share one input with games and other targets; switched to the raw mic",
+  "本机已知通话录音会和游戏等目标共用输入，已换录音方式": "On this phone, call-mode recording is known to share one input with games and other targets; switched to another recording mode",
+  "目标里有游戏：游戏按住说话一松手就截断，AI 变声约有 1 秒延迟，建议把「高级」里的档位固定为「标准 0.3s」（旗舰机可选「高级 0.25s」）；按住说话时说完多按约 1 秒再松手。": "Your targets include a game: push-to-talk in games cuts off the moment you let go, and AI voice changing has about 1 second of delay. Set the tier under \"Advanced\" to \"Standard 0.3s\" (\"Pro 0.25s\" on flagship phones), and with push-to-talk keep holding for about 1 more second after you finish speaking.",
+  "改成「标准 0.3s」": "Switch to \"Standard 0.3s\""
 }

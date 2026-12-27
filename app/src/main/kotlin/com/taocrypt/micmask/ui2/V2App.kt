@@ -1860,6 +1860,14 @@ private fun LazyListScope.aiPage(vm: MainViewModel, st: UiState, open: (String) 
                     n > -10 -> tr("略降调，适合偏高的男声或想要低沉一些的效果")
                     else -> tr("适合女声用男声音色")
                 }, fontSize = 12.sp, color = Summary, modifier = Modifier.padding(top = 8.dp))
+                // batch31 修法 5（fb-1241）：目标里有已知游戏、档位是自动 / 省电时只提示改低延迟档，不改用户设置
+                val gamePkgs = remember(st.qqInjectTarget) { com.taocrypt.micmask.inject.TargetSpec.pkgs(vm.whitelist()) }
+                if (!vm.scopeAuto() && com.taocrypt.micmask.inject.GamePkgs.suggestLowLat(gamePkgs, st.aiTier, semisMv2)) {
+                    Text(tr("目标里有游戏：游戏按住说话一松手就截断，AI 变声约有 1 秒延迟，建议把「高级」里的档位固定为「标准 0.3s」（旗舰机可选「高级 0.25s」）；按住说话时说完多按约 1 秒再松手。"),
+                        fontSize = 12.sp, color = MiuixTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+                    Text(tr("改成「标准 0.3s」"), fontSize = 12.sp, color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 2.dp).clip(RoundedCornerShape(8.dp)).clickable { vm.setAiTune(tier = 1); vm.commitAiTune() }.padding(vertical = 6.dp))
+                }
                 Spacer(Modifier.height(18.dp))
                 GainBody(vm, 0, st.aiGain)
                 Spacer(Modifier.height(18.dp))
