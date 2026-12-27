@@ -511,6 +511,9 @@ a.qq:hover { text-decoration: underline; }
 /* 打开页面时赞助者与贡献者弹幕全屏飘过一遍 */
 .dm-fly { position: fixed; inset: 0; z-index: 9999; pointer-events: none; overflow: hidden; }
 .dm-fly .dm-chip { position: absolute; left: 100%; width: max-content; opacity: .92; -webkit-backdrop-filter: blur(6px) saturate(1.6); backdrop-filter: blur(6px) saturate(1.6); animation: dm-fly var(--dur, 9s) linear var(--delay, 0s) both; }
+/* 开场弹幕飘过时用户一触摸或点击，就把弹幕调得更淡，不挡视线 */
+.dm-fly .dm-chip { transition: opacity .3s; }
+.dm-fly.is-dim .dm-chip { opacity: .28; }
 @keyframes dm-fly { from { transform: translateX(0); } to { transform: translateX(calc(-100vw - 100% - 40px)); } }
 @media (prefers-reduced-motion: reduce) { .dm-fly { display: none; } }
 .dm-ct { margin-top: 22px; }
@@ -1963,7 +1966,9 @@ html[data-platform="win"] .not-win { display: none !important; }
             box.appendChild(c);
           });
           document.body.appendChild(box);
-          setTimeout(function () { box.remove(); }, (end + 0.5) * 1000);
+          function dim() { box.classList.add("is-dim"); document.removeEventListener("pointerdown", dim, true); }
+          document.addEventListener("pointerdown", dim, true);
+          setTimeout(function () { box.remove(); document.removeEventListener("pointerdown", dim, true); }, (end + 0.5) * 1000);
         }
         var sponState = null; // null=加载中, false=失败, 对象=数据
         var sponAsOf = 0;     // 名单不是后台实时数据时对应的时间（Unix 秒），0 = 实时，不显示
