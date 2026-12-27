@@ -1679,12 +1679,19 @@ html[data-platform="win"] .not-win { display: none !important; }
             img.alt = T("shotAlt", k + 1);
             window.MMI18N.onChange(function () { img.alt = T("shotAlt", k + 1); });
             img.decoding = "async";
+            // One image reveals the gallery. Leave bandwidth for the hero on slow links.
+            if (k) img.loading = "lazy";
+            img.fetchPriority = "low";
             var card = document.createElement("div");
             card.className = "shot";
             img.width = 1080;
             img.height = 2340;
             img.onload = function () { sec.hidden = false; };
-            img.onerror = function () { card.remove(); if (!row.children.length) sec.hidden = true; };
+            img.onerror = function () {
+              card.remove();
+              if (!row.children.length) sec.hidden = true;
+              else if (sec.hidden) row.querySelector("img").loading = "eager";
+            };
             img.src = SHOT_BASE + n;
             card.appendChild(img);
             row.appendChild(card);
