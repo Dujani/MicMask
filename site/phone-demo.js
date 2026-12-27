@@ -349,7 +349,8 @@ export async function mount(stage) {
       (state.input===2?toggle('lazy','按需占用','仅录音时占用蓝牙麦克风'):'')+
       select('capture','抓取方式',['自动','scrcpy','Quve'],state.capture?'优先使用所选方式':'自动：先试上次成功的方式，失败或 3 秒全静音则换另一种')+
       toggle('denoise','降噪模式',state.denoise?'已开：回声消除 + 降噪':'已关：保留原始麦克风声音')+
-      toggle('retain','保留通话录音（源 7）','仅对有线或 USB 耳机麦克风生效')+
+      // 与 App 一致：只在「降噪模式」打开时显示
+      (state.denoise?toggle('retain','保留通话录音（源 7）','仅对有线或 USB 耳机麦克风生效'):'')+
       toggle('aec','回声消除','实验功能，外放耳返时可打开试试')+
       toggle('recycle','通话接管','通话开始后对方无声时，自动重新接管')+
       toggle('compat','兼容录音','录音失败时自动启用，打开则始终使用')+
@@ -432,7 +433,14 @@ export async function mount(stage) {
     lens.style.setProperty('--tab',index);
     const now=performance.now();
     if(state.page===index) {
-      if(now-lastTabTime<400) body.scrollTo({top:0,behavior:reduce.matches?'instant':'smooth'});
+      if(now-lastTabTime<400) {
+        // 与 App 一致：双击底栏当前页 → 回到顶部，并把本页临时展开 / 收起的分组恢复默认
+        body.querySelectorAll('[data-panel]').forEach(el=>expanded.delete(el.dataset.panel));
+        render(body.scrollTop);
+        body.scrollTo({top:0,behavior:reduce.matches?'instant':'smooth'});
+        lastTabTime=-Infinity;
+        return;
+      }
       lastTabTime=now;
       return;
     }
