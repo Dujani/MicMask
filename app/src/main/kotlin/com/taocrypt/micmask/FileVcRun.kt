@@ -203,6 +203,8 @@ internal class FileVcRunner(private val ctx: Context) : java.io.Closeable {
                 audio = sep.v16
                 if (sep.reused) notice = listOfNotNull(notice, if (sep.from == VocalSepRun.FROM_MUSIC) tr("已复用分离结果（已导出到音乐/MicMask 的）") else tr("已复用分离结果（缓存）")).joinToString("；")
                 sep.npuNote?.let { why -> notice = listOfNotNull(notice, tr("分离用 NPU 没开成，用 CPU：{0}", why)).joinToString("；") }
+                // 分离质量：要了高质量档却用了标准档（没下载、内存不够、ExecuTorch 加载失败 / OOM / 出错自动回落）
+                sep.hqNote?.let { why -> notice = listOfNotNull(notice, tr("高质量分离没用成（{0}），这次用标准档", why)).joinToString("；") }
                 if (sep.vocalDb < -45) notice = listOfNotNull(notice, tr("没检测到明显的人声，结果可能和原曲差别不大")).joinToString("；")
             }
         }

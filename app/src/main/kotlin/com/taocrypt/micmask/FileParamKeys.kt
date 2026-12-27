@@ -27,6 +27,7 @@ internal object FileParamKeys {
         "setFileSepKeep" to MainViewModel.PREF_SEP_KEEP,
         "setFileSepVolV" to MainViewModel.PREF_SEP_VOL_V,
         "setFileSepVolA" to MainViewModel.PREF_SEP_VOL_A,
+        "setFileSepQuality" to VocalSepTier.PREF,
     )
 
     /** 文件页上不算「参数」的 setter：引擎、所选音色 / 模型，恢复默认不动 */

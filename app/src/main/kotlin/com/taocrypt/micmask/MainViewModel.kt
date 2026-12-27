@@ -35,8 +35,13 @@ data class FileVcUi(
     val fileSepVolA: Float = 1f,
     /** 分离用 NPU（默认见 [FileVcModels.NPU_SEP_DEFAULT]） */
     val fileSepNpu: Boolean = FileVcModels.NPU_SEP_DEFAULT,
+    /** 分离质量选了「高质量」（nvs-p-v5，[VocalSepTier]；默认标准） */
+    val fileSepHq: Boolean = false,
     val vsepReady: Boolean = false,
     val vsepBusy: String? = null,
+    /** 高质量模型 nvs-p-v5 已下载并校验 / 正在下载或导入的进度文字 */
+    val vsepHqReady: Boolean = false,
+    val vsepHqBusy: String? = null,
     val svcAuxRev: Int = 0,
     val svcModels: List<String> = emptyList(),
     val svcImporting: Boolean = false,
@@ -428,8 +433,11 @@ data class UiState(
     val fileSepVolV: Float = fv.fileSepVolV
     val fileSepVolA: Float = fv.fileSepVolA
     val fileSepNpu: Boolean = fv.fileSepNpu
+    val fileSepHq: Boolean = fv.fileSepHq
     val vsepReady: Boolean = fv.vsepReady
     val vsepBusy: String? = fv.vsepBusy
+    val vsepHqReady: Boolean = fv.vsepHqReady
+    val vsepHqBusy: String? = fv.vsepHqBusy
     val svcAuxRev: Int = fv.svcAuxRev
     val svcModels: List<String> = fv.svcModels
     val svcImporting: Boolean = fv.svcImporting
@@ -1102,7 +1110,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         fileSepVolV = prefs.getFloat(PREF_SEP_VOL_V, 1f).coerceIn(0f, SEP_VOL_MAX),
         fileSepVolA = prefs.getFloat(PREF_SEP_VOL_A, 1f).coerceIn(0f, SEP_VOL_MAX),
         fileSepNpu = prefs.getBoolean(FileVcModels.PREF_NPU_SEP, FileVcModels.NPU_SEP_DEFAULT),
-        vsepReady = VocalSepStore.ready(ctx))) }
+        fileSepHq = VocalSepTier.parse(prefs.getString(VocalSepTier.PREF, VocalSepTier.DEFAULT)) == VocalSepTier.HQ,
+        vsepReady = VocalSepStore.ready(ctx),
+        vsepHqReady = VocalSepStore.ready(ctx, micmask.core.VocalSep.HQ))) }
     /**
      * 文件变声参数恢复默认：参数卡片和高级参数里的每一项（[FileParamKeys.KEYS]），删掉 key 后按 [fileParamsFromPrefs] 重读默认值。
      * 不动引擎选择、选中的音色和 SVC 模型（[FileParamKeys.KEEP]）。阶段 B7：以前漏了噪声比例、聚类 / 检索占比与方式、NPU、fp32、音高 NPU、说话人。
@@ -1114,7 +1124,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val a = _state.value
         L.i("UI 文件变声恢复默认参数：变调 ${before.pitchShift}→${a.pitchShift} 噪声比例 ${before.fileSvcNoise}→${a.fileSvcNoise} 聚类/检索占比 ${before.fileSvcMix}→${a.fileSvcMix} " +
             "方式 ${before.fileSvcMixMode}→${a.fileSvcMixMode} 说话人 ${before.fileSvcSpk}→${a.fileSvcSpk} NPU ${before.fileSvcNpu}→${a.fileSvcNpu} SVC线程 ${before.fileSvcThreads}→${a.fileSvcThreads} " +
-            "fp32 ${before.fileFp32}→${a.fileFp32} 音高NPU ${before.fileNpuF0}→${a.fileNpuF0} 分离NPU ${before.fileSepNpu}→${a.fileSepNpu} 分段 ${before.fileMaxSec}→${a.fileMaxSec} 重叠 ${before.fileOverlap}→${a.fileOverlap}（共 ${FileParamKeys.KEYS.size} 项，引擎与所选音色 / 模型不变）")
+            "fp32 ${before.fileFp32}→${a.fileFp32} 音高NPU ${before.fileNpuF0}→${a.fileNpuF0} 分离NPU ${before.fileSepNpu}→${a.fileSepNpu} 分离质量 ${VocalSepTier.label(before.fileSepHq)}→${VocalSepTier.label(a.fileSepHq)} 分段 ${before.fileMaxSec}→${a.fileMaxSec} 重叠 ${before.fileOverlap}→${a.fileOverlap}（共 ${FileParamKeys.KEYS.size} 项，引擎与所选音色 / 模型不变）")
     }
     fun setThreads(v: Int) { prefs.edit().putInt("threads", v).apply(); _state.value = _state.value.copy(threads = v) }
 
@@ -1193,6 +1203,66 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun importNoPick(what: Int) { L.i("导入${if (what == ImportHelp.SVC) " SVC 模型" else "人声分离模型"}：选择器没有选文件，弹窗提示"); importHelp.value = ImportHelp(what, "") }
     fun vsepSizeMb(): Long = VocalSepStore.sizeBytes(ctx) shr 20
     fun vsepDelete() { VocalSepStore.delete(ctx); syncSepReady(); _state.value = _state.value.copy(toast = tr("已删除人声分离模型")) }
+
+    // ---------------------------------------------------------------- 分离质量：标准（nvs-m-v1）/ 高质量（nvs-p-v5，ExecuTorch CPU）
+    /** 本机总内存（字节，ActivityManager.MemoryInfo.totalMem；读不到为 0） */
+    val totalMemBytes: Long by lazy {
+        runCatching {
+            val am = ctx.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.totalMem
+        }.getOrDefault(0L)
+    }
+    fun setFileSepQuality(hq: Boolean) {
+        val tot = totalMemBytes
+        // 内存不够时整行灰掉；万一点到了也不接受高质量
+        val x = hq && VocalSepTier.hqAllowed(tot)
+        prefs.edit().putString(VocalSepTier.PREF, if (x) VocalSepTier.HQ else VocalSepTier.STD).apply()
+        _state.value = _state.value.copy().let { __u -> __u.copy(fv = __u.fv.copy(fileSepHq = x)) }
+        L.i("UI 文件变声分离质量 → ${VocalSepTier.label(x)}（本机内存 ${tot shr 20}MB ≈ ${VocalSepTier.memClassGb(tot)}GB 档，" +
+            "高质量模型${if (VocalSepStore.ready(ctx, micmask.core.VocalSep.HQ)) "已下载" else "未下载"}${if (hq && !x) "；内存不足 ${VocalSepTier.HQ_MIN_GB}GB，不接受高质量" else ""}）")
+    }
+    private fun syncHqReady(): Boolean {
+        val r = VocalSepStore.ready(ctx, micmask.core.VocalSep.HQ)
+        _state.value = _state.value.copy().let { __u -> __u.copy(fv = __u.fv.copy(vsepHqReady = r)) }
+        return r
+    }
+    @Volatile private var vsepHqCancel = false
+    /** 下载高质量模型 nvs-p-v5：先上游发布页原文件，失败再试已启用的模型仓库（校验内置大小 + SHA-256） */
+    fun vsepHqDownload() {
+        if (VocalSepStore.ready(ctx, micmask.core.VocalSep.HQ) || _state.value.vsepHqBusy != null) return
+        vsepHqCancel = false
+        _state.value = _state.value.copy().let { __u -> __u.copy(fv = __u.fv.copy(vsepHqBusy = tr("准备下载…"))) }
+        viewModelScope.launch(Dispatchers.IO) {
+            com.taocrypt.micmask.repo.DownloadService.start(ctx, tr("高质量人声分离模型"), com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_VOCALSEP)
+            try {
+                VocalSepStore.download(ctx, mvxRepos(), micmask.core.VocalSep.HQ) { p ->
+                    if (vsepHqCancel) throw java.util.concurrent.CancellationException(tr("已取消"))
+                    _state.value = _state.value.copy().let { __u -> __u.copy(fv = __u.fv.copy(vsepHqBusy = tr("下载高质量模型 {0}%", (p * 100).toInt()))) }
+                    com.taocrypt.micmask.repo.DownloadService.progress(ctx, p, micmask.core.VocalSep.HQ.file)
+                }
+                syncHqReady()
+                _state.value = _state.value.copy(toast = tr("高质量人声分离模型已下载")).let { __u -> __u.copy(fv = __u.fv.copy(vsepHqBusy = null)) }
+            } catch (t: Throwable) {
+                if (t is java.util.concurrent.CancellationException) { L.i("人声分离：高质量模型下载已取消"); _state.value = _state.value.copy(toast = tr("已取消下载")).let { __u -> __u.copy(fv = __u.fv.copy(vsepHqBusy = null)) } }
+                else { L.e("人声分离：高质量模型下载失败", t); _state.value = _state.value.copy(
+                    toast = tr("高质量人声分离模型下载失败：{0}", t.message ?: t.javaClass.simpleName) + dlFailNote(t, com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_VOCALSEP)).let { __u -> __u.copy(fv = __u.fv.copy(vsepHqBusy = null)) } }
+            } finally { com.taocrypt.micmask.repo.DownloadService.stop(ctx) }
+        }
+    }
+    fun vsepHqCancelDownload() { vsepHqCancel = true }
+    /** 本地导入高质量模型：nvs-p-v5.pte 或装着它的 zip（校验 SHA-256） */
+    fun vsepHqImport(uri: Uri) {
+        if (_state.value.vsepHqBusy != null) return
+        val nm = runCatching { AudioIo.displayName(ctx, uri) }.getOrNull() ?: uri.lastPathSegment ?: "?"
+        _state.value = _state.value.copy().let { __u -> __u.copy(fv = __u.fv.copy(vsepHqBusy = tr("正在导入并校验…"))) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val err = runCatching { VocalSepStore.import(ctx, uri, nm, micmask.core.VocalSep.HQ) }.getOrElse { L.e("人声分离：高质量模型导入失败", it); tr("导入失败：{0}", it.message ?: it.javaClass.simpleName) }
+            syncHqReady()
+            _state.value = _state.value.copy(toast = err ?: tr("高质量人声分离模型已导入")).let { __u -> __u.copy(fv = __u.fv.copy(vsepHqBusy = null)) }
+        }
+    }
+    fun vsepHqSizeMb(): Long = VocalSepStore.sizeBytes(ctx, micmask.core.VocalSep.HQ) shr 20
+    fun vsepHqDelete() { VocalSepStore.delete(ctx, micmask.core.VocalSep.HQ); syncHqReady(); _state.value = _state.value.copy(toast = tr("已删除高质量人声分离模型")) }
     /**
      * 旧设置迁移（阶段 B5，只在没有新设置时做一次）：file_engine_svc=true → SVC；其余（跟随当前音色、亚托莉句级）→ RVC 音色。
      * 句级专用的说话人 ID（sid）、拼接重叠（overlap）一并删掉。
@@ -6998,8 +7068,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     svcMix = s.fileSvcMix, svcMixMode = s.fileSvcMixMode, svcThreads = s.fileSvcThreads, svcNpu = s.fileSvc && s.fileSvcNpu && svcNpuState().let { it.first && it.second },
                     // 阶段 B11：分离人声和伴奏（从原文件按原采样率重新解码；录音 / 注入的音频没有原文件时用 16 kHz 输入）
                     // 阶段 B12：模型现查一次，不就绪就不分离
-                    sep = if (SepSwitch.effective(s.fileSep, VocalSepStore.ready(ctx))) VocalSepRun.Opts(pendingSrc, s.fileSepVolV, s.fileSepVolA, s.fileSepKeep, pendingRaw,
-                        npu = s.fileSepNpu && fileSepNpuWhy() == null) else null,
+                    // 分离质量：高质量档要本机内存 ≥ 8 GB 档且模型已下载，否则这次用标准档并提示；高质量档不走 NPU
+                    sep = if (SepSwitch.effective(s.fileSep, VocalSepStore.ready(ctx))) {
+                        val pk = VocalSepTier.pick(s.fileSepHq, totalMemBytes, VocalSepStore.ready(ctx, micmask.core.VocalSep.HQ))
+                        val note = when (pk.miss) { VocalSepTier.Miss.MEM -> tr("本机内存不足 8 GB"); VocalSepTier.Miss.NOT_DOWNLOADED -> tr("高质量模型还没下载"); null -> null }
+                        if (pk.miss != null) L.i("FILEVC_SEP 要了高质量档，这次用标准档：$note")
+                        VocalSepRun.Opts(pendingSrc, s.fileSepVolV, s.fileSepVolA, s.fileSepKeep, pendingRaw,
+                            npu = pk.model == micmask.core.VocalSep.STD && s.fileSepNpu && fileSepNpuWhy() == null, model = pk.model, hqNote = note)
+                    } else null,
                 )
                 fileCancel = false; fileCancelWhy = null
                 FileVcService.start(ctx, s.srcName ?: "", {

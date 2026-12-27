@@ -194,6 +194,25 @@ GPL-3.0 与 AGPL-3.0 第 13 条允许二者合成一个作品分发，各部分�
 
 原作者不为本应用背书。
 
+### 人声分离高质量档：模型 nvs-p-v5（CC BY-NC-SA 4.0，不得商用，不随 APK 分发）与 ExecuTorch 运行时（BSD-3-Clause）
+
+文件变声「分离质量 → 高质量」（3.0.2 测试中）：
+
+- **模型 nvs-p-v5.pte**（109,215,552 字节，sha256 `a2237ef7d292945c6da89a76433feba6029e7d1e0f925a2eeb1472e68ae4dfa2`）由
+  [NeriPlayer](https://github.com/cwuom/NeriPlayer) 作者 cwuom 发布（[发布页 vocal-separation-v4](https://github.com/cwuom/NeriPlayer/releases/tag/vocal-separation-v4)，
+  [NOTICE](https://github.com/cwuom/NeriPlayer/releases/download/vocal-separation-v4/nvs-p-v5-NOTICE.txt)）。
+  许可：**Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International（CC BY-NC-SA 4.0）**，<https://creativecommons.org/licenses/by-nc-sa/4.0/>，
+  **不得用于商业用途**；派生自 [musetric/mel-band-roformer-duality-student](https://huggingface.co/musetric/mel-band-roformer-duality-student)（Apache-2.0），
+  取自它的部分仍按 Apache License 2.0（全文见 `notices/Apache-2.0.txt`）。训练数据与谱系见上游 NOTICE。
+  它不在本仓库、不进 APK：用户在文件变声页从上游发布页下载原文件（失败时试自己启用的模型仓库），或自己导入，都校验大小和 SHA-256；
+  App 只在手机上原样读取运行，不修改、不转换、不分发权重。界面上写明出处、许可和「仅限非商用」，并链接发布页、NOTICE 与许可全文。
+  权利归原作者所有；原作者不为本应用背书。
+- **前后处理**同上一节（按模型参数化：2048 点 / hop 441 / 1024 bin / 768 帧，同上游 `nvs/separator.py` 的 `LAYOUTS`）。
+- **ExecuTorch Android** `org.pytorch:executorch-android:1.5.1`（Maven Central，含 `libexecutorch.so`，arm64-v8a）：BSD-3-Clause，
+  Copyright (c) Meta Platforms, Inc. and affiliates 等，全文见 `notices/ExecuTorch-BSD-3.txt`。它依赖的
+  fbjni `com.facebook.fbjni:fbjni:0.7.0`（含 `libfbjni.so`、`libc++_shared.so`）与 SoLoader `com.facebook.soloader:nativeloader:0.10.5` 为 Apache-2.0
+  （libc++ 为 Apache-2.0 WITH LLVM-exception）。
+
 ## 第三方组件 · 音高提取与人声处理
 
 ### FCPE 音高模型（MIT，按需下载，不随 APK 分发）
@@ -460,6 +479,8 @@ VB-CABLE A+B、C+D 不可分发，MicMask 不附带。VB-CABLE 不是 GPL 软件
 | TTS 前端数据表（GPT-SoVITS / pypinyin / g2pW / chinese-roberta 词表） | MIT / MIT / Apache-2.0 / Apache-2.0 |
 | LiteRT `com.google.ai.edge.litert:litert:2.4.2` 与 `litert-npu-runtime-mediatek:2.4.2`：天玑 NPU 声码器（测试中）的推理运行时与联发科 NPU 调度库（NeuronAdapter 用手机系统自带的，不随包） | Apache-2.0 |
 | ONNX Runtime | MIT |
+| ExecuTorch Android `org.pytorch:executorch-android:1.5.1`（含 libexecutorch.so）：人声分离高质量档的推理运行时 | BSD-3-Clause（见上文） |
+| fbjni 0.7.0（含 libfbjni.so、libc++_shared.so）/ SoLoader nativeloader 0.10.5：ExecuTorch 的依赖 | Apache-2.0（libc++：Apache-2.0 WITH LLVM-exception） |
 | Shizuku API / Provider | Apache-2.0 |
 | VirtuMic：Magisk 系统权限模块的安装入口与 priv-app / privapp-permissions 结构（tools/magisk-module） | MIT（见上文） |
 | GlassMic：模块「进程内供音」的 Zygisk loader / 录音 hook / 读取器结构（tools/magisk-module/native，改写） | GPL-3.0（见上文） |

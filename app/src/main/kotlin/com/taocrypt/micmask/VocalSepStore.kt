@@ -25,29 +25,58 @@ import java.io.File
  * 存放：filesDir/vocalsep/nvs-m-v1.pte，旁边放 APK 里带的不含权重的 ONNX 模板（assets/vocalsep/nvs-m-v1.onnx，GPL-3.0）。
  * ORT 按模板里的外部数据偏移直接读 .pte 的权重，所以两个文件必须在同一目录、都是真文件。
  * 校验通过时写 .ok.json（大小 + 修改时间），之后只比这两项，不每次重算 sha256。
+ *
+ * 高质量档（[VocalSep.HQ] = nvs-p-v5.pte，109,215,552 字节）：同一目录，校验标记 .ok-nvs-p-v5.json，ExecuTorch 直接读原文件，不需要模板。
+ * 权重是 **CC BY-NC-SA 4.0**（NeriPlayer 作者 cwuom，派生自 Apache-2.0 的 musetric 学生模型），不得商用，**不进 APK、不进仓库**。
+ * 下载先试上游发布页原文件（[HQ_URL]），失败再按标准档的方式试已启用的模型仓库（vocalsep/hashes.json 里 path = nvs-p-v5.pte 或 role = vocalsep-hq 的一项，
+ * 仓库原样转载时须附 NOTICE），也能导入本地 .pte 或装着它的 zip；都按内置大小 + SHA-256 校验。
+ * 下面不带模型参数的函数都是标准档（老代码不变）。
  */
 object VocalSepStore {
+    /** 高质量档 nvs-p-v5 上游发布页、原文件、NOTICE（界面署名与许可链接也用这几个） */
+    const val HQ_RELEASE = "https://github.com/cwuom/NeriPlayer/releases/tag/vocal-separation-v4"
+    const val HQ_URL = "https://github.com/cwuom/NeriPlayer/releases/download/vocal-separation-v4/nvs-p-v5.pte"
+    const val HQ_NOTICE = "https://github.com/cwuom/NeriPlayer/releases/download/vocal-separation-v4/nvs-p-v5-NOTICE.txt"
+    const val HQ_LICENSE = "https://creativecommons.org/licenses/by-nc-sa/4.0/"
+
     fun dir(ctx: Context) = File(ctx.filesDir, "vocalsep")
-    fun model(ctx: Context) = File(dir(ctx), VocalSep.MODEL_FILE)
-    private fun okFile(ctx: Context) = File(dir(ctx), ".ok.json")
+    fun model(ctx: Context, m: VocalSep.Model = VocalSep.STD) = File(dir(ctx), m.file)
+    private fun okFile(ctx: Context, m: VocalSep.Model = VocalSep.STD) = File(dir(ctx), if (m == VocalSep.STD) ".ok.json" else ".ok-${m.id}.json")
 
     /** 模型在、且和上次校验通过时的大小、修改时间一致 */
-    fun ready(ctx: Context): Boolean {
-        val f = model(ctx)
-        if (!f.isFile || f.length() != VocalSep.MODEL_SIZE) return false
-        val m = runCatching { JSONObject(okFile(ctx).readText()) }.getOrNull() ?: return false
-        return m.optLong("size") == f.length() && m.optLong("mtime") == f.lastModified() && m.optString("sha256").equals(VocalSep.MODEL_SHA256, true)
+    fun ready(ctx: Context, m: VocalSep.Model = VocalSep.STD): Boolean {
+        val f = model(ctx, m)
+        if (!f.isFile || f.length() != m.size) return false
+        val j = runCatching { JSONObject(okFile(ctx, m).readText()) }.getOrNull() ?: return false
+        return j.optLong("size") == f.length() && j.optLong("mtime") == f.lastModified() && j.optString("sha256").equals(m.sha256, true)
     }
 
-    private fun markOk(ctx: Context) {
-        val f = model(ctx)
-        okFile(ctx).writeText(JSONObject().put("size", f.length()).put("mtime", f.lastModified()).put("sha256", VocalSep.MODEL_SHA256).toString())
+    private fun markOk(ctx: Context, m: VocalSep.Model = VocalSep.STD) {
+        val f = model(ctx, m)
+        okFile(ctx, m).writeText(JSONObject().put("size", f.length()).put("mtime", f.lastModified()).put("sha256", m.sha256).toString())
     }
 
-    fun sizeBytes(ctx: Context): Long = dir(ctx).walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    /** 高质量档的文件（模型、校验标记、下载分段）；标准档的大小 / 删除不算它们 */
+    private fun hqFiles(ctx: Context): List<File> = VocalSep.MODELS.filter { it != VocalSep.STD }.flatMap { m ->
+        listOf(model(ctx, m), okFile(ctx, m), File(model(ctx, m).path + ".part"), dlDir(ctx, m))
+    }
 
-    fun delete(ctx: Context) {
-        dir(ctx).deleteRecursively()
+    fun sizeBytes(ctx: Context, m: VocalSep.Model = VocalSep.STD): Long {
+        if (m != VocalSep.STD) return listOf(model(ctx, m), dlDir(ctx, m)).sumOf { f -> f.walkTopDown().filter { it.isFile }.sumOf { it.length() } }
+        val skip = hqFiles(ctx).map { it.absolutePath }
+        return dir(ctx).walkTopDown().onEnter { d -> d.absolutePath !in skip }.filter { it.isFile && it.absolutePath !in skip }.sumOf { it.length() }
+    }
+
+    fun delete(ctx: Context, m: VocalSep.Model = VocalSep.STD) {
+        if (m != VocalSep.STD) {
+            listOf(model(ctx, m), okFile(ctx, m), File(model(ctx, m).path + ".part")).forEach { it.delete() }
+            dlDir(ctx, m).deleteRecursively()
+            L.i("人声分离：已删除高质量模型 ${m.file}")
+            return
+        }
+        // 标准档：删目录里除高质量档文件以外的一切（模型、模板、NPU 折叠图 / 缓存、下载分段）
+        val keep = hqFiles(ctx).map { it.absolutePath }.toSet()
+        dir(ctx).listFiles()?.forEach { f -> if (f.absolutePath !in keep) f.deleteRecursively() }
         L.i("人声分离：已删除模型")
     }
 
@@ -84,19 +113,22 @@ object VocalSepStore {
         } finally { c.disconnect() }
     }
 
-    /** 清单里 path = nvs-m-v1.pte 的那一项（或 role = vocalsep）；大小、sha256 必须和内置值一致 */
-    internal fun pick(root: JSONObject): JSONObject {
+    /** 清单里的角色名：标准档 vocalsep，高质量档 vocalsep-hq */
+    internal fun role(m: VocalSep.Model) = if (m == VocalSep.STD) "vocalsep" else "vocalsep-hq"
+
+    /** 清单里 path = 模型文件名（nvs-m-v1.pte / nvs-p-v5.pte）的那一项（或 role = [role]）；大小、sha256 必须和内置值一致 */
+    internal fun pick(root: JSONObject, m: VocalSep.Model = VocalSep.STD): JSONObject {
         val files = root.optJSONArray("files") ?: throw java.io.IOException(tr("仓库里还没有人声分离模型"))
         val items = (0 until files.length()).map { files.getJSONObject(it) }
-        val it = items.firstOrNull { it.optString("path") == VocalSep.MODEL_FILE } ?: items.firstOrNull { it.optString("role") == "vocalsep" }
+        val it = items.firstOrNull { it.optString("path") == m.file } ?: items.firstOrNull { it.optString("role") == role(m) }
             ?: throw java.io.IOException(tr("仓库里还没有人声分离模型"))
-        if (VocalSep.checkModel(it.optLong("size"), it.optString("sha256")) != null)
+        if (m.check(it.optLong("size"), it.optString("sha256")) != null)
             throw java.io.IOException(tr("仓库里的人声分离模型和本版本要求的不一致（大小或 SHA-256 不同），不下载"))
         return it
     }
 
-    /** 分段下载的临时目录（按段续传，完成后删掉） */
-    private fun dlDir(ctx: Context) = File(dir(ctx), "dl")
+    /** 分段下载的临时目录（按段续传，完成后删掉）；高质量档单独一个，互不影响 */
+    private fun dlDir(ctx: Context, m: VocalSep.Model = VocalSep.STD) = File(dir(ctx), if (m == VocalSep.STD) "dl" else "dl-${m.id}")
 
     /** 支持 Range 的分段读取（跟随重定向，每一跳都带 Range），给 [PartFetch] 用 */
     private val http = PartFetch.Http { url, from ->
@@ -124,11 +156,35 @@ object VocalSepStore {
      * 阶段 B13（真机 ph-1610）：分段下载、每段最多重试 3 次（退避 1 / 3 / 8 s）、断点续传、校验过的段不重下（[PartFetch]）；
      * 一个仓库失败（读不到 hashes.json、仓库里没有、下载重试用完）就换下一个启用的仓库；全部失败时只要有一个是网络问题就按网络问题报（[RepoFailures]）。
      */
-    fun download(ctx: Context, repos: List<String>, progress: (Float) -> Unit) {
-        if (ready(ctx)) { progress(1f); return }
-        if (repos.isEmpty()) throw java.io.IOException(tr("没有启用的模型仓库"))
+    fun download(ctx: Context, repos: List<String>, progress: (Float) -> Unit) = download(ctx, repos, VocalSep.STD, progress)
+
+    /**
+     * 按档下载。标准档同上；高质量档先从上游发布页原文件 [HQ_URL] 下（跟随 GitHub 的重定向，分段续传，整体校验内置大小 + SHA-256），
+     * 失败再依次试 [repos]（照标准档：vocalsep/hashes.json 里的 nvs-p-v5.pte 一项）。
+     */
+    fun download(ctx: Context, repos: List<String>, m: VocalSep.Model, progress: (Float) -> Unit) {
+        if (ready(ctx, m)) { progress(1f); return }
         val errs = ArrayList<Pair<String, Throwable>>()
         val fetch = PartFetch(http, log = { L.i(it) }, onBytes = { n -> DownloadNetHint.bytes(n) })
+        if (m != VocalSep.STD) {
+            val r = runCatching {
+                val dst = model(ctx, m).also { f -> f.parentFile?.mkdirs() }
+                L.i("人声分离：下载高质量模型 ${m.file} ${m.size shr 20}MB（上游发布页 ${HQ_URL.substringAfter("://").substringBefore('/')}）")
+                okFile(ctx, m).delete()
+                fetch.fetch("人声分离高质量", listOf(HQ_URL), dlDir(ctx, m), dst, m.size, m.sha256) { b -> progress((b.toFloat() / m.size).coerceAtMost(1f)) }
+                if (dst.length() != m.size) { dst.delete(); throw java.io.IOException(tr("{0} 下载不完整（文件长度不符），请重新下载", dst.name)) }
+                markOk(ctx, m)
+                L.i("人声分离：高质量模型下载完成并校验通过（上游发布页）")
+            }
+            if (r.isSuccess) { progress(1f); return }
+            val e = r.exceptionOrNull()!!
+            if (e is java.util.concurrent.CancellationException || e is InterruptedException) throw e
+            L.w("人声分离：上游发布页下载失败（${if (DownloadNetRules.isNetwork(e)) "网络问题" else "非网络"}，${e.javaClass.simpleName}）：${e.message}" +
+                if (repos.isNotEmpty()) "，改试已启用的模型仓库" else "")
+            errs += "github.com" to e
+            if (repos.isEmpty()) throw RepoFailures.combine(errs)
+        }
+        if (repos.isEmpty()) throw java.io.IOException(tr("没有启用的模型仓库"))
         for ((ri, repo) in repos.withIndex()) {
             val r = runCatching {
                 val hu = hashesUrl(repo)
@@ -141,16 +197,16 @@ object VocalSepStore {
                         Thread.sleep(PartFetch.BACKOFF_MS[k - 1])
                     }
                 }
-                val it = pick(JSONObject(txt))
+                val it = pick(JSONObject(txt), m)
                 val parts = it.optJSONArray("parts")?.let { a -> List(a.length()) { i -> VoicePreview.resolve(hu, a.getString(i)) } }
                     ?: listOf(VoicePreview.resolve(hu, it.getString("url")))
-                val dst = model(ctx).also { f -> f.parentFile?.mkdirs() }
-                L.i("人声分离：下载 ${VocalSep.MODEL_FILE} ${VocalSep.MODEL_SIZE shr 20}MB（${parts.size} 段，${hu.substringAfter("://").substringBefore('/')}，第 ${ri + 1}/${repos.size} 个仓库）")
-                okFile(ctx).delete()
-                fetch.fetch("人声分离", parts, dlDir(ctx), dst, VocalSep.MODEL_SIZE, VocalSep.MODEL_SHA256) { b -> progress((b.toFloat() / VocalSep.MODEL_SIZE).coerceAtMost(1f)) }
+                val dst = model(ctx, m).also { f -> f.parentFile?.mkdirs() }
+                L.i("人声分离：下载 ${m.file} ${m.size shr 20}MB（${parts.size} 段，${hu.substringAfter("://").substringBefore('/')}，第 ${ri + 1}/${repos.size} 个仓库）")
+                okFile(ctx, m).delete()
+                fetch.fetch(if (m == VocalSep.STD) "人声分离" else "人声分离高质量", parts, dlDir(ctx, m), dst, m.size, m.sha256) { b -> progress((b.toFloat() / m.size).coerceAtMost(1f)) }
                 // 拼接后已整体校验 size + sha256；再按内置值核一次大小（防清单被改）
-                if (dst.length() != VocalSep.MODEL_SIZE) { dst.delete(); throw java.io.IOException(tr("{0} 下载不完整（文件长度不符），请重新下载", dst.name)) }
-                markOk(ctx)
+                if (dst.length() != m.size) { dst.delete(); throw java.io.IOException(tr("{0} 下载不完整（文件长度不符），请重新下载", dst.name)) }
+                markOk(ctx, m)
                 L.i("人声分离：模型下载完成并校验通过（$hu）")
             }
             if (r.isSuccess) { progress(1f); return }
@@ -171,9 +227,12 @@ object VocalSepStore {
      * 导入一个文件：.pte 直接校验；zip 找里面名为 nvs-m-v1.pte 的条目（任意目录）。流式写到 .part 同时算 sha256，
      * 和内置值一致才改名。返回 null = 成功，否则给用户看的原因。
      */
-    fun import(ctx: Context, uri: Uri, name: String): String? {
+    fun import(ctx: Context, uri: Uri, name: String): String? = import(ctx, uri, name, VocalSep.STD)
+
+    /** 按档导入：.pte 直接校验；zip 找里面名为 [VocalSep.Model.file] 的条目 */
+    fun import(ctx: Context, uri: Uri, name: String, m: VocalSep.Model): String? {
         val d = dir(ctx).apply { mkdirs() }
-        val tmp = File(d, VocalSep.MODEL_FILE + ".part"); tmp.delete()
+        val tmp = File(d, m.file + ".import.part"); tmp.delete()
         val lower = name.lowercase()
         val isZip = lower.endsWith(".zip") || ctx.contentResolver.openInputStream(uri)?.use { s ->
             val b = ByteArray(4); s.read(b) == 4 && b[0] == 'P'.code.toByte() && b[1] == 'K'.code.toByte() && b[2] == 3.toByte() && b[3] == 4.toByte()
@@ -183,23 +242,23 @@ object VocalSepStore {
                 if (isZip) {
                     val z = java.util.zip.ZipInputStream(input.buffered(1 shl 16))
                     var e = z.nextEntry
-                    while (e != null && !(e.name.substringAfterLast('/') == VocalSep.MODEL_FILE && !e.isDirectory)) e = z.nextEntry
-                    if (e == null) return tr("压缩包里没有 {0}", VocalSep.MODEL_FILE)
+                    while (e != null && !(e.name.substringAfterLast('/') == m.file && !e.isDirectory)) e = z.nextEntry
+                    if (e == null) return tr("压缩包里没有 {0}", m.file)
                     tmp.outputStream().buffered(1 shl 20).use { o -> Mv2Import.copyHash(z, o) }
                 } else tmp.outputStream().buffered(1 shl 20).use { o -> Mv2Import.copyHash(input, o) }
             } ?: return tr("无法读取所选文件")
         } catch (t: Throwable) { tmp.delete(); L.e("人声分离：导入读取失败", t); return tr("导入失败：{0}", t.message ?: t.javaClass.simpleName) }
-        when (VocalSep.checkModel(n, sha)) {
-            "size" -> { tmp.delete(); L.w("人声分离：导入 $name 大小不符（$n 字节）")
-                return tr("{0} 大小不对（{1} 字节，应为 {2} 字节），不是 nvs-m-v1 模型或已损坏", name, n, VocalSep.MODEL_SIZE) }
-            "sha" -> { tmp.delete(); L.w("人声分离：导入 $name sha256 不符（${sha.take(12)}…）")
-                return tr("{0} 内容校验不符（SHA-256 不同），不是原版 nvs-m-v1 模型或已损坏", name) }
+        when (m.check(n, sha)) {
+            "size" -> { tmp.delete(); L.w("人声分离：导入 $name 大小不符（$n 字节，要 ${m.id}）")
+                return tr("{0} 大小不对（{1} 字节，应为 {2} 字节），不是 {3} 模型或已损坏", name, n, m.size, m.id) }
+            "sha" -> { tmp.delete(); L.w("人声分离：导入 $name sha256 不符（${sha.take(12)}…，要 ${m.id}）")
+                return tr("{0} 内容校验不符（SHA-256 不同），不是原版 {1} 模型或已损坏", name, m.id) }
         }
-        val dst = model(ctx)
-        okFile(ctx).delete(); dst.delete()
+        val dst = model(ctx, m)
+        okFile(ctx, m).delete(); dst.delete()
         if (!tmp.renameTo(dst)) { tmp.delete(); return tr("改名失败：{0}", dst.name) }
-        markOk(ctx)
-        L.i("人声分离：导入 $name 校验通过（${n shr 20} MB${if (isZip) "，来自 zip" else ""}）")
+        markOk(ctx, m)
+        L.i("人声分离：导入 $name 校验通过（${m.id}，${n shr 20} MB${if (isZip) "，来自 zip" else ""}）")
         return null
     }
 }

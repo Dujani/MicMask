@@ -38,6 +38,8 @@ object GreyTip {
      */
     enum class Why {
         NO_SEP_MODEL, SEP_OFF, NPU_UNSUPPORTED, NPU_NO_PACK, BUSY,
+        /** 分离质量：本机总内存不足 8 GB，高质量档不可用；选了高质量档时「分离用 NPU」不可用 */
+        SEP_HQ_MEM, SEP_HQ_NO_NPU,
         /** 阶段 B15：「开始变声」置灰的原因（RVC / 声纹音色 / SVC：这一类一个都没有、有但没选中），文案见 [fileStartText] */
         RVC_NONE, RVC_NOT_SELECTED, MV2_NONE, MV2_NOT_SELECTED, SVC_NONE, SVC_NOT_SELECTED,
     }
@@ -73,8 +75,14 @@ object GreyTip {
      */
     fun f0(f0: Why?, busy: Boolean): Why? = f0 ?: if (busy) Why.BUSY else null
 
-    /** 「分离用 NPU」：[why] = MainViewModel.fileSepNpuWhy（判定同 [f0Why]），忙时也置灰 */
-    fun sepNpu(why: Why?, busy: Boolean): Why? = why ?: if (busy) Why.BUSY else null
+    /**
+     * 「分离用 NPU」：[why] = MainViewModel.fileSepNpuWhy（判定同 [f0Why]），忙时也置灰。
+     * 选了高质量档（[hq]，nvs-p-v5 只有 ExecuTorch CPU）时一律灰掉，原因写「高质量档暂不支持 NPU」，优先于芯片原因。
+     */
+    fun sepNpu(why: Why?, busy: Boolean, hq: Boolean = false): Why? = if (hq) Why.SEP_HQ_NO_NPU else why ?: if (busy) Why.BUSY else null
+
+    /** 「分离质量」：本机内存不够高质量档时整行灰掉（点了提示原因），忙时也灰 */
+    fun sepQuality(memOk: Boolean, busy: Boolean): Why? = when { !memOk -> Why.SEP_HQ_MEM; busy -> Why.BUSY; else -> null }
 
     /**
      * 「音高用 NPU」为什么用不了（null = 能用）。和 MainViewModel.fileNpuF0Usable 同一套判定：

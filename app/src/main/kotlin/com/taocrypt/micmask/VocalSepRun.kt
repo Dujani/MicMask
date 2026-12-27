@@ -5,6 +5,7 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.Context
 import android.net.Uri
+import micmask.core.FileVcMem
 import micmask.core.FileVcOrt
 import micmask.core.PeakLimiter
 import micmask.core.SincResampler
@@ -34,8 +35,18 @@ import java.nio.channels.FileChannel
 internal object VocalSepRun {
     /** 文件页的设置；[raw] = 选文件时留下的原采样率立体声 PCM（有就不再解码） */
     class Opts(val uri: Uri?, val volV: Float, val volA: Float, val keep: Boolean, val raw: AudioIo.RawPcm? = null,
-               /** 「分离用 NPU」开着且本机能用（骁龙已下载 NPU 组件 / 天玑）；准备或校验不过、出错都自动用 CPU（[VocalSepNpu]） */
-               val npu: Boolean = false)
+               /** 「分离用 NPU」开着且本机能用（骁龙已下载 NPU 组件 / 天玑）；准备或校验不过、出错都自动用 CPU（[VocalSepNpu]）。高质量档恒为 false */
+               val npu: Boolean = false,
+               /** 这次用的分离模型（「分离质量」：标准 [VocalSep.STD] / 高质量 [VocalSep.HQ]，见 [VocalSepTier.pick]） */
+               val model: VocalSep.Model = VocalSep.STD,
+               /** 要了高质量档但这次用标准档的原因（界面提示用；没要或用成为 null） */
+               val hqNote: String? = null) {
+        /** 高质量档失败回落标准档：同样的设置换成标准档，记下原因 */
+        fun fallback(why: String) = Opts(uri, volV, volA, keep, raw, npu = false, model = VocalSep.STD, hqNote = why)
+    }
+
+    /** 高质量档开跑前就知道跑不了（可用内存不够等）：不试，直接回落标准档 */
+    class HqSkip(msg: String) : IllegalStateException(msg)
 
     /**
      * 分离结果：v（人声）、a（伴奏）都是 44.1 kHz 交错立体声 float32 文件，[n] 帧。
@@ -45,6 +56,9 @@ internal object VocalSepRun {
               val fp: String?, val from: String, private val tempDir: File?,
               /** 要了 NPU 但没用成（准备失败、校验不过、中途出错）时给界面的原因；用成或没要为 null */
               val npuNote: String? = null) {
+        /** 实际用的分离模型；[hqNote] = 要了高质量档但用了标准档的原因（界面提示），由 [separate] 填 */
+        var model: VocalSep.Model = VocalSep.STD
+        var hqNote: String? = null
         val reused get() = from != FROM_NEW
         /** 没进缓存的（没有输入文件、写缓存失败）用完就删；缓存里的留着 */
         fun delete() { tempDir?.deleteRecursively() }
@@ -103,15 +117,16 @@ internal object VocalSepRun {
         return size to mtime
     }
 
-    /** 指纹：先用 URI + 大小 + 修改时间预判，没记过才读文件头中尾各 1 MB 算 */
-    private fun fingerprint(ctx: Context, c: VocalSepCache, uri: Uri): Pair<String, String> {
+    /** 指纹：先用 URI + 大小 + 修改时间预判，没记过才读文件头中尾各 1 MB 算。指纹含模型 SHA-256，两档分开（预判也按档分开） */
+    private fun fingerprint(ctx: Context, c: VocalSepCache, uri: Uri, m: VocalSep.Model): Pair<String, String> {
         val (size, mtime) = sizeTime(ctx, uri)
-        c.hint(uri.toString(), size, mtime)?.let { return it to "预判命中" }
+        val tier = if (m == VocalSep.STD) "" else m.id
+        c.hint(uri.toString(), size, mtime, tier)?.let { return it to "预判命中" }
         val fp = runCatching {
             ctx.contentResolver.openFileDescriptor(uri, "r")!!.use { pfd ->
                 java.io.FileInputStream(pfd.fileDescriptor).channel.use { ch ->
                     val len = ch.size()
-                    VocalSepCache.fingerprint(len, VocalSep.MODEL_SHA256) { off, n ->
+                    VocalSepCache.fingerprint(len, m.sha256) { off, n ->
                         val b = java.nio.ByteBuffer.allocate(minOf(n.toLong(), len - off).toInt())
                         var p = off
                         while (b.hasRemaining()) { val k = ch.read(b, p); if (k <= 0) break; p += k }
@@ -122,9 +137,9 @@ internal object VocalSepRun {
         }.getOrElse {
             // 不支持随机读的来源：整个读进来算
             val bytes = ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
-            VocalSepCache.fingerprint(bytes.size.toLong(), VocalSep.MODEL_SHA256) { off, n -> bytes.copyOfRange(off.toInt(), minOf(bytes.size.toLong(), off + n).toInt()) }
+            VocalSepCache.fingerprint(bytes.size.toLong(), m.sha256) { off, n -> bytes.copyOfRange(off.toInt(), minOf(bytes.size.toLong(), off + n).toInt()) }
         }
-        c.addHint(fp, uri.toString(), size, mtime)
+        c.addHint(fp, uri.toString(), size, mtime, tier)
         return fp to "读文件算"
     }
 
@@ -135,15 +150,45 @@ internal object VocalSepRun {
      */
     fun separate(ctx: Context, o: Opts, audio16: FloatArray, threads: Int, stage: (String, Float) -> Unit, cancelled: () -> Boolean,
                  sample: () -> Unit, npuGate: Any = Any(), beforeSeparate: () -> Unit = {}): Sep {
+        // 「分离质量」高质量档（nvs-p-v5，ExecuTorch CPU）：加载失败、内存不够（OOM / 开跑前可用内存不足）、任何异常都自动回落标准档，
+        // 原因写日志和界面提示。回落时按标准档重新算指纹、重新找缓存（标准档以前分离过就直接复用）
+        if (o.model != VocalSep.STD) {
+            try {
+                return separateWith(ctx, o, audio16, threads, stage, cancelled, sample, npuGate, beforeSeparate).also { it.model = o.model }
+            } catch (e: Throwable) {
+                if (e is FileVcRunner.Cancelled) throw e
+                val why = hqWhy(e)
+                if (e is HqSkip) L.w("FILEVC_SEP 高质量档（${o.model.id}）不试，回落标准档：$why")
+                else L.e("FILEVC_SEP 高质量档（${o.model.id}，ExecuTorch CPU）失败，回落标准档：$why（${e.javaClass.simpleName}）", e)
+                if (FileVcMem.isOom(e)) System.gc()
+                stage(tr("高质量分离没成功，改用标准档"), 0f)
+                val f = o.fallback(why)
+                return separateWith(ctx, f, audio16, threads, stage, cancelled, sample, npuGate, beforeSeparate).also { it.model = VocalSep.STD; it.hqNote = why }
+            }
+        }
+        return separateWith(ctx, o, audio16, threads, stage, cancelled, sample, npuGate, beforeSeparate).also { it.model = VocalSep.STD; it.hqNote = o.hqNote }
+    }
+
+    /** 高质量档失败的原因（给界面看，短） */
+    private fun hqWhy(e: Throwable): String = when {
+        e is HqSkip -> e.message ?: tr("可用内存不够")
+        FileVcMem.isOom(e) -> tr("内存不足")
+        e is UnsatisfiedLinkError || e is NoClassDefFoundError -> tr("ExecuTorch 运行库加载失败")
+        else -> e.message?.take(80) ?: e.javaClass.simpleName
+    }
+
+    private fun separateWith(ctx: Context, o: Opts, audio16: FloatArray, threads: Int, stage: (String, Float) -> Unit, cancelled: () -> Boolean,
+                             sample: () -> Unit, npuGate: Any, beforeSeparate: () -> Unit): Sep {
         val t0 = System.currentTimeMillis()
         if (!VocalSepStore.ready(ctx)) throw IllegalStateException(tr("没有人声分离模型"))
+        if (o.model != VocalSep.STD && !VocalSepStore.ready(ctx, o.model)) throw HqSkip(tr("高质量模型还没下载"))
         val c = cache(ctx)
-        val (fp, fpHow) = o.uri?.let { u -> runCatching { fingerprint(ctx, c, u) }.onFailure { L.w("人声分离：算不出输入指纹，这次不复用（${it.message}）") }.getOrNull() } ?: (null to "")
+        val (fp, fpHow) = o.uri?.let { u -> runCatching { fingerprint(ctx, c, u, o.model) }.onFailure { L.w("人声分离：算不出输入指纹，这次不复用（${it.message}）") }.getOrNull() } ?: (null to "")
         val tFp = System.currentTimeMillis()
         if (fp != null) {
             c.findInternal(fp)?.let { e ->
                 val v16 = readF32(e.v16)
-                val desc = "复用分离结果（缓存） 指纹=${fp.take(12)}（$fpHow，${tFp - t0}ms） 读取=${System.currentTimeMillis() - tFp}ms 上次分离耗时=${e.lng("sepMs")}ms"
+                val desc = "复用分离结果（缓存） 模型=${o.model.id} 指纹=${fp.take(12)}（$fpHow，${tFp - t0}ms） 读取=${System.currentTimeMillis() - tFp}ms 上次分离耗时=${e.lng("sepMs")}ms"
                 L.i("FILEVC_SEP $desc 输入=${"%.1f".format(e.int("n") / VocalSep.SR.toDouble())}s")
                 stage(tr("已复用分离结果（缓存）"), 1f)
                 return Sep(e.v, e.a, e.int("n"), v16, e.int("srcRate"), e.dbl("vocalDb"), desc, fp, FROM_CACHE, null)
@@ -154,7 +199,7 @@ internal object VocalSepRun {
                 val r = runCatching { importMusic(ctx, c, fp, orig, inst, threads, cancelled) }
                     .onFailure { e -> if (e is FileVcRunner.Cancelled) throw e; L.w("人声分离：Music/MicMask 里的分离结果读不出来，重新分离（${e.message}）") }.getOrNull()
                 if (r != null) {
-                    val desc = "复用分离结果（Music/MicMask 已导出的，已校验） 指纹=${fp.take(12)}（$fpHow，${tFp - t0}ms） 校验+导入=${System.currentTimeMillis() - tm}ms " +
+                    val desc = "复用分离结果（Music/MicMask 已导出的，已校验） 模型=${o.model.id} 指纹=${fp.take(12)}（$fpHow，${tFp - t0}ms） 校验+导入=${System.currentTimeMillis() - tm}ms " +
                         "原人声=${orig.name} 伴奏=${inst.name}"
                     L.i("FILEVC_SEP $desc 输入=${"%.1f".format(r.n / VocalSep.SR.toDouble())}s")
                     return Sep(r.v, r.a, r.n, r.v16, r.srcRate, r.vocalDb, desc, fp, FROM_MUSIC, null)
@@ -264,6 +309,17 @@ internal object VocalSepRun {
         return if (ex > 0) 10 * kotlin.math.log10(maxOf(ev, 1e-30) / ex) else 0.0
     }
 
+    /** 进程 RSS / 峰值 RSS（/proc/self/status 的 VmRSS / VmHWM，MB；读不到为 -1） */
+    internal fun procMb(key: String): Long = runCatching {
+        java.io.File("/proc/self/status").readLines().firstOrNull { it.startsWith("$key:") }?.substringAfter(':')?.trim()?.substringBefore(' ')?.toLong()?.shr(10)
+    }.getOrNull() ?: -1L
+
+    /** 系统可用内存（availMem − threshold，字节；读不到时当作足够） */
+    private fun availBytes(ctx: Context): Long = runCatching {
+        val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        val mi = android.app.ActivityManager.MemoryInfo(); am.getMemoryInfo(mi); mi.availMem - mi.threshold
+    }.getOrDefault(Long.MAX_VALUE)
+
     /** 每窗耗时：首窗 / 中位 / 最大（ms）；首窗常含 NPU 或 CPU 的预热 */
     internal fun winStat(ms: List<Long>): String {
         if (ms.isEmpty()) return "-"
@@ -273,7 +329,14 @@ internal object VocalSepRun {
 
     private fun separateNew(ctx: Context, o: Opts, audio16: FloatArray, threads: Int, stage: (String, Float) -> Unit, cancelled: () -> Boolean,
                             sample: () -> Unit, c: VocalSepCache, fp: String?, fpHow: String, t0: Long, npuGate: Any): Sep {
+        // 高质量档：开跑前先看可用内存，不够就不试（回落标准档），省得读完音频再被杀
+        if (o.model.runtime == VocalSep.Runtime.EXECUTORCH) {
+            val av = availBytes(ctx)
+            if (av < VocalSepTier.MIN_AVAIL_HQ) throw HqSkip(tr("可用内存不够（{0} MB，高质量档要 {1} MB）", av shr 20, VocalSepTier.MIN_AVAIL_HQ shr 20))
+        }
         val h0 = android.os.Debug.getNativeHeapAllocatedSize() shr 20
+        val rss0 = procMb("VmRSS")
+        var rssPeak = rss0
         val dir = if (fp != null) c.begin(fp) else File(ctx.cacheDir, "vsep_tmp${System.nanoTime()}").also { it.mkdirs() }
         val raw = File(dir, "raw.f32")
         val xf = File(dir, "x.f32")
@@ -331,9 +394,8 @@ internal object VocalSepRun {
             // ---- 2. 分离（会话用完就关） ----
             val x = map(xFile, n.toLong() * 8, false)
             val v = map(vf, n.toLong() * 8, true)
-            val sep = VocalSep.Separator(n)
-            val env = OrtEnvironment.getEnvironment()
-            val tpl = VocalSepStore.template(ctx)
+            // 按模型取 STFT 参数（标准档与原来的 VocalSep.Separator(n) 逐位相同，单测 VocalSepModelTest.stdOutputUnchanged）
+            val sep = o.model.separator(n)
             val th = threads.coerceIn(1, 8)
             var loadMs = 0L
             var peakHeap = h0
@@ -345,6 +407,36 @@ internal object VocalSepRun {
             var npuDesc = ""
             var npuWins = 0; var cpuWins = 0
             val winMs = ArrayList<Long>()
+            if (o.model.runtime == VocalSep.Runtime.EXECUTORCH) {
+                // ---- 高质量档：ExecuTorch（XNNPACK，CPU）直接跑原版 .pte，线程数同标准档；会话用完就关 ----
+                stage(tr("分离人声：加载高质量模型"), 0f)
+                val et = VocalSepEt.open(VocalSepStore.model(ctx, o.model), o.model, th)
+                loadMs = et.loadMs
+                backend = "ExecuTorch CPU（XNNPACK ${et.backends}，$th 线程）"
+                rssPeak = maxOf(rssPeak, procMb("VmRSS"))
+                L.i("FILEVC_SEP 高质量模型已加载 模型=${o.model.id} 后端=$backend 加载=${loadMs}ms 进程RSS=${procMb("VmRSS")}MB（加载前 ${rss0}MB）")
+                try {
+                    if (cancelled()) throw FileVcRunner.Cancelled()
+                    var pos = 0
+                    sep.run({ st, cnt, d ->
+                        val m = minOf(cnt, n - st)
+                        x.position(2 * st); x.get(d, 0, 2 * m)
+                    }, { spec ->
+                        if (cancelled()) throw FileVcRunner.Cancelled()
+                        val tw = System.currentTimeMillis()
+                        val r = et.run(spec)
+                        cpuWins++
+                        winMs += System.currentTimeMillis() - tw
+                        sample()
+                        peakHeap = maxOf(peakHeap, android.os.Debug.getNativeHeapAllocatedSize() shr 20)
+                        rssPeak = maxOf(rssPeak, procMb("VmRSS"))
+                        r
+                    }, { buf, m -> v.position(2 * pos); v.put(buf, 0, 2 * m); pos += m },
+                        { k, all -> stage(tr("分离人声 第 {0}/{1} 窗", k, all), k.toFloat() / all) })
+                } finally { et.close() }
+            } else {
+            val env = OrtEnvironment.getEnvironment()
+            val tpl = VocalSepStore.template(ctx)
             OrtSession.SessionOptions().use { so ->
                 so.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
                 so.setIntraOpNumThreads(th); so.setInterOpNumThreads(1)
@@ -396,11 +488,13 @@ internal object VocalSepRun {
                             winMs += System.currentTimeMillis() - tw
                             sample()
                             peakHeap = maxOf(peakHeap, android.os.Debug.getNativeHeapAllocatedSize() shr 20)
+                            rssPeak = maxOf(rssPeak, procMb("VmRSS"))
                             r
                         }, { buf, m -> v.position(2 * pos); v.put(buf, 0, 2 * m); pos += m },
                             { k, all -> stage(tr("分离人声 第 {0}/{1} 窗", k, all), k.toFloat() / all) })
                     } finally { npu?.close() }
                 }
+            }
             }
             val tSep = System.currentTimeMillis()
             // ---- 3. 伴奏 a = x − v；人声 → 16 kHz 单声道（多相表、分块多线程） ----
@@ -421,12 +515,14 @@ internal object VocalSepRun {
             writeF32(File(dir, "v16.f32"), v16)
             val tEnd = System.currentTimeMillis()
             val sec = n / VocalSep.SR.toDouble()
-            val desc = "窗数=${sep.windows} 耗时=${tEnd - t0}ms RTF=${"%.3f".format((tEnd - t0) / 1000.0 / sec)} " +
+            val desc = "模型=${o.model.id}（${o.model.nFft}/${o.model.hop}/${o.model.bins}/${o.model.frames}，每窗${"%.2f".format(sep.win / VocalSep.SR.toDouble())}s，重叠${(o.model.overlap * 100).toInt()}%） " +
+                "窗数=${sep.windows} 耗时=${tEnd - t0}ms RTF=${"%.3f".format((tEnd - t0) / 1000.0 / sec)} " +
                 "读取=${tDec - t0}ms(${if (reuseRaw != null) "复用选文件时的PCM" else if (o.uri != null) "重新解码" else "16k输入"}) 重采样=${tRs - tDec}ms(原${srcRate}Hz) " +
                 "后端=$backend${if (npuDesc.isNotEmpty()) "（$npuDesc）" else ""}${if (o.npu) " NPU准备=${npuPrepMs}ms NPU窗=$npuWins CPU窗=$cpuWins" else ""}" +
                 "${if (npuNote != null) " NPU未用成=$npuNote" else ""} 每窗=${winStat(winMs)} " +
                 "模型加载=${loadMs}ms 推理=${sep.inferMs}ms STFT+iSTFT=${sep.dspMs}ms 分离段=${tSep - tRs}ms 整理=${tEnd - tSep}ms(伴奏=${tA - tSep} 16k人声=${tV16 - tA} 能量+写缓存=${tEnd - tV16}) 线程=$th " +
-                "原生堆 开始前=${h0}MB 分离峰值=${peakHeap}MB 结束=${android.os.Debug.getNativeHeapAllocatedSize() shr 20}MB 人声相对原曲=${"%.1f".format(vdb)}dB" +
+                "原生堆 开始前=${h0}MB 分离峰值=${peakHeap}MB 结束=${android.os.Debug.getNativeHeapAllocatedSize() shr 20}MB " +
+                "进程RSS 开始前=${rss0}MB 分离峰值=${rssPeak}MB(逐窗采样) VmHWM=${procMb("VmHWM")}MB 人声相对原曲=${"%.1f".format(vdb)}dB" +
                 (if (fp != null) " 指纹=${fp.take(12)}（$fpHow）已存缓存" else " 无输入文件不缓存")
             L.i("FILEVC_SEP $desc 输入=${"%.1f".format(sec)}s")
             ok = true

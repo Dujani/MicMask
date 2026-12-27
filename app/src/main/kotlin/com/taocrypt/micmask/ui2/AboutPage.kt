@@ -146,6 +146,7 @@ object AboutLinks {
         tr("文件变声") to listOf(
             Triple("so-vits-svc", tr("文件变声的 SVC 模型（4.0 / 4.1，vec768l12 / vec256l9）；手机直接导入 .pth 用的模型结构模板由其代码导出，只含结构、不含权重（AGPL-3.0，模板部分按 AGPL-3.0 分发）"), "https://github.com/svc-develop-team/so-vits-svc"),
             Triple("neri-vocal-separation", tr("文件变声「分离人声和伴奏」：分离前后处理照其代码用 Kotlin 重写，APK 里的 ONNX 模板由其模型代码导出，只含结构、不含权重（GPL-3.0）；模型 nvs-m-v1 由 NeriPlayer 作者 cwuom 发布，仅限非商用，按需下载或导入，不随 APK 分发"), "https://github.com/cwuom/neri-vocal-separation"),
+            Triple("nvs-p-v5", tr("「分离质量 → 高质量」的模型：NeriPlayer 作者 cwuom 发布，CC BY-NC-SA 4.0（派生自 musetric 的 Apache-2.0 模型），仅限非商用、不得商用，按需下载或导入，不随 APK 分发"), "https://github.com/cwuom/NeriPlayer/releases/tag/vocal-separation-v4"),
         ),
         tr("文字转语音") to listOf(
             Triple("GPT-SoVITS", tr("文本转语音与语气参考"), "https://github.com/RVC-Boss/GPT-SoVITS"),
@@ -159,6 +160,7 @@ object AboutLinks {
         tr("推理运行时") to listOf(
             Triple("LiteRT", tr("Google 端侧推理引擎（Apache-2.0），天玑 NPU 声码器（测试中）经它调用联发科 NPU"), "https://github.com/google-ai-edge/LiteRT"),
             Triple("ONNX Runtime", tr("端侧推理引擎"), "https://github.com/microsoft/onnxruntime"),
+            Triple("ExecuTorch", tr("人声分离高质量档的推理运行时（Meta，BSD-3-Clause），直接运行原版 .pte 模型"), "https://github.com/pytorch/executorch"),
         ),
         tr("系统权限与注入") to listOf(
             Triple("Shizuku", tr("免 Root 获取 shell 权限，注入麦克风"), "https://github.com/RikkaApps/Shizuku"),
