@@ -1756,6 +1756,7 @@
   "只用音色，不含音调；改动即时生效。": "Timbre only, no pitch; changes apply immediately.",
   "改旋钮推子即时生效。": "Knob and fader changes apply immediately.",
   "所选来源开着噪声门（{0} dB），可能切掉字尾。": "The selected source has its noise gate on ({0} dB) and may cut word endings.",
+  "调音台（发送 / 耳返总线、推子、M、闪避）、伴奏（导入与抓取）、伴奏延迟对齐和耳返在 AI 变声下都生效，不必把后期效果选「虚拟声卡」；选「虚拟声卡」额外加上 kX、JamesDSP、airwindows 与伴奏送 FX 总线。": "The mixer (Send / Monitor buses, faders, M, ducking), backing (imported and captured), backing delay alignment and the monitor all work with AI voice changing; you don't need to set Post effect to \"Virtual Sound Card\". Choosing \"Virtual Sound Card\" additionally adds kX, JamesDSP, airwindows and backing to the FX bus.",
   "普通模式和传音「为对方变声」不支持。": "Not used in Normal Mode or Link \"Change voice for others\".",
   "AI 变声的「后期效果」选了「虚拟声卡」：这里的参数也会套到 AI 输出上，AI 变声中改动即时生效。": "AI Voice's Post effect is set to \"Virtual Sound Card\": these settings are also applied to the AI output, and changes take effect immediately during AI Voice.",
   "试听下载失败：{0}": "Preview download failed: {0}",
