@@ -3656,5 +3656,17 @@
   "伴奏到输出：不通": "Backing track to output: blocked",
   "（「{0}」处于旁路，挡住了伴奏）": " (\"{0}\" is bypassed and blocks the backing track)",
   "（「{0}」处于静音，挡住了伴奏）": " (\"{0}\" is muted and blocks the backing track)",
-  "（没有插件把 FX 总线 0/1 接到输出）": " (no plugin routes FX bus 0/1 to the output)"
+  "（没有插件把 FX 总线 0/1 接到输出）": " (no plugin routes FX bus 0/1 to the output)",
+  "分离用 NPU 没开成，用 CPU：{0}": "Separation on NPU didn't start, used CPU: {0}",
+  "找不到 LiteRT 联发科库": "LiteRT MediaTek libraries not found",
+  "这台手机之前准备 NPU 时进程退出，直接用 CPU": "The app exited while preparing the NPU on this phone before; using CPU",
+  "正在为 NPU 准备人声分离（只需一次）": "Preparing vocal separation for the NPU (one time only)",
+  "LiteRT 环境创建失败": "Failed to create the LiteRT environment",
+  "常量折叠没有生成文件": "Constant folding produced no file",
+  "常量折叠失败：{0}": "Constant folding failed: {0}",
+  "这台手机上次分离 NPU 校验不通过，直接用 CPU": "Separation on NPU failed verification on this phone last time; using CPU",
+  "NPU 推理出错，后面改用 CPU": "NPU inference failed; switched to CPU for the rest",
+  "分离用 NPU": "Use NPU for separation",
+  "人声分离放到 NPU 上算；首次要准备，校验不过自动用 CPU。这类手机还没有真机实测过": "Runs vocal separation on the NPU; the first run needs preparation, and it falls back to CPU if verification fails. Not yet tested on a real phone of this type",
+  "人声分离放到 NPU 上算；首次要准备，校验不过自动用 CPU": "Runs vocal separation on the NPU; the first run needs preparation, and it falls back to CPU if verification fails"
 }

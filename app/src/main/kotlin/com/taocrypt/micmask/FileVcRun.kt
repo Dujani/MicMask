@@ -180,7 +180,7 @@ internal class FileVcRunner(private val ctx: Context) : java.io.Closeable {
             val r = runCatching {
                 if (!VocalSepStore.ready(ctx)) throw IllegalStateException(tr("没有人声分离模型"))
                 val th = minOf(4, Runtime.getRuntime().availableProcessors())
-                VocalSepRun.separate(ctx, o.sep, audio, th, stage, cancelled, { mem.sample() }) {
+                VocalSepRun.separate(ctx, o.sep, audio, th, stage, cancelled, { mem.sample() }, npuGate) {
                     if (loaded) {
                         L.i("文件变声：要重新分离人声，先释放已加载的变声引擎（可用内存 ${availBytes().first shr 20}MB，原生堆 ${MemPeak.heapMb()}MB）")
                         close(); System.gc()
@@ -202,6 +202,7 @@ internal class FileVcRunner(private val ctx: Context) : java.io.Closeable {
             if (sep != null) {
                 audio = sep.v16
                 if (sep.reused) notice = listOfNotNull(notice, if (sep.from == VocalSepRun.FROM_MUSIC) tr("已复用分离结果（已导出到音乐/MicMask 的）") else tr("已复用分离结果（缓存）")).joinToString("；")
+                sep.npuNote?.let { why -> notice = listOfNotNull(notice, tr("分离用 NPU 没开成，用 CPU：{0}", why)).joinToString("；") }
                 if (sep.vocalDb < -45) notice = listOfNotNull(notice, tr("没检测到明显的人声，结果可能和原曲差别不大")).joinToString("；")
             }
         }
@@ -627,7 +628,7 @@ internal class FileVcRunner(private val ctx: Context) : java.io.Closeable {
      * 分段重叠时另一线程的 CPU 部分（mel、GRU 尾段、开窗拷贝、前半图之外的准备）照样和 dec 并行。
      * 不让两个 QNN 会话同时提交：实时变声里曾因 HTP 资源冲突报 6031（推断同类风险），而 dec 出错会让整段回 CPU，代价大。
      */
-    private val npuGate = Any()
+    internal val npuGate = Any()
 
     /** SVC 引擎：HuBERT（vec768l12 取 feat 768 维，vec256l9 取 feat9 256 维）+ RMVPE + SVC 合成器（CPU fp32，关内存池） */
     private fun ensureSvc(name: String, conf: SvcModel.Conf, o: Opts, checkCancel: () -> Unit = {}, onStage: (String) -> Unit = {}) {

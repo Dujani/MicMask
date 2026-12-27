@@ -1,0 +1,173 @@
+package com.taocrypt.micmask
+
+import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtSession
+import android.content.Context
+import micmask.core.VocalSepNpuCheck
+import java.io.File
+
+/**
+ * 文件变声「分离人声和伴奏」上 NPU（界面开关「分离用 NPU」，默认关）。两条路：
+ *  - 骁龙：[VocalSepQnn]，ORT 会话加 QNN EP（HTP、fp16、上下文缓存），照 [QnnRmvpe] / [SvcNpu]；QNN 库用 AI 变声页下载的 NPU 组件（不进 APK）；
+ *  - 天玑：[VocalSepMtk]，在手机上把图写成 .tflite（[VocalSepTflite]），LiteRT CompiledModel + 联发科编译插件 fp16，照 [MtkHubert]。**未经天玑真机验证。**
+ *
+ * 共同的第一步是常量折叠（[fold]）：APK 里的模板（不含权重，GPL-3.0）有 3015 个节点，大多是导出时留下的形状计算（Constant / Unsqueeze /
+ * Concat），权重按外部数据偏移读同目录的 .pte。用 ORT CPU 以 BASIC 级别打开一次，把优化后的图存成 folded.onnx + folded.onnx.data
+ * （944 个节点、15 种算子、全静态形状，BN 已并进 Conv）。折叠结果含权重的变换（来自用户自己的 .pte，非商用），**只放 filesDir，不进 APK / 仓库**；
+ * 模板本身、模板里指向 .pte 的外部数据偏移都不动。为什么不在构建期折叠：折叠出的常量是权重算出来的，放进仓库就等于分发权重。
+ *
+ * 目录：filesDir/vocalsep/npu/<.pte 大小>_<修改时间>_v<versionCode>_g<[GRAPH]>/，模型重新导入或 App 升级就换目录（旧目录删掉）：
+ *  fold/folded.onnx(.data)、fold/sep.vsnpu_qnn_<架构>_<QNN 版本>.ctx.onnx、sep.vsnpu_qnn_….json、sep.vsnpu_mtk_<LiteRT 版本>.tflite / .cache / .json。
+ *
+ * 校验：首次用两组固定种子样本窗（[VocalSepNpuCheck.sampleSpec]）和同一进程里的 ORT CPU 比整窗谱 SNR，滞回判定 [VocalSepNpuCheck.verdict]
+ * （≥20 dB 启用，<15 dB 禁用）；结论写 .json（带 versionCode，试跑失败的结论跨版本作废，见 [NpuTrialVerdict]），不通过以后直接用 CPU。
+ * 任何异常都回 CPU，原因写日志，结果缓存的指纹不变（NPU 结果视为同一模型）。
+ *
+ * 沙箱（aarch64，随机权重，BN 方差取正）验证：ORT 折叠前后输出逐位一致（最大差 0）；天玑 .tflite 用 LiteRT CPU 解释器 fp32 对 ORT CPU 128 dB（[VocalSepTflite]）。
+ * 真机 QNN HTP 是否全收、fp16 精度、天玑编译器能否吃下整图，都未验证。
+ */
+internal object VocalSepNpu {
+    /** 折叠 / 写图方式版本（进目录名） */
+    const val GRAPH = 1
+
+    interface Backend : java.io.Closeable {
+        /** "骁龙 QNN" / "天玑 LiteRT" */
+        val kind: String
+        /** 日志用：芯片、首次准备 / 从缓存加载耗时、单窗耗时、SNR */
+        val desc: String
+        /** 首次准备耗时（折叠 + 编译 + 校验），ms */
+        val prepMs: Long
+        /** spec[1,4,2048,256] → vocal_spec，返回的数组会被下一次调用覆盖 */
+        fun run(spec: FloatArray): FloatArray
+    }
+
+    class Unavailable(msg: String) : Exception(msg)
+
+    /** 本机有没有能试的 NPU（骁龙在 QNN 架构表里，或天玑 + Android 12） */
+    fun supported(): Boolean = QnnPack.deviceArch() != null || MtkVocoder.supported
+
+    /** 天玑走 LiteRT（与 FileVcRunner 里其它 NPU 路径同一判定：天玑优先） */
+    fun mtk(): Boolean = MtkVocoder.supported
+
+    fun root(ctx: Context) = File(VocalSepStore.dir(ctx), "npu")
+
+    /** 当前模型 + App 版本的工作目录；别的（旧模型、旧版本）删掉 */
+    fun workDir(ctx: Context): File {
+        val pte = VocalSepStore.model(ctx)
+        val name = "${pte.length()}_${pte.lastModified()}_v${BuildConfig.VERSION_CODE}_g$GRAPH"
+        val r = root(ctx).also { it.mkdirs() }
+        r.listFiles()?.forEach { d -> if (d.name != name) { d.deleteRecursively(); L.i("人声分离 NPU：删除旧的准备结果 ${d.name}") } }
+        return File(r, name).also { it.mkdirs() }
+    }
+
+    /**
+     * 常量折叠：ORT CPU BASIC 级别打开模板，优化后的图存成 [dir]/fold/folded.onnx（权重 ≥1 KB 的放 folded.onnx.data）。
+     * 先写到 fold.tmp/ 再改名（中途被杀不留半截）。返回 folded.onnx。
+     */
+    fun fold(env: OrtEnvironment, tpl: File, dir: File): Pair<File, Long> {
+        val fd = File(dir, "fold"); val out = File(fd, "folded.onnx")
+        if (out.isFile && out.length() > 0 && File(fd, "folded.onnx.data").isFile) return out to 0L
+        val t0 = System.currentTimeMillis()
+        val tmp = File(dir, "fold.tmp"); tmp.deleteRecursively(); tmp.mkdirs()
+        OrtSession.SessionOptions().use { so ->
+            so.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT)
+            so.setIntraOpNumThreads(2); so.setInterOpNumThreads(1)
+            so.setOptimizedModelFilePath(File(tmp, "folded.onnx").absolutePath)
+            so.addConfigEntry("session.optimized_model_external_initializers_file_name", "folded.onnx.data")
+            so.addConfigEntry("session.optimized_model_external_initializers_min_size_in_bytes", "1024")
+            env.createSession(tpl.absolutePath, so).close()
+        }
+        val f = File(tmp, "folded.onnx")
+        if (!f.isFile || f.length() == 0L || !File(tmp, "folded.onnx.data").isFile) { tmp.deleteRecursively(); throw Unavailable(tr("常量折叠没有生成文件")) }
+        fd.deleteRecursively()
+        if (!tmp.renameTo(fd)) { tmp.deleteRecursively(); throw Unavailable(tr("改名失败：{0}", fd.name)) }
+        val ms = System.currentTimeMillis() - t0
+        L.i("人声分离 NPU：常量折叠完成 ${out.length() shr 10}KB + 权重 ${File(fd, "folded.onnx.data").length() shr 20}MB，${ms}ms")
+        return out to ms
+    }
+
+    /** 骁龙 NPU 组件：下载目录 → App 进程能加载的目录 → QnnVocoder.init（同 FileVcRunner.qnnLoad） */
+    fun qnnLoad(ctx: Context): File {
+        val a = QnnPack.deviceArch() ?: throw Unavailable(tr("本机不是支持的骁龙芯片"))
+        val src = SvcNpu.qnnDir(ctx) ?: throw Unavailable(tr("还没有下载 NPU 组件（在 AI 变声页「高级」里下载）"))
+        val d = SvcNpu.loadDir(ctx, src, a)
+        if (!QnnVocoder.init(d)) throw Unavailable(tr("NPU 组件加载失败"))
+        return d
+    }
+
+    /**
+     * 准备 NPU 后端。[cpu] = 同一个模板的 ORT CPU 会话推理（校验参考，返回新数组）；[gate] = FileVcRunner 的 NPU 锁；
+     * [onStage] = 界面进度文字。失败抛 [Unavailable]（原因给日志和界面），调用方用 CPU。
+     */
+    fun open(ctx: Context, env: OrtEnvironment, tpl: File, cpu: (FloatArray) -> FloatArray, gate: Any, onStage: (String) -> Unit): Backend {
+        if (!supported()) throw Unavailable(tr("本机不支持"))
+        val t0 = System.currentTimeMillis()
+        val dir = workDir(ctx)
+        val first = !File(dir, "fold/folded.onnx").isFile
+        if (first) onStage(tr("正在为 NPU 准备人声分离（只需一次）"))
+        val (folded, foldMs) = try { fold(env, tpl, dir) } catch (e: Unavailable) { throw e } catch (e: Throwable) {
+            L.e("人声分离 NPU：常量折叠失败", e); throw Unavailable(tr("常量折叠失败：{0}", e.message?.take(80) ?: e.javaClass.simpleName))
+        }
+        val b = if (mtk()) VocalSepMtk.open(dir, folded, cpu, gate, onStage, t0)
+            else VocalSepQnn.open(env, qnnLoad(ctx), dir, folded, cpu, gate, onStage, t0)
+        L.i("人声分离 NPU：${b.kind} 就绪，${b.desc}，准备共 ${System.currentTimeMillis() - t0}ms（其中折叠 ${foldMs}ms）")
+        return b
+    }
+
+    // ---------------------------------------------------------------- 两条路共用的结论文件
+
+    /** 结论：ok / why / snr / rule / ver（App versionCode）/ kind（trial = 试跑失败） */
+    class Meta(val ok: Boolean, val why: String, val snr: Double?, val rule: Int, val ver: Long, val kind: String?, val crash: Boolean)
+
+    fun readMeta(f: File): Meta? = if (!f.isFile) null else runCatching {
+        val j = org.json.JSONObject(f.readText())
+        Meta(j.optBoolean("ok", false), j.optString("why"), if (j.has("snr")) j.optDouble("snr") else null, j.optInt("rule", 0),
+            j.optLong("ver", -1), j.optString("kind").ifEmpty { null }, j.optBoolean("crash", false))
+    }.getOrNull()
+
+    fun writeMeta(f: File, ok: Boolean, why: String, snr: Double? = null, kind: String? = null, extra: Map<String, Any> = emptyMap()) {
+        runCatching {
+            val j = org.json.JSONObject().put("ok", ok).put("why", why).put("rule", VocalSepNpuCheck.RULE).put("ver", BuildConfig.VERSION_CODE.toLong())
+            if (snr != null && !snr.isNaN()) j.put("snr", snr)
+            if (kind != null) j.put("kind", kind)
+            for ((k, v) in extra) j.put(k, v)
+            f.writeText(j.toString())
+        }
+    }
+
+    /**
+     * 之前的结论怎么处理：null = 没有结论（要校验）；true = 之前通过（直接用）；抛 [Unavailable] = 之前不通过。
+     * 「试跑失败」且 versionCode 变了的作废重试（[NpuTrialVerdict.retry]）；判定规则升级时灰区的旧结论重判（返回 null）。
+     */
+    fun prior(meta: File, what: String): Boolean? {
+        val m = readMeta(meta) ?: return null
+        if (m.ok) return if (m.rule < VocalSepNpuCheck.RULE && (m.snr ?: 99.0) < VocalSepNpuCheck.ON_DB) null else true
+        if (NpuTrialVerdict.retry(false, m.why, m.kind, m.crash, m.ver, BuildConfig.VERSION_CODE.toLong())) {
+            L.i("$what：上次试跑失败（${m.why}，版本 ${m.ver}），App 版本变了，再试一次"); meta.delete(); return null
+        }
+        if (m.rule < VocalSepNpuCheck.RULE && m.snr != null && m.snr >= VocalSepNpuCheck.OFF_DB) { L.i("$what：旧结论在灰区，按新规则重判"); return null }
+        L.i("$what：之前判定不可用（${m.why}）；删除 ${meta.name} 可重试")
+        throw Unavailable(tr("这台手机上次分离 NPU 校验不通过，直接用 CPU"))
+    }
+
+    /**
+     * 首次校验：两组固定种子样本窗，NPU 对 CPU 整窗谱 SNR 取最小值，按滞回判定。返回（是否通过，说明，SNR）。
+     */
+    fun check(npu: (FloatArray) -> FloatArray, cpu: (FloatArray) -> FloatArray, prev: Boolean?): Triple<Boolean, String, Double> {
+        val each = ArrayList<String>()
+        var worst = Double.POSITIVE_INFINITY
+        for (seed in VocalSepNpuCheck.SEEDS) {
+            val x = micmask.core.VocalSepNpuCheck.sampleSpec(seed)
+            val ref = cpu(x)
+            val got = npu(x).copyOf()
+            val s = VocalSepNpuCheck.snrDb(ref, got)
+            each += if (s.isNaN()) "NaN" else "%.1f".format(s)
+            worst = if (s.isNaN()) Double.NaN else minOf(worst, s)
+            if (worst.isNaN()) break
+        }
+        val ok = VocalSepNpuCheck.verdict(worst, prev)
+        val why = "与 ORT CPU fp32 整窗谱 SNR ${if (worst.isNaN()) "NaN" else "%.1f".format(worst)} dB（${each.size} 组固定样本 ${each.joinToString("/")}，取最小；" +
+            "启用 ≥${VocalSepNpuCheck.ON_DB}，禁用 <${VocalSepNpuCheck.OFF_DB}）"
+        return Triple(ok, why, worst)
+    }
+}

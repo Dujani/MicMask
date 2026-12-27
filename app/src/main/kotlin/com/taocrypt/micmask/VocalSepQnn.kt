@@ -1,0 +1,112 @@
+package com.taocrypt.micmask
+
+import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtSession
+import micmask.core.VocalSep
+import java.io.File
+import java.nio.FloatBuffer
+
+/**
+ * 人声分离上骁龙 NPU（ORT QNN EP，HTP fp16），由 [VocalSepNpu.open] 调用。
+ *
+ * 输入是 [VocalSepNpu.fold] 折叠出的静态图（folded.onnx + folded.onnx.data，外部数据由 ORT 本身读，QNN EP 拿到的是内存里的常量）。
+ * 首次用 ORT 的 EP 上下文功能生成 fold/sep.vsnpu_qnn_<架构>_<QNN 版本>.ctx.onnx（QNN 二进制内嵌；留在 CPU 的节点也写在里面，
+ * 它们的常量可能仍按相对路径指向 folded.onnx.data，所以上下文和折叠结果放同一目录），
+ * 之后直接从它加载，不再编译。会话选项同 [QnnRmvpe]：burst、fp16、finalization 优化 3。
+ * 首次与 ORT CPU 比 SNR（[VocalSepNpu.check]），结论写 .json；编译 / 试跑前写「进行中」标记（[MtkVocoder.crashEnter]，进程崩溃两次就不再试）。
+ */
+internal object VocalSepQnn {
+    private val shape = longArrayOf(1, 4, VocalSep.BINS.toLong(), VocalSep.FRAMES.toLong())
+
+    private fun opts(qnnDir: File, gen: File?): OrtSession.SessionOptions = OrtSession.SessionOptions().apply {
+        setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+        setIntraOpNumThreads(2); setInterOpNumThreads(1)
+        addQnn(mapOf(
+            "backend_path" to File(qnnDir, "libQnnHtp.so").absolutePath,
+            "htp_performance_mode" to "burst",
+            "enable_htp_fp16_precision" to "1",
+            "htp_graph_finalization_optimization_mode" to "3",
+        ))
+        if (gen != null) {
+            addConfigEntry("ep.context_enable", "1")
+            addConfigEntry("ep.context_file_path", gen.absolutePath)
+            addConfigEntry("ep.context_embed_mode", "1")
+        }
+    }
+
+    private class Be(private val env: OrtEnvironment, private val s: OrtSession, private val so: OrtSession.SessionOptions, private val gate: Any,
+                     override var desc: String, override val prepMs: Long) : VocalSepNpu.Backend {
+        override val kind = "骁龙 QNN"
+        private val inName = s.inputNames.first()
+        private val out = FloatArray(VocalSep.SPEC)
+        override fun run(spec: FloatArray): FloatArray = synchronized(gate) {
+            OnnxTensor.createTensor(env, FloatBuffer.wrap(spec), shape).use { t ->
+                s.run(mapOf(inName to t)).use { r -> (r.get(0) as OnnxTensor).floatBuffer.get(out) }
+            }
+            out
+        }
+        override fun close() { runCatching { s.close() }; runCatching { so.close() } }
+    }
+
+    fun open(env: OrtEnvironment, qnnDir: File, dir: File, folded: File, cpu: (FloatArray) -> FloatArray, gate: Any,
+             onStage: (String) -> Unit, t0: Long): VocalSepNpu.Backend {
+        val arch = QnnPack.deviceArch() ?: throw VocalSepNpu.Unavailable(tr("本机不是支持的骁龙芯片"))
+        val base = File(dir, "sep.vsnpu_qnn_${arch}_${QnnPack.VERSION}")
+        val meta = File(base.path + ".json")
+        val what = "人声分离 骁龙 NPU"
+        val prev = VocalSepNpu.prior(meta, what)
+        if (!MtkVocoder.crashEnter(base, meta, what)) throw VocalSepNpu.Unavailable(tr("这台手机之前准备 NPU 时进程退出，直接用 CPU"))
+        try { return body(env, qnnDir, base, meta, folded, cpu, gate, onStage, t0, prev, arch, what) } finally { MtkVocoder.crashExit(base) }
+    }
+
+    private fun body(env: OrtEnvironment, qnnDir: File, base: File, meta: File, folded: File, cpu: (FloatArray) -> FloatArray, gate: Any,
+                     onStage: (String) -> Unit, t0: Long, prev: Boolean?, arch: String, what: String): VocalSepNpu.Backend {
+        val soc = QnnPack.deviceSoc() ?: "?"
+        // 上下文放在 folded.onnx 同一目录：留在 CPU 的节点的常量在生成的上下文模型里可能仍按相对路径指向 folded.onnx.data
+        val ctxF = File(folded.parentFile, base.name + ".ctx.onnx")
+        fun bad(why: String, e: Throwable? = null, kind: String? = null): Nothing {
+            if (e != null) L.e("$what：$why", e) else L.w("$what：$why")
+            VocalSepNpu.writeMeta(meta, false, why + (e?.message?.take(160)?.let { "：$it" } ?: ""), kind = kind, extra = mapOf("soc" to soc))
+            throw VocalSepNpu.Unavailable(why)
+        }
+        var genMs = 0L
+        if (!ctxF.isFile || ctxF.length() == 0L) {
+            onStage(tr("正在为 NPU 准备人声分离（只需一次）"))
+            val tg = System.currentTimeMillis()
+            val tmp = File(ctxF.path + ".tmp"); tmp.delete()
+            try { opts(qnnDir, tmp).use { so -> env.createSession(folded.absolutePath, so).close() } } catch (e: Throwable) {
+                tmp.delete(); bad("生成 QNN 上下文失败（$soc）${QnnHubert.qnnErrName(e.message).let { if (it.isEmpty()) "" else " $it" }}", e)
+            }
+            if (!tmp.isFile || tmp.length() == 0L || !tmp.renameTo(ctxF)) { tmp.delete(); bad("没生成 QNN 上下文文件") }
+            genMs = System.currentTimeMillis() - tg
+            L.i("$what：已生成 QNN 上下文 ${ctxF.name}（${ctxF.length() shr 20} MB，${genMs}ms）；${QnnHubert.ctxSummaryOf(ctxF)}")
+        }
+        onStage(tr("准备 NPU"))
+        val tl = System.currentTimeMillis()
+        val so = opts(qnnDir, null)
+        val s = try { env.createSession(ctxF.absolutePath, so) } catch (e: Throwable) {
+            so.close(); ctxF.delete(); L.e("$what：从缓存加载失败，删缓存下次重建", e)
+            throw VocalSepNpu.Unavailable(tr("加载 NPU 图失败：{0}", e.message?.take(80) ?: ""))
+        }
+        val loadMs = System.currentTimeMillis() - tl
+        val be = Be(env, s, so, gate, "", 0)
+        val runMs = try {
+            val x = micmask.core.VocalSepNpuCheck.sampleSpec(micmask.core.VocalSepNpuCheck.SEEDS[0])
+            be.run(x)
+            List(2) { val a = System.nanoTime(); be.run(x); (System.nanoTime() - a) / 1_000_000 }.minOrNull() ?: 0
+        } catch (e: Throwable) { be.close(); bad("试跑失败（$soc）${QnnHubert.qnnErrName(e.message).let { if (it.isEmpty()) "" else " $it" }}", e, NpuTrialVerdict.KIND_TRIAL) }
+        var snrDesc = ""
+        if (prev != true) {
+            onStage(tr("校验 NPU 结果"))
+            val (ok, why, snr) = try { VocalSepNpu.check({ be.run(it) }, cpu, prev) } catch (e: Throwable) { be.close(); bad("校验出错", e) }
+            L.i("$what 校验：$why → ${if (ok) "通过" else "不通过"}")
+            VocalSepNpu.writeMeta(meta, ok, why, snr, extra = mapOf("soc" to soc, "runMs" to runMs))
+            if (!ok) { be.close(); ctxF.delete(); throw VocalSepNpu.Unavailable(tr("NPU 精度不够（SNR {0} dB）", "%.1f".format(snr))) }
+            snrDesc = " · SNR %.1f dB".format(snr)
+        } else VocalSepNpu.readMeta(meta)?.snr?.let { snrDesc = " · SNR %.1f dB（上次校验）".format(it) }
+        val prep = System.currentTimeMillis() - t0
+        return Be(env, s, so, gate, "骁龙 NPU（QNN ${QnnPack.VERSION} HTP）fp16 · $soc · $arch · " +
+            (if (genMs > 0) "首次生成上下文 ${genMs}ms" else "从缓存加载 ${loadMs}ms") + " · 试跑单窗 ${runMs}ms$snrDesc", prep)
+    }
+}

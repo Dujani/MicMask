@@ -1,0 +1,102 @@
+package com.taocrypt.micmask
+
+import com.google.ai.edge.litert.Accelerator
+import com.google.ai.edge.litert.CompiledModel
+import com.google.ai.edge.litert.Environment
+import java.io.File
+
+/**
+ * 人声分离上天玑 NPU（LiteRT CompiledModel + 联发科编译插件，fp16），由 [VocalSepNpu.open] 调用。**未经天玑真机验证。**
+ *
+ * 在手机上把折叠后的图写成 sep.vsnpu_mtk_<LiteRT 版本>.tflite（[VocalSepTflite]），编译缓存放旁边的 .cache/（[MtkVocoder.cacheGuard]
+ * 检查完整性），之后约 0.1 s 加载（推断，同声码器）。输入 / 输出都是 [1,4,2048,256]，和 ORT 同布局，不用在 CPU 重排。
+ * 推理走 FileVcRunner 的 NPU 锁 + 天玑进程内读写闸（[MtkVocoder.infer]）；编译 / 试跑前写「进行中」标记（崩溃两次不再试），
+ * 首次与 ORT CPU 比 SNR，结论写 .json（试跑失败的结论带 versionCode，版本变了再试一次，[NpuTrialVerdict]）。
+ */
+internal object VocalSepMtk {
+    private class Be(private val env: Environment, private val m: CompiledModel, private val gate: Any,
+                     override var desc: String, override var prepMs: Long) : VocalSepNpu.Backend {
+        override val kind = "天玑 LiteRT"
+        private val ins = m.createInputBuffers()
+        private val outs = m.createOutputBuffers()
+        init { require(ins.size == 1 && outs.size == 1) { "LiteRT 输入 ${ins.size} 个、输出 ${outs.size} 个，应各 1 个" } }
+        override fun run(spec: FloatArray): FloatArray = synchronized(gate) {
+            ins[0].writeFloat(spec); MtkVocoder.infer { m.run(ins, outs) }; outs[0].readFloat()
+        }
+        override fun close() {
+            ins.forEach { runCatching { it.close() } }; outs.forEach { runCatching { it.close() } }
+            runCatching { m.close() }; runCatching { env.close() }
+        }
+    }
+
+    fun open(dir: File, folded: File, cpu: (FloatArray) -> FloatArray, gate: Any, onStage: (String) -> Unit, t0: Long): VocalSepNpu.Backend {
+        if (!MtkVocoder.supported) throw VocalSepNpu.Unavailable(tr("本机不是支持的天玑芯片"))
+        val lib = MtkVocoder.libDir() ?: throw VocalSepNpu.Unavailable(tr("找不到 LiteRT 联发科库"))
+        val base = File(dir, "sep.vsnpu_mtk_${MtkVocoder.VERSION}")
+        val meta = File(base.path + ".json")
+        val what = "人声分离 天玑 NPU"
+        val prev = VocalSepNpu.prior(meta, what)
+        if (!MtkVocoder.crashEnter(base, meta, what)) throw VocalSepNpu.Unavailable(tr("这台手机之前准备 NPU 时进程退出，直接用 CPU"))
+        try { return body(lib, base, meta, folded, cpu, gate, onStage, t0, prev, what) } finally { MtkVocoder.crashExit(base) }
+    }
+
+    private fun body(lib: String, base: File, meta: File, folded: File, cpu: (FloatArray) -> FloatArray, gate: Any,
+                     onStage: (String) -> Unit, t0: Long, prev: Boolean?, what: String): VocalSepNpu.Backend {
+        val soc = MtkVocoder.soc()
+        val tfl = File(base.path + ".tflite"); val cache = File(base.path + ".cache")
+        fun bad(why: String, e: Throwable? = null, kind: String? = null): Nothing {
+            val detail = e?.let { LiteRtDiag.chain(it) }
+            if (e != null) L.e("$what：$why", e) else L.w("$what：$why")
+            if (e != null) MtkVocoder.nativeLogTail().takeIf { it.isNotEmpty() }?.let { L.w("$what：LiteRT 原生日志：$it") }
+            VocalSepNpu.writeMeta(meta, false, why + (detail?.take(200)?.let { "：$it" } ?: ""), kind = kind, extra = mapOf("soc" to soc))
+            throw VocalSepNpu.Unavailable(why)
+        }
+        var writeMs = 0L
+        if (!tfl.isFile || tfl.length() == 0L) {
+            onStage(tr("正在为 NPU 准备人声分离（只需一次）"))
+            val tw = System.currentTimeMillis()
+            val st = try { VocalSepTflite.write(folded, tfl) } catch (e: Throwable) { tfl.delete(); bad("写图失败", e) }
+            writeMs = System.currentTimeMillis() - tw
+            L.i("$what：已写出 ${tfl.name}（${tfl.length() shr 20} MB，${with(VocalSepTflite) { st.line() }}，${writeMs}ms）")
+            cache.deleteRecursively()
+        }
+        MtkVocoder.cacheGuard(cache, what)
+        cache.mkdirs()
+        val fresh = cache.listFiles().isNullOrEmpty()
+        if (fresh) onStage(tr("正在为 NPU 准备人声分离（只需一次）")) else onStage(tr("准备 NPU"))
+        runCatching { android.system.Os.setenv("TMPDIR", File(cache.parentFile, ".npu_tmp").apply { mkdirs() }.absolutePath, true) }
+        val tl = System.currentTimeMillis()
+        val held = MtkVocoder.loadGate(fresh, what)
+        val opts = mapOf(Environment.Option.DispatchLibraryDir to lib, Environment.Option.CompilerPluginLibraryDir to lib)
+        val env = try { Environment.create(MtkVocoder.CacheCtx(cache), opts, true) } catch (e: Throwable) {
+            MtkVocoder.unloadGate(held); L.e("$what：LiteRT 环境创建失败", e); throw VocalSepNpu.Unavailable(tr("LiteRT 环境创建失败"))
+        }
+        val m = try { CompiledModel.create(tfl.path, CompiledModel.Options(Accelerator.NPU), env) } catch (e: Throwable) {
+            MtkVocoder.unloadGate(held); runCatching { env.close() }; cache.deleteRecursively(); bad("建模型失败（$soc）", e)
+        }
+        MtkVocoder.unloadGate(held)
+        val loadMs = System.currentTimeMillis() - tl
+        val cacheMb = cache.walkTopDown().filter { it.isFile }.sumOf { it.length() } shr 20
+        val be0 = try { Be(env, m, gate, "", 0) } catch (e: Throwable) { runCatching { m.close() }; runCatching { env.close() }; bad("建输入输出缓冲失败", e) }
+        val runMs = try {
+            val x = micmask.core.VocalSepNpuCheck.sampleSpec(micmask.core.VocalSepNpuCheck.SEEDS[0])
+            be0.run(x)
+            List(2) { val a = System.nanoTime(); be0.run(x); (System.nanoTime() - a) / 1_000_000 }.minOrNull() ?: 0
+        } catch (e: Throwable) { be0.close(); cache.deleteRecursively(); bad("试跑失败（$soc）", e, NpuTrialVerdict.KIND_TRIAL) }
+        var snrDesc = ""
+        if (prev != true) {
+            onStage(tr("校验 NPU 结果"))
+            val (ok, why, snr) = try { VocalSepNpu.check({ be0.run(it) }, cpu, prev) } catch (e: Throwable) { be0.close(); bad("校验出错", e) }
+            L.i("$what 校验：$why → ${if (ok) "通过" else "不通过"}（未经天玑真机验证的路径）")
+            VocalSepNpu.writeMeta(meta, ok, why, snr, extra = mapOf("soc" to soc, "runMs" to runMs))
+            if (!ok) { be0.close(); cache.deleteRecursively(); tfl.delete(); throw VocalSepNpu.Unavailable(tr("NPU 精度不够（SNR {0} dB）", "%.1f".format(snr))) }
+            snrDesc = " · SNR %.1f dB".format(snr)
+        } else VocalSepNpu.readMeta(meta)?.snr?.let { snrDesc = " · SNR %.1f dB（上次校验）".format(it) }
+        MtkVocoder.cacheOk(cache)
+        be0.prepMs = System.currentTimeMillis() - t0
+        be0.desc = "天玑 NPU（LiteRT ${MtkVocoder.VERSION.substringAfter('-')}）fp16 · $soc · " +
+            (if (fresh) "首次编译 ${loadMs}ms" else "从缓存加载 ${loadMs}ms") + " · 缓存 $cacheMb MB · 试跑单窗 ${runMs}ms" +
+            (if (writeMs > 0) " · 写图 ${writeMs}ms" else "") + snrDesc + "（未经天玑真机验证）"
+        return be0
+    }
+}
