@@ -713,22 +713,8 @@ html[data-platform="win"] .not-win { display: none !important; }
 .mm-static img { display:block; width:100%; height:auto; }
 .stage.mm-ready .mm-static { display:none; }
 
-/* More ways to use MicMask, inside the existing features grid. */
-.mm-uses { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 40px;
-  margin:16px 0 0; padding:0 30px; border-radius:var(--radius); background:var(--surface); }
-.mm-uses > div { padding:26px 0; }
-.mm-uses > div:nth-child(n+3) { border-top:1px solid var(--divider); }
-.mm-uses dt { display:flex; flex-wrap:wrap; align-items:center; gap:10px; font-size:19px; line-height:1.35; font-weight:650; }
-.mm-uses svg { width:22px; height:22px; flex:none; fill:none; stroke:var(--agent); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
-.mm-uses dd { margin:9px 0 0; color:var(--text-2); font-size:15.5px; text-wrap:pretty; }
-.mm-uses > div:last-child { grid-column:1/-1; }
-.mm-uses small { padding:4px 10px; border-radius:20px; color:var(--agent); background:var(--agent-light); font-size:13px; font-weight:600; }
-@media (max-width:700px) {
-  .mm-uses { grid-template-columns:minmax(0,1fr); padding:0 23px; }
-  .mm-uses > div { padding:22px 0; }
-  .mm-uses dd { text-wrap:balance; }
-  .mm-uses > div + div { border-top:1px solid var(--divider); }
-}
+/* 能力卡片标题旁的小标签（实验性等） */
+.card h3 .tag { display:inline-block; vertical-align:middle; margin-left:4px; padding:3px 9px; border-radius:20px; color:var(--agent); background:var(--agent-light); font-size:12.5px; font-weight:600; line-height:1.3; }
 </style>
 <script>
 /* 访问平台：Windows 桌面 → data-platform="win"（首屏改为电脑版下载与说明）；手机 → phone；其它桌面（macOS / Linux）→ desk。
@@ -918,7 +904,7 @@ html[data-platform="win"] .not-win { display: none !important; }
   <div class="wrap">
     <p class="kicker" data-i18n="ft.k">能力</p>
     <h2 data-i18n="ft.h">不 Root、不装虚拟机，声音只在你的手机里变</h2>
-    <p class="sub" data-i18n="ft.sub">从 AI 音色到普通变声、虚拟声卡、文件变声，一个应用全包。</p>
+    <p class="sub" data-i18n="ft.sub">从 AI 音色到普通变声、虚拟声卡、传音、文件变声，一个应用全包。</p>
 
     <div class="grid">
       <div class="card wide">
@@ -981,7 +967,7 @@ html[data-platform="win"] .not-win { display: none !important; }
 
       <div class="card">
         <h3 data-i18n="ft.basic.t">普通变声与虚拟声卡</h3>
-        <p data-i18n="ft.basic.p">不用 AI 模型的低延迟升降调预设，中端机也轻松；虚拟声卡适合唱歌、直播。</p>
+        <p data-i18n="ft.basic.p">不用 AI 模型的低延迟升降调预设，中端机也轻松。虚拟声卡有唱歌、主播等场景预设，人声、伴奏、音效可分别调发送和耳返音量。</p>
         <div class="presets" aria-hidden="true">
           <span data-i18n="ft.basic.p1">原声</span><span class="on" data-i18n="ft.basic.p2">男变女</span><span data-i18n="ft.basic.p3">萝莉</span>
           <span data-i18n="ft.basic.p4">御姐</span><span data-i18n="ft.basic.p5">大叔</span><span data-i18n="ft.basic.p6">机器人</span>
@@ -994,32 +980,25 @@ html[data-platform="win"] .not-win { display: none !important; }
       </div>
       <div class="card">
         <div class="ico"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
-        <h3 data-i18n="ft.file.t">文件变声 · TTS · 音效包</h3>
-        <p data-i18n="ft.file.p">整段音频高质量转换，中文文字转语音，内置和自制音效包，一点就送进麦克风。</p>
+        <h3 data-i18n="ft.file.t">文件变声 · 音效包</h3>
+        <p data-i18n="ft.file.p">用 RVC 音色、声纹音色或 SVC 模型整段转换录音，歌曲可分离人声只换歌声，导出 WAV 或 M4A；内置和自制音效包一点就送进麦克风。</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M3 9V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4M14 17h7m-3-3 3 3-3 3M5 11h4a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Zm16-1h-7m3-3-3 3 3 3"/></svg></div>
+        <h3 data-i18n="use.link.t">传音</h3>
+        <p data-i18n="use.link.p">用手机当电脑麦克风，或把电脑处理好的声音送回手机，在 QQ、微信或游戏里使用。两台装有 MicMask 的手机也能互传声音。</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m4-15v18m4-14v10m4-7v4m3-3v2"/></svg></div>
+        <h3><span data-i18n="use.mean.t">声纹音色</span> <small class="tag" data-i18n="use.experimental">实验性</small></h3>
+        <p data-i18n="use.mean.p">基于 MeanVC2：在「提取音色」里录下自己的声音，或导入获准使用的音频，就能得到声纹音色，不用单独的模型文件。延迟低、机型要求低，实时通话和整段录音都能用。</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M3 5h12m-6 0v14m-3 0h6m3-10a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/></svg></div>
+        <h3 data-i18n="use.tts.t">文字转语音</h3>
+        <p data-i18n="use.tts.p">基于 GPT-SoVITS 的本地中文语音合成。即将推出语音合成中枢：统一管理音色，App、系统朗读引擎和本机接口都能用，也可接入远程服务；可选 Ming 0.5B（实验性），录几秒声音就能离线克隆音色。</p>
       </div>
     </div>
-    <dl class="mm-uses">
-      <div>
-        <dt><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4M14 17h7m-3-3 3 3-3 3M5 11h4a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Zm16-1h-7m3-3-3 3 3 3"/></svg><span data-i18n="use.link.t">传音</span></dt>
-        <dd data-i18n="use.link.p">用手机当电脑麦克风，或把电脑处理好的声音送回手机，在 QQ、微信或游戏里使用。两台装有 MicMask 的手机也能互传声音。</dd>
-      </div>
-      <div>
-        <dt><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m4-15v18m4-14v10m4-7v4m3-3v2"/></svg><span data-i18n="use.mean.t">MeanVC2 声纹音色</span><small data-i18n="use.experimental">实验性</small></dt>
-        <dd data-i18n="use.mean.p">在「提取音色」里录下自己的声音，或导入获准使用的音频。保存的声纹音色既能用于实时通话，也能用来转换整段录音。</dd>
-      </div>
-      <div>
-        <dt><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Zm0 0v7h7m-7 7v-4l3-1m-3 5a2.3 1.8 0 1 1-4.6 0 2.3 1.8 0 1 1 4.6 0"/></svg><span data-i18n="use.file.t">文件变声</span></dt>
-        <dd data-i18n="use.file.p">用 RVC 音色、声纹音色或 SVC 模型转换录音。给歌曲换声时，可以分离人声和伴奏，只换歌声，再混合导出 WAV 或 M4A。</dd>
-      </div>
-      <div>
-        <dt><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3v8m0 4v6M3 11h4v4H3zM12 3v3m0 4v11M10 6h4v4h-4zM19 3v11m0 4v3m-2-7h4v4h-4z"/></svg><span data-i18n="use.mixer.t">虚拟声卡</span></dt>
-        <dd data-i18n="use.mixer.p">选「唱歌」或「主播」预设，再调均衡、压缩和混响。调音台里的人声、伴奏和音效都能单独调节发送和耳返音量。</dd>
-      </div>
-      <div>
-        <dt><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h12m-6 0v14m-3 0h6m3-10a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/></svg><span data-i18n="use.tts.t">语音合成中枢</span><small data-i18n="use.soon">即将推出</small></dt>
-        <dd data-i18n="use.tts.p">现在已能用 GPT-SoVITS 在本机合成中文语音。即将推出的语音合成中枢统一管理音色，App、系统朗读引擎和本机接口都能用，也可接入远程服务。选用 Ming 0.5B（实验性）时，录几秒自己的声音就能离线克隆音色。</dd>
-      </div>
-    </dl>
   </div>
 </section>
 
@@ -1250,7 +1229,7 @@ html[data-platform="win"] .not-win { display: none !important; }
     "how.s3p": "Tap Start Voice Changing, then open QQ, WeChat or your game and unmute as usual. Your apps stay exactly as they are — nothing to install in a virtual machine.",
     "ft.k": "Features",
     "ft.h": "No root, no virtual machine — your voice changes on your phone and nowhere else",
-    "ft.sub": "AI voices, basic voice effects, a virtual sound card and file conversion, all in one app.",
+    "ft.sub": "AI voices, basic voice effects, a virtual sound card, Link and file conversion, all in one app.",
     "ft.root.t": "No root needed",
     "ft.root.p": "Shizuku lets MicMask run with shell privileges and inject the changed voice straight into the system microphone. No bootloader unlock, no flashing.",
     "ft.root.c1": "Your mic",
@@ -1281,7 +1260,7 @@ html[data-platform="win"] .not-win { display: none !important; }
     "ft.scope.gi": "G",
     "ft.scope.g": "Games",
     "ft.basic.t": "Basic Voice &amp; Virtual Sound Card",
-    "ft.basic.p": "Low-latency pitch presets with no AI model, easy on mid-range phones. The virtual sound card is made for singing and streaming.",
+    "ft.basic.p": "Low-latency pitch presets with no AI model, easy on mid-range phones. The virtual sound card adds scene presets such as Singing and Host, with separate send and monitor levels for voice, backing track and effects.",
     "ft.basic.p1": "Original",
     "ft.basic.p2": "Male→Female",
     "ft.basic.p3": "Loli",
@@ -1290,21 +1269,16 @@ html[data-platform="win"] .not-win { display: none !important; }
     "ft.basic.p6": "Robot",
     "ft.float.t": "Floating window",
     "ft.float.p": "No need to leave your game: tap the floating ball to switch modes, pick presets, check performance, and toggle monitoring and noise reduction.",
-    "ft.file.t": "File conversion · TTS · Sound packs",
-    "ft.file.p": "Convert whole audio clips in high quality, turn Chinese text into speech, and play built-in or custom sound packs into the mic with one tap.",
+    "ft.file.t": "File conversion · Sound packs",
+    "ft.file.p": "Convert whole recordings with an RVC voice, a voiceprint or an SVC model. For songs, separate the vocals and change just the singing voice, then export WAV or M4A. Built-in and custom sound packs play into the mic with one tap.",
     "sh.k": "Screenshots",
-    "use.soon": "Coming soon",
     "use.experimental": "Experimental",
     "use.link.t": "Link",
     "use.link.p": "Use your phone as a PC microphone, or send processed audio from your PC to your phone for calls and games. Two phones running MicMask can also send audio to each other.",
-    "use.mean.t": "MeanVC2 voiceprints",
-    "use.mean.p": "Record your own voice or choose an audio clip you have permission to use. Save the voiceprint in Extract Voice, then use it for live speech or to convert an entire recording.",
-    "use.file.t": "File conversion",
-    "use.file.p": "Convert a recording with an RVC voice, a voiceprint or an SVC model. For songs, separate the vocals, change just the singing voice and mix it back with the original backing track. Export as WAV or M4A.",
-    "use.mixer.t": "Virtual sound card",
-    "use.mixer.p": "Start with the Singing or Host preset, then fine-tune EQ, compression and reverb. Mix voice, backing track and effects separately for your audience and your own headphones.",
-    "use.tts.t": "Speech synthesis hub",
-    "use.tts.p": "MicMask already turns Chinese text into speech on your phone with GPT-SoVITS. The upcoming speech synthesis hub manages voices in one place for MicMask, the system text-to-speech engine and a local API, and also supports remote services. The optional Ming 0.5B offline cloning backend (experimental) lets you create a voice from a few seconds of your own speech.",
+    "use.mean.t": "Voiceprints",
+    "use.mean.p": "Powered by MeanVC2: record your own voice in Extract Voice, or use an audio clip you have permission to use, and get a voiceprint with no separate model file. Low latency and modest hardware needs, for live calls and whole recordings.",
+    "use.tts.t": "Text to speech",
+    "use.tts.p": "Local Chinese speech synthesis powered by GPT-SoVITS. Coming soon: a speech synthesis hub that manages voices in one place for MicMask, the system text-to-speech engine and a local API, with remote services supported and optional Ming 0.5B offline cloning (experimental) from a few seconds of your voice.",
     "sh.h": "See it on a real phone",
     "sh.sub": "Swipe to see more.",
     "sh.aria": "MicMask screenshots",
