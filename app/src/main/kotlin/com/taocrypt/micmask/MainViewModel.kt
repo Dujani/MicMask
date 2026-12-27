@@ -1992,7 +1992,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             java.io.File(presetExtDir, "$sha.kxrack").takeIf { !it.isFile }?.writeBytes(b)
             val name = st.kxRacks.firstOrNull { it.id == cur }?.name ?: "kX"
             val path = "kx/" + PresetMkx.safeName(name) + com.taocrypt.micmask.kx.KxStore.RACK_EXT
-            ref = KxRef(name, KxRef.rackSig(rj), path, KxRef.stateOf(rj), com.taocrypt.micmask.kx.KxPins.format(com.taocrypt.micmask.kx.KxPins.get(prefs, cur)))
+            ref = KxRef(name, KxRef.rackSig(rj), path, KxRef.stateOf(rj), com.taocrypt.micmask.kx.KxPins.format(com.taocrypt.micmask.kx.KxPins.get(prefs, cur)),
+                fxSrc = if (st.mix.getOrElse(com.taocrypt.micmask.inject.ConsoleMix.P_FX_SRC) { 0f } > 0.5f) KxRef.FX_APP else KxRef.FX_KX)
             files += ExtFile(CardExtra.KIND_KX, path, name + com.taocrypt.micmask.kx.KxStore.RACK_EXT, sha, b.size.toLong())
         }
         return CardExtra(bak, jdsp, kxStore.on && cur.isNotEmpty(), ref, files, st.mix, _aw.value.toJson())
@@ -2055,6 +2056,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             com.taocrypt.micmask.kx.KxPins.put(prefs, id, com.taocrypt.micmask.kx.KxPins.parse(ref.pins))
         }
         kxStore.on = card.kxOn
+        // batch33 A：效果来源随 kX 段恢复（旧预设没有该字段 = kX 机架）
+        setMix(com.taocrypt.micmask.inject.ConsoleMix.P_FX_SRC, if (ref.fxSrc == KxRef.FX_APP) 1f else 0f)
         kxRefresh()
         _state.value = _state.value.copy(kxRev = _state.value.kxRev + 1)
         runCatching { syncKx() }
@@ -2297,8 +2300,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         when (i) {
             com.taocrypt.micmask.inject.ConsoleMix.P_CAP_MON -> L.i("UI 耳返也混入抓取的伴奏 → ${if (v > 0.5f) "开" else "关"}")
             com.taocrypt.micmask.inject.ConsoleMix.P_KX_ACC -> L.i("UI 伴奏送入 kX 机架 → ${if (v > 0.5f) "开" else "关"}")
+            com.taocrypt.micmask.inject.ConsoleMix.P_FX_SRC -> L.i("UI kX 效果来源 → ${if (v > 0.5f) "App 效果（kX 本级直通）" else "kX 机架（App 音色类效果、回荡、JamesDSP、airwindows 跳过）"}")
+            com.taocrypt.micmask.inject.ConsoleMix.P_ACC_ROUTE -> L.i("UI 伴奏进 kX 的走法 → ${if (v > 0.5f) "直通" else "按机架连线"}（重新编译机架）")
         }
         m[i] = v; setMixAll(m)
+        // batch33 B：伴奏走法是编译期的（影子程序），改了要整套重载并重算「伴奏到输出」
+        if (i == com.taocrypt.micmask.inject.ConsoleMix.P_ACC_ROUTE) kxExec.execute {
+            runCatching { synchronized(kxLock) { kxLive = null; kxLoadedId = "" }; syncKx(); kxRecheck() }.onFailure { L.e("kX 机架：切换伴奏走法失败", it) }
+        }
+    }
+    /** batch33 A：kX 卡「效果来源」：0 = kX 机架，1 = App 效果 */
+    fun setKxFxSrc(app: Boolean) = setMix(com.taocrypt.micmask.inject.ConsoleMix.P_FX_SRC, if (app) 1f else 0f)
+    /** batch33 B：调音台伴奏区「按机架连线 / 直通」 */
+    fun setKxAccDirect(direct: Boolean) = setMix(com.taocrypt.micmask.inject.ConsoleMix.P_ACC_ROUTE, if (direct) 1f else 0f)
+    private fun kxAccDirect(st: UiState = _state.value) = st.mix.getOrElse(com.taocrypt.micmask.inject.ConsoleMix.P_ACC_ROUTE) { 0f } > 0.5f
+    /** 按当前参数 / 伴奏走法重新编译一次，更新静态检查与「伴奏到输出」（kxExec 线程） */
+    private fun kxRecheck() {
+        val id = _state.value.kxCur; if (id.isEmpty()) return
+        kxGain(id, synchronized(kxLock) { kxEditRack(id)?.let { r -> runCatching { r.compile(kxAccDirect()) }.getOrNull() } })
     }
     /** test20：当前 SpeakerSfx 在做「变声中、耳返关时的送麦时外放」（增益跟调音台音效耳返增益走） */
     @Volatile private var sfxLocalMon = false
@@ -2520,15 +2539,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!inj.liveOn) return
         if (!kxWanted(st)) { if (inj.kxSig != 0) { inj.kx(1, null); inj.kxSig = 0; kxLoadedId = "" }; return }
         val rack = kxEditRack(st.kxCur) ?: return
-        if (inj.kxSig != 0 && kxLoadedId == st.kxCur && kxLive != null) return
-        val live = runCatching { com.taocrypt.micmask.kx.KxLive(rack) }.getOrNull() ?: return
+        val direct = kxAccDirect(st)
+        if (inj.kxSig != 0 && kxLoadedId == st.kxCur && kxLive != null && kxLive?.accDirect == direct) return
+        val live = runCatching { com.taocrypt.micmask.kx.KxLive(rack, direct) }.getOrNull() ?: return
         val img = live.compiled.image
         val ok = inj.kx(1, img) == 1
         if (ok) {
             inj.kx(3, intArrayOf(1)); inj.kxSig = com.taocrypt.micmask.kx.KxStore.sig(img); kxLive = live; kxLoadedId = st.kxCur
             L.i("UI kX 机架：已载入（${img.size} 字，${rack.slots.size} 个插件）")
             // batch32 D（fb-1415）：逐插件状态、读写、输出取自（限长）
-            runCatching { com.taocrypt.micmask.kx.KxCheck.describe(rack, live.compiled.outName, com.taocrypt.micmask.kx.KxCheck.static(img, live.compiled.outName)).forEach { L.i("UI $it") } }
+            runCatching { com.taocrypt.micmask.kx.KxCheck.describe(rack, live.compiled.outName, com.taocrypt.micmask.kx.KxCheck.static(img, live.compiled.outName), live.compiled::instOfProg).forEach { L.i("UI $it") } }
         } else L.w("UI kX 机架：注入进程载入失败")
     } }
 
@@ -2575,7 +2595,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val (id, img) = synchronized(kxLock) {
             val r = kxEdit ?: return
             kxStore.save(kxEditId, r)
-            kxEditId to runCatching { r.compile() }.getOrNull()
+            kxEditId to runCatching { r.compile(kxAccDirect()) }.getOrNull()
         }
         kxGain(id, img)
     }
@@ -2586,7 +2606,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val chk = c?.let { runCatching { com.taocrypt.micmask.kx.KxCheck.static(it.image, it.outName) }.getOrNull() }
         if (_state.value.kxCur != id) return
         val oldChk = com.taocrypt.micmask.kx.KxLoadCheck.state.value
-        com.taocrypt.micmask.kx.KxLoadCheck.set(com.taocrypt.micmask.kx.KxLoadCheck.R(id, chk))
+        // batch33 B：「伴奏到输出」不通时挡住的插件名（Image 程序号 → 插件）
+        val auxName = if (c != null && chk != null && !chk.auxReach && chk.auxBlock >= 0)
+            synchronized(kxLock) { kxEditRack(id)?.slots?.getOrNull(c.instOfProg(chk.auxBlock))?.name }.orEmpty() else ""
+        com.taocrypt.micmask.kx.KxLoadCheck.set(com.taocrypt.micmask.kx.KxLoadCheck.R(id, chk, auxName, if (auxName.isEmpty()) 0 else chk?.auxBlockMode ?: 0))
+        // batch33 B：判定结果传给注入进程（ConsoleMix.P_KX_AUXOK）：通 = 伴奏进 kX 时发送里不再直接混一份；不通 / 检查失败 = 照旧直接混，伴奏不丢
+        val okV = if (chk?.auxReach == true) 1f else 0f
+        if (_state.value.mix.getOrElse(com.taocrypt.micmask.inject.ConsoleMix.P_KX_AUXOK) { 0f } != okV) {
+            val m = _state.value.mix.toMutableList(); if (com.taocrypt.micmask.inject.ConsoleMix.P_KX_AUXOK < m.size) { m[com.taocrypt.micmask.inject.ConsoleMix.P_KX_AUXOK] = okV; setMixAll(m) }
+            L.i("UI kX 机架：伴奏到输出${if (okV > 0f) "通（伴奏送入 kX 时发送里不再直接混伴奏）" else "不通" + (if (auxName.isNotEmpty()) "（「$auxName」${if (chk?.auxBlockMode == 1) "旁路" else "静音"}挡住）" else "") + "（发送里照旧直接混伴奏）"}")
+        }
         _state.value = _state.value.copy(kxGainDb = g?.db?.toFloat() ?: Float.NaN, kxGainHigh = g?.high == true)
         if (g?.high == true) L.i("UI kX 机架：估计总增益 ${"%.1f".format(g.db)} dB、削波 ${"%.1f".format(g.clip * 100)}%，已在 kX 卡提示")
         // batch32 B：估计增益 ≤ -40 dB（几乎没有输出）
@@ -2668,7 +2697,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val loaded = synchronized(kxLock) { kxEditRack(cur) }
         val items = loaded?.let { kxStore.items(it) } ?: emptyList()
         _state.value = _state.value.copy(kxOn = kxStore.on, kxRacks = list, kxRackPins = kxPins.toSet(), kxCur = cur, kxItems = items, kxLegacyOrig = loaded?.legacyOrig == true, kxJustImported = justImported, kxGainDb = Float.NaN, kxGainHigh = false)
-        if (cur.isNotEmpty()) kxExec.execute { runCatching { kxGain(cur, synchronized(kxLock) { kxEditRack(cur)?.let { r -> runCatching { r.compile() }.getOrNull() } }) } }
+        if (cur.isNotEmpty()) kxExec.execute { runCatching { kxGain(cur, synchronized(kxLock) { kxEditRack(cur)?.let { r -> runCatching { r.compile(kxAccDirect()) }.getOrNull() } }) } }
     }
     fun initKx() { Thread { runCatching { kxRefresh() }.onFailure { L.e("kX 机架：读取保存的机架失败", it) }
         // test23：重启 App 后 kX 开着但悬浮窗没出来——机架列表读完（kxCur 确定）后再按 kX 总开关补一次（已显示则不重复）

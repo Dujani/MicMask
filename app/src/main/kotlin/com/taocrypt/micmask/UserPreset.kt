@@ -135,15 +135,19 @@ data class CardExtra(
  * kX 机架引用：[name] 显示名、[sig] 结构签名（插件 id / guid / 连线，不含参数，见 [rackSig]）、[file] 对应外部文件路径（files/ 下），
  * [state] 每个插件的参数与运行模式（0 运行 / 1 旁路 / 2 静音）、[pins] 固定到首页（KxPins.format 格式）。
  */
-data class KxRef(val name: String, val sig: String, val file: String, val state: List<KxSlotState>, val pins: String) {
+data class KxRef(val name: String, val sig: String, val file: String, val state: List<KxSlotState>, val pins: String,
+                 /** batch33 A：效果来源（[FX_KX] kX 机架 / [FX_APP] App 效果）；旧预设没有 fxSrc 键 = kX 机架；旧版本读新码时忽略这个键 */
+                 val fxSrc: Int = FX_KX) {
     fun toMap(): LinkedHashMap<String, Any?> = linkedMapOf("name" to name, "sig" to sig, "file" to file,
-        "state" to state.map { linkedMapOf<String, Any?>("id" to it.pgm, "p" to it.params.toList(), "m" to it.mode) }, "pins" to pins)
+        "state" to state.map { linkedMapOf<String, Any?>("id" to it.pgm, "p" to it.params.toList(), "m" to it.mode) }, "pins" to pins, "fxSrc" to fxSrc)
     companion object {
+        const val FX_KX = 0; const val FX_APP = 1
         fun fromMap(o: Map<String, Any?>): KxRef = KxRef((o["name"] as? String).orEmpty().take(48), (o["sig"] as? String).orEmpty().take(80), (o["file"] as? String).orEmpty().take(200),
             (o["state"] as? List<*>).orEmpty().take(512).mapNotNull { e -> com.taocrypt.micmask.skin.J.obj(e)?.let { m ->
                 val id = (m["id"] as? Number)?.toInt() ?: return@let null
                 KxSlotState(id, (m["p"] as? List<*>).orEmpty().take(256).map { (it as? Number)?.toInt() ?: 0 }.toIntArray(), ((m["m"] as? Number)?.toInt() ?: 0).coerceIn(0, 2))
-            } }, (o["pins"] as? String).orEmpty().take(512))
+            } }, (o["pins"] as? String).orEmpty().take(512),
+            if ((o["fxSrc"] as? Number)?.toInt() == FX_APP) FX_APP else FX_KX)
         /**
          * 机架结构签名：保存的机架 JSON（KxRack.toJson）里每个插件的 id / g / n / c 拼起来取 sha256 前 16 字节（hex）。
          * 参数（p / p0）与旁路（f）不参与，所以同一份 .kx 导入后改过参数仍算同一套。

@@ -131,8 +131,17 @@ class KxStage(private val be: KxBackend = KxNativeBackend) {
     fun setOn(v: Boolean) { val was = on; on = v && synchronized(lock) { latest != 0L }; if (on && !was) guard.rearm(); if (on != was) { muteSt = ""; muteResetAsk = true } }
     private fun freeRetired() { val r = retired; if (r != 0L) { retired = 0L; be.free(r) } }
 
+    /** batch33：最近一块伴奏确实送进了在跑的机架（音频线程写读；去重判断用） */
+    var tookAux = false; private set
+    /**
+     * batch33：机架载入了、总开关开着、没被超时旁路（「效果来源」只在这时起作用；被超时旁路时 App 效果恢复，免得两边都没有）。
+     * [on] 只有在有句柄时才会是 true（[load] / [setOn]），音频线程读，不加锁。
+     */
+    val running: Boolean get() = on && !guard.bypassed
+
     /** [aux]：伴奏（已按链路延迟延后，-1..1），送机架的 FX 总线输入；null = 没有伴奏（FX 总线接 0，与 test12 相同） */
     fun process(x: FloatArray, n: Int, aux: FloatArray? = null) {
+        tookAux = false
         val p = pending
         if (p != 0L) {
             pending = 0L
@@ -146,7 +155,7 @@ class KxStage(private val be: KxBackend = KxNativeBackend) {
         val t0 = System.nanoTime()
         var pi = 0f; for (i in 0 until n) { val a = abs(x[i]); if (a > pi) pi = a }
         val first = x[0]; val mid = x[n / 2]
-        if (aux != null) { var pa = wAuxPk; for (i in 0 until n) { val a = abs(aux[i]); if (a > pa) pa = a }; wAuxPk = pa; wAux++; be.processAux(h, x, aux, n) } else be.process(h, x, n)
+        if (aux != null) { var pa = wAuxPk; for (i in 0 until n) { val a = abs(aux[i]); if (a > pa) pa = a }; wAuxPk = pa; wAux++; be.processAux(h, x, aux, n); tookAux = be.auxOk } else be.process(h, x, n)
         var bad = false
         for (i in 0 until n) { val v = x[i]; if (v.isNaN() || v.isInfinite()) { x[i] = 0f; bad = true } else if (v > 1f) x[i] = 1f else if (v < -1f) x[i] = -1f }
         if (bad) { nanGuard++; wNan++ }

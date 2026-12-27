@@ -341,6 +341,10 @@ private fun AccSection(vm: MainViewModel, st: UiState, mt: MixMeter?) {
                 Text(tr("伴奏送入 kX 机架（FX 总线）"), Modifier.weight(1f), fontSize = 13.sp)
                 Switch(checked = m[ConsoleMix.P_KX_ACC] > 0.5f, onCheckedChange = { vm.setMix(ConsoleMix.P_KX_ACC, if (it) 1f else 0f) }, modifier = Modifier.scale(0.85f))
             }
+            // batch33 B：伴奏进 kX 后的走法（「伴奏送入 kX」关时置灰）
+            val accKx = m[ConsoleMix.P_KX_ACC] > 0.5f
+            KxChoice(listOf(tr("按机架连线"), tr("直通")), if (m.getOrElse(ConsoleMix.P_ACC_ROUTE) { 0f } > 0.5f) 1 else 0, accKx, Modifier.fillMaxWidth()) { vm.setKxAccDirect(it == 1) }
+            Text(tr("直通：机架里关掉（旁路或静音）的调音台、AC97、FXBus 不再挡住伴奏；调音台旁路时各路输入合到主输出。"), fontSize = 12.sp, color = summary)
             Text(if (mt != null) tr("发送里的伴奏延后 {0} ms（人声链路延迟 + 耳返出声 + 微调），与你的人声对齐；耳返里的伴奏不延后。", mt.delayMs)
                 else tr("发送里的伴奏按人声链路延迟自动延后，与你的人声对齐；耳返里的伴奏不延后。"), fontSize = 12.sp, color = summary)
         }
@@ -442,6 +446,8 @@ private fun EchoSection(vm: MainViewModel, st: UiState) {
             Text(tr("回荡"), Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Switch(checked = on, onCheckedChange = { Q.setEcho(vm, it) }, modifier = Modifier.scale(0.85f))
         }
+        // batch33 A：效果来源选了 kX 机架且 kX 在用时回荡不生效（四个位置都跳过）
+        if (kxTakesFx(st)) Text("⚠ " + tr("已由 kX 机架接管，当前不生效"), fontSize = 12.sp, color = MiuixTheme.colorScheme.primary)
         Text(tr("给人声加回音（延迟回声），不是混响；和效果页里的回声互不影响"), fontSize = 12.sp, color = summary)
         if (on) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(ConsoleGroupCorner)).background(MiuixTheme.colorScheme.secondaryContainer.copy(alpha = ConsoleGroupAlpha))

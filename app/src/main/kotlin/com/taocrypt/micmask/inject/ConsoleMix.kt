@@ -46,7 +46,24 @@ class ConsoleMix(private val sr: Int = 48000, maxDelayMs: Int = 2000, private va
          */
         const val P_SEND_MUTE = 23
         const val P_MON_MUTE = 24
-        const val N = 25
+        /**
+         * batch33 A：效果来源（0 = kX 机架，默认；1 = App 效果）。只在 kX 总开关开且机架已载入（注入进程 kX 在跑）时起作用：
+         * 选 kX 时 App 的音色类效果（FxChain 音色部分、回荡、JamesDSP、airwindows）跳过，降噪 / 去嗡 / 噪声门 / 低切 / AGC / 输出增益与限幅照常；选 App 时 kX 本级直通。
+         * 随预设的 kX 段保存（套用预设的调音台参数时保留当前值，见 [keepEcho]）。
+         */
+        const val P_FX_SRC = 25
+        /** batch33 B：伴奏进 kX 后的走法（0 = 按机架连线，默认；1 = 直通：关掉的调音台 / AC97 / FXBus 不挡伴奏，编译期生成，见 kx/KxBp） */
+        const val P_ACC_ROUTE = 26
+        /**
+         * batch33 B：App 按当前机架静态检查算出的「伴奏能从 KX_FX 到所选输出」（0/1），机架载入 / 改参数 / 改运行方式 / 改伴奏走法后更新。
+         * 为 1 且本块伴奏确实送进了在跑的 kX 时，发送总线不再直接混伴奏（避免两份）；耳返照旧。不随预设（[keepEcho] 保留当前值）。
+         */
+        const val P_KX_AUXOK = 27
+        const val N = 28
+        /** 套用预设 / 恢复默认时保留当前值的项（效果来源由预设的 kX 段决定；伴奏可达是算出来的） */
+        val KEEP_KEYS = intArrayOf(P_FX_SRC, P_KX_AUXOK)
+        /** 本块发送里不再直接混伴奏：伴奏这块确实送进了在跑的 kX，且静态检查判定伴奏能到 kX 输出 */
+        fun accViaKx(kxTookAux: Boolean, auxOk: Boolean) = kxTookAux && auxOk
         /** 推子下限：≤ 这个值 = 无声 */
         const val OFF_DB = -60f
         const val MAX_DB = 12f
@@ -56,7 +73,7 @@ class ConsoleMix(private val sr: Int = 48000, maxDelayMs: Int = 2000, private va
         fun defaults(): FloatArray = FloatArray(N).also { it[P_DUCK_DB] = Ducker.DEPTH_DEFAULT
             it[P_ECHO_AMT] = com.taocrypt.micmask.ConsoleEcho.DEFAULT; it[P_ECHO_POS] = EchoRack.POS_DEFAULT.toFloat(); it[P_ECHO_MON] = 1f }
         /** test20：回荡四项是调音台自己的设置：套用预设 / 恢复默认时保留当前值（[next] 里这四项换成 [cur] 的） */
-        fun keepEcho(next: FloatArray, cur: FloatArray): FloatArray { val q = pad(next); val c = pad(cur); for (i in ECHO_KEYS) q[i] = c[i]; return q }
+        fun keepEcho(next: FloatArray, cur: FloatArray): FloatArray { val q = pad(next); val c = pad(cur); for (i in ECHO_KEYS) q[i] = c[i]; for (i in KEEP_KEYS) q[i] = c[i]; return q }
         fun pad(a: FloatArray?): FloatArray { val d = defaults(); if (a != null) System.arraycopy(a, 0, d, 0, minOf(a.size, N)); return d }
         /** 诊断：调音台里与耳返 / 伴奏 / kX 有关的参数一行（注入进程收到 TX_MIX 时比对、变了才记） */
         fun diag(a: FloatArray?): String {
@@ -65,7 +82,8 @@ class ConsoleMix(private val sr: Int = 48000, maxDelayMs: Int = 2000, private va
             fun d(i: Int) = if (q[i] <= OFF_DB) "关" else "%.1f".format(q[i])
             return "耳返混入抓取=${b(P_CAP_MON)} 伴奏进kX=${b(P_KX_ACC)} 发送M=${b(P_SEND_MUTE)} 耳返M=${b(P_MON_MUTE)} " +
                 "伴奏推子=${d(idx(CH_ACC, O_FADER))}dB 伴奏M=${b(idx(CH_ACC, O_MUTE))} 送发送=${d(idx(CH_ACC, O_SEND))}dB 送耳返=${d(idx(CH_ACC, O_MON))}dB " +
-                "发送总推子=${d(P_SEND_MASTER)}dB 耳返总推子=${d(P_MON_MASTER)}dB"
+                "发送总推子=${d(P_SEND_MASTER)}dB 耳返总推子=${d(P_MON_MASTER)}dB " +
+                "效果来源=${if (q[P_FX_SRC] > 0.5f) "App" else "kX"} 伴奏走法=${if (q[P_ACC_ROUTE] > 0.5f) "直通" else "按机架连线"} 伴奏到kX输出=${if (q[P_KX_AUXOK] > 0.5f) "通" else "不通"}"
         }
         fun isDefault(a: FloatArray): Boolean { val d = defaults(); val q = pad(a); for (i in 0 until N) if (abs(q[i] - d[i]) > 1e-4f) return false; return true }
         fun gain(db: Float): Float = if (db <= OFF_DB) 0f else if (db == 0f) 1f else 10f.pow(db.coerceAtMost(MAX_DB) / 20f)
@@ -136,6 +154,11 @@ class ConsoleMix(private val sr: Int = 48000, maxDelayMs: Int = 2000, private va
     val accSendLive: Boolean get() = accLive
     /** 伴奏进 kX 机架（FX 总线）开着没 */
     val kxAcc: Boolean get() = p[P_KX_ACC] > 0.5f
+    /** batch33：效果来源选了 App 效果 */
+    val fxSrcApp: Boolean get() = p[P_FX_SRC] > 0.5f
+    val kxAuxOk: Boolean get() = p[P_KX_AUXOK] > 0.5f
+    /** 最近一块发送里伴奏是否改由 kX 送出（诊断） */
+    @Volatile var accViaKxNow = false; private set
     /** 诊断：音频线程当前用的参数（跨线程读，偶尔读到半新值无妨） */
     fun cur(i: Int): Float = p.getOrElse(i) { 0f }
     /** 当前参数里的微调（样本） */
@@ -190,15 +213,17 @@ class ConsoleMix(private val sr: Int = 48000, maxDelayMs: Int = 2000, private va
     /**
      * 音频线程：[voice] 进 = 处理后人声，出 = 发送总线；[mon] 出 = 耳返总线；[sfx] 本块音效（[sfxOn] = 有）。
      */
-    fun mix(voice: FloatArray, sfx: FloatArray, sfxOn: Boolean, mon: FloatArray, n: Int) {
+    fun mix(voice: FloatArray, sfx: FloatArray, sfxOn: Boolean, mon: FloatArray, n: Int, kxTookAux: Boolean = false, echoOff: Boolean = false) {
         pollParams()
+        val viaKx = accViaKx(kxTookAux, kxAuxOk); accViaKxNow = viaKx
         val gv = chGain(CH_VOICE); val gs = chGain(CH_SFX)
         val sm = gain(p[P_SEND_MASTER]); val mm = gain(p[P_MON_MASTER])
         tS[CH_VOICE] = gv * gain(p[idx(CH_VOICE, O_SEND)]) * sm
         tM[CH_VOICE] = gv * gain(p[idx(CH_VOICE, O_MON)]) * mm
         tS[CH_SFX] = gs * gain(p[idx(CH_SFX, O_SEND)]) * sm
         tM[CH_SFX] = gs * gain(p[idx(CH_SFX, O_MON)]) * mm
-        tS[CH_ACC] = gain(p[idx(CH_ACC, O_SEND)]) * sm          // 伴奏通道推子已在 accPrepare 里乘过
+        // 伴奏通道推子已在 accPrepare 里乘过；batch33：伴奏已经由 kX 送到输出时发送里不再直接混（平滑淡出，耳返照旧）
+        tS[CH_ACC] = if (viaKx) 0f else gain(p[idx(CH_ACC, O_SEND)]) * sm
         tM[CH_ACC] = if (accFromCap && p[P_CAP_MON] <= 0.5f && !capMonForce) 0f else gain(p[idx(CH_ACC, O_MON)]) * mm
         if (first) { first = false; for (c in 0 until CHN) { gS[c] = tS[c]; gM[c] = tM[c] } }
 
@@ -249,7 +274,7 @@ class ConsoleMix(private val sr: Int = 48000, maxDelayMs: Int = 2000, private va
         }
         for (c in 0 until CHN) { gS[c] = tS[c]; gM[c] = tM[c] }
         // test20：回荡在「混音之后」：发送总线（含伴奏 / 音效）与耳返总线（耳返也加回荡开着才加），电平算在回荡之后
-        echo.bus(voice, mon, n)
+        if (!echoOff) echo.bus(voice, mon, n)
         // 总线静音（回荡之后，连回荡尾巴一起静）：一块内线性淡入淡出，防咔哒
         val tsm = if (p[P_SEND_MUTE] > 0.5f) 0f else 1f
         val tmm = if (p[P_MON_MUTE] > 0.5f) 0f else 1f

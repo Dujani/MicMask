@@ -3642,5 +3642,19 @@
   "ASIO 录音": "ASIO recording",
   "耳机输出": "Headphone output",
   "后置输出": "Rear output",
-  "数字输出": "Digital output"
+  "数字输出": "Digital output",
+  "按机架连线": "Follow rack wiring",
+  "直通": "Direct",
+  "直通：机架里关掉（旁路或静音）的调音台、AC97、FXBus 不再挡住伴奏；调音台旁路时各路输入合到主输出。": "Direct: mixers, AC97 and FXBus that are switched off in the rack (bypassed or muted) no longer block the backing track; a bypassed mixer sums its inputs to the main output.",
+  "已由 kX 机架接管，当前不生效": "Taken over by the kX rack, not active now",
+  "（{0}仍生效）": " ({0} still active)",
+  "效果来源": "Effects source",
+  "App 效果": "App effects",
+  "降噪、去嗡、噪声门、低切、AGC、限幅始终生效": "Noise reduction, hum removal, noise gate, low cut, AGC and limiter always stay active",
+  "当前不生效": "Not active now",
+  "伴奏到输出：通": "Backing track to output: connected",
+  "伴奏到输出：不通": "Backing track to output: blocked",
+  "（「{0}」处于旁路，挡住了伴奏）": " (\"{0}\" is bypassed and blocks the backing track)",
+  "（「{0}」处于静音，挡住了伴奏）": " (\"{0}\" is muted and blocks the backing track)",
+  "（没有插件把 FX 总线 0/1 接到输出）": " (no plugin routes FX bus 0/1 to the output)"
 }
