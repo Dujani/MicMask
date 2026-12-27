@@ -33,6 +33,8 @@ data class FileVcUi(
     val fileSepKeep: Boolean = false,
     val fileSepVolV: Float = 1f,
     val fileSepVolA: Float = 1f,
+    /** 分离用 NPU（默认见 [FileVcModels.NPU_SEP_DEFAULT]） */
+    val fileSepNpu: Boolean = FileVcModels.NPU_SEP_DEFAULT,
     val vsepReady: Boolean = false,
     val vsepBusy: String? = null,
     val svcAuxRev: Int = 0,
@@ -425,6 +427,7 @@ data class UiState(
     val fileSepKeep: Boolean = fv.fileSepKeep
     val fileSepVolV: Float = fv.fileSepVolV
     val fileSepVolA: Float = fv.fileSepVolA
+    val fileSepNpu: Boolean = fv.fileSepNpu
     val vsepReady: Boolean = fv.vsepReady
     val vsepBusy: String? = fv.vsepBusy
     val svcAuxRev: Int = fv.svcAuxRev
@@ -1098,6 +1101,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         fileSepKeep = prefs.getBoolean(PREF_SEP_KEEP, false),
         fileSepVolV = prefs.getFloat(PREF_SEP_VOL_V, 1f).coerceIn(0f, SEP_VOL_MAX),
         fileSepVolA = prefs.getFloat(PREF_SEP_VOL_A, 1f).coerceIn(0f, SEP_VOL_MAX),
+        fileSepNpu = prefs.getBoolean(FileVcModels.PREF_NPU_SEP, FileVcModels.NPU_SEP_DEFAULT),
         vsepReady = VocalSepStore.ready(ctx))) }
     /**
      * 文件变声参数恢复默认：参数卡片和高级参数里的每一项（[FileParamKeys.KEYS]），删掉 key 后按 [fileParamsFromPrefs] 重读默认值。
@@ -1110,7 +1114,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val a = _state.value
         L.i("UI 文件变声恢复默认参数：变调 ${before.pitchShift}→${a.pitchShift} 噪声比例 ${before.fileSvcNoise}→${a.fileSvcNoise} 聚类/检索占比 ${before.fileSvcMix}→${a.fileSvcMix} " +
             "方式 ${before.fileSvcMixMode}→${a.fileSvcMixMode} 说话人 ${before.fileSvcSpk}→${a.fileSvcSpk} NPU ${before.fileSvcNpu}→${a.fileSvcNpu} SVC线程 ${before.fileSvcThreads}→${a.fileSvcThreads} " +
-            "fp32 ${before.fileFp32}→${a.fileFp32} 音高NPU ${before.fileNpuF0}→${a.fileNpuF0} 分段 ${before.fileMaxSec}→${a.fileMaxSec} 重叠 ${before.fileOverlap}→${a.fileOverlap}（共 ${FileParamKeys.KEYS.size} 项，引擎与所选音色 / 模型不变）")
+            "fp32 ${before.fileFp32}→${a.fileFp32} 音高NPU ${before.fileNpuF0}→${a.fileNpuF0} 分离NPU ${before.fileSepNpu}→${a.fileSepNpu} 分段 ${before.fileMaxSec}→${a.fileMaxSec} 重叠 ${before.fileOverlap}→${a.fileOverlap}（共 ${FileParamKeys.KEYS.size} 项，引擎与所选音色 / 模型不变）")
     }
     fun setThreads(v: Int) { prefs.edit().putInt("threads", v).apply(); _state.value = _state.value.copy(threads = v) }
 
@@ -1285,6 +1289,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     @Suppress("UNUSED_PARAMETER")
     fun fileNpuF0Why(s: UiState, qnnPack: Boolean = qnnPackPresent()): GreyTip.Why? =
         GreyTip.f0Why(mtk = MtkVocoder.supported, qnn = QnnPack.deviceArch() != null, qnnPack = qnnPack)
+    /**
+     * 「分离用 NPU」用不了的原因（null = 能用）：判定和「音高用 NPU」相同（天玑能用；骁龙要先下载 NPU 组件；其它不支持），
+     * 文案复用 GreyTip 的 NPU_UNSUPPORTED / NPU_NO_PACK。
+     */
+    fun fileSepNpuWhy(qnnPack: Boolean = qnnPackPresent()): GreyTip.Why? =
+        GreyTip.f0Why(mtk = MtkVocoder.supported, qnn = QnnPack.deviceArch() != null, qnnPack = qnnPack)
+    fun setFileSepNpu(v: Boolean) {
+        prefs.edit().putBoolean(FileVcModels.PREF_NPU_SEP, v).apply()
+        _state.value = _state.value.copy().let { __u -> __u.copy(fv = __u.fv.copy(fileSepNpu = v)) }
+        L.i("UI 文件变声分离用 NPU → ${if (v) "开" else "关"}（本机${if (MtkVocoder.supported) "是天玑（未经真机验证）" else if (QnnPack.deviceArch() != null) "是支持的骁龙" else "不支持"}，" +
+            "NPU 组件${if (MtkVocoder.supported) "不需要" else if (QnnPack.deviceArch() != null && qnnPackPresent()) "已下载" else "未下载"}）")
+    }
     /** 阶段 B14：骁龙 NPU 组件（QNN）是否已下载并通过校验（和 AI 变声页 [npuInstalled] 同一个判定）；非骁龙为 false */
     fun qnnPackPresent(): Boolean = npuInstalled()
     /** 文件页用：本机支不支持、组件就绪没有（天玑不需要组件，算就绪；骁龙看 [qnnPackPresent]） */
@@ -1299,10 +1315,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val e = prefs.edit()
         if (prefs.getBoolean(SvcModels.PREF_NPU, false)) { e.putBoolean(SvcModels.PREF_NPU, false); n++ }
         if (prefs.getBoolean(FileVcModels.PREF_NPU_F0, FileVcModels.NPU_F0_DEFAULT)) { e.putBoolean(FileVcModels.PREF_NPU_F0, false); n++ }
+        if (prefs.getBoolean(FileVcModels.PREF_NPU_SEP, FileVcModels.NPU_SEP_DEFAULT)) { e.putBoolean(FileVcModels.PREF_NPU_SEP, false); n++ }
         if (n > 0) {
             e.apply()
-            _state.value = _state.value.copy( fileNpuF0 = false).let { __u -> __u.copy(fv = __u.fv.copy(fileSvcNpu = false)) }
-            L.i("文件变声：骁龙 NPU 组件不在，「NPU 加速」「音高用 NPU」已存的开改成关（$n 项）")
+            _state.value = _state.value.copy( fileNpuF0 = false).let { __u -> __u.copy(fv = __u.fv.copy(fileSvcNpu = false, fileSepNpu = false)) }
+            L.i("文件变声：骁龙 NPU 组件不在，「NPU 加速」「音高用 NPU」「分离用 NPU」已存的开改成关（$n 项）")
         }
         return n
     }
@@ -6981,7 +6998,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     svcMix = s.fileSvcMix, svcMixMode = s.fileSvcMixMode, svcThreads = s.fileSvcThreads, svcNpu = s.fileSvc && s.fileSvcNpu && svcNpuState().let { it.first && it.second },
                     // 阶段 B11：分离人声和伴奏（从原文件按原采样率重新解码；录音 / 注入的音频没有原文件时用 16 kHz 输入）
                     // 阶段 B12：模型现查一次，不就绪就不分离
-                    sep = if (SepSwitch.effective(s.fileSep, VocalSepStore.ready(ctx))) VocalSepRun.Opts(pendingSrc, s.fileSepVolV, s.fileSepVolA, s.fileSepKeep, pendingRaw) else null,
+                    sep = if (SepSwitch.effective(s.fileSep, VocalSepStore.ready(ctx))) VocalSepRun.Opts(pendingSrc, s.fileSepVolV, s.fileSepVolA, s.fileSepKeep, pendingRaw,
+                        npu = s.fileSepNpu && fileSepNpuWhy() == null) else null,
                 )
                 fileCancel = false; fileCancelWhy = null
                 FileVcService.start(ctx, s.srcName ?: "", {

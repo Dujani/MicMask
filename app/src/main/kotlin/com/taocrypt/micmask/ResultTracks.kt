@@ -73,6 +73,9 @@ object GreyTip {
      */
     fun f0(f0: Why?, busy: Boolean): Why? = f0 ?: if (busy) Why.BUSY else null
 
+    /** 「分离用 NPU」：[why] = MainViewModel.fileSepNpuWhy（判定同 [f0Why]），忙时也置灰 */
+    fun sepNpu(why: Why?, busy: Boolean): Why? = why ?: if (busy) Why.BUSY else null
+
     /**
      * 「音高用 NPU」为什么用不了（null = 能用）。和 MainViewModel.fileNpuF0Usable 同一套判定：
      * 天玑能用（不需要下载组件，逻辑不变）；骁龙要先下载 NPU 组件（[qnnPack]，阶段 B14）；其它机型不支持。

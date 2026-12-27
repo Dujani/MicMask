@@ -367,9 +367,24 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                         SwitchPreference(checked = st.fileNpuF0 && f0Ok, onCheckedChange = { vm.setFileNpuF0(it) }, enabled = f0Ok && !st.busy, title = tr("音高用 NPU"),
                             summary = if (f0Why == com.taocrypt.micmask.GreyTip.Why.NPU_NO_PACK) tr("先下载 NPU 组件") else tr("和实时变声共用同一张 NPU 音高图；不可用时自动用 CPU"))
                     }
-                    // 骁龙没下载组件：两个开关下面放下载按钮（下载中也留着显示进度，下载完 qnnHave 变 true 后收起）
-                    if (qnnArch != null && !qnnHave) Box(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) { NpuPack(vm, qnnArch, qnnHave) { qnnHave = it } }
                 }
+                // vocalsep-npu：「分离用 NPU」放在「音高用 NPU」正下方（声纹音色不显示音高开关时也显示，分离和引擎无关）。默认关；
+                // 不支持的芯片、骁龙没下载 NPU 组件时置灰（复用 GreyTip 的原因），忙时禁用
+                run {
+                    val sepWhy = remember(qnnHave) { vm.fileSepNpuWhy(qnnHave) }
+                    val sepOk = sepWhy == null
+                    GreyTap(sepOk && !st.busy, com.taocrypt.micmask.GreyTip.sepNpu(sepWhy, st.busy)) {
+                        SwitchPreference(checked = st.fileSepNpu && sepOk, onCheckedChange = { vm.setFileSepNpu(it) }, enabled = sepOk && !st.busy, title = tr("分离用 NPU"),
+                            summary = when (sepWhy) {
+                                com.taocrypt.micmask.GreyTip.Why.NPU_NO_PACK -> tr("先下载 NPU 组件")
+                                com.taocrypt.micmask.GreyTip.Why.NPU_UNSUPPORTED -> tr("本机不支持")
+                                else -> if (com.taocrypt.micmask.MtkVocoder.supported) tr("人声分离放到 NPU 上算；首次要准备，校验不过自动用 CPU。这类手机还没有真机实测过")
+                                    else tr("人声分离放到 NPU 上算；首次要准备，校验不过自动用 CPU")
+                            })
+                    }
+                }
+                // 骁龙没下载组件：NPU 开关下面放下载按钮（下载中也留着显示进度，下载完 qnnHave 变 true 后收起）
+                if (qnnArch != null && !qnnHave) Box(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) { NpuPack(vm, qnnArch, qnnHave) { qnnHave = it } }
                 LabeledSlider(tr("分段长度上限"), tr("{0} 秒", st.fileMaxSec.roundToInt()), tr("长音频在静音处切段，每段不超过这个长度；内存小的手机调短一些"),
                     st.fileMaxSec, micmask.core.FileSegments.MAX_SEC_MIN..micmask.core.FileSegments.MAX_SEC_MAX, 9,
                     onValueClick = { numEdit = NumEdit(tr("分段长度上限"), tr("秒"), st.fileMaxSec, micmask.core.FileSegments.MAX_SEC_MIN, micmask.core.FileSegments.MAX_SEC_MAX, 5f, 0) { vm.setFileMaxSec(it) } }) { vm.setFileMaxSec(it) }
