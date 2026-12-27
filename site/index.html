@@ -215,7 +215,6 @@ code { font-family: var(--mono); font-size: .88em; background: var(--fill); padd
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 650; font-size: 18px; white-space: nowrap; }
 .brand .mark { width: 26px; height: 26px; border-radius: 7px; flex: none; display: block; }
 .brand .mark svg { width: 16px; height: 16px; stroke: var(--on-ink); fill: none; stroke-width: 2.2; stroke-linecap: round; }
-.brand small { font-size: 11px; font-weight: 650; letter-spacing: .08em; color: var(--text-2); background: var(--fill); padding: 2px 7px; border-radius: 999px; }
 .nav-links { display: flex; gap: 22px; margin-left: auto; font-size: 15px; }
 .nav-links a { text-decoration: none; color: var(--text-2); }
 .nav-links a:hover { color: var(--text); }
@@ -254,10 +253,8 @@ html[lang="en"] .ui-tg span { white-space: nowrap; }
   .nav .wrap { gap: 10px; }
   .nav .btn { padding: 8px 15px; }
   .nav-links .lang a { padding: 0 9px; }
-  html[lang="en"] .brand small { display: none; }
 }
 @media (max-width: 360px) {
-  .brand small { display: none; }
   .nav .wrap { gap: 8px; }
   .nav .btn { padding: 8px 12px; }
   .nav-links .lang a { padding: 0 7px; }
@@ -711,7 +708,7 @@ html[data-platform="win"] .not-win { display: none !important; }
 
 <header class="nav">
   <div class="wrap">
-    <a class="brand" href="#top" aria-label="MicMask 首页" data-i18n-attr="aria-label:nav.home"><img class="mark" src="icon.png" alt="" width="26" height="26">MicMask <small>2.0</small></a>
+    <a class="brand" href="#top" aria-label="MicMask 首页" data-i18n-attr="aria-label:nav.home"><img class="mark" src="icon.png" alt="" width="26" height="26">MicMask</a>
     <nav class="nav-links" aria-label="页面导航" data-i18n-attr="aria-label:nav.aria">
       <a class="opt" href="#how" data-i18n="nav.how">怎么用</a>
       <a class="opt" href="#features" data-i18n="nav.features">能力</a>
