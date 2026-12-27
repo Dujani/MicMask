@@ -1114,6 +1114,8 @@ object MicInjector {
                     engGen = kv["gen"]?.toIntOrNull() ?: -1
                     kv["muted"]?.let { micMuted = it == "1" }
                     (kv["fxoff"]?.toIntOrNull() ?: 0).let { fo -> if (fo != fxAutoOff) { fxAutoOff = fo; main.post { onFxAutoOff?.invoke(fo) } } }
+                    // batch31：系统降噪没挂上（nsoff=1）/ kX 静音段底噪抬高（kxlift=dB）；旧注入进程没有这两项 → 不提示
+                    LiveHints.set(LiveHints.H(kv["nsoff"] == "1", kv["kxlift"]?.toIntOrNull()?.coerceIn(0, 99) ?: 0))
                     // airwindows：超时只暂停最后开启的插槽，注入进程经 awoff= 报（旧注入进程没有这一项）；内容变了才回调
                     kv["awoff"].orEmpty().let { ao -> if (ao != awAutoOff) { awAutoOff = ao; val l = AwAutoOff.parse(ao); main.post { onAwAutoOff?.invoke(l) } } }
                     engState = kv["eng"].orEmpty()
@@ -1150,6 +1152,7 @@ object MicInjector {
     @Volatile var fxAutoOff = 0; private set
     @Volatile var onFxAutoOff: ((Int) -> Unit)? = null
     private fun clearFxAutoOff() {
+        LiveHints.clear()
         if (fxAutoOff != 0) { fxAutoOff = 0; main.post { onFxAutoOff?.invoke(0) } }
         if (awAutoOff.isNotEmpty()) { awAutoOff = ""; main.post { onAwAutoOff?.invoke(emptyList()) } }
     }
@@ -1561,6 +1564,8 @@ object MicInjector {
     @Volatile var tuneSched = 0
     /** 2.1.4-alpha.2：蓝牙麦只在目标录音时占用通话链路（输入通道 = 蓝牙耳机时才起作用）；默认关 */
     @Volatile var tuneBtLazy = false
+    /** batch31 B：有线 / USB 耳机麦 +「降噪模式」时保留通话录音（源 7），开局不改无障碍录音；默认关 */
+    @Volatile var tuneKeep7 = false
     /** 首句缓冲保护（PR #9，实验，默认关；只对骁龙生效） */
     @Volatile var tuneFirstSpeechGuard = false
     /** MeanVC2 高频补全开关 / 引擎（BweSr.liveMode：0 关 1 自动 2 LavaSR 3 NovaSR），变声中改了经 pushTune 实时下发 */
@@ -1621,6 +1626,8 @@ object MicInjector {
         d.writeInt(if (tuneSola) 1 else 0)
         // 停顿后保留上文：追加在SOLA 拼接之后；旧版 shell 读完SOLA 拼接就停，忽略此字段（= 关）
         d.writeInt(if (tuneKeepContext) 1 else 0)
+        // batch31 B：保留通话录音（源 7，有线 / USB 耳机麦）：追加在停顿后保留上文之后；旧版 shell 读完停顿后保留上文就停，忽略此字段（= 关）
+        d.writeInt(if (tuneKeep7) 1 else 0)
     }
     /** 变声中录入声纹门限的进度 / 结果（TX_VP_ENROLL 应答）；state 见 InjectorService.TX_VP_ENROLL */
     class VpEnroll(val state: Int, val sec: Int, val levelDb: Float, val err: Int, val detail: String,

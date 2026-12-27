@@ -619,6 +619,29 @@ class InjectorService : Binder {
         }
     }
 
+    /** batch31 A（fb-1239）：清理卡参数（模块开关、降噪、去嗡、门阈值 / VAD / 侧链高通、AGC）变了才记一行；拖旋钮每秒最多一行，松手后补记最终值 */
+    private var fxCleanLast = ""
+    private val fxCleanLog = com.taocrypt.micmask.LatestThrottle<String>(1000L)
+    @Volatile private var fxCleanFlushArmed = false
+    private fun fxCleanDiag(a: FloatArray) {
+        if (a.size < 17) return
+        val s = FxChain.cleanDiag(a, RnNoise.available)
+        synchronized(fxCleanLog) { if (s == fxCleanLast) return; fxCleanLast = s }
+        fxCleanLog.offer(s, android.os.SystemClock.elapsedRealtime())?.let { slog('I', "清理卡参数：$it") }
+        if (fxCleanLog.hasPending() && !fxCleanFlushArmed) {
+            fxCleanFlushArmed = true
+            Thread({
+                try {
+                    while (true) {
+                        Thread.sleep(1050L)
+                        fxCleanLog.flush(android.os.SystemClock.elapsedRealtime())?.let { slog('I', "清理卡参数（最终）：$it") }
+                        if (!fxCleanLog.hasPending()) { fxCleanFlushArmed = false; if (!fxCleanLog.hasPending()) break; fxCleanFlushArmed = true }
+                    }
+                } catch (_: InterruptedException) { fxCleanFlushArmed = false }
+            }, "fx-clean-log").apply { isDaemon = true; start() }
+        }
+    }
+
     // ---- 3.0.x：伴奏只进耳返 ----
     @Volatile private var accMonOnlyPref = false
     private var accMonOnlyAt = 0L
@@ -1320,6 +1343,7 @@ class InjectorService : Binder {
                     val n = data.readInt().coerceIn(0, 64)
                     val a = FloatArray(n) { data.readFloat() }
                     fx.set(a); fxLast = a
+                    fxCleanDiag(a)
                     // after-211：App 追加的 AI 后期来源（旧 App 不传 → -2）；变化时记一行
                     val pf = if (data.dataAvail() >= 4) data.readInt() else -2
                     // feat/soundcard-dsp test2：其后可带 JamesDSP 设置（魔数开头；旧 App 不带 → 不变）
@@ -1762,6 +1786,35 @@ class InjectorService : Binder {
         val k = src6Key()
         runCatching { java.io.File(MODEL_DIR, "src6_dead.txt").appendText("$k sdk=${Build.VERSION.SDK_INT} $why\n") }
         slog('I', "换源：记住本机（$k）录音源 6 读不到数据（$why），以后开局不再改用录音源 6")
+    }
+    /** batch31 B：当前输入会用有线 / USB 耳机麦（输入通道不是「机身麦」「蓝牙耳机」，且接着有线耳机 / USB 耳机 / USB 声卡输入） */
+    private fun wiredUsbMicIn(): Boolean = tuneMic != 1 && tuneMic != 3 && runCatching {
+        val t = setOf(android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET, android.media.AudioDeviceInfo.TYPE_USB_HEADSET, android.media.AudioDeviceInfo.TYPE_USB_DEVICE)
+        (am ?: return@runCatching false).getDevices(AudioManager.GET_DEVICES_INPUTS).any { it.type in t }
+    }.getOrDefault(false)
+    /**
+     * batch31 B（fb-1239）：用户要的是通话录音（源 7，「降噪模式」），实际用了别的源（开局无障碍录音源 6、避开共用输入的 6 / 9 / 1）时，
+     * openRec 建录音时已试过挂系统降噪 / 回声消除；没挂上的在开始录音后再试一次（部分 HAL 输入流起来后才接受预处理效果），结果记一行，
+     * 仍没有系统降噪 → [nsOffNow]，界面提示改用「清理」卡（AI 页提示「输入降噪」）。源 7 本身不查（系统自带）。
+     */
+    private fun sysNsCheck(r: android.media.AudioRecord) {
+        if (userSrc != android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION || liveSource == android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION) { nsOffNow = false; return }
+        val sid = r.audioSessionId
+        val ns0 = runCatching { ns?.enabled }.getOrNull(); val aec0 = runCatching { aec?.enabled }.getOrNull()
+        val nsAv = android.media.audiofx.NoiseSuppressor.isAvailable()
+        if (ns0 != true && nsAv) {
+            runCatching { ns?.release() }
+            ns = runCatching { android.media.audiofx.NoiseSuppressor.create(sid)?.apply { enabled = true } }.getOrNull()
+        }
+        if (aec0 != true && android.media.audiofx.AcousticEchoCanceler.isAvailable()) {
+            runCatching { aec?.release() }
+            aec = runCatching { android.media.audiofx.AcousticEchoCanceler.create(sid)?.apply { enabled = true } }.getOrNull()
+            sysAecOn = aec?.let { e -> runCatching { e.enabled }.getOrDefault(false) } == true
+        }
+        val ns1 = runCatching { ns?.enabled }.getOrNull(); val aec1 = runCatching { aec?.enabled }.getOrNull()
+        nsOffNow = ns1 != true
+        slog(if (nsOffNow) 'W' else 'I', "系统降噪（降噪模式要源 7，实际录音源 $liveSource）：可用=$nsAv 建录音时 已开=$ns0 开始录音后 已开=$ns1；回声消除 建录音时=$aec0 开始录音后=$aec1" +
+            if (nsOffNow) "；系统降噪没生效，界面提示改用「清理」卡" else "")
     }
     /** round10：已确认本机源 7 与目标源 7 冲突（共用输入串道 / 被抢占静音），本次实测或落盘记录 */
     private fun voip7Conflict(): Boolean = avoidVoip || voipShareKnown() || voipSilenceKnown()
@@ -2717,6 +2770,11 @@ class InjectorService : Binder {
     @Volatile private var tuneSola = false
     /** 停顿后保留上文：追加在SOLA 拼接之后（旧版 App 不传 → 关）；即时生效 */
     @Volatile private var tuneKeepContext = false
+    /** batch31 B（fb-1239）：有线 / USB 耳机麦 +「降噪模式」时保留通话录音（源 7），开局不改无障碍录音（源 6）；默认关（代价：可能被并发录音静音） */
+    @Volatile private var tuneKeep7 = false
+    /** batch31 B：本次变声开局时用户要的录音源（7 = 降噪模式）；换到别的源后系统降噪 / AEC 挂不上 → [nsOffNow]（经 status 的 nsoff= 报给 App） */
+    @Volatile private var userSrc = -1
+    @Volatile private var nsOffNow = false
     private val firstSpeechGuardOn get() = CpuPin.qualcomm && tuneFirstSpeechGuard
     @Volatile private var tunePl = false
     @Volatile private var tuneDnIn = false
@@ -2925,6 +2983,12 @@ class InjectorService : Binder {
                                                             val nv = d.readInt() != 0
                                                             if (nv != tuneKeepContext) slog('I', "停顿后保留上文 → ${if (nv) "开" else "关"}")
                                                             tuneKeepContext = nv
+                                                            // batch31 B：保留通话录音（源 7）：追加在停顿后保留上文之后（旧版 App 不传 → 关）
+                                                            if (d.dataAvail() >= 4) {
+                                                                val k7 = d.readInt() != 0
+                                                                if (k7 != tuneKeep7) slog('I', "保留通话录音（源 7，有线 / USB 耳机麦）→ ${if (k7) "开" else "关"}${if (running) "（下次开始变声生效）" else ""}")
+                                                                tuneKeep7 = k7
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -4120,6 +4184,7 @@ class InjectorService : Binder {
         try {
             resetLiveWrite()
             avoidVoip = false; ownLoopReq = 0; ownLoopTries = 0; ownLoopLastNs = 0L; micShareTried.clear(); micShareGaveUp = false; shareRetakeNs = 0L; p1cDone.clear()
+            userSrc = liveSource; nsOffNow = false
             val minBuf = android.media.AudioRecord.getMinBufferSize(SR,
                 AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             val bufBytes = maxOf(minBuf, SR / 50 * 2 * 2)
@@ -4211,6 +4276,7 @@ class InjectorService : Binder {
                     slog('I', "开始录音：重试成功")
                 }
                 if (tuneMic == 3) Thread({ runCatching { Thread.sleep(600) }; if (curRec === r || curRec == null) logRoute(r, "蓝牙耳机：") }, "bt-route").apply { isDaemon = true; start() }
+                sysNsCheck(r)
                 lastReadNs = System.nanoTime()
                 val rd = runCatching { r.routedDevice }.getOrNull()
                 slog(if (rd?.type == android.media.AudioDeviceInfo.TYPE_REMOTE_SUBMIX) 'W' else 'I', "LIVE 开始：src=$liveSource semis=$liveSemis dev=${rd?.type}/${rd?.productName}" +
@@ -4228,7 +4294,10 @@ class InjectorService : Binder {
             val isVivo = Build.MANUFACTURER.equals("vivo", true) || Build.BRAND.equals("vivo", true) || Build.BRAND.equals("iqoo", true)
             src6Dead = src6DeadKnown(); noFrame.src6Dead = src6Dead
             if (src6Dead) slog('I', "本机（${src6Key()}）记录过录音源 6 读不到数据，本次开局不改用录音源 6（设置›其他›重置换源可清除）")
-            val preOk = !isVivo && Build.VERSION.SDK_INT >= 29 && liveSource != 10 && !(scopeAll && autoNoExclude) && !src6Dead
+            // batch31 B：「保留通话录音（源 7）」开着、用户要的是源 7、当前输入是有线 / USB 耳机麦 → 开局不改无障碍录音（被静音时的延迟改无障碍仍保留）
+            val keep7 = tuneKeep7 && liveSource == android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION && wiredUsbMicIn()
+            if (keep7) slog('I', "保留通话录音（源 7）：输入是有线 / USB 耳机麦，开局不改无障碍录音（系统降噪 / 回声消除保留；目标并发录音时本机可能被系统静音，被静音时仍按原逻辑改无障碍录音）")
+            val preOk = !isVivo && Build.VERSION.SDK_INT >= 29 && liveSource != 10 && !(scopeAll && autoNoExclude) && !src6Dead && !keep7
             fun headsetOut(): Boolean = runCatching {
                 val t = setOf(android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET, android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
                     android.media.AudioDeviceInfo.TYPE_USB_HEADSET, android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
@@ -4280,7 +4349,7 @@ class InjectorService : Binder {
                 a11yPrevSrc = -1; a11yFailed = false; a11yChkSec = -1; a11yIdle = 0; tgtSilSec = 0
                 preOn = false; preRevoked = false; riskSec = 0; safeSec = 0; preChkSec = -1; preAgc = false
                 runCatching { rec?.stop() }; runCatching { rec?.release() }; rec = null
-                runCatching { aec?.release() }; runCatching { ns?.release() }; aec = null; ns = null; sysAecOn = false
+                runCatching { aec?.release() }; runCatching { ns?.release() }; aec = null; ns = null; sysAecOn = false; nsOffNow = false
                 micHint = ""; agc.stop()
                 slog('I', "传音：$why，关闭本机麦（避免系统静音目标应用）")
             }
@@ -5772,7 +5841,7 @@ class InjectorService : Binder {
             a11yThread?.interrupt(); a11yThread = null
             if (a11yOn) a11yBoost(false)
             runCatching { rec?.stop() }
-            runCatching { aec?.release() }; runCatching { ns?.release() }; aec = null; ns = null; sysAecOn = false
+            runCatching { aec?.release() }; runCatching { ns?.release() }; aec = null; ns = null; sysAecOn = false; nsOffNow = false
             if (softAec?.ready == true) runCatching { aecReport("停止时") }
             runCatching { softAec?.release() }; softAec = null; aecPrevRef.clear(); aecDuck.reset()
             runCatching { rec?.release() }
@@ -6593,6 +6662,8 @@ class InjectorService : Binder {
             "note=${outHint.ifEmpty { if (tuneFocus != 0 && liveExternal) focus.note else "" }.ifEmpty { engine?.tierNote.orEmpty() }}",
             "muted=${if (micMuted) 1 else 0}",
             "fxoff=${fxAutoOffPoll()}",
+            "nsoff=${if (nsOffNow) 1 else 0}",
+            "kxlift=${kxs.noiseLiftDb}",
             "awoff=${aws.autoOffStatus()}",
             "mdir=${modelDirErr.orEmpty().replace('|', '/')}",
             "err=$lastError",
