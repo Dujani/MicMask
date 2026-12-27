@@ -206,6 +206,7 @@ const labels = {
   "档位": "Quality",
   "检索比例（index）": "Index ratio",
   "模型仓库": "Model repository",
+  "还没填模型仓库地址（设置页）": "No model repository set yet (Settings)",
   "正在变声": "Voice changer on",
   "正太音": "Young boy",
   "沙哑（激励）": "Rasp (exciter)",

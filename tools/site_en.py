@@ -60,6 +60,8 @@ def main(src_path, dst_path):
         return 'data-i18n="{}" data-zh="{}">{}'.format(
             key, html.escape(zh, quote=True), html.escape(en_str(s, key), quote=False))
     rest = re.sub(r'data-i18n="(use\.[\w.]+)">([^<]+)', translated_feature, rest)
+    # 静态兜底截图换英文版
+    rest = rest.replace("phone-static-zh-", "phone-static-en-")
     open(dst_path, "w", encoding="utf-8").write(head + rest)
 
 if __name__ == "__main__":

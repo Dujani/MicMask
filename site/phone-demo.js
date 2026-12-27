@@ -211,6 +211,8 @@ export async function mount(stage) {
       fold('advanced','高级',advanced))+
       section('本地音色')+card(pref('正太音','使用中 · 70.7 MB'))+
       row(tile('导入模型'),tile('性能测试'))+
+      // 与 App 一致：没添加模型仓库时只显示标题和提示，没有搜索、分类和列表
+      section('模型仓库')+help('还没填模型仓库地址（设置页）')+
       section('更多')+card(pref('提取音色','录音或导入音频提取声纹，实时和文件变声可用，基于 MeanVC2')+
         pref('文件变声','录音或导入音频整段变声，可选 RVC、声纹音色或 SVC 模型')+
         pref('文字转语音','即将推出 · 在 App、系统朗读引擎和本机接口中使用同一套音色'));

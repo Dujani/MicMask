@@ -707,6 +707,12 @@ html[data-platform="win"] .not-win { display: none !important; }
 @supports not (aspect-ratio:1) {
   .hero .stage .phone { width:260px; height:562px; }
 }
+/* 静态兜底：截图含机身外框和阴影，四周比手机框各多 6%（以宽度计） */
+.hero .stage .phone:has(.mm-static) { background:none; box-shadow:none; overflow:visible; }
+.mm-static { position:absolute; left:-6%; top:calc(-6% * 300 / 649); width:112%; pointer-events:none; }
+.mm-static img { display:block; width:100%; height:auto; }
+.stage.mm-ready .mm-static { display:none; }
+
 /* More ways to use MicMask, inside the existing features grid. */
 .mm-uses { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 40px;
   margin:16px 0 0; padding:0 30px; border-radius:var(--radius); background:var(--surface); }
@@ -820,31 +826,11 @@ html[data-platform="win"] .not-win { display: none !important; }
 
     <div class="stage" aria-hidden="true" data-nosnippet>
       <div class="phone">
-        <div class="app">
-          <div class="island"></div>
-          <div class="ui-top"><b data-i18n="ph.title">AI 变声</b><span class="seg"><span class="on">AI</span><span data-i18n="ph.basic">普通</span><span data-i18n="ph.card">声卡</span></span></div>
-          <div class="ui-card ui-run"><span class="dot"></span><div><p data-i18n="ph.running">运行中 · QQ 语音</p><p data-i18n="ph.scope">生效范围：自动识别</p></div><em data-i18n="ph.injected">已注入</em></div>
-          <div class="ui-card">
-            <div class="ui-voice">
-              <span class="av"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="4"/><path d="M5 20c1.2-3.3 4-5 7-5s5.8 1.7 7 5"/></svg></span>
-              <div><p class="lbl" data-i18n="ph.cur">当前音色</p><p class="nm" data-i18n="ph.voice">正太音</p></div>
-              <span class="tag">RVC · .index</span>
-            </div>
-            <div class="ui-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          </div>
-          <div class="ui-perf">
-            <div><b>~300ms</b><span data-i18n="ph.e2e">端到端</span></div>
-            <div><b>128ms</b><span data-i18n="ph.syn">合成</span></div>
-            <div><b>3ms</b><span data-i18n="ph.ret">检索</span></div>
-          </div>
-          <div class="ui-card ui-slider">
-            <div class="row"><span data-i18n="ph.pitch">音高</span><b>+6</b></div>
-            <div class="track"></div>
-          </div>
-          <div class="ui-card ui-tg"><span data-i18n="ph.monitor">耳返</span><i></i><span data-i18n="ph.nr">降噪</span><i class="on"></i></div>
-          <p class="ui-hint" data-i18n="ph.hint">悬浮窗已开启 · 可在游戏内切换</p>
-          <div class="ui-stop" data-i18n="ph.stop">停止变声</div>
-        </div>
+        <!-- 静态兜底：实机演示初始画面的截图（脚本未加载或加载前显示），演示挂载后隐藏 -->
+        <picture class="mm-static">
+          <source srcset="phone-static-zh-dark.webp" media="(prefers-color-scheme: dark)">
+          <img src="phone-static-zh-light.webp" width="756" height="1541" alt="" decoding="async" fetchpriority="high">
+        </picture>
       </div>
 
       <div class="float ask">
