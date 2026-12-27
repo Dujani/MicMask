@@ -41,7 +41,8 @@ def kx_template(lit):
         return '{%d}' % k
     return KX_INTERP.sub(rep, lit)
 LABELS = re.compile(r'val LABELS\s*=\s*mapOf\((.*?)\n\s*\)', re.S)
-DYNAMIC = ['自定义']  # fxPreset 的特殊值，显示时 tr(st.fxPreset)
+DYNAMIC = ['自定义',  # fxPreset 的特殊值，显示时 tr(st.fxPreset)
+           '前置输出', '录音通道', 'ASIO 录音', '耳机输出', '后置输出', '数字输出']  # kX「输出取自」名（KxCompiler.OUT_CHOICES），kX 卡静态检查提示 tr(outName)
 HAN = re.compile(r'[\u4e00-\u9fff]')
 
 

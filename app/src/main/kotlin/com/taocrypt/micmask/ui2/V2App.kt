@@ -2691,7 +2691,7 @@ private fun KxRackCard(vm: MainViewModel, st: UiState) {
                     if (it && !com.taocrypt.micmask.Prefs.main(ctx).getBoolean("kx_mixer_tip_off", false)) mixerTip = true
                 })
             }
-            if (!open) { KxStatusLine(vm, st, on); return@Column }
+            if (!open) { KxStatusLine(vm, st, on); KxMuteStrip(vm, st, has); return@Column }
             // 当前机架名（test11：去掉两侧上一套 / 下一套，切换在「机架」页点选）
             Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
                 val cur = st.kxRacks.firstOrNull { it.id == st.kxCur }
@@ -2699,6 +2699,7 @@ private fun KxRackCard(vm: MainViewModel, st: UiState) {
                 else Text(tr("还没有导入机架"), fontSize = 14.sp, color = Summary)
             }
             KxStatusLine(vm, st, on)
+            KxMuteStrip(vm, st, has)
             KxHintStrip(st, has, autoOff)
             var tab by rememberSaveable { mutableIntStateOf(0) }
             KxTabs(listOf(tr("机架"), tr("插件"), tr("外观")), tab) { tab = it; vm.clearKxImport() }
@@ -2743,6 +2744,22 @@ private fun KxStatusLine(vm: MainViewModel, st: UiState, on: Boolean) {
     Text(text, Modifier.padding(horizontal = 18.dp), fontSize = 12.sp, color = Summary)
 }
 
+/**
+ * batch32 A（fb-1415）：变声中实测这套机架把声音压没了（输入有声、输出连续两个 5 s 窗口低于 -90 dB，注入进程判定见 kx/KxMute）。
+ * 只提示不自动旁路；附「暂时关闭 kX」按钮（就是关 kX 总开关）。不可关闭，输出恢复后自动消失。
+ */
+@Composable
+private fun KxMuteStrip(vm: MainViewModel, st: UiState, has: Boolean) {
+    val m = com.taocrypt.micmask.inject.LiveHints.state.collectAsStateWithLifecycle().value.kxMute
+    if (!st.kxOn || !has || m == null) return
+    fun d(v: Int) = if (v <= com.taocrypt.micmask.kx.KxMute.NO_OUT) "-∞" else v.toString()
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).background(MiuixTheme.colorScheme.secondaryContainer, RoundedCornerShape(10.dp)).padding(start = 10.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text("⚠ " + tr("这套机架把声音压没了（输入 {0} dB，输出 {1} dB）", d(m.first), d(m.second)), Modifier.weight(1f).padding(end = 8.dp), fontSize = 12.sp, color = MiuixTheme.colorScheme.onSecondaryContainer)
+        MiniBtn(tr("暂时关闭 kX"), primary = true) { vm.setKxOn(false) }
+    }
+}
+
 /** 原先分散的几条提示合成一条，可关闭；内容变了（换机架 / 新警告）会重新出现 */
 @Composable
 private fun KxHintStrip(st: UiState, has: Boolean, autoOff: Boolean) {
@@ -2753,6 +2770,14 @@ private fun KxHintStrip(st: UiState, has: Boolean, autoOff: Boolean) {
     // batch31 D（fb-1239）：变声中实测这套机架在不说话时把底噪抬高 ≥ 10 dB（注入进程每 5 s 判定，见 kx/KxNoiseLift）
     val lift = com.taocrypt.micmask.inject.LiveHints.state.collectAsStateWithLifecycle().value.kxLift
     if (st.kxOn && has && lift > 0) msgs += tr("这套机架在不说话时把底噪抬高了约 {0} dB（电流声、底噪会更明显）：建议在「插件」里调低输出 / 增益类参数，或打开清理卡的噪声门。", lift)
+    // batch32 B / C（fb-1415）：载入时估计增益 ≤ -40 dB；静态检查没有插件读话筒 / 所选输出没有插件写入
+    if (has && com.taocrypt.micmask.kx.KxUi.lowDb(st.kxGainDb.toDouble())) msgs += tr("估计这套机架会把声音压低约 {0} dB，可能没声音。", Math.round(-st.kxGainDb))
+    val chk = com.taocrypt.micmask.kx.KxLoadCheck.state.collectAsStateWithLifecycle().value
+    if (has && chk.id == st.kxCur) chk.st?.let { c ->
+        if (c.noMic) msgs += if (c.mutedMicReaders > 0) tr("读取话筒输入的插件都处于静音，话筒的声音进不了机架：请在「插件」里改成运行。")
+            else tr("这套机架没有插件读取话筒输入（KX_IN 0/1），话筒的声音进不了机架，可能原本接在别的输入上。")
+        if (c.noOut) msgs += tr("这套机架的输出（{0}）没有任何插件写入，机架出来是空的。", tr(c.outName))
+    }
     if (has && st.kxGainHigh) msgs += tr("这套机架总增益估计偏高（约 {0} dB），可能爆音；可在「插件」里调低输出 / 增益类参数。", (if (st.kxGainDb >= 0) "+" else "") + "%.1f".format(st.kxGainDb))
     if (has) st.kxItems.filter { it.tail == com.taocrypt.micmask.kx.KxUi.TAIL_ECHO }.map { it.name }.distinct().takeIf { it.isNotEmpty() }?.let { echo ->
         msgs += tr("这套里有回声插件 {0}（延迟 + 反馈）：只旁路混响仍会听到一串逐渐变小的重复尾巴，要去掉请一并旁路它。", echo.joinToString("、"))

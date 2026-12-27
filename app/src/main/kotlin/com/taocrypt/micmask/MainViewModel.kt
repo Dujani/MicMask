@@ -2527,6 +2527,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (ok) {
             inj.kx(3, intArrayOf(1)); inj.kxSig = com.taocrypt.micmask.kx.KxStore.sig(img); kxLive = live; kxLoadedId = st.kxCur
             L.i("UI kX 机架：已载入（${img.size} 字，${rack.slots.size} 个插件）")
+            // batch32 D（fb-1415）：逐插件状态、读写、输出取自（限长）
+            runCatching { com.taocrypt.micmask.kx.KxCheck.describe(rack, live.compiled.outName, com.taocrypt.micmask.kx.KxCheck.static(img, live.compiled.outName)).forEach { L.i("UI $it") } }
         } else L.w("UI kX 机架：注入进程载入失败")
     } }
 
@@ -2573,16 +2575,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val (id, img) = synchronized(kxLock) {
             val r = kxEdit ?: return
             kxStore.save(kxEditId, r)
-            kxEditId to runCatching { r.compile().image }.getOrNull()
+            kxEditId to runCatching { r.compile() }.getOrNull()
         }
         kxGain(id, img)
     }
     /** 机架总增益估计（参考引擎离线跑测试信号），结果写进状态给 kX 卡 / 悬浮调音台提示 */
-    private fun kxGain(id: String, img: IntArray?) {
-        val g = img?.let { runCatching { com.taocrypt.micmask.kx.KxUi.estimateGain(it) }.getOrNull() }
+    private fun kxGain(id: String, c: com.taocrypt.micmask.kx.KxCompiled?) {
+        val g = c?.let { runCatching { com.taocrypt.micmask.kx.KxUi.estimateGain(it.image) }.getOrNull() }
+        // batch32 C：静态检查（读话筒 / 写所选输出），结果放静态 KxLoadCheck（不进 UiState 构造）
+        val chk = c?.let { runCatching { com.taocrypt.micmask.kx.KxCheck.static(it.image, it.outName) }.getOrNull() }
         if (_state.value.kxCur != id) return
+        val oldChk = com.taocrypt.micmask.kx.KxLoadCheck.state.value
+        com.taocrypt.micmask.kx.KxLoadCheck.set(com.taocrypt.micmask.kx.KxLoadCheck.R(id, chk))
         _state.value = _state.value.copy(kxGainDb = g?.db?.toFloat() ?: Float.NaN, kxGainHigh = g?.high == true)
         if (g?.high == true) L.i("UI kX 机架：估计总增益 ${"%.1f".format(g.db)} dB、削波 ${"%.1f".format(g.clip * 100)}%，已在 kX 卡提示")
+        // batch32 B：估计增益 ≤ -40 dB（几乎没有输出）
+        if (g?.low == true) L.i("UI kX 机架：估计总增益 ${"%.1f".format(g.db)} dB（≤ ${com.taocrypt.micmask.kx.KxUi.LOW_DB.toInt()} dB），已在 kX 卡提示可能没声音")
+        if (chk != null && chk.problem && (oldChk.id != id || oldChk.st?.let { it.noMic != chk.noMic || it.noOut != chk.noOut } != false))
+            L.i("UI kX 机架：静态检查 读话筒 KX_IN(0/1) 的插件 ${chk.micReaders} 个（静音 ${chk.mutedMicReaders} 个），输出取自 ${chk.outName} ${if (chk.outWritten) "有" else "没有"}插件写入，已在 kX 卡提示")
     }
     /** 切到上一套 / 下一套（悬浮调音台） */
     fun stepKx(d: Int) {
@@ -2658,7 +2668,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val loaded = synchronized(kxLock) { kxEditRack(cur) }
         val items = loaded?.let { kxStore.items(it) } ?: emptyList()
         _state.value = _state.value.copy(kxOn = kxStore.on, kxRacks = list, kxRackPins = kxPins.toSet(), kxCur = cur, kxItems = items, kxLegacyOrig = loaded?.legacyOrig == true, kxJustImported = justImported, kxGainDb = Float.NaN, kxGainHigh = false)
-        if (cur.isNotEmpty()) kxExec.execute { runCatching { kxGain(cur, synchronized(kxLock) { kxEditRack(cur)?.let { r -> runCatching { r.compile().image }.getOrNull() } }) } }
+        if (cur.isNotEmpty()) kxExec.execute { runCatching { kxGain(cur, synchronized(kxLock) { kxEditRack(cur)?.let { r -> runCatching { r.compile() }.getOrNull() } }) } }
     }
     fun initKx() { Thread { runCatching { kxRefresh() }.onFailure { L.e("kX 机架：读取保存的机架失败", it) }
         // test23：重启 App 后 kX 开着但悬浮窗没出来——机架列表读完（kxCur 确定）后再按 kX 总开关补一次（已显示则不重复）

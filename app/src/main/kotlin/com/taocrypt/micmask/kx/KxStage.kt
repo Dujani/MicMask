@@ -87,6 +87,14 @@ class KxStage(private val be: KxBackend = KxNativeBackend) {
     /** batch31 D：本窗静音块（输入峰值 −100…−40 dBFS）的块数与输入 / 输出峰值；判定见 [KxNoiseLift] */
     private var wSilN = 0; private var wSilIn = 0f; private var wSilOut = 0f
     private val lift = KxNoiseLift()
+    /** batch32 A：本窗有声块（输入峰值 > −60 dBFS）的块数与输入 / 输出峰值；判定见 [KxMute] */
+    private var wVoN = 0; private var wVoIn = 0f; private var wVoOut = 0f
+    private val mute = KxMute()
+    /** 关 kX / 换机架时让音频线程下次诊断先撤掉「压没了」的判定 */
+    @Volatile private var muteResetAsk = false
+    @Volatile private var muteSt = ""
+    /** 「压没了」提示的 status 值（输入/输出整数 dB，例 -14/-122；空 = 不提示）。kX 没在跑时一律空 */
+    val muteStatus: String get() = if (on && !guard.bypassed) muteSt else ""
     /** 当前提示的静音段底噪抬高量（dB；0 = 不提示）。诊断（音频线程）写，状态查询读 */
     @Volatile var noiseLiftDb = 0; private set
 
@@ -113,13 +121,14 @@ class KxStage(private val be: KxBackend = KxNativeBackend) {
         val old = pending
         if (old != 0L && old != UNLOAD) be.free(old)   // 还没被音频线程取走的旧 pending
         pending = h; latest = h; on = true; everLoaded = true
+        muteSt = ""; muteResetAsk = true
         guard.rearm()
         true
     }
     /** 最近载入的句柄（诊断：高字节非 0 即带标签的指针） */
     fun latestHandle(): Long = synchronized(lock) { latest }
     fun push(cmds: IntArray): Int = synchronized(lock) { if (latest != 0L && cmds.isNotEmpty()) be.push(latest, cmds) else 0 }
-    fun setOn(v: Boolean) { val was = on; on = v && synchronized(lock) { latest != 0L }; if (on && !was) guard.rearm() }
+    fun setOn(v: Boolean) { val was = on; on = v && synchronized(lock) { latest != 0L }; if (on && !was) guard.rearm(); if (on != was) { muteSt = ""; muteResetAsk = true } }
     private fun freeRetired() { val r = retired; if (r != 0L) { retired = 0L; be.free(r) } }
 
     /** [aux]：伴奏（已按链路延迟延后，-1..1），送机架的 FX 总线输入；null = 没有伴奏（FX 总线接 0，与 test12 相同） */
@@ -155,6 +164,7 @@ class KxStage(private val be: KxBackend = KxNativeBackend) {
         val cpu = be.cpu(); if (cpu in wCpu.indices) wCpu[cpu]++
         if (pi > wPkIn) wPkIn = pi; if (po > wPkOut) wPkOut = po
         if (KxNoiseLift.silent(pi)) { wSilN++; if (pi > wSilIn) wSilIn = pi; if (po > wSilOut) wSilOut = po }
+        if (KxMute.voiced(pi)) { wVoN++; if (pi > wVoIn) wVoIn = pi; if (po > wVoOut) wVoOut = po }
         wInstr += lastInstr
         if (x[0] != first || x[n / 2] != mid) wDiffBlocks++
     }
@@ -169,11 +179,12 @@ class KxStage(private val be: KxBackend = KxNativeBackend) {
         val s = "kX 机架 5s：on=${if (on) 1 else 0} 运行=${wBlocks} 块 空转=${wIdle} 块 句柄=${if (h == 0L) "无" else "0x" + java.lang.Long.toHexString(h)}" +
             (if (wBlocks > 0) " 指令 ${wInstr / maxOf(1L, wSamples)}/样本 单块 均 ${"%.3f".format(wNs / wBlocks / 1e6)}ms 最大 ${"%.3f".format(wMaxNs / 1e6)}ms" +
                 " 峰值 in ${db(wPkIn)}dB → out ${db(wPkOut)}dB 改动块 $wDiffBlocks/$wBlocks" else "") +
-            " NaN 拦截 $wNan" + liftDiag() +
+            " NaN 拦截 $wNan" + liftDiag() + muteDiag() +
             " | FX总线 开关=${when (kxAcc) { null -> "?"; true -> "开"; false -> "关" }} 送入=$wAux/$wBlocks 块 伴奏峰值=${db(wAuxPk)}dB auxOk=${if (be.auxOk) "是" else "否"}" + cpuDiag()
         wCpu.fill(0)
         wAux = 0; wAuxPk = 0f
         wSilN = 0; wSilIn = 0f; wSilOut = 0f
+        wVoN = 0; wVoIn = 0f; wVoOut = 0f
         wBlocks = 0; wIdle = 0; wSamples = 0; wNs = 0; wMaxNs = 0; wPkIn = 0f; wPkOut = 0f; wNan = 0; wInstr = 0; wDiffBlocks = 0
         if (h == 0L && !on) everLoaded = latestHandleUnsafe() != 0L   // 卸载后只再报这一行
         return s
@@ -185,6 +196,15 @@ class KxStage(private val be: KxBackend = KxNativeBackend) {
         noiseLiftDb = lift.hintDb
         val l = lift.lastLift ?: return if (wSilN > 0) " 静音段 $wSilN 块（不足 ${KxNoiseLift.MIN_BLOCKS} 块不判定）" else ""
         return " 静音段 $wSilN 块 in ${db(wSilIn)}dB → out ${db(wSilOut)}dB（${if (l >= 0) "+" else ""}${"%.1f".format(l)} dB${if (noiseLiftDb != 0) "，已在 kX 卡提示抬高 $noiseLiftDb dB" else ""}）"
+    }
+    /** batch32 A：「压没了」判定（diag 里、清零前调用）；kX 没在跑（关 / 卸载 / 旁路）或刚换机架 / 开关时撤掉 */
+    private fun muteDiag(): String {
+        if (muteResetAsk) { muteResetAsk = false; mute.reset(); muteSt = ""; return "" }
+        if (wBlocks == 0 || !on || cur == 0L || guard.bypassed) { mute.reset(); muteSt = ""; return "" }
+        mute.feed(wVoN, wVoIn, wVoOut)
+        muteSt = mute.status()
+        if (!mute.lastValid) return ""
+        return " 有声 $wVoN 块 in ${db(wVoIn)}dB → out ${db(wVoOut)}dB" + (if (mute.on) "（输出低于 -90 dB，已在 kX 卡提示压没了）" else "")
     }
     private fun latestHandleUnsafe() = latest
 

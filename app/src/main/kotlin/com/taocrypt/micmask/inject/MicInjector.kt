@@ -1115,7 +1115,8 @@ object MicInjector {
                     kv["muted"]?.let { micMuted = it == "1" }
                     (kv["fxoff"]?.toIntOrNull() ?: 0).let { fo -> if (fo != fxAutoOff) { fxAutoOff = fo; main.post { onFxAutoOff?.invoke(fo) } } }
                     // batch31：系统降噪没挂上（nsoff=1）/ kX 静音段底噪抬高（kxlift=dB）；旧注入进程没有这两项 → 不提示
-                    LiveHints.set(LiveHints.H(kv["nsoff"] == "1", kv["kxlift"]?.toIntOrNull()?.coerceIn(0, 99) ?: 0))
+                    // batch32：kX 把声音压没了（kxmute=输入/输出 dB，空 = 没有）；旧注入进程没有这一项 → 不提示
+                    LiveHints.set(LiveHints.H(kv["nsoff"] == "1", kv["kxlift"]?.toIntOrNull()?.coerceIn(0, 99) ?: 0, com.taocrypt.micmask.kx.KxMute.parse(kv["kxmute"])))
                     // airwindows：超时只暂停最后开启的插槽，注入进程经 awoff= 报（旧注入进程没有这一项）；内容变了才回调
                     kv["awoff"].orEmpty().let { ao -> if (ao != awAutoOff) { awAutoOff = ao; val l = AwAutoOff.parse(ao); main.post { onAwAutoOff?.invoke(l) } } }
                     engState = kv["eng"].orEmpty()

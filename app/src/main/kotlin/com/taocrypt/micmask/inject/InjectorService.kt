@@ -1327,7 +1327,7 @@ class InjectorService : Binder {
                     when (data.readInt()) {
                         1 -> { val n = data.readInt().coerceIn(0, 1 shl 20); val img = IntArray(n) { data.readInt() }
                             if (n != 0 && kxs.preferCores.isEmpty()) kxs.preferCores = runCatching { CpuPin.bigCores().toIntArray() }.getOrDefault(IntArray(0))   // test10：避开小核用
-                            val ok = kxs.load(if (n == 0) null else img); slog('I', if (n == 0) "kX 机架：卸载" else if (ok) "kX 机架：载入 ${n} 字（句柄 0x${java.lang.Long.toHexString(kxs.latestHandle())}，引用伴奏输入 KX_FX(0/1) 的插件 ${com.taocrypt.micmask.kx.KxCompiler.auxReaders(img).let { if (it < 0) "?" else "$it" }} 个）" else "kX 机架：载入失败（原生库或 Image 无效）")
+                            val ok = kxs.load(if (n == 0) null else img); slog('I', if (n == 0) "kX 机架：卸载" else if (ok) "kX 机架：载入 ${n} 字（句柄 0x${java.lang.Long.toHexString(kxs.latestHandle())}，引用伴奏输入 KX_FX(0/1) 的插件 ${com.taocrypt.micmask.kx.KxCompiler.auxReaders(img).let { if (it < 0) "?" else "$it" }} 个${com.taocrypt.micmask.kx.KxCheck.static(img, "")?.let { c -> "，读话筒 KX_IN(0/1) 的插件 ${c.micReaders} 个，输出对${if (c.outWritten) "有" else "没有"}写入，话筒到输出${if (c.reach) "通" else "不通"}" }.orEmpty()}）" else "kX 机架：载入失败（原生库或 Image 无效）")
                             reply?.writeNoException(); reply?.writeInt(if (ok) 1 else 0); return true }
                         2 -> { val n = data.readInt().coerceIn(0, 1 shl 16); val c = IntArray(n) { data.readInt() }; val put = kxs.push(c); reply?.writeNoException(); reply?.writeInt(put); return true }
                         3 -> { kxs.setOn(data.readInt() != 0); reply?.writeNoException(); reply?.writeInt(if (kxs.on) 1 else 0); return true }
@@ -6756,6 +6756,7 @@ class InjectorService : Binder {
             "fxoff=${fxAutoOffPoll()}",
             "nsoff=${if (nsOffNow) 1 else 0}",
             "kxlift=${kxs.noiseLiftDb}",
+            "kxmute=${kxs.muteStatus}",
             "awoff=${aws.autoOffStatus()}",
             "mdir=${modelDirErr.orEmpty().replace('|', '/')}",
             "err=$lastError",

@@ -3630,5 +3630,17 @@
   "本机已知通话录音会和游戏等目标共用输入，已改用原始麦克风": "On this phone, call-mode recording is known to share one input with games and other targets; switched to the raw mic",
   "本机已知通话录音会和游戏等目标共用输入，已换录音方式": "On this phone, call-mode recording is known to share one input with games and other targets; switched to another recording mode",
   "目标里有游戏：游戏按住说话一松手就截断，AI 变声约有 1 秒延迟，建议把「高级」里的档位固定为「标准 0.3s」（旗舰机可选「高级 0.25s」）；按住说话时说完多按约 1 秒再松手。": "Your targets include a game: push-to-talk in games cuts off the moment you let go, and AI voice changing has about 1 second of delay. Set the tier under \"Advanced\" to \"Standard 0.3s\" (\"Pro 0.25s\" on flagship phones), and with push-to-talk keep holding for about 1 more second after you finish speaking.",
-  "改成「标准 0.3s」": "Switch to \"Standard 0.3s\""
+  "改成「标准 0.3s」": "Switch to \"Standard 0.3s\"",
+  "这套机架把声音压没了（输入 {0} dB，输出 {1} dB）": "This rack is silencing your voice (input {0} dB, output {1} dB)",
+  "暂时关闭 kX": "Turn off kX for now",
+  "估计这套机架会把声音压低约 {0} dB，可能没声音。": "This rack is estimated to lower the sound by about {0} dB; you may hear nothing.",
+  "读取话筒输入的插件都处于静音，话筒的声音进不了机架：请在「插件」里改成运行。": "Every plugin that reads the mic input is muted, so the mic can't get into the rack. Set them to run under \"Plugins\".",
+  "这套机架没有插件读取话筒输入（KX_IN 0/1），话筒的声音进不了机架，可能原本接在别的输入上。": "No plugin in this rack reads the mic input (KX_IN 0/1), so the mic can't get into the rack. It was probably wired to a different input.",
+  "这套机架的输出（{0}）没有任何插件写入，机架出来是空的。": "No plugin writes to this rack's output ({0}), so the rack outputs nothing.",
+  "前置输出": "Front output",
+  "录音通道": "Recording channel",
+  "ASIO 录音": "ASIO recording",
+  "耳机输出": "Headphone output",
+  "后置输出": "Rear output",
+  "数字输出": "Digital output"
 }
