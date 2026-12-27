@@ -18,3 +18,20 @@ object LiveHints {
     fun set(h: H) { if (_s.value != h) _s.value = h }
     fun clear() = set(H())
 }
+
+/**
+ * batch33（追加）：系统降噪没生效（[LiveHints.H.nsOff]）时提示什么。纯逻辑，单测 NsOffHintTest。
+ * - AI 变声（mode 0）：一律提示打开 AI 页「高级」里的「输入降噪」——清理卡在模型之后，噪声已经被模型唱出来，后期选不选声卡卡片都一样；输入降噪已开则不提示；
+ * - 虚拟声卡（mode 2）：提示用「清理」卡；
+ * - 其他：不提示。
+ */
+object NsOffHint {
+    const val NONE = 0; const val CLEAN_CARD = 1; const val AI_DN_IN = 2
+    fun pick(mode: Int, aiDnIn: Boolean): Int = when (mode) { 2 -> CLEAN_CARD; 0 -> if (aiDnIn) NONE else AI_DN_IN; else -> NONE }
+    /** 注入进程日志的后半句：[ai] = 本次在跑 AI 变声，[dnIn] = AI 输入降噪已开 */
+    fun logTail(ai: Boolean, dnIn: Boolean): String = when {
+        !ai -> "；系统降噪没生效，界面提示改用「清理」卡"
+        dnIn -> "；系统降噪没生效，AI 输入降噪已开，界面不提示"
+        else -> "；系统降噪没生效，界面提示打开 AI 页「高级」里的「输入降噪」（清理卡在模型之后，不提示它）"
+    }
+}

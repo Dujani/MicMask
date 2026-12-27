@@ -1803,7 +1803,7 @@ class InjectorService : Binder {
     /**
      * batch31 B（fb-1239）：用户要的是通话录音（源 7，「降噪模式」），实际用了别的源（开局无障碍录音源 6、避开共用输入的 6 / 9 / 1）时，
      * openRec 建录音时已试过挂系统降噪 / 回声消除；没挂上的在开始录音后再试一次（部分 HAL 输入流起来后才接受预处理效果），结果记一行，
-     * 仍没有系统降噪 → [nsOffNow]，界面提示改用「清理」卡（AI 页提示「输入降噪」）。源 7 本身不查（系统自带）。
+     * 仍没有系统降噪 → [nsOffNow]，虚拟声卡提示改用「清理」卡，AI 变声提示「输入降噪」（已开则不提示，见 [NsOffHint]）。源 7 本身不查（系统自带）。
      */
     private fun sysNsCheck(r: android.media.AudioRecord) {
         if (userSrc != android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION || liveSource == android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION) { nsOffNow = false; return }
@@ -1822,7 +1822,7 @@ class InjectorService : Binder {
         val ns1 = runCatching { ns?.enabled }.getOrNull(); val aec1 = runCatching { aec?.enabled }.getOrNull()
         nsOffNow = ns1 != true
         slog(if (nsOffNow) 'W' else 'I', "系统降噪（降噪模式要源 7，实际录音源 $liveSource）：可用=$nsAv 建录音时 已开=$ns0 开始录音后 已开=$ns1；回声消除 建录音时=$aec0 开始录音后=$aec1" +
-            if (nsOffNow) "；系统降噪没生效，界面提示改用「清理」卡" else "")
+            if (nsOffNow) NsOffHint.logTail(liveRvcHere, tuneDnIn) else "")
     }
     /** round10：已确认本机源 7 与目标源 7 冲突（共用输入串道 / 被抢占静音），本次实测或落盘记录 */
     private fun voip7Conflict(): Boolean = avoidVoip || voipShareKnown() || voipSilenceKnown()

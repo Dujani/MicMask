@@ -872,9 +872,11 @@ private fun HeroCard(vm: MainViewModel, st: UiState, mode: Int) {
             // batch31 B（fb-1239）：要的是通话录音（降噪模式），实际换了录音源、系统降噪没挂上
             val hints by com.taocrypt.micmask.inject.LiveHints.state.collectAsStateWithLifecycle()
             if (mine && hints.nsOff) {
-                val viaCard = mode == 2 || (mode == 0 && st.aiPostFx == com.taocrypt.micmask.AiPostFx.CARD)
-                if (viaCard) Text("⚠ " + tr("系统降噪没生效，请用「清理」卡"), fontSize = 12.sp, color = fg2)
-                else if (mode == 0) Text("⚠ " + tr("系统降噪没生效，请打开 AI 页「高级」里的「输入降噪」"), fontSize = 12.sp, color = fg2)
+                // batch33（追加）：AI 变声不论后期选不选声卡卡片都提示「输入降噪」（清理卡在模型之后，噪声已被模型唱出来）；输入降噪已开不提示
+                when (com.taocrypt.micmask.inject.NsOffHint.pick(mode, vm.aiDnIn())) {
+                    com.taocrypt.micmask.inject.NsOffHint.CLEAN_CARD -> Text("⚠ " + tr("系统降噪没生效，请用「清理」卡"), fontSize = 12.sp, color = fg2)
+                    com.taocrypt.micmask.inject.NsOffHint.AI_DN_IN -> Text("⚠ " + tr("系统降噪没生效，请打开 AI 页「高级」里的「输入降噪」"), fontSize = 12.sp, color = fg2)
+                }
             }
             Button(
                 onClick = { vm.startMode(mode) },
