@@ -388,3 +388,6 @@ html.mm-locked { overflow:hidden; scrollbar-gutter:stable; }
   .stage .mm-tools::before { width:54px; height:1px; }
   .stage .mm-tools button { min-height:44px; min-width:110px; }
 }
+/* 水印：说明演示是网页代码重绘的，叠在底栏上方，不挡操作 */
+.mm-mark { position:absolute; z-index:4; left:50%; bottom:102px; transform:translateX(-50%); width:max-content; max-width:86%; padding:3px 10px; border-radius:20px; text-align:center; font-size:10px; line-height:1.35; color:#6b7280; background:#fffffff2; box-shadow:0 1px 5px #00000024; pointer-events:none; user-select:none; }
+@media (prefers-color-scheme:dark) { .mm-mark { color:#a1a7b3; background:#34363cf2; box-shadow:0 1px 5px #0006; } }

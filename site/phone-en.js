@@ -176,6 +176,7 @@ const labels = {
   "搜索素材": "Search for sounds",
   "收到的声音替代麦克风送进目标应用": "Received audio replaces your mic in the target app",
   "文件变声": "File Voice Changing",
+  "演示画面由网页代码重绘，可能与实际 App 有差异": "Redrawn in web code for this demo. The real app may look different.",
   "文字转语音": "Text to Speech",
   "断开后自动尝试重连": "Reconnect automatically after a disconnection",
   "断音、卡顿或想再快一点时先调这里": "Start here if audio breaks up, stutters, or you want less delay",

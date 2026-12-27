@@ -37,6 +37,7 @@ export async function mount(stage) {
           <div class="mm-scroll"></div>
           <div class="mm-dock" role="group"></div>
           <div class="mm-tap" aria-hidden="true"></div>
+          <div class="mm-mark" aria-hidden="true">${tr('演示画面由网页代码重绘，可能与实际 App 有差异')}</div>
         </div>
       </div>
       <span class="mm-glass" aria-hidden="true"></span>
