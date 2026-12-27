@@ -17,3 +17,13 @@
    再跑 `MICMASK_VOCALSEP_REF=<输出目录> gradle :core:test --tests micmask.core.VocalSepTest`，Kotlin 前后处理 + ORT 模板的整首人声应和参考 SNR ≥ 60 dB。
 
 生成结果：模板 1,056,969 字节，sha256 `6138cfd9ea92a829b7984e62326e63712adbaca96f9a09aefa8e5740854e79de`。
+
+## 高质量档 nvs-p-v5（2026-12-27）
+
+nvs-p-v5 不需要模板：App 用 ExecuTorch 直接跑原版 `.pte`。Kotlin 前后处理（`VocalSep.HQ`：2048 / 441 / 1024 bin / 768 帧，6% 重叠，iSTFT 前丢掉 DC 虚部同 `torch.istft`）
+用逐窗回放核对：
+
+1. `python ref_dump.py <nvs 源码目录> nvs-p-v5.pte <44.1 kHz 立体声 wav> <输出目录> [起点秒] [长度秒]`：按上游窗起点逐窗存 `.pte` 的输入 `in_k.f32` / 输出 `out_k.f32`，
+   再用上游 `Separator.vocals` 得到整段参考 `v_et.f32`（输出目录别入库）。
+2. `MICMASK_VOCALSEP_HQ_REF=<输出目录> gradle :core:test --tests micmask.core.VocalSepModelTest`：Kotlin 自己算每窗输入（与 `in_k` 比 SNR），推理直接返回 `out_k`，
+   拼出的人声与 `v_et` 比 SNR，目标 ≥ 60 dB。2026-12-27 沙箱（MUSDB18-HQ 测试集一首 20 s，3 窗）：输入谱 136.3 dB、人声 139.4 dB；不丢 DC 虚部时人声只有 58.6 dB。
