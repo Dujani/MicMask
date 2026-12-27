@@ -969,24 +969,24 @@ html[data-platform="win"] .not-win { display: none !important; }
       </div>
 
       <div class="card">
-        <h3 data-i18n="ft.basic.t">普通变声与虚拟声卡</h3>
-        <p data-i18n="ft.basic.p">不用 AI 模型的低延迟升降调预设，中端机也轻松。虚拟声卡有唱歌、主播等场景预设，人声、伴奏、音效可分别调发送和耳返音量。</p>
+        <h3 data-i18n="ft.basic.t">普通变声</h3>
+        <p data-i18n="ft.basic.p">不用 AI 模型的低延迟升降调预设，中端机也轻松。音色可以细调，自定义预设能用分享码分享。</p>
         <div class="presets" aria-hidden="true">
           <span data-i18n="ft.basic.p1">原声</span><span class="on" data-i18n="ft.basic.p2">男变女</span><span data-i18n="ft.basic.p3">萝莉</span>
           <span data-i18n="ft.basic.p4">御姐</span><span data-i18n="ft.basic.p5">大叔</span><span data-i18n="ft.basic.p6">机器人</span>
         </div>
       </div>
       <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M5 3v8m0 4v6M3 11h4v4H3zM12 3v3m0 4v11M10 6h4v4h-4zM19 3v11m0 4v3m-2-7h4v4h-4z"/></svg></div>
+        <h3 data-i18n="use.vsc.t">虚拟声卡</h3>
+        <p data-i18n="use.vsc.p">不改变是谁的声音，只给人声加效果、混伴奏和音效，适合唱歌、直播。内置 KTV、唱歌、喊麦、主播等场景预设，调音台里人声、伴奏、音效可分别调发送和耳返音量。</p>
+      </div>
+      <div class="card">
         <div class="ico"><svg viewBox="0 0 24 24"><circle cx="17" cy="7" r="3.5"/><rect x="3" y="11" width="12" height="10" rx="3"/></svg></div>
         <h3 data-i18n="ft.float.t">悬浮窗</h3>
         <p data-i18n="ft.float.p">游戏里不用切回来：单击悬浮球切换模式、选预设、看性能，开关耳返和降噪。</p>
       </div>
-            <div class="card">
-        <div class="ico"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
-        <h3 data-i18n="use.sfx.t">音效包送麦</h3>
-        <p data-i18n="use.sfx.p">内置 CC0 音效，一点就送进麦克风，也可同时在本机播放。手机里的音频能打包成 .mim3 音效包分享，别人的音效包直接导入。</p>
-      </div>
-      <div class="card wide">
+            <div class="card wide">
         <div class="ico"><svg viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Zm0 0v7h7m-7 7v-4l3-1m-3 5a2.3 1.8 0 1 1-4.6 0 2.3 1.8 0 1 1 4.6 0"/></svg></div>
         <h3 data-i18n="ft.file.t">文件变声</h3>
         <p data-i18n="ft.file.p">用 RVC 音色、声纹音色或 SVC 模型整段转换录音，长音频自动分段。给歌曲换声时可以分离人声和伴奏，只换歌声，再混合导出 WAV 或 M4A，也能直接送麦。</p>
@@ -996,12 +996,17 @@ html[data-platform="win"] .not-win { display: none !important; }
         <h3><span data-i18n="use.mean.t">声纹音色</span> <small class="tag" data-i18n="use.experimental">实验性</small></h3>
         <p data-i18n="use.mean.p">基于 MeanVC2：在「提取音色」里录下自己的声音，或导入获准使用的音频，就能得到声纹音色，不用单独的模型文件。延迟低、机型要求低，实时通话和整段录音都能用。</p>
       </div>
-      <div class="card wide">
+      <div class="card">
         <div class="ico"><svg viewBox="0 0 24 24"><path d="M3 9V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4M14 17h7m-3-3 3 3-3 3M5 11h4a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Zm16-1h-7m3-3-3 3 3 3"/></svg></div>
         <h3 data-i18n="use.link.t">传音</h3>
         <p data-i18n="use.link.p">用手机当电脑麦克风，或把电脑处理好的声音送回手机，在 QQ、微信或游戏里使用。两台装有 MicMask 的手机也能互传声音。</p>
       </div>
-      <div class="card wide">
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+        <h3 data-i18n="use.sfx.t">音效包送麦</h3>
+        <p data-i18n="use.sfx.p">内置 CC0 音效，一点就送进麦克风，也可同时在本机播放。手机里的音频能打包成 .mim3 音效包分享，别人的音效包直接导入。</p>
+      </div>
+      <div class="card">
         <div class="ico"><svg viewBox="0 0 24 24"><path d="M3 5h12m-6 0v14m-3 0h6m3-10a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/></svg></div>
         <h3 data-i18n="use.tts.t">文字转语音</h3>
         <p data-i18n="use.tts.p">基于 GPT-SoVITS 的本地中文语音合成。即将推出语音合成中枢：统一管理音色，App、系统朗读引擎和本机接口都能用，也可接入远程服务；可选 Ming 0.5B（实验性），录几秒声音就能离线克隆音色。</p>
@@ -1267,8 +1272,10 @@ html[data-platform="win"] .not-win { display: none !important; }
     "ft.scope.off": "Not recording",
     "ft.scope.gi": "G",
     "ft.scope.g": "Games",
-    "ft.basic.t": "Basic Voice &amp; Virtual Sound Card",
-    "ft.basic.p": "Low-latency pitch presets with no AI model, easy on mid-range phones. The virtual sound card adds scene presets such as Singing and Host, with separate send and monitor levels for voice, backing track and effects.",
+    "ft.basic.t": "Basic Voice",
+    "ft.basic.p": "Low-latency pitch presets with no AI model, easy on mid-range phones. Fine-tune the tone and share custom presets with a code.",
+    "use.vsc.t": "Virtual sound card",
+    "use.vsc.p": "Adds effects to your voice without changing who you sound like, and mixes in backing tracks and sound effects, for singing and streaming. Scene presets include KTV, Singing, MC and Host, and the mixer sets send and monitor levels separately for voice, backing track and effects.",
     "ft.basic.p1": "Original",
     "ft.basic.p2": "Male→Female",
     "ft.basic.p3": "Loli",
