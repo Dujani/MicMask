@@ -1977,10 +1977,12 @@ html[data-platform="win"] .not-win { display: none !important; }
           var top0 = nav ? Math.max(0, Math.round(nav.getBoundingClientRect().bottom)) : 0;
           if (top0) box.style.top = top0 + "px";
           var h = window.innerHeight - top0, rows = Math.max(3, Math.floor((h - 80) / 68)), end = 0;
+          // 车道打散步长要和车道数互质；以前固定 ×7，车道数是 7 的倍数（如 1366×640）时全挤在同一行
+          var stride = [7, 5, 3, 2, 1].filter(function (k) { for (var a = k, b = rows; b;) { var t = a % b; a = b; b = t; } return a === 1; })[0];
           items.forEach(function (s, i) {
             var c = chip(s, true);
             var dur = 8 + Math.random() * 4, delay = (i % rows) * 0.25 + Math.floor(i / rows) * 2.2 + Math.random() * 0.4;
-            c.style.top = (40 + (i * 7 % rows) * ((h - 80) / rows)) + "px";
+            c.style.top = (40 + (i * stride % rows) * ((h - 80) / rows)) + "px";
             c.style.setProperty("--dur", dur.toFixed(2) + "s");
             c.style.setProperty("--delay", delay.toFixed(2) + "s");
             end = Math.max(end, dur + delay);
