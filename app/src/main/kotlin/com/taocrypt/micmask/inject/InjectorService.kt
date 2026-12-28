@@ -3094,12 +3094,12 @@ class InjectorService : Binder {
             (if (CpuPin.qualcomm) " 首句缓冲保护=${if (tuneFirstSpeechGuard) "开" else "关"}" else "") + " F0后处理=${if (tuneF0Clean) "开" else "关"} 咬字增强=${if (tuneOnset == 0) "关" else "$tuneOnset%"} 辅音少用检索=${if (tuneIdxTransient) "开" else "关"} 特征平滑上采样=${if (tuneLinearPhone) "开" else "关"} 清辅音保护增强=${if (tuneProtectFric) "开" else "关"} SOLA拼接=${if (tuneSola) "开（搜索 20 ms、淡化 30 ms，不加延迟）" else "关"} 停顿后保留上文=${if (tuneKeepContext) "开" else "关"}")
         engine?.indexRate = tuneIdx; engine?.protect = tuneProtect; engine?.adpfTight = tuneAdpf
         engine?.backlogMode = tuneBacklog; engine?.npuGreyNeon = tuneNpuGrey
-        // 声码器只看低 2 位（4 = HuBERT NPU、8 = 音高 FCPE、16 = NEON 合并计算）
-        slog('I', "高级参数：档位=${listOf("自动", "标准", "省电", "高级0.25s").getOrElse(tuneTier) { "?" }} 静音门限=${tuneGate}dB 线程=$tuneFeat/$tuneSyn 绑大核=$tunePin 检索=$tuneIdx 无声段保护=${if (tuneProtect >= 0.5f) "关" else "%.2f".format(tuneProtect)} 声码器=${listOf("自动", "ORT", "NEON fp16", "NPU").getOrElse(tuneVoc and 3) { "?" }}${if (tuneVoc and 4 != 0) " HuBERT=NPU" else ""} 音高=${if (tuneVoc and LiveRvc.FCPE_FLAG != 0) "FCPE" else "RMVPE"} 请求合并计算=${(tuneVoc and LiveRvc.FUSED_NEON_FLAG) != 0} ADPF目标=${com.taocrypt.micmask.RvcAdpf.label(tuneAdpf)} 调度方式=${com.taocrypt.micmask.RvcSched.label(tuneSchedMode)}→${com.taocrypt.micmask.RvcSched.pathLabel(schedPr3)} 积压处理=${com.taocrypt.micmask.RvcBacklog.label(tuneBacklog)} NPU退NEON=$tuneNpuGrey")
+        // 声码器只看低 2 位（4 = HuBERT NPU、8 = 音高 FCPE、16 = NEON 合并计算、32 = 音高 AstraF0）
+        slog('I', "高级参数：档位=${listOf("自动", "标准", "省电", "高级0.25s").getOrElse(tuneTier) { "?" }} 静音门限=${tuneGate}dB 线程=$tuneFeat/$tuneSyn 绑大核=$tunePin 检索=$tuneIdx 无声段保护=${if (tuneProtect >= 0.5f) "关" else "%.2f".format(tuneProtect)} 声码器=${listOf("自动", "ORT", "NEON fp16", "NPU").getOrElse(tuneVoc and 3) { "?" }}${if (tuneVoc and 4 != 0) " HuBERT=NPU" else ""} 音高=${LiveRvc.f0Label(LiveRvc.f0KindOf(tuneVoc))} 请求合并计算=${(tuneVoc and LiveRvc.FUSED_NEON_FLAG) != 0} ADPF目标=${com.taocrypt.micmask.RvcAdpf.label(tuneAdpf)} 调度方式=${com.taocrypt.micmask.RvcSched.label(tuneSchedMode)}→${com.taocrypt.micmask.RvcSched.pathLabel(schedPr3)} 积压处理=${com.taocrypt.micmask.RvcBacklog.label(tuneBacklog)} NPU退NEON=$tuneNpuGrey")
         val measured = profileKey != null || safeKey != null
         val e = engine
         // 音高算法（alpha.27）不属于测速配置：任何时候都直接交给引擎热切换，不触发重建
-        e?.setPitch(tuneVoc and LiveRvc.FCPE_FLAG != 0)
+        e?.setPitchKind(LiveRvc.f0KindOf(tuneVoc))
         val vocChanged = !measured && e?.setVocoder(tuneVoc) == true
         val threadsChanged = !measured && e?.tune(tuneTier, tuneGate, tuneFeat, tuneSyn) == true
         // 有测速配置时档位 / 线程由配置决定（改了会走下面的 rebuild），静音门限仍即时生效
@@ -3351,7 +3351,7 @@ class InjectorService : Binder {
 
     private fun safeEngine(key: String): LiveRvc {
         safeKey = key
-        return ensureEngine().apply { pinBig = false; setVocoder(1 or (tuneVoc and LiveRvc.FCPE_FLAG)) }
+        return ensureEngine().apply { pinBig = false; setVocoder(1 or (tuneVoc and LiveRvc.F0_FLAGS)) }
     }
 
     private fun rejectProfile(key: String, reason: String) {

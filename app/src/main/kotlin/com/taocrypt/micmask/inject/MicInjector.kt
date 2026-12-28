@@ -1529,7 +1529,7 @@ object MicInjector {
     @Volatile var tuneIdx = 0.3f
     /** 无声段保护（RVC protect）0..0.5，0.5 = 关；默认 0.33 */
     @Volatile var tuneProtect = 0.33f
-    /** 声码器 0=自动 1=ORT 整图 2=NEON fp16 3=NPU；+4 = HuBERT 上 NPU；+8 = 音高用 FCPE */
+    /** 声码器 0=自动 1=ORT 整图 2=NEON fp16 3=NPU；+4 = HuBERT 上 NPU；+8 = 音高用 FCPE；+16 = NEON 合并计算；+32 = 音高用 AstraF0（整数原样下发，不截位） */
     @Volatile var tuneVoc = 0
     @Volatile var tuneRms = 0f
     @Volatile var tuneFormant = 0f

@@ -3497,11 +3497,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         L.i("AI HuBERT NPU → $on")
     }
     /** 发给推理引擎的值：声码器 0..3，HuBERT 上 NPU 再加 4，音高用 FCPE（且模型已下载）再加 8（LiveRvc.FCPE_FLAG），
-     *  NEON 合并计算（PR #3，实验，默认关）再加 16（LiveRvc.FUSED_NEON_FLAG；PR 原用 8，与 FCPE 冲突，合并时改为 16） */
+     *  NEON 合并计算（PR #3，实验，默认关）再加 16（LiveRvc.FUSED_NEON_FLAG；PR 原用 8，与 FCPE 冲突，合并时改为 16），
+     *  音高用 AstraF0（且模型已下载）再加 32（LiveRvc.ASTRA_FLAG） */
     fun aiTuneVoc(): Int {
         val vocoder = aiVocoder()
         val fused = aiFusedNeon() && rvcCanUseNeon(vocoder)
         return vocoder or (if (aiHubNpu()) 4 else 0) or (if (aiF0Fcpe() && FcpeStore.ready(ctx)) LiveRvc.FCPE_FLAG else 0) or
+            (if (aiF0Astra() && AstraF0Store.ready(ctx)) LiveRvc.ASTRA_FLAG else 0) or
             (if (fused) LiveRvc.FUSED_NEON_FLAG else 0)
     }
     fun aiFusedNeon() = prefs.getBoolean("ai_fused_neon", false)
@@ -3509,9 +3511,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putBoolean("ai_fused_neon", on).apply()
         com.taocrypt.micmask.inject.MicInjector.tuneVoc = aiTuneVoc()
     }
-    // ---- 音高算法（2.1.1-alpha.27）：pref ai_f0 = "rmvpe"（默认）/ "fcpe"
-    fun aiF0Fcpe(): Boolean = prefs.getString("ai_f0", "rmvpe") == "fcpe"
+    // ---- 音高算法（2.1.1-alpha.27）：pref ai_f0 = "rmvpe"（默认）/ "fcpe" / "astraf0"
+    fun aiF0(): String = VoiceTune.f0Of(prefs.getString("ai_f0", "rmvpe"))
+    fun aiF0Fcpe(): Boolean = aiF0() == "fcpe"
+    fun aiF0Astra(): Boolean = aiF0() == "astraf0"
     fun fcpeReady(): Boolean = FcpeStore.ready(ctx)
+    fun astraReady(): Boolean = AstraF0Store.ready(ctx)
     // ---- MeanVC2 P2 提取声纹（feat/meanvc2）：变声页「更多 → 提取声纹」。全在 App 进程跑，不碰注入进程
     /** 提取得到、还没保存的声纹 */
     class Mv2Extracted(val emb: FloatArray, val voicedMs: Int, val usedMs: Int, val src: String)
@@ -4044,17 +4049,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun hasRepo(): Boolean = _state.value.repos.any { it.on }
     @Volatile private var fcpeJob: kotlinx.coroutines.Job? = null
     /** 切换音高算法：变声中只换音高会话（不停流）；刚下载的模型先补交给注入进程 */
-    fun setAiF0(fcpe: Boolean) {
-        val k = if (fcpe) "fcpe" else "rmvpe"
-        if (k == prefs.getString("ai_f0", "rmvpe")) return
+    fun setAiF0(fcpe: Boolean) = setAiF0Algo(if (fcpe) "fcpe" else "rmvpe")
+    /** [k0] = "rmvpe" / "fcpe" / "astraf0"（其他值按 rmvpe） */
+    fun setAiF0Algo(k0: String) {
+        val k = VoiceTune.f0Of(k0)
+        if (k == aiF0()) return
         prefs.edit().putString("ai_f0", k).apply(); vcfgTouch()
         val v = aiTuneVoc()
         com.taocrypt.micmask.inject.MicInjector.tuneVoc = v
         clipEngine?.setVocoder(v)
-        L.i("AI 音高算法 → $k${if (fcpe && !FcpeStore.ready(ctx)) "（模型未下载，仍用 RMVPE）" else ""}")
+        val missing = (k == "fcpe" && !FcpeStore.ready(ctx)) || (k == "astraf0" && !AstraF0Store.ready(ctx))
+        L.i("AI 音高算法 → $k${if (missing) "（模型未下载，仍用 RMVPE）" else ""}")
         if (_state.value.liveOn && _state.value.liveMode == 0) Thread {
             val inj = com.taocrypt.micmask.inject.MicInjector
-            if (fcpe) inj.sendLiveModels(ctx, ModelStore.liveNames(ctx))?.let { L.w("FCPE 模型交给注入进程失败：$it") }
+            if (k != "rmvpe") inj.sendLiveModels(ctx, ModelStore.liveNames(ctx))?.let { L.w("${VoiceTune.f0Label(k)} 模型交给注入进程失败：$it") }
             inj.pushTune()
         }.start()
     }
@@ -4097,6 +4105,53 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (aiF0Fcpe()) setAiF0(false)
         FcpeStore.delete(ctx); fcpeProgress.value = null
         L.i("FCPE 音高模型已删除")
+    }
+    // ---- AstraF0 音高模型（实时 / 文件变声共用，同 FCPE 走模型仓库 pitch 段）
+    val astraProgress = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    /** 仓库里拿不到 AstraF0 时弹提示：true = 没添加/没启用模型仓库，false = 仓库里没有；null = 不弹 */
+    val astraMiss = kotlinx.coroutines.flow.MutableStateFlow<Boolean?>(null)
+    fun dismissAstraMiss() { astraMiss.value = null }
+    @Volatile private var astraJob: kotlinx.coroutines.Job? = null
+    fun astraBusy() = astraJob?.isActive == true
+    /**
+     * 从已添加的模型仓库下载 AstraF0 模型（约 4.4 MB，前台服务保活）；[onDone] 在主线程回调是否成功。口径同 [fcpeDownload]。
+     */
+    fun astraDownload(onDone: (Boolean) -> Unit) {
+        if (astraJob?.isActive == true) return
+        if (noRepoBlock("AstraF0 音高模型", topic = com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_ASTRAF0) { astraDownload(onDone) }) { onDone(false); return }
+        astraJob = viewModelScope.launch(Dispatchers.IO) {
+            com.taocrypt.micmask.repo.DownloadService.start(ctx, tr("AstraF0 音高模型"), com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_ASTRAF0)
+            val ok = try {
+                astraProgress.value = tr("准备下载…")
+                val urls = _state.value.repos.filter { it.on }.map { it.url }
+                val man = when {
+                    urls.isEmpty() -> null
+                    repoManifest?.pitch?.any { it.name == AstraF0Store.FILE } == true -> repoManifest
+                    else -> com.taocrypt.micmask.repo.ModelRepo.fetchAll(urls).also { m ->
+                        if (m.errors.isEmpty()) repoManifest = m
+                        if (m.pitch.none { it.name == AstraF0Store.FILE } && m.errors.isNotEmpty())
+                            throw java.io.IOException(tr("部分仓库获取失败：") + m.errors.joinToString("；"))
+                    }
+                }
+                AstraF0Store.download(ctx, man) { p ->
+                    astraProgress.value = tr("下载中 {0}%", (p * 100).toInt()); com.taocrypt.micmask.repo.DownloadService.progress(ctx, p, AstraF0Store.FILE)
+                }
+                L.i("AstraF0 音高模型已下载"); astraProgress.value = null; true
+            } catch (t: AstraF0Store.Missing) {
+                L.w("AstraF0 音高模型：${t.message}，仍用 RMVPE")
+                astraProgress.value = null; astraMiss.value = t.noRepo; false
+            } catch (t: Throwable) {
+                L.e("AstraF0 音高模型下载失败", t)
+                astraProgress.value = tr("下载失败：{0}", t.message ?: t.javaClass.simpleName) + dlNetNote(t); false
+            } finally { com.taocrypt.micmask.repo.DownloadService.stop(ctx) }
+            withContext(Dispatchers.Main) { onDone(ok) }
+        }
+    }
+    /** 删除 AstraF0 模型：实时、文件变声选着它的都改回 RMVPE */
+    fun astraDelete() {
+        if (aiF0Astra()) setAiF0Algo("rmvpe")
+        AstraF0Store.delete(ctx); astraProgress.value = null
+        L.i("AstraF0 音高模型已删除")
     }
     // ---- 无声段保护（实时，2.1.1-alpha.27）：pref ai_protect，0..0.5，0.5 = 关；与文件变声的 protect 分开存
     fun aiProtect(): Float = prefs.getFloat("ai_protect", 0.33f).coerceIn(0f, 0.5f)
@@ -4437,7 +4492,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 全局 ai_* 当前值（属于 vcfg_active 那个音色） */
     fun vcfgCurrent(): VoiceTune = VoiceTune(
         semis = prefs.getFloat("ai_semis", 0f), formant = aiFormant(), formantAlgo = aiFormantAlgo(), index = aiIndex(), protect = aiProtect(),
-        rms = aiRms(), gain = prefs.getFloat("ai_gain", 0f), f0 = if (aiF0Fcpe()) "fcpe" else "rmvpe", phaseLock = aiPhaseLock()).sane()
+        rms = aiRms(), gain = prefs.getFloat("ai_gain", 0f), f0 = aiF0(), phaseLock = aiPhaseLock()).sane()
     fun vcfgGet(v: String): VoiceTune? = VoiceCfg.decode(prefs.getString(VoiceCfg.key(v), null))
     fun vcfgHas(v: String): Boolean = prefs.contains(VoiceCfg.key(v))
     /** 音色独立配置总开关（默认关，升级用户也关） */
@@ -4508,7 +4563,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         Thread {
             runCatching {
                 inj.setLiveSemis(st.aiSemis); sendFx(st)
-                if (aiF0Fcpe() && FcpeStore.ready(ctx)) inj.sendLiveModels(ctx, ModelStore.liveNames(ctx))?.let { L.w("音色配置：FCPE 模型交给注入进程失败：$it") }
+                if ((aiF0Fcpe() && FcpeStore.ready(ctx)) || (aiF0Astra() && AstraF0Store.ready(ctx)))
+                    inj.sendLiveModels(ctx, ModelStore.liveNames(ctx))?.let { L.w("音色配置：${VoiceTune.f0Label(aiF0())} 模型交给注入进程失败：$it") }
                 inj.pushTune()
             }.onFailure { L.w("音色配置：推给注入进程失败 ${it.message}") }
         }.start()
@@ -5653,19 +5709,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * round7：该音色导出时用的音高算法——总开关开、该音色有单独配置且不是当前生效的音色时取它自己的配置，否则取全局（当前音色的配置就是全局值；
      * 没有单独配置的音色切过去时沿用全局）
      */
-    fun voiceF0Fcpe(v: String): Boolean {
+    fun voiceF0(v: String): String {
         val own = if (vcfgEnabled() && vcfgHas(v) && v != prefs.getString(VoiceCfg.KEY_ACTIVE, null)) vcfgGet(v) else null
-        return own?.let { it.f0 == "fcpe" } ?: aiF0Fcpe()
+        return own?.f0 ?: aiF0()
     }
-    /** round7：导出音色要打包的基础模型文件名（本机有的）；选 FCPE 时 HuBERT + FCPE + RMVPE */
-    fun voiceExportBase(v: String): VoiceExportBase.Pick =
-        VoiceExportBase.pick(voiceF0Fcpe(v), { ModelStore.locate(ctx, it) != null }, ModelStore.HUBERT, ModelStore.RMVPE, ModelStore.FCPE)
+    fun voiceF0Fcpe(v: String): Boolean = voiceF0(v) == "fcpe"
+    /** 该音色音高算法要额外打包的模型文件（FCPE / AstraF0）；RMVPE 为 null */
+    private fun voiceF0File(v: String): String? = when (voiceF0(v)) { "fcpe" -> ModelStore.FCPE; "astraf0" -> ModelStore.ASTRAF0; else -> null }
+    /** round7：导出音色要打包的基础模型文件名（本机有的）；选 FCPE / AstraF0 时 HuBERT + 该模型 + RMVPE */
+    fun voiceExportBase(v: String): VoiceExportBase.Pick {
+        val extra = voiceF0File(v)
+        return VoiceExportBase.pick(extra != null, { ModelStore.locate(ctx, it) != null }, ModelStore.HUBERT, ModelStore.RMVPE, extra ?: ModelStore.FCPE)
+    }
     /** 导出日志：打包了哪些基础模型 */
     private fun voiceExportBaseLog(v: String, withBase: Boolean): String {
         if (!withBase) return "基础模型=否"
         val p = voiceExportBase(v)
-        return "基础模型=[${p.names.joinToString()}]（音高算法 ${if (voiceF0Fcpe(v)) "FCPE" else "RMVPE"}" +
-            (if (p.fcpeMissing) "，本机没有 ${ModelStore.FCPE}，只打包 HuBERT / RMVPE" else "") + "）"
+        return "基础模型=[${p.names.joinToString()}]（音高算法 ${VoiceTune.f0Label(voiceF0(v))}" +
+            (if (p.fcpeMissing) "，本机没有 ${voiceF0File(v)}，只打包 HuBERT / RMVPE" else "") + "）"
     }
     fun voiceExportBytes(v: String, withBase: Boolean): Long = voiceExportFiles(v, withBase).sumOf { it.length() }
     fun voiceExportName(v: String): String {
