@@ -200,7 +200,7 @@ const labels = {
   "本机名称": "Device name",
   "机器人": "Robot",
   "机身麦克风": "Built-in mic",
-  "某个应用一直没声音时点这里重试": "Tap if one app stays silent",
+  "某个应用一直没声/系统降噪失效时点这里重试": "Tap if one app stays silent or system noise suppression stops working",
   "查看、筛选、导出日志": "View, filter and export logs",
   "查看连接二维码": "View pairing QR code",
   "标准 0.3s": "Standard 0.3s",
