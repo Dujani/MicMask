@@ -1383,7 +1383,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = _state.value.copy(toast = if (VocalSepNpu.lingeringCount() > 0) tr("上次的 NPU 准备还在后台进行，等它结束或重启 App 后再分离会重新准备")
             else tr("下次分离时会重新准备 NPU"))
     }
-    /** test6：「NPU 分离精度诊断」（开发者向，[VocalSepNpuDiag]）：[mode] = BLOCKS / OPTIONS / ALL；转换进行中不开始，诊断期间也不能开始转换 */
+    /** test6：「NPU 分离精度诊断」（开发者向，[VocalSepNpuDiag]）：[mode] = BLOCKS / OPTIONS / GELU（test7）/ ALL；转换进行中不开始，诊断期间也不能开始转换 */
     fun sepNpuDiagStart(mode: Int) {
         if (_state.value.busy || VocalSepNpuDiag.progress.value != null) return
         L.i("UI NPU 分离精度诊断：开始（模式 $mode）")

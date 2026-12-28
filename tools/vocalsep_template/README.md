@@ -48,3 +48,29 @@ nvs-p-v5 不需要模板：App 用 ExecuTorch 直接跑原版 `.pte`。Kotlin �
    再用上游 `Separator.vocals` 得到整段参考 `v_et.f32`（输出目录别入库）。
 2. `MICMASK_VOCALSEP_HQ_REF=<输出目录> gradle :core:test --tests micmask.core.VocalSepModelTest`：Kotlin 自己算每窗输入（与 `in_k` 比 SNR），推理直接返回 `out_k`，
    拼出的人声与 `v_et` 比 SNR，目标 ≥ 60 dB。2026-12-27 沙箱（MUSDB18-HQ 测试集一首 20 s，3 窗）：输入谱 136.3 dB、人声 139.4 dB；不丢 DC 虚部时人声只有 58.6 dB。
+
+## 骁龙 NPU 用的图变体：GELU 改写（2026-12-28，test7）
+
+模板不变（CPU 路径逐位不变）。App 在手机上折叠出 `folded.onnx` 后，只给骁龙 QNN 写一份 `npu_<变体>.onnx`（`core/.../VocalSepNpuGraph.kt`，常量仍指向 `folded.onnx.data`）。
+
+真机 test6 诊断（SM8650 / V75 / QNN 2.42.0）：整图 HTP 对 ORT CPU 15.3 dB；120 个 GELU 节点切段留 CPU 后 35.7 dB；Softmax / LayerNorm 留 CPU、
+`enable_htp_fp16_precision=0`、finalization 3 都不变。ORT 1.29 QNN EP 的 `qnn_node_group/gelu_fusion.cc` 以 Erf 为锚：Erf 输入来自 Div 且除数为常量 √2（容差 1e-5），
+Erf 唯一消费者是 Add(常量 1.0)，Add 唯一消费者是 Mul，再接 `Mul(x,0.5)`（模式 1）或 `Mul(x,·)→Mul(·,0.5)`（模式 2，本模型）→ 换成 QNN 原生 `Gelu`。
+`op_builder_factory.cc` 里没有 Erf，所以「保持 Erf 只打断融合」会让 Erf 回 CPU。
+
+沙箱（真实权重，ORT 1.29 CPU，fp16 模拟 = 权重 / 输入 / 每个算子输出都过一次 fp16；合成校验样本 11/23 + MUSDB 参考窗 4 个，取最小）：
+
+| GELU 写法（24 处全换） | fp32 | fp16 模拟 | 超越函数降到 bf16（悲观） |
+|---|---|---|---|
+| 精确（原生 Gelu 若精确，参考上限） | — | 35.6 | — |
+| **x·sigmoid(x·(c0+c1x²+c2x⁴))，[-10,10] minimax，误差 2.6e-5（默认 s5）** | 49.2 | **33.9** | 26.2 |
+| x·sigmoid(1.5958x+0.07135x³)（= tanh 近似，无相消） | 32.9 | 30.3 | 25.8 |
+| A&S 7.1.26，relu(x) − \|x\|·½erfc | 91.6 | 30.4 | 20.5 |
+| tanh 近似 0.5x(1+tanh(…)) | 32.9 | 24.2 | 9.2 |
+| A&S 7.1.26，0.5x(1+sign·erf) | 91.7 | 23.7 | — |
+| 保持 Erf（fp32 Erf 输出进 fp16） | 312 | 24.4 | — |
+| x·sigmoid(1.702x) | 1.1 | 1.1 | — |
+
+只把 mask 头 6 个 GELU 换成低精度写法，合成样本整图掉到 9 dB；同样换 enc / dual / dec 几乎不变——mask 头是关键。合成样本里掩码均值只有 0.001–0.004
+（真实音乐 0.3–0.6），人声参考是小残差，掩码的绝对误差在 150–500 Hz（谱最强处）被放大（掩码 26 dB → 人声 9 dB）；最后的复数乘法放 CPU fp32 做 SNR 不变。
+MUSDB 11 首 20 窗：精确 最低 37.0 / 中位 61.5，s5 36.3 / 61.4。脚本在项目工作区 work/gelu7/（不入库）。

@@ -166,9 +166,13 @@ object OnnxSub {
         }
     }
 
-    /** GELU（Div → Erf → Add → Mul → Mul，导出时的精确 GELU）涉及的节点：以每个 Erf 为中心找前后 */
+    /**
+     * GELU（Div → Erf → Add → Mul → Mul，导出时的精确 GELU）涉及的节点：以每个 Erf 为中心找前后。
+     * test7：NPU 图变体里改写出的 GELU（节点名 /npu_gelu/…，见 [VocalSepNpuGraph]）也算
+     */
     fun geluNodes(m: Model): Set<Int> {
         val r = HashSet<Int>()
+        m.nodes.forEach { if (it.name.startsWith("/npu_gelu/")) r += it.idx }
         for (e in m.nodes) if (e.op == "Erf") {
             r += e.idx
             m.producer(e.inputs.first())?.takeIf { it.op == "Div" }?.let { r += it.idx }
@@ -196,7 +200,7 @@ object OnnxSub {
         val last = LinkedHashMap<String, String>()
         for (n in m.nodes) {
             val p = n.name.split('/')
-            if (n.name.startsWith("/") && p.size > 2 && p[1] != "fp16safe") last[p[1]] = n.outputs.first()
+            if (n.name.startsWith("/") && p.size > 2 && p[1] != "fp16safe" && p[1] != "npu_gelu") last[p[1]] = n.outputs.first()
         }
         val r = ArrayList<Pair<String, String>>()
         fun top(k: String, label: String = k) { last[k]?.let { r += label to it } }
@@ -243,17 +247,31 @@ object OnnxSub {
 
     class In(val name: String, val elemType: Int, val shape: LongArray?)
 
+    // ---------------------------------------------------------------- test7：改写用的新节点 / 常量
+
+    /** NodeProto：input(1) / output(2) / name(3) / op_type(4)，无属性（改写只用不需要属性的算子；Clip 的上下限走输入） */
+    fun nodeBytes(name: String, op: String, inputs: List<String>, outputs: List<String>): ByteArray =
+        W().apply { inputs.forEach { str(1, it) }; outputs.forEach { str(2, it) }; str(3, name); str(4, op) }.done()
+
+    /** float 标量常量（TensorProto：无 dims、data_type 1、name、raw_data 4 字节小端） */
+    fun scalarInit(name: String, v: Float): Init {
+        val bits = java.lang.Float.floatToRawIntBits(v)
+        val raw = ByteArray(4) { (bits ushr (8 * it)).toByte() }
+        return Init(name, W().apply { int(2, 1); str(8, name); bytes(9, raw) }.done(), null)
+    }
+
     /**
      * 用 [nodeIdx] 这些节点写一个独立模型：图输入 [inputs]（类型 / 形状；形状为 null = 不写，让 ORT 推），图输出 [outputs]（float，形状交给 ORT 推），
-     * 只带用到的常量（外部数据用 [data] 读出来内联），value_info 只留用到的张量。
+     * 只带用到的常量（外部数据用 [data] 读出来内联；[data] 为 null 时保留外部数据引用），value_info 只留用到的张量。
      */
-    fun build(m: Model, nodeIdx: List<Int>, inputs: List<In>, outputs: List<String>, data: (Ext) -> ByteArray): ByteArray {
+    fun build(m: Model, nodeIdx: List<Int>, inputs: List<In>, outputs: List<String>, data: ((Ext) -> ByteArray)?): ByteArray {
         val ns = nodeIdx.sorted().map { m.nodes[it] }
         val used = HashSet<String>(); ns.forEach { n -> used += n.inputs; used += n.outputs }
         val g = W()
         ns.forEach { g.bytes(1, it.raw) }
         g.str(2, m.graphName + "_sub")
-        for ((k, i) in m.inits) if (k in used) g.bytes(5, inline(i, data))
+        // data = null：外部数据原样保留（test7 正常路径写 NPU 图变体，和 folded.onnx.data 放同一目录，按相对路径读）
+        for ((k, i) in m.inits) if (k in used) g.bytes(5, if (data == null) i.raw else inline(i, data))
         inputs.forEach { g.bytes(11, valueInfo(it.name, it.elemType, it.shape)) }
         outputs.forEach { g.bytes(12, valueInfo(it, 1, null)) }
         val ioNames = inputs.map { it.name }.toSet() + outputs

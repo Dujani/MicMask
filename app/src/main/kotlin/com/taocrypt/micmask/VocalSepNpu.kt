@@ -5,6 +5,7 @@ import ai.onnxruntime.OrtSession
 import android.content.Context
 import micmask.core.NpuPrepGuard
 import micmask.core.VocalSepNpuCheck
+import micmask.core.VocalSepNpuGraph
 import java.io.File
 
 /**
@@ -24,6 +25,9 @@ import java.io.File
  * 沙箱用真实权重做 fp16 模拟定位到模板里手写的 LayerNorm（attn_norm="ln_manual"）：(x-mean)² 最大约 2.1e5，超过 fp16 上限 65504，方差溢出。
  * 模板改成先乘 1/32 再平方（[GRAPH] = 2），CPU 输出逐位不变；模拟（GELU 按 QNN EP 融合成原生 Gelu）合成样本 35.9 / 35.6 dB、真实音乐（MUSDB 11 首 20 窗）最低 37 dB。
  *
+ * test7（test6 真机诊断：逐段 SNR 从 dec1 48 dB 掉到 mask 28、整图 15.3；GELU 切段留 CPU 35.7 dB，其余选项不变）：骁龙 QNN 改用图变体
+ * [NPU_VARIANT]（[npuGraph]，GELU 写成 x·sigmoid(五次多项式)，避开 QNN EP gelu_fusion 融成的原生 Gelu），[GRAPH] = 3，结论 tpl 带变体标签。
+ *
  * 校验：首次用两组固定种子样本窗（[VocalSepNpuCheck.sampleSpec]）和同一进程里的 ORT CPU 比整窗谱 SNR，滞回判定 [VocalSepNpuCheck.verdict]
  * （≥20 dB 启用，<15 dB 禁用）；结论写 .json（带 versionCode，试跑失败的结论跨版本作废，见 [NpuTrialVerdict]），不通过以后直接用 CPU。
  * 任何异常都回 CPU，原因写日志，结果缓存的指纹不变（NPU 结果视为同一模型）。
@@ -36,7 +40,38 @@ internal object VocalSepNpu {
      * 折叠 / 写图方式版本（进目录名）。2 = test5：模板里 20 处 LayerNorm 改成 fp16 安全写法（tools/vocalsep_template/fp16safe.py，
      * CPU 输出逐位不变），旧的折叠图 / QNN 上下文 / 校验结论随目录一起作废，重新折叠、编译、校验
      */
-    const val GRAPH = 2
+    const val GRAPH = 3
+
+    /**
+     * test7：骁龙 QNN 用的图变体（[VocalSepNpuGraph.DEFAULT]，进 QNN 上下文名和结论的 tpl）。CPU 路径、天玑 LiteRT 仍用原折叠图。
+     * 真机 test6 诊断：GELU 留 CPU 35.7 dB、其余设置都是 15.3 dB → QNN EP 把 Erf-GELU 融成的原生 Gelu 精度差，mask 头最关键；
+     * 沙箱 fp16 模拟各写法见 [VocalSepNpuGraph]，选 x·sigmoid(五次多项式)（s5，24 处全换，全是 HTP 支持的算子）
+     */
+    val NPU_VARIANT: VocalSepNpuGraph.Variant = VocalSepNpuGraph.DEFAULT
+    /** 结论 .json 的 tpl：模板标签 + 图变体，二者任一变了都重新校验 */
+    fun graphTagNow(): String = "${tplTagNow()}_${NPU_VARIANT.tag}"
+
+    /**
+     * 骁龙 QNN 用的图：在 [folded] 同目录写 npu_<变体>.onnx（常量仍按相对路径指向 folded.onnx.data，新加的标量常量内联），已有就直接用。
+     * 先写 .tmp 再改名。返回（文件，改写说明）
+     */
+    fun npuGraph(folded: File, v: VocalSepNpuGraph.Variant = NPU_VARIANT): Pair<File, String> {
+        val f = File(folded.parentFile, "npu_${v.tag}.onnx")
+        val label = if (v.gelu == VocalSepNpuGraph.Gelu.NATIVE) "原图（GELU 由 QNN 融合成原生 Gelu）"
+            else "GELU 改写为 ${v.gelu.label}" + (v.only?.let { "（只改 ${it.sorted().joinToString("/")}）" } ?: "")
+        if (v.gelu == VocalSepNpuGraph.Gelu.NATIVE) return folded to "图变体 ${v.tag}：$label"
+        if (f.isFile && f.length() > 0) return f to "图变体 ${v.tag}：$label"
+        val t0 = System.currentTimeMillis()
+        val m = micmask.core.OnnxSub.parse(folded.readBytes())
+        val r = VocalSepNpuGraph.apply(m, v)
+        if (r.count == 0) throw Unavailable(tr("NPU 图改写失败：没找到 GELU"))
+        val bytes = micmask.core.OnnxSub.build(r.model, r.model.nodes.indices.toList(), micmask.core.OnnxSub.graphInputs(r.model), r.model.outputs, null)
+        val tmp = File(f.path + ".tmp"); tmp.writeBytes(bytes)
+        if (!tmp.renameTo(f)) { tmp.delete(); throw Unavailable(tr("改名失败：{0}", f.name)) }
+        val desc = "图变体 ${v.tag}：$label，${r.count} 处，节点 ${m.nodes.size} → ${r.model.nodes.size}"
+        L.i("人声分离 NPU：已写出 NPU 图 ${f.name}（${f.length() shr 10}KB，${System.currentTimeMillis() - t0}ms），$desc")
+        return f to desc
+    }
 
     /**
      * 模板标签：APK 里模板（assets/vocalsep/nvs-m-v1.onnx）SHA-256 前 8 位。进工作目录名和 QNN 上下文文件名，
@@ -232,7 +267,7 @@ internal object VocalSepNpu {
     fun writeMeta(f: File, ok: Boolean, why: String, snr: Double? = null, kind: String? = null, extra: Map<String, Any> = emptyMap()) {
         runCatching {
             val j = org.json.JSONObject().put("ok", ok).put("why", why).put("rule", VocalSepNpuCheck.RULE).put("ver", BuildConfig.VERSION_CODE.toLong())
-            tplTagCache?.let { j.put("tpl", it) }
+            tplTagCache?.let { j.put("tpl", graphTagNow()) }
             if (snr != null && !snr.isNaN()) j.put("snr", snr)
             if (kind != null) j.put("kind", kind)
             for ((k, v) in extra) j.put(k, v)
@@ -259,7 +294,8 @@ internal object VocalSepNpu {
             L.i("$what：上次试跑失败（${m.why}，版本 ${m.ver}），App 版本变了，再试一次"); meta.delete(); return null
         }
         // test5：校验不通过（含灰区 15–20 dB 没有上次通过结论的）按 versionCode + 模板标签记，同版本同模板直接用 CPU，不再编译 / 试跑 / 校验
-        val tplNow = tplTagCache
+        // test7：tpl 记「模板标签_图变体」（[graphTagNow]），换默认变体也重新校验
+        val tplNow = tplTagCache?.let { graphTagNow() }
         if (!VocalSepNpuCheck.reuseFail(m.snr, m.rule, m.ver, m.tpl, BuildConfig.VERSION_CODE.toLong(), tplNow)) {
             L.i("$what：上次校验不通过（${m.why}；版本 ${m.ver} 模板 ${m.tpl ?: "?"}），${if (m.rule < VocalSepNpuCheck.RULE) "判定规则升级" else "App 版本或模板变了"}，重新校验")
             meta.delete(); return null
