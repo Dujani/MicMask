@@ -3,6 +3,7 @@ package com.taocrypt.micmask.update
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import com.taocrypt.micmask.FileHash
 import java.security.MessageDigest
 
 /** 安装包元数据摘要（纯逻辑部分，可单测）。 */
@@ -18,7 +19,7 @@ internal object PkgMeta {
     enum class Kind(val code: String) { A("a"), B("b"), D("d"), U("u") }
 
     fun hex(der: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(der).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        FileHash.hex(MessageDigest.getInstance("SHA-256").digest(der))
 
     fun norm(s: String): String = s.filter { it.isLetterOrDigit() }.lowercase()
 
