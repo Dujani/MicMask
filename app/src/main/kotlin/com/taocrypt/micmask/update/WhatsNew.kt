@@ -128,6 +128,10 @@ object WhatsNew {
         "No. 58: 2. Originales en cada descarga e importación — Descripción: toda voz nueva descargada o importada por ZIP incluye sus samples originales hablados y cantados si la fuente o el ZIP los exponen, tal cual y en sus botones de tono; al elegir una voz sin originales se buscan en su fuente guardada o su ficha exacta.",
         "No. 59: 1. Descarga directa de GitHub — Descripción: sin espejos integrados lentos; la actualización baja directo y solo usa espejos que tú configures, de respaldo.",
         "No. 59: 2. Sin 0 % colgado — Descripción: si una conexión no entrega bytes en 15 s se corta y reintenta reanudando lo bajado, con progreso real.",
+        "No. 60: 1. Base oficial alpha.16 y alpha.17 integrada — Descripción: importar modelos de agudos, escucha reubicada, reducción de ruido mejorada, FCPE y NPU optimizados y estabilidad general, en español y sin perder funciones de este fork.",
+        "No. 60: 2. Parámetros sin cuelgue — Descripción: cambiar parámetros y tono a la vez ya no deja la aplicación colgada recargando el modelo; volumen de escucha manda al soltar.",
+        "No. 60: 3. NPU y ByteDance — Descripción: NPU Dimensity sin tragar palabras ni quedarse en la vía lenta; TikTok y aplicaciones ByteDance con carga compatible, módulo construcción 6.",
+        "No. 60: 4. Muro de agradecimientos — Descripción: si el servidor no responde usa la lista guardada o la última local con su fecha de actualización.",
         "No. 58: 3. Sin fingir — Descripción: si la fuente no expone originales, o no expone cantados, se declara con el conteo hablados/cantados y quedan los generados localmente etiquetados Local, nunca como Original.",
     )
     private val EN = listOf(
@@ -242,6 +246,10 @@ object WhatsNew {
         "No. 58: 2. Originals on every download and import — Description: every newly downloaded or ZIP-imported voice includes its original spoken and sung samples when the source or ZIP exposes them, as-is on their pitch buttons; selecting a voice without originals searches its saved source or exact catalogue entry.",
         "No. 59: 1. Direct GitHub download — Description: no slow built-in mirrors; updates download directly and only use mirrors you configure, as backup.",
         "No. 59: 2. No stuck 0% — Description: a connection delivering no bytes for 15 s is cut and retried resuming downloaded bytes, with real progress.",
+        "No. 60: 1. Official alpha.16 and alpha.17 base integrated — Description: import high-frequency models, relocated monitoring, improved denoise, optimized FCPE and NPU and general stability, in Spanish without losing fork functions.",
+        "No. 60: 2. Parameters without hanging — Description: changing parameters and pitch together no longer hangs reloading the model; monitor volume applies on release.",
+        "No. 60: 3. NPU and ByteDance — Description: Dimensity NPU without swallowing words or staying on the slow path; TikTok and ByteDance apps with compatibility loading, module build 6.",
+        "No. 60: 4. Sponsor wall — Description: if the server is unreachable it uses the saved or last local list with its update date.",
         "No. 58: 3. No faking — Description: if the source exposes no originals, or no sung ones, it is declared with spoken/sung counts and locally generated samples remain labelled Local, never Original.",
         "No. 52: 2. Honest measurement — Description: CI captures compared against each image with SSIM and Delta E; 1:1 is not claimed unless measurement proves it and your RedMagic check decides.",
     )

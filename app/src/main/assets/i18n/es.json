@@ -4011,5 +4011,22 @@
  "删除已下载的 NPU 组件（高通 QNN 运行库），NPU 加速随之停用，之后再用需要重新下载。确定删除？": "¿Eliminar los componentes NPU descargados (runtime Qualcomm QNN)? La aceleración NPU se detiene y habrá que descargarlos de nuevo.",
  "删除 NPU 组件": "Eliminar componentes NPU",
  "界面：Originales hablados: {0}. Originales cantados: {1}.": "Originales hablados: {0}. Originales cantados: {1}.",
- "界面：La fuente no expone cantados originales; los cantados quedan generados localmente y etiquetados Local, nunca como Original.": "La fuente no expone cantados originales; los cantados quedan generados localmente y etiquetados Local, nunca como Original."
+ "界面：La fuente no expone cantados originales; los cantados quedan generados localmente y etiquetados Local, nunca como Original.": "La fuente no expone cantados originales; los cantados quedan generados localmente y etiquetados Local, nunca como Original.",
+ " · 字节系（兼容加载）": " · ByteDance (carga compatible)",
+ "{0} 大小不对（{1} 字节，应为 {2} 字节），不是官方文件或已损坏": "{0} tiene un tamaño incorrecto ({1} bytes, deberían ser {2}); no es el archivo oficial o está dañado",
+ "{0} 是字节系应用：模块会用兼容方式加载（启动时不挂钩，等它自带的同类组件就绪后再接入）。若仍卡在开屏，请取消勾选、强行停止它，并关掉进程内供音改用默认注入": "{0} es una aplicación ByteDance: el módulo carga en modo compatible (sin enganches al arrancar; se conecta cuando su propio componente esté listo). Si sigue colgada en la pantalla de inicio, desmárcala, fuérzala a detenerse y apaga el audio dentro del proceso para usar la inyección predeterminada",
+ "{0}：高频补全模型正在下载，下完或取消后再导入": "{0}: los modelos de completado de agudos se están descargando; impórtalos cuando termine o se cancele",
+ "在声纹音色（MeanVC2）的实验功能里打开高频补全": "activa el completado de agudos en Funciones experimentales de una voz de huella (MeanVC2)",
+ "声码器改为「自动」": "Vocoder a «Automático»",
+ "声码器设成了「NPU」，但本机这次没能用上 NPU，合成改在 CPU 上做，延迟因此偏高。建议把「声码器」改成「自动」，停止变声后再做一次「性能测试」": "El vocoder está en «NPU», pero esta vez no se pudo usar la NPU en este dispositivo y la síntesis va por CPU, con más latencia. Cambia «Vocoder» a «Automático», detén el cambio de voz y repite la «Prueba de rendimiento»",
+ "官方频道": "Canal oficial",
+ "已导入高频补全模型 {0}": "Modelo de completado de agudos importado: {0}",
+ "当前安装的不是官方发布的版本，可能被修改过。请谨慎使用，注意隐私和账号安全。建议从官网或官方频道下载正式版。": "La aplicación instalada no es una versión oficial y puede estar modificada. Úsala con cuidado y protege tu privacidad y tu cuenta. Se recomienda descargar la versión oficial desde el sitio o canal oficial.",
+ "我知道风险，继续使用": "Conozco el riesgo, seguir usando",
+ "打开官网": "Abrir sitio oficial",
+ "数据更新于 {0}": "Datos actualizados el {0}",
+ "模块用兼容方式加载，若仍卡在开屏，请取消勾选": "El módulo carga en modo compatible; si sigue colgado en la pantalla de inicio, desmárcalo",
+ "正式版与当前安装包的签名不同，需要先卸载当前版本再安装，卸载会清空 App 内的数据。": "La versión oficial tiene una firma distinta de esta; desinstala esta versión antes de instalarla. Desinstalar borra los datos de la aplicación.",
+ "线程寻优期间换了音色或开 / 停了变声，结果没有采用": "Cambiaste de voz o iniciaste/detuviste el cambio de voz durante la búsqueda de hilos; el resultado no se aplicó",
+ "非官方修改版": "Versión modificada no oficial"
 }

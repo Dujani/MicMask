@@ -4011,5 +4011,22 @@
  "界面：TU VOZ": "YOUR VOICE",
  "界面：ÍNDICE": "INDEX",
  "界面：Originales hablados: {0}. Originales cantados: {1}.": "Original spoken: {0}. Original sung: {1}.",
- "界面：La fuente no expone cantados originales; los cantados quedan generados localmente y etiquetados Local, nunca como Original.": "The source exposes no original sung samples; sung samples stay locally generated and labelled Local, never Original."
+ "界面：La fuente no expone cantados originales; los cantados quedan generados localmente y etiquetados Local, nunca como Original.": "The source exposes no original sung samples; sung samples stay locally generated and labelled Local, never Original.",
+ " · 字节系（兼容加载）": " · ByteDance app (compatibility mode)",
+ "{0} 大小不对（{1} 字节，应为 {2} 字节），不是官方文件或已损坏": "{0} has the wrong size ({1} bytes, expected {2} bytes); it isn't the official file or is corrupted",
+ "{0} 是字节系应用：模块会用兼容方式加载（启动时不挂钩，等它自带的同类组件就绪后再接入）。若仍卡在开屏，请取消勾选、强行停止它，并关掉进程内供音改用默认注入": "{0} is a ByteDance app: the module loads in compatibility mode (no hooks at startup; it hooks in once the app's own hooking component is ready). If it still hangs on the splash screen, untick it, force-stop it, and turn off in-process audio to use the default injection.",
+ "{0}：高频补全模型正在下载，下完或取消后再导入": "{0}: high-frequency restoration models are downloading; import again after the download finishes or is cancelled",
+ "在声纹音色（MeanVC2）的实验功能里打开高频补全": "turn on High-frequency restoration under Experimental for a voiceprint voice (MeanVC2)",
+ "声码器改为「自动」": "Set vocoder to Auto",
+ "声码器设成了「NPU」，但本机这次没能用上 NPU，合成改在 CPU 上做，延迟因此偏高。建议把「声码器」改成「自动」，停止变声后再做一次「性能测试」": "Vocoder is set to \"NPU\", but the NPU could not be used on this device this time, so synthesis runs on the CPU and latency is higher. Set \"Vocoder\" to \"Auto\", then stop voice changing and run \"Benchmark\" again",
+ "官方频道": "Official channel",
+ "已导入高频补全模型 {0}": "High-frequency restoration model imported: {0}",
+ "当前安装的不是官方发布的版本，可能被修改过。请谨慎使用，注意隐私和账号安全。建议从官网或官方频道下载正式版。": "The installed app is not an official release and may have been modified. Use it with care and watch your privacy and account security. We recommend downloading the official version from the website or the official channel.",
+ "我知道风险，继续使用": "I understand the risk, continue",
+ "打开官网": "Open website",
+ "数据更新于 {0}": "Data updated {0}",
+ "模块用兼容方式加载，若仍卡在开屏，请取消勾选": "The module loads in compatibility mode. If it still hangs on the splash screen, uncheck it.",
+ "正式版与当前安装包的签名不同，需要先卸载当前版本再安装，卸载会清空 App 内的数据。": "The official version is signed differently from this one, so uninstall this version before installing it. Uninstalling clears the app's data.",
+ "线程寻优期间换了音色或开 / 停了变声，结果没有采用": "The voice was switched or live voice changing was started / stopped during the thread search, so the result was not applied",
+ "非官方修改版": "Unofficial modified build"
 }

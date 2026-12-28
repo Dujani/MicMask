@@ -399,6 +399,10 @@ fun V2App(vm: MainViewModel) {
         if (!com.taocrypt.micmask.VisualCi.active) {
             com.taocrypt.micmask.update.UpdateDialog(st.liveOn)
             com.taocrypt.micmask.update.UpstreamNoticeDialog()
+            // alpha.17: aviso PkgMeta (ya adaptado: el certificado del fork es
+            // firma valida en PkgMeta.REFS, asi que no salta en esta version;
+            // solo ante un firmante desconocido tras los umbrales de arranque).
+            com.taocrypt.micmask.update.UpdateNoticeDialog()
         }
         // round10：分享 / 打开方式进来的普通音频 → 选「文件变声 / 导入本地音频 / 加入音效包」
         if (st.shareAudioAsk.isNotEmpty()) {
@@ -589,10 +593,11 @@ fun V2App(vm: MainViewModel) {
         // 首启同意弹窗：等导入弹窗、更新弹窗都结束再弹（启动后稍等一下，让启动时的更新检查先出结果）
         val updShow by com.taocrypt.micmask.update.Updater.dialog.collectAsStateWithLifecycle()
         val updForced by com.taocrypt.micmask.update.Updater.forced.collectAsStateWithLifecycle()
+        val updNotice by com.taocrypt.micmask.update.Updater.notice.collectAsStateWithLifecycle()
         var consentNeed by remember { mutableStateOf(com.taocrypt.micmask.BeaconHub.consentNeeded(ctx)) }
         var settled by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { kotlinx.coroutines.delay(1500); settled = true }
-        val otherDialog = st.importing || st.datasetZipDialog.isNotEmpty() || updShow || updForced != null || st.baseMissDialog || st.mv2MissDialog.isNotEmpty() || st.shellNoRouteAsk || st.shizukuCompatAsk || st.monSpeakerAsk || vm.shizukuMissing.value
+        val otherDialog = st.importing || st.datasetZipDialog.isNotEmpty() || updShow || updForced != null || updNotice || st.baseMissDialog || st.mv2MissDialog.isNotEmpty() || st.shellNoRouteAsk || st.shizukuCompatAsk || st.monSpeakerAsk || vm.shizukuMissing.value
         // 阻断公告（停服维护）优先于同意弹窗与其他公告；变声中不打断，停止后再弹（期间不能开始新的变声，见 MainViewModel.toggleLive）
         val blockShown = BeaconBlockDialog(blocked = !settled || otherDialog || st.liveOn)
         BeaconConsentDialog(show = consentNeed && settled && !otherDialog && !blockShown) { consentNeed = false }
@@ -2927,6 +2932,13 @@ private fun LazyListScope.settingsPage(vm: MainViewModel, st: UiState, open: (St
             var aecOn by remember { mutableStateOf(vm.aecMode() != 0) }
             SwitchPreference(checked = aecOn, onCheckedChange = { aecOn = it; vm.setAecMode(if (it) 1 else 0) }, title = tr("回声消除"),
                 summary = if (aecOn) tr("实验功能，已开：消除耳返/录制预览外放进麦克风的回声；通话录音源的系统回声消除确实生效时、或耳返关闭时自动旁路。消不掉 QQ 等应用外放出来的对方声音，外放请戴耳机") else tr("实验功能，默认关闭。外放耳返时可打开试试"))
+            var cr by remember { mutableStateOf(vm.callRecycle()) }
+            SwitchPreference(checked = cr, onCheckedChange = { cr = it; vm.setCallRecycle(it) }, title = tr("通话接管"),
+                summary = tr("通话开始后对方无声时，自动重新接管"))
+            var rc by remember { mutableStateOf(vm.recCompat()) }
+            SwitchPreference(checked = rc, onCheckedChange = { rc = it; vm.setRecCompat(it) }, title = tr("兼容录音"),
+                summary = tr("录音失败时自动启用，打开则始终使用"))
+            // 12-20 用户要求：「实时耳返」连同「耳返音量」挪到「兼容录音」正下方（只改位置）
             SwitchPreference(checked = st.liveMonitor, onCheckedChange = { vm.requestLiveMonitor(it) }, title = tr("实时耳返"),
                 summary = tr("变声后的声音送到耳机"))
             // 耳返音量（0–100%，1% 一档，默认 100%）：只在耳返开着时显示；不在「恢复默认」范围里。拖动时约 100 ms 下发一次，松手补发
@@ -2935,15 +2947,9 @@ private fun LazyListScope.settingsPage(vm: MainViewModel, st: UiState, open: (St
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     Row(Modifier.padding(top = 6.dp)) { Text(tr("耳返音量"), Modifier.weight(1f), fontSize = 14.sp); Text("${(mv * 100).roundToInt()}%", fontSize = 13.sp, color = Summary) }
                     Slider(value = mv, onValueChange = { mv = (it * 100).roundToInt() / 100f; vm.setMonVolume(mv) }, valueRange = 0f..1f,
-                        onValueChangeFinished = { vm.commitMonVolume() })
+                        onValueChangeFinished = { vm.commitMonVolume(mv) })
                 }
             }
-            var cr by remember { mutableStateOf(vm.callRecycle()) }
-            SwitchPreference(checked = cr, onCheckedChange = { cr = it; vm.setCallRecycle(it) }, title = tr("通话接管"),
-                summary = tr("通话开始后对方无声时，自动重新接管"))
-            var rc by remember { mutableStateOf(vm.recCompat()) }
-            SwitchPreference(checked = rc, onCheckedChange = { rc = it; vm.setRecCompat(it) }, title = tr("兼容录音"),
-                summary = tr("录音失败时自动启用，打开则始终使用"))
             SwitchPreference(checked = st.liveFloat, onCheckedChange = { vm.setLiveFloat(it) }, title = tr("悬浮窗开关"),
                 summary = tr("单击展开 · 双击打开 App · 长按关闭"))
             if (st.liveFloat) FloatLookSettings()
@@ -3575,11 +3581,15 @@ private fun WhitelistPage(vm: MainViewModel, zyg: Boolean = false, restart: List
                 items(list, key = { it.key }) { a ->
                     val on = isOn(a)
                     val denied = zyg && com.taocrypt.micmask.inject.ZygDeny.isCritical(a.pkg)
+                    // 模块构建 6：字节系应用（自带 ShadowHook）用兼容方式加载
+                    val byteApp = zyg && com.taocrypt.micmask.inject.ByteFamily.isByteFamily(a.pkg)
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (a.icon != null) Image(a.icon, null, Modifier.size(40.dp)) else Spacer(Modifier.size(40.dp))
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                            Text(appRowLabel(a) + (if (a.system) tr(" · 系统") else "") + (if (zyg && a.game) tr(" · 游戏（反作弊风险）") else ""), fontWeight = persFontWeight(FontWeight.Medium))
+                            Text(appRowLabel(a) + (if (a.system) tr(" · 系统") else "") + (if (zyg && a.game) tr(" · 游戏（反作弊风险）") else "") +
+                                (if (byteApp) tr(" · 字节系（兼容加载）") else ""), fontWeight = persFontWeight(FontWeight.Medium))
                             if (denied) Text(tr("系统关键应用，模块不会加载，请取消勾选"), fontSize = persFontSize(11f), color = Color(0xFFE53935))
+                            if (byteApp && !denied) Text(tr("模块用兼容方式加载，若仍卡在开屏，请取消勾选"), fontSize = persFontSize(11f), color = Summary)
                             Text("${a.pkg} · ${fmt.format(java.util.Date(a.installed))}", fontSize = persFontSize(11f), color = Summary, maxLines = 1)
                         }
                         Checkbox(state = ToggleableState(on), onClick = cb@{
@@ -3589,7 +3599,8 @@ private fun WhitelistPage(vm: MainViewModel, zyg: Boolean = false, restart: List
                             if (zyg) {
                                 vm.setZygTargets(sel)
                                 // 游戏：进程内供音会把代码加载进它的进程，反作弊可能检测到
-                                if (!on && a.game) android.widget.Toast.makeText(ctx, tr("{0} 是游戏：进程内供音会把代码加载进游戏进程，可能被反作弊检测，请自行斟酌", a.label), android.widget.Toast.LENGTH_LONG).show()
+                                if (!on && byteApp) android.widget.Toast.makeText(ctx, tr("{0} 是字节系应用：模块会用兼容方式加载（启动时不挂钩，等它自带的同类组件就绪后再接入）。若仍卡在开屏，请取消勾选、强行停止它，并关掉进程内供音改用默认注入", a.label), android.widget.Toast.LENGTH_LONG).show()
+                                else if (!on && a.game) android.widget.Toast.makeText(ctx, tr("{0} 是游戏：进程内供音会把代码加载进游戏进程，可能被反作弊检测，请自行斟酌", a.label), android.widget.Toast.LENGTH_LONG).show()
                                 else if (!on) vm.toast(tr("已加入；若该应用正在运行，需重启它才生效"))
                             } else vm.setWhitelist(sel)
                         })
