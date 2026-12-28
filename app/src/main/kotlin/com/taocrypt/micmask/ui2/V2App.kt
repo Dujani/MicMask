@@ -1746,10 +1746,11 @@ private fun F0Algo(vm: MainViewModel) {
     // 删除前二次确认（12-20 用户要求，与「删除高频补全模型」一致）
     var delAsk by remember { mutableStateOf(false) }
     var aDelAsk by remember { mutableStateOf(false) }
-    if (have && !busy) Text(tr("删除 FCPE 模型"), Modifier.padding(top = 4.dp).clip(RoundedCornerShape(6.dp)).clickable {
+    // 12-28 用户要求：删除按钮只在选中对应算法时出现
+    if (algo == "fcpe" && have && !busy) Text(tr("删除 FCPE 模型"), Modifier.padding(top = 4.dp).clip(RoundedCornerShape(6.dp)).clickable {
         delAsk = true
     }.padding(vertical = 4.dp), fontSize = 13.sp, color = MiuixTheme.colorScheme.primary)
-    if (aHave && !aBusy) Text(tr("删除 AstraF0 模型"), Modifier.padding(top = 4.dp).clip(RoundedCornerShape(6.dp)).clickable {
+    if (algo == "astraf0" && aHave && !aBusy) Text(tr("删除 AstraF0 模型"), Modifier.padding(top = 4.dp).clip(RoundedCornerShape(6.dp)).clickable {
         aDelAsk = true
     }.padding(vertical = 4.dp), fontSize = 13.sp, color = MiuixTheme.colorScheme.primary)
     if (delAsk) top.yukonga.miuix.kmp.window.WindowDialog(show = true, title = tr("删除 FCPE 模型"), onDismissRequest = { delAsk = false }) {
