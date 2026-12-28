@@ -111,7 +111,7 @@ object VocalSep {
 
     /**
      * test5（用户 12-28）：官方资源里两个分离模型压缩包的文件名（界面说明里提到；导入按内容校验，任何名字、旧名字
-     * MicMask-人声分离模型.zip / nvs-p-v5-model.zip 都能导入）。英文界面说明里写成 MicMask-VocalSep-Standard.zip / MicMask-VocalSep-HQ.zip。
+     * MicMask-人声分离模型.zip / nvs-p-v5-model.zip 都能导入）。test6 起英文界面也写网盘里的真实文件名（不另起英文名）。
      */
     const val ZIP_STD = "MicMask-人声分离模型-标准.zip"
     const val ZIP_HQ = "MicMask-人声分离模型-高质量.zip"

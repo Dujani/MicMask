@@ -63,6 +63,7 @@ class DownloadNetTest {
         assertEquals("UnknownHostException", DownloadNetRules.netCauseName(java.io.IOException("x", java.net.UnknownHostException("modelscope.ai"))))
         assertEquals(null, DownloadNetRules.netCauseName(java.io.IOException("a.onnx 校验不一致")))
         assertEquals("人声分离", DownloadNetRules.topicName(11))
-        for (t in listOf(0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11)) assertTrue("topic $t 应有名字", DownloadNetRules.topicName(t) != "未知")
+        assertEquals("高质量人声分离", DownloadNetRules.topicName(12))
+        for (t in listOf(0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12)) assertTrue("topic $t 应有名字", DownloadNetRules.topicName(t) != "未知")
     }
 }

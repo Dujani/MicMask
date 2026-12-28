@@ -110,10 +110,10 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
     }
     // 阶段 B12：导入没选文件 / 选错时的弹窗
     val importHelp by vm.importHelp.collectAsState()
-    importHelp?.let { h -> ImportHelpDialog(h.what, h.msg, onHqDownload = { vm.vsepHqDownload() }) { vm.importHelp.value = null } }
+    importHelp?.let { h -> ImportHelpDialog(h.what, h.msg) { vm.importHelp.value = null } }
     var vsepDel by remember { mutableStateOf(false) }
     // 分离质量「高质量」：导入 nvs-p-v5.pte（或装着它的 zip）、删除确认
-    // test5：没选文件也弹窗（和标准档一样，高质量档的说明 + 「下载模型」）
+    // test5：没选文件也弹窗（test6 起和标准档同一套按钮：打开资源下载页 #vocal-sep / 去腾讯频道 / 取消）
     val vsepHqPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
         if (u != null) vm.vsepHqImport(u) else vm.importNoPick(MainViewModel.ImportHelp.VSEP_HQ)
     }

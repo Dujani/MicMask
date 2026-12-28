@@ -1237,11 +1237,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun vsepHqDownload() {
         if (VocalSepStore.ready(ctx, micmask.core.VocalSep.HQ) || _state.value.vsepHqBusy != null) return
         // test4：和标准档完全一样先过仓库门槛（没启用仓库 → 提示去设置 / 官网资源下载页，不下载、不直连 GitHub；都不是官方仓库 → 提示，点「仍然下载」才继续）
-        if (noRepoBlock("高质量人声分离模型", topic = com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_VOCALSEP) { vsepHqDownload() }) return
+        if (noRepoBlock("高质量人声分离模型", topic = com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_VOCALSEP_HQ) { vsepHqDownload() }) return
         vsepHqCancel = false
         _state.value = _state.value.copy().let { __u -> __u.copy(fv = __u.fv.copy(vsepHqBusy = tr("准备下载…"))) }
         viewModelScope.launch(Dispatchers.IO) {
-            com.taocrypt.micmask.repo.DownloadService.start(ctx, tr("高质量人声分离模型"), com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_VOCALSEP)
+            com.taocrypt.micmask.repo.DownloadService.start(ctx, tr("高质量人声分离模型"), com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_VOCALSEP_HQ)
             try {
                 VocalSepStore.download(ctx, mvxRepos(), micmask.core.VocalSep.HQ) { p ->
                     if (vsepHqCancel) throw java.util.concurrent.CancellationException(tr("已取消"))
@@ -1253,7 +1253,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (t: Throwable) {
                 if (t is java.util.concurrent.CancellationException) { L.i("人声分离：高质量模型下载已取消"); _state.value = _state.value.copy(toast = tr("已取消下载")).let { __u -> __u.copy(fv = __u.fv.copy(vsepHqBusy = null)) } }
                 else { L.e("人声分离：高质量模型下载失败", t); _state.value = _state.value.copy(
-                    toast = tr("高质量人声分离模型下载失败：{0}", t.message ?: t.javaClass.simpleName) + dlFailNote(t, com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_VOCALSEP)).let { __u -> __u.copy(fv = __u.fv.copy(vsepHqBusy = null)) } }
+                    toast = tr("高质量人声分离模型下载失败：{0}", t.message ?: t.javaClass.simpleName) + dlFailNote(t, com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_VOCALSEP_HQ)).let { __u -> __u.copy(fv = __u.fv.copy(vsepHqBusy = null)) } }
             } finally { com.taocrypt.micmask.repo.DownloadService.stop(ctx) }
         }
     }
@@ -1267,7 +1267,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val err = runCatching { VocalSepStore.import(ctx, uri, nm, micmask.core.VocalSep.HQ) }.getOrElse { L.e("人声分离：高质量模型导入失败", it); tr("导入失败：{0}", it.message ?: it.javaClass.simpleName) }
             syncHqReady()
             _state.value = _state.value.copy(toast = if (err == null) tr("高质量人声分离模型已导入") else null).let { __u -> __u.copy(fv = __u.fv.copy(vsepHqBusy = null)) }
-            // test5：和标准档一样，格式不对、校验不过时弹窗（高质量档的说明 + 「下载模型」）
+            // test5：和标准档一样，格式不对、校验不过时弹窗（test6 起按钮同标准档：打开资源下载页 #vocal-sep + 取消）
             if (err != null) { L.i("人声分离：高质量模型导入没成功，弹窗提示（$err）"); importHelp.value = ImportHelp(ImportHelp.VSEP_HQ, err) }
         }
     }
@@ -3820,7 +3820,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             com.taocrypt.micmask.repo.DownloadNetHint.noRepo(kind, topic)
         } else {
             // 阶段 B13（用户 12-23 16:10）：人声分离用自己的说法（原来统一写「可能缺基础模型 / MeanVC2 文件」）
-            val miss = if (topic == com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_VOCALSEP) "这个仓库里可能没有人声分离模型" else "可能缺基础模型 / MeanVC2 文件"
+            val miss = if (topic == com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_VOCALSEP) "这个仓库里可能没有人声分离模型"
+                else if (topic == com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_VOCALSEP_HQ) "这个仓库里可能没有高质量人声分离模型 nvs-p-v5" else "可能缺基础模型 / MeanVC2 文件"
             L.w("$what：已启用 ${mvxRepos().size} 个仓库但都不是官方仓库（地址不含 Taocrypt/MicMask），$miss，先提示")
             com.taocrypt.micmask.repo.DownloadNetHint.noOfficial(kind, topic) {
                 noOfficialAck = true
