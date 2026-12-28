@@ -1227,9 +1227,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return r
     }
     @Volatile private var vsepHqCancel = false
-    /** 下载高质量模型 nvs-p-v5：先上游发布页原文件，失败再试已启用的模型仓库（校验内置大小 + SHA-256） */
+    /** 下载高质量模型 nvs-p-v5：和标准档一样先过 noRepoBlock，再按已启用的模型仓库依次试，都失败才经 GitHub 镜像试上游原文件（校验内置大小 + SHA-256，[VocalSepSources] / [VocalSepMirror]） */
     fun vsepHqDownload() {
         if (VocalSepStore.ready(ctx, micmask.core.VocalSep.HQ) || _state.value.vsepHqBusy != null) return
+        // test4：和标准档完全一样先过仓库门槛（没启用仓库 → 提示去设置 / 官网资源下载页，不下载、不直连 GitHub；都不是官方仓库 → 提示，点「仍然下载」才继续）
+        if (noRepoBlock("高质量人声分离模型", topic = com.taocrypt.micmask.repo.DownloadNetHint.TOPIC_VOCALSEP) { vsepHqDownload() }) return
         vsepHqCancel = false
         _state.value = _state.value.copy().let { __u -> __u.copy(fv = __u.fv.copy(vsepHqBusy = tr("准备下载…"))) }
         viewModelScope.launch(Dispatchers.IO) {

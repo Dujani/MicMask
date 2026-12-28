@@ -28,8 +28,12 @@ import java.io.File
  *
  * 高质量档（[VocalSep.HQ] = nvs-p-v5.pte，109,215,552 字节）：同一目录，校验标记 .ok-nvs-p-v5.json，ExecuTorch 直接读原文件，不需要模板。
  * 权重是 **CC BY-NC-SA 4.0**（NeriPlayer 作者 cwuom，派生自 Apache-2.0 的 musetric 学生模型），不得商用，**不进 APK、不进仓库**。
- * 下载先试上游发布页原文件（[HQ_URL]），失败再按标准档的方式试已启用的模型仓库（vocalsep/hashes.json 里 path = nvs-p-v5.pte 或 role = vocalsep-hq 的一项，
- * 仓库原样转载时须附 NOTICE），也能导入本地 .pte 或装着它的 zip；都按内置大小 + SHA-256 校验。
+ * 下载和标准档完全一样：界面先过 MainViewModel.noRepoBlock（没启用仓库 → 提示去模型仓库设置 / 官网资源下载页，不下载；都不是官方仓库 → 提示，
+ * 用户点「仍然下载」才继续），然后按已启用的模型仓库依次试（vocalsep/hashes.json 里 path = nvs-p-v5.pte 或 role = vocalsep-hq 的一项；
+ * CNB 是 27 段 parts、魔搭是单文件 url，仓库原样转载时附 NOTICE）；仓库全部失败后才试上游 GitHub 发布页原文件（[HQ_URL]），
+ * 这一步和 App 更新一样走 GitHub 镜像（[Updater.plan] 排出的 base 依次试，[VocalSepMirror]）。顺序见 [VocalSepSources]。
+ * test4 以前是先试 GitHub 直连，国内网络解析失败 / SSL 断开白白重试约 20 s。
+ * 也能导入本地 .pte 或装着它的 zip；都按内置大小 + SHA-256 校验。
  * 下面不带模型参数的函数都是标准档（老代码不变）。
  */
 object VocalSepStore {
@@ -145,6 +149,8 @@ object VocalSepStore {
                 c.disconnect(); u = java.net.URL(u, loc); return@repeat
             }
             if (code != 200 && code != 206) { c.disconnect(); throw java.io.IOException("HTTP $code：${u.host}") }
+            // test4：GitHub 镜像出错时常回 200 + 网页（错误页 / 验证页），当失败处理（不重试，换下一个来源）
+            if (VocalSepMirror.isHtml(c.contentType)) { c.disconnect(); throw VocalSepMirror.HtmlPage(u.host ?: "") }
             val len = if (c.contentEncoding == null) c.contentLengthLong else -1L
             return@Http PartFetch.Resp(code, c.inputStream.buffered(1 shl 16), len) { c.disconnect() }
         }
@@ -159,64 +165,71 @@ object VocalSepStore {
     fun download(ctx: Context, repos: List<String>, progress: (Float) -> Unit) = download(ctx, repos, VocalSep.STD, progress)
 
     /**
-     * 按档下载。标准档同上；高质量档先从上游发布页原文件 [HQ_URL] 下（跟随 GitHub 的重定向，分段续传，整体校验内置大小 + SHA-256），
-     * 失败再依次试 [repos]（照标准档：vocalsep/hashes.json 里的 nvs-p-v5.pte 一项）。
+     * 按档下载，来源顺序见 [VocalSepSources.order]：已启用的仓库依次试（vocalsep/hashes.json）；高质量档仓库全部失败后再试上游 GitHub 原文件
+     * [HQ_URL]，按 [Updater.plan]（用户镜像优先；「始终直连」只直连；否则测速排序）逐个 base 试（[VocalSepMirror]），每个 base 分段续传、
+     * 整体校验内置大小 + SHA-256，镜像回网页算失败换下一个。没有启用仓库时不下载（标准档、高质量档一样，界面已由 noRepoBlock 拦下）。错误按 [RepoFailures] 合并。
      */
     fun download(ctx: Context, repos: List<String>, m: VocalSep.Model, progress: (Float) -> Unit) {
         if (ready(ctx, m)) { progress(1f); return }
+        val hq = m != VocalSep.STD
+        val order = VocalSepSources.order(repos, hq)
+        if (order.isEmpty()) throw java.io.IOException(tr("没有启用的模型仓库"))
         val errs = ArrayList<Pair<String, Throwable>>()
         val fetch = PartFetch(http, log = { L.i(it) }, onBytes = { n -> DownloadNetHint.bytes(n) })
-        if (m != VocalSep.STD) {
+        val label = if (hq) "人声分离高质量" else "人声分离"
+        val nRepo = order.count { it != VocalSepSources.GITHUB }
+        for ((ri, src) in order.withIndex()) {
+            val gh = src == VocalSepSources.GITHUB
             val r = runCatching {
                 val dst = model(ctx, m).also { f -> f.parentFile?.mkdirs() }
-                L.i("人声分离：下载高质量模型 ${m.file} ${m.size shr 20}MB（上游发布页 ${HQ_URL.substringAfter("://").substringBefore('/')}）")
-                okFile(ctx, m).delete()
-                fetch.fetch("人声分离高质量", listOf(HQ_URL), dlDir(ctx, m), dst, m.size, m.sha256) { b -> progress((b.toFloat() / m.size).coerceAtMost(1f)) }
-                if (dst.length() != m.size) { dst.delete(); throw java.io.IOException(tr("{0} 下载不完整（文件长度不符），请重新下载", dst.name)) }
-                markOk(ctx, m)
-                L.i("人声分离：高质量模型下载完成并校验通过（上游发布页）")
-            }
-            if (r.isSuccess) { progress(1f); return }
-            val e = r.exceptionOrNull()!!
-            if (e is java.util.concurrent.CancellationException || e is InterruptedException) throw e
-            L.w("人声分离：上游发布页下载失败（${if (DownloadNetRules.isNetwork(e)) "网络问题" else "非网络"}，${e.javaClass.simpleName}）：${e.message}" +
-                if (repos.isNotEmpty()) "，改试已启用的模型仓库" else "")
-            errs += "github.com" to e
-            if (repos.isEmpty()) throw RepoFailures.combine(errs)
-        }
-        if (repos.isEmpty()) throw java.io.IOException(tr("没有启用的模型仓库"))
-        for ((ri, repo) in repos.withIndex()) {
-            val r = runCatching {
-                val hu = hashesUrl(repo)
-                // 清单也按网络问题重试（最多 3 次，退避同分段）；「仓库里没有」（404）不重试
-                var txt: String? = null; var k = 0
-                while (txt == null) {
-                    try { txt = get(hu) } catch (e: java.io.IOException) {
-                        if (!PartFetch.retryable(e) || k >= PartFetch.RETRIES) throw e
-                        k++; L.i("人声分离：读清单第 $k/${PartFetch.RETRIES} 次重试（${e.javaClass.simpleName}：${e.message}）")
-                        Thread.sleep(PartFetch.BACKOFF_MS[k - 1])
+                val parts: List<String>
+                val where: String
+                if (gh) {
+                    // 已启用的仓库都失败，最后试上游 GitHub 原文件：和 App 更新一样按镜像计划逐个 base 试
+                    val bases = kotlinx.coroutines.runBlocking { com.taocrypt.micmask.update.Updater.plan(ctx, HQ_URL) }
+                    L.i("人声分离：已启用的 $nRepo 个仓库都失败，最后试上游 GitHub 发布页原文件 ${m.file} ${m.size shr 20}MB，" +
+                        "镜像计划 ${bases.joinToString(" → ") { VocalSepMirror.name(it) }}")
+                    okFile(ctx, m).delete()
+                    VocalSepMirror.tryBases(bases, HQ_URL, log = { L.i(it) }) { url ->
+                        fetch.fetch(label, listOf(url), dlDir(ctx, m), dst, m.size, m.sha256) { b -> progress((b.toFloat() / m.size).coerceAtMost(1f)) }
+                        if (dst.length() != m.size) { dst.delete(); throw java.io.IOException(tr("{0} 下载不完整（文件长度不符），请重新下载", dst.name)) }
                     }
+                    markOk(ctx, m)
+                    L.i("人声分离：高质量模型下载完成并校验通过（上游 GitHub 发布页）")
+                    return@runCatching
+                } else {
+                    val hu = hashesUrl(src)
+                    // 清单也按网络问题重试（最多 3 次，退避同分段）；「仓库里没有」（404）不重试
+                    var txt: String? = null; var k = 0
+                    while (txt == null) {
+                        try { txt = get(hu) } catch (e: java.io.IOException) {
+                            if (!PartFetch.retryable(e) || k >= PartFetch.RETRIES) throw e
+                            k++; L.i("人声分离：读清单第 $k/${PartFetch.RETRIES} 次重试（${e.javaClass.simpleName}：${e.message}）")
+                            Thread.sleep(PartFetch.BACKOFF_MS[k - 1])
+                        }
+                    }
+                    val it = pick(JSONObject(txt), m)
+                    parts = it.optJSONArray("parts")?.let { a -> List(a.length()) { i -> VoicePreview.resolve(hu, a.getString(i)) } }
+                        ?: listOf(VoicePreview.resolve(hu, it.getString("url")))
+                    where = "${hu.substringAfter("://").substringBefore('/')}，第 ${ri + 1}/$nRepo 个仓库"
                 }
-                val it = pick(JSONObject(txt), m)
-                val parts = it.optJSONArray("parts")?.let { a -> List(a.length()) { i -> VoicePreview.resolve(hu, a.getString(i)) } }
-                    ?: listOf(VoicePreview.resolve(hu, it.getString("url")))
-                val dst = model(ctx, m).also { f -> f.parentFile?.mkdirs() }
-                L.i("人声分离：下载 ${m.file} ${m.size shr 20}MB（${parts.size} 段，${hu.substringAfter("://").substringBefore('/')}，第 ${ri + 1}/${repos.size} 个仓库）")
+                L.i("人声分离：下载${if (hq) "高质量模型" else ""} ${m.file} ${m.size shr 20}MB（${parts.size} 段，$where）")
                 okFile(ctx, m).delete()
-                fetch.fetch(if (m == VocalSep.STD) "人声分离" else "人声分离高质量", parts, dlDir(ctx, m), dst, m.size, m.sha256) { b -> progress((b.toFloat() / m.size).coerceAtMost(1f)) }
+                fetch.fetch(label, parts, dlDir(ctx, m), dst, m.size, m.sha256) { b -> progress((b.toFloat() / m.size).coerceAtMost(1f)) }
                 // 拼接后已整体校验 size + sha256；再按内置值核一次大小（防清单被改）
                 if (dst.length() != m.size) { dst.delete(); throw java.io.IOException(tr("{0} 下载不完整（文件长度不符），请重新下载", dst.name)) }
                 markOk(ctx, m)
-                L.i("人声分离：模型下载完成并校验通过（$hu）")
+                L.i("人声分离：${if (hq) "高质量" else ""}模型下载完成并校验通过（${if (gh) "上游 GitHub 发布页" else hashesUrl(src)}）")
             }
             if (r.isSuccess) { progress(1f); return }
             val e = r.exceptionOrNull()!!
             if (e is java.util.concurrent.CancellationException || e is InterruptedException) throw e
             val why = e.message ?: e.javaClass.simpleName
             val net = DownloadNetRules.isNetwork(e)
-            L.w("人声分离：仓库 $repo 下载失败（${if (net) "网络问题" else "非网络"}，${e.javaClass.simpleName}）：$why" +
-                if (ri + 1 < repos.size) "，换下一个启用的仓库" else "")
-            errs += repo.substringAfter("://").take(40) to e
+            val next = order.getOrNull(ri + 1)
+            L.w("人声分离：${if (gh) "上游 GitHub 发布页（直连和镜像都试过）" else "仓库 $src"} 下载失败（${if (net) "网络问题" else "非网络"}，${e.javaClass.simpleName}）：$why" +
+                when { next == null -> ""; next == VocalSepSources.GITHUB -> "，已启用的仓库都失败，最后试上游 GitHub 发布页"; else -> "，换下一个启用的仓库" })
+            errs += (if (gh) "github.com" else src.substringAfter("://").take(40)) to e
         }
         throw RepoFailures.combine(errs)
     }
@@ -260,5 +273,53 @@ object VocalSepStore {
         markOk(ctx, m)
         L.i("人声分离：导入 $name 校验通过（${m.id}，${n shr 20} MB${if (isZip) "，来自 zip" else ""}）")
         return null
+    }
+}
+
+/**
+ * test4：人声分离模型下载来源的顺序（纯逻辑，单测 VocalSepSourcesTest）。已启用的模型仓库按设置里的顺序；高质量档在仓库后面加
+ * 上游 GitHub 原文件 [GITHUB]（最后一个备选）。没有启用仓库时为空（两档一样；界面先由 noRepoBlock 拦下，这里兜底报「没有启用的模型仓库」）。
+ */
+object VocalSepSources {
+    /** 代表上游 GitHub 发布页原文件（[VocalSepStore.HQ_URL]，经 GitHub 镜像）的占位 */
+    const val GITHUB = "github:upstream"
+
+    fun order(repos: List<String>, hq: Boolean): List<String> = if (hq && repos.isNotEmpty()) repos + GITHUB else repos
+}
+
+/**
+ * test4：高质量档最后备选（上游 GitHub 原文件）经 GitHub 镜像下载，和 App 更新同一套：base 顺序由 [com.taocrypt.micmask.update.Updater.plan] 给
+ * （null = 直连），地址用 [com.taocrypt.micmask.update.Updater.mirrorUrl] 拼。纯逻辑部分单测 VocalSepMirrorTest。
+ */
+object VocalSepMirror {
+    /** 镜像回了网页（错误页 / 验证页），不是模型文件 */
+    class HtmlPage(host: String) : java.io.IOException("$host 返回了网页而不是模型文件")
+
+    fun isHtml(contentType: String?): Boolean = contentType?.trim()?.lowercase()?.startsWith("text/html") == true
+
+    /** 日志里的名字：直连 / 镜像主机名 */
+    fun name(base: String?): String = if (base == null) "GitHub 直连" else runCatching { java.net.URI(base).host }.getOrNull() ?: base
+
+    /**
+     * 按 [bases] 顺序逐个试：[attempt] 收到拼好的地址，正常返回即成功；抛异常记一行日志换下一个（取消、中断直接抛出）。
+     * 全部失败按 [RepoFailures.combine] 合并（有一个是网络问题就按网络问题报）。
+     */
+    fun <T> tryBases(bases: List<String?>, gh: String, log: (String) -> Unit, attempt: (String) -> T): T {
+        require(bases.isNotEmpty())
+        val errs = ArrayList<Pair<String, Throwable>>()
+        for ((i, b) in bases.withIndex()) {
+            val url = com.taocrypt.micmask.update.Updater.mirrorUrl(b, gh)
+            try {
+                val r = attempt(url)
+                log("人声分离：GitHub 原文件经 ${name(b)} 下载成功（第 ${i + 1}/${bases.size} 个来源）")
+                return r
+            } catch (e: Throwable) {
+                if (e is java.util.concurrent.CancellationException || e is InterruptedException) throw e
+                log("人声分离：GitHub 原文件经 ${name(b)} 失败（${e.javaClass.simpleName}：${e.message?.take(120)}）" +
+                    if (i + 1 < bases.size) "，换下一个" else "，来源都试完了")
+                errs += name(b) to e
+            }
+        }
+        throw RepoFailures.combine(errs)
     }
 }
