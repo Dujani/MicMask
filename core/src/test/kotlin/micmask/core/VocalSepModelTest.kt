@@ -165,4 +165,18 @@ class VocalSepModelTest {
         // 高质量档目标 ≥ 60 dB；标准档维持原有 iSTFT（不丢 DC 虚部，输出逐位不变），2026-12-27 回放实测 60.0 dB，下限放到 59.5 dB
         assertTrue("人声 SNR $s", s >= if (m.exactC2r) 60.0 else 59.5)
     }
+
+    /** test5：官方压缩包名（界面说明用）与选错档的识别（压缩包按内容认，名字不限） */
+    @Test fun zipNamesAndWrongTier() {
+        assertEquals("MicMask-人声分离模型-标准.zip", VocalSep.zipName(VocalSep.STD))
+        assertEquals("MicMask-人声分离模型-高质量.zip", VocalSep.zipName(VocalSep.HQ))
+        // 标准档导入器选了高质量压缩包（新名、旧名 nvs-p-v5-model.zip 都一样，只看条目）
+        assertEquals(VocalSep.HQ, VocalSep.otherTier(VocalSep.STD, listOf("nvs-p-v5/", "nvs-p-v5/nvs-p-v5.pte", "nvs-p-v5-NOTICE.txt")))
+        assertEquals(VocalSep.STD, VocalSep.otherTier(VocalSep.HQ, listOf("nvs-m-v1/nvs-m-v1.pte", "NOTICE.txt")))
+        assertNull(VocalSep.otherTier(VocalSep.STD, listOf("foo/bar.pte", "readme.txt")))
+        // 直接选 .pte：大小正好是另一档
+        assertEquals(VocalSep.HQ, VocalSep.otherTier(VocalSep.STD, size = VocalSep.HQ.size))
+        assertEquals(VocalSep.STD, VocalSep.otherTier(VocalSep.HQ, size = VocalSep.STD.size))
+        assertNull(VocalSep.otherTier(VocalSep.STD, size = 12345L))
+    }
 }

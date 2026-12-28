@@ -242,7 +242,15 @@ object VocalSepStore {
      */
     fun import(ctx: Context, uri: Uri, name: String): String? = import(ctx, uri, name, VocalSep.STD)
 
-    /** 按档导入：.pte 直接校验；zip 找里面名为 [VocalSep.Model.file] 的条目 */
+    /** test5：选成另一档 [o] 的模型时给用户看的说明（[zip] = 选的是压缩包） */
+    private fun wrongTier(name: String, o: VocalSep.Model, zip: Boolean): String = when {
+        o.id == VocalSep.HQ.id && zip -> tr("压缩包里没有 nvs-m-v1.pte，里面是高质量档的 nvs-p-v5.pte。请把「分离质量」切到「高质量」，再用那里的「导入模型文件」导入")
+        o.id == VocalSep.HQ.id -> tr("{0} 是高质量档的 nvs-p-v5 模型。请把「分离质量」切到「高质量」，再用那里的「导入模型文件」导入", name)
+        zip -> tr("压缩包里没有 nvs-p-v5.pte，里面是标准档的 nvs-m-v1.pte。标准档模型请用「分离人声和伴奏」下面的「导入模型文件」导入（已经装好的不用再导入）")
+        else -> tr("{0} 是标准档的 nvs-m-v1 模型。标准档模型请用「分离人声和伴奏」下面的「导入模型文件」导入（已经装好的不用再导入）", name)
+    }
+
+    /** 按档导入：.pte 直接校验；zip 找里面名为 [VocalSep.Model.file] 的条目（压缩包名不限，官方名见 [VocalSep.zipName]） */
     fun import(ctx: Context, uri: Uri, name: String, m: VocalSep.Model): String? {
         val d = dir(ctx).apply { mkdirs() }
         val tmp = File(d, m.file + ".import.part"); tmp.delete()
@@ -254,15 +262,23 @@ object VocalSepStore {
             ctx.contentResolver.openInputStream(uri)?.use { input ->
                 if (isZip) {
                     val z = java.util.zip.ZipInputStream(input.buffered(1 shl 16))
+                    val seen = ArrayList<String>()
                     var e = z.nextEntry
-                    while (e != null && !(e.name.substringAfterLast('/') == m.file && !e.isDirectory)) e = z.nextEntry
-                    if (e == null) return tr("压缩包里没有 {0}", m.file)
+                    while (e != null && !(e.name.substringAfterLast('/') == m.file && !e.isDirectory)) { seen += e.name; e = z.nextEntry }
+                    if (e == null) {
+                        // test5：按内容认，文件名不限；选成另一档的压缩包时说清楚到哪里导入
+                        val o = VocalSep.otherTier(m, seen)
+                        L.w("人声分离：导入 $name 里没有 ${m.file}（${seen.size} 个条目${if (o != null) "，有另一档的 ${o.file}" else ""}；" +
+                            "官方压缩包名 ${VocalSep.zipName(m)}，按内容校验，名字不限）")
+                        return if (o != null) wrongTier(name, o, true) else tr("压缩包里没有 {0}", m.file)
+                    }
                     tmp.outputStream().buffered(1 shl 20).use { o -> Mv2Import.copyHash(z, o) }
                 } else tmp.outputStream().buffered(1 shl 20).use { o -> Mv2Import.copyHash(input, o) }
             } ?: return tr("无法读取所选文件")
         } catch (t: Throwable) { tmp.delete(); L.e("人声分离：导入读取失败", t); return tr("导入失败：{0}", t.message ?: t.javaClass.simpleName) }
         when (m.check(n, sha)) {
             "size" -> { tmp.delete(); L.w("人声分离：导入 $name 大小不符（$n 字节，要 ${m.id}）")
+                VocalSep.otherTier(m, size = if (isZip) null else n)?.let { return wrongTier(name, it, false) }
                 return tr("{0} 大小不对（{1} 字节，应为 {2} 字节），不是 {3} 模型或已损坏", name, n, m.size, m.id) }
             "sha" -> { tmp.delete(); L.w("人声分离：导入 $name sha256 不符（${sha.take(12)}…，要 ${m.id}）")
                 return tr("{0} 内容校验不符（SHA-256 不同），不是原版 {1} 模型或已损坏", name, m.id) }
@@ -271,7 +287,7 @@ object VocalSepStore {
         okFile(ctx, m).delete(); dst.delete()
         if (!tmp.renameTo(dst)) { tmp.delete(); return tr("改名失败：{0}", dst.name) }
         markOk(ctx, m)
-        L.i("人声分离：导入 $name 校验通过（${m.id}，${n shr 20} MB${if (isZip) "，来自 zip" else ""}）")
+        L.i("人声分离：导入 $name 校验通过（${m.id}，${n shr 20} MB${if (isZip) "，来自 zip" + (if (name != VocalSep.zipName(m)) "，官方压缩包名为 ${VocalSep.zipName(m)}，按内容校验不限名字" else "") else ""}）")
         return null
     }
 }

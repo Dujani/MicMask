@@ -1198,9 +1198,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * 阶段 B12（用户 12-23 15:02）：导入 SVC 模型 / 人声分离模型时没选文件或选错（格式不对、校验不过）的弹窗。
      * [what] = [SVC] / [VSEP]；[msg] = 出错说明，空 = 没选文件。弹窗给「打开资源下载页」（官网 resources/ 顶部，App 里不写网盘地址）
      */
-    class ImportHelp(val what: Int, val msg: String) { companion object { const val SVC = 1; const val VSEP = 2 } }
+    class ImportHelp(val what: Int, val msg: String) { companion object { const val SVC = 1; const val VSEP = 2
+        /** test5：高质量档（nvs-p-v5）导入没选文件 / 选错 */
+        const val VSEP_HQ = 3 } }
     val importHelp = MutableStateFlow<ImportHelp?>(null)
-    fun importNoPick(what: Int) { L.i("导入${if (what == ImportHelp.SVC) " SVC 模型" else "人声分离模型"}：选择器没有选文件，弹窗提示"); importHelp.value = ImportHelp(what, "") }
+    fun importNoPick(what: Int) {
+        L.i("导入${when (what) { ImportHelp.SVC -> " SVC 模型"; ImportHelp.VSEP_HQ -> "高质量人声分离模型（nvs-p-v5.pte 或 ${micmask.core.VocalSep.ZIP_HQ}）"
+            else -> "人声分离模型（nvs-m-v1.pte 或 ${micmask.core.VocalSep.ZIP_STD}）" }}：选择器没有选文件，弹窗提示")
+        importHelp.value = ImportHelp(what, "")
+    }
     fun vsepSizeMb(): Long = VocalSepStore.sizeBytes(ctx) shr 20
     fun vsepDelete() { VocalSepStore.delete(ctx); syncSepReady(); _state.value = _state.value.copy(toast = tr("已删除人声分离模型")) }
 
@@ -1260,7 +1266,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             val err = runCatching { VocalSepStore.import(ctx, uri, nm, micmask.core.VocalSep.HQ) }.getOrElse { L.e("人声分离：高质量模型导入失败", it); tr("导入失败：{0}", it.message ?: it.javaClass.simpleName) }
             syncHqReady()
-            _state.value = _state.value.copy(toast = err ?: tr("高质量人声分离模型已导入")).let { __u -> __u.copy(fv = __u.fv.copy(vsepHqBusy = null)) }
+            _state.value = _state.value.copy(toast = if (err == null) tr("高质量人声分离模型已导入") else null).let { __u -> __u.copy(fv = __u.fv.copy(vsepHqBusy = null)) }
+            // test5：和标准档一样，格式不对、校验不过时弹窗（高质量档的说明 + 「下载模型」）
+            if (err != null) { L.i("人声分离：高质量模型导入没成功，弹窗提示（$err）"); importHelp.value = ImportHelp(ImportHelp.VSEP_HQ, err) }
         }
     }
     fun vsepHqSizeMb(): Long = VocalSepStore.sizeBytes(ctx, micmask.core.VocalSep.HQ) shr 20

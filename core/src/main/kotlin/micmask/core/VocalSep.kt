@@ -109,6 +109,27 @@ object VocalSep {
     val MODELS = listOf(STD, HQ)
     fun model(id: String): Model? = MODELS.firstOrNull { it.id == id }
 
+    /**
+     * test5（用户 12-28）：官方资源里两个分离模型压缩包的文件名（界面说明里提到；导入按内容校验，任何名字、旧名字
+     * MicMask-人声分离模型.zip / nvs-p-v5-model.zip 都能导入）。英文界面说明里写成 MicMask-VocalSep-Standard.zip / MicMask-VocalSep-HQ.zip。
+     */
+    const val ZIP_STD = "MicMask-人声分离模型-标准.zip"
+    const val ZIP_HQ = "MicMask-人声分离模型-高质量.zip"
+    fun zipName(m: Model): String = if (m.id == HQ.id) ZIP_HQ else ZIP_STD
+
+    /**
+     * test5：导入时选错档——zip 里没有 [m] 的文件但有另一档的（[zipNames] = 条目名，任意目录），或 .pte 大小正好是另一档的（[size]）→ 另一档；否则 null。
+     * 只用于给出「到另一处导入」的说明，不自动改档导入。
+     */
+    fun otherTier(m: Model, zipNames: Collection<String>? = null, size: Long? = null): Model? {
+        val o = if (m.id == HQ.id) STD else HQ
+        return when {
+            zipNames != null && zipNames.any { it.substringAfterLast('/') == o.file } -> o
+            size != null && size == o.size -> o
+            else -> null
+        }
+    }
+
     fun sha256(f: java.io.File): String {
         val md = java.security.MessageDigest.getInstance("SHA-256")
         f.inputStream().use { i -> val b = ByteArray(1 shl 16); while (true) { val n = i.read(b); if (n < 0) break; md.update(b, 0, n) } }

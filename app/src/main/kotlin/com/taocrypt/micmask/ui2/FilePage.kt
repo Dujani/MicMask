@@ -110,10 +110,13 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
     }
     // 阶段 B12：导入没选文件 / 选错时的弹窗
     val importHelp by vm.importHelp.collectAsState()
-    importHelp?.let { h -> ImportHelpDialog(h.what == MainViewModel.ImportHelp.SVC, h.msg) { vm.importHelp.value = null } }
+    importHelp?.let { h -> ImportHelpDialog(h.what, h.msg, onHqDownload = { vm.vsepHqDownload() }) { vm.importHelp.value = null } }
     var vsepDel by remember { mutableStateOf(false) }
     // 分离质量「高质量」：导入 nvs-p-v5.pte（或装着它的 zip）、删除确认
-    val vsepHqPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) vm.vsepHqImport(u) }
+    // test5：没选文件也弹窗（和标准档一样，高质量档的说明 + 「下载模型」）
+    val vsepHqPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
+        if (u != null) vm.vsepHqImport(u) else vm.importNoPick(MainViewModel.ImportHelp.VSEP_HQ)
+    }
     var vsepHqDel by remember { mutableStateOf(false) }
     val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) vm.startRecording() else Toast.makeText(ctx, tr("没有麦克风权限，无法录音"), Toast.LENGTH_LONG).show()
