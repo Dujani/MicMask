@@ -24,6 +24,14 @@ import kotlin.math.sqrt
  *    超越函数输出再降到 bf16 精度（悲观假设 HTP 的 Sigmoid / Tanh / Exp 较粗）：SIG5 26.2、SIGTANH 25.8、AS_SPLIT 20.5、TANH 9.2。
  *  → 默认 [DEFAULT] = SIG5 全部 24 处（x·sigmoid(x·(c0 + c1x² + c2x⁴))，[-10,10] 上 minimax 拟合，最大绝对误差 2.6e-5，比 tanh 近似小 18 倍；
  *    负半轴没有 1+erf / 1+tanh 的相消，fp16 下尾部相对精度好；全是 HTP 支持的 Clip / Mul / Add / Sigmoid）。
+ *
+ * test8（真机 test7 诊断 observed，SM8650 / V75 / QNN 2.42.0，整图对原图 ORT CPU，两组样本取最小）：原生 Gelu 15.3（110 ms/窗）、s5 15.3、
+ * sigmoid 三次 15.3、s5 只改 mask 15.4、x·sigmoid(1.702x) 0.9 —— Sigmoid 类写法都和原生 Gelu 一样差；tanh 24.1、A&S sign 23.6、保持 Erf 24.3
+ * （与沙箱 fp16 模拟 24.2 / 23.7 / 24.4 吻合）；**A&S relu 拆分 30.9 dB（211 ms/窗，1348 节点，1 分区 0 CPU 节点）**；mask 头 GELU 留 CPU 31.4，
+ * enc / dual / dec 单独留 CPU 15.3–15.6。inferred：HTP 的 Sigmoid（原生 Gelu 大概也基于它）输出有约 2^-10.5 的绝对误差——沙箱在 fp16 模拟上给
+ * Sigmoid 输出加 2^-10 量化可复现 sigmoid 类 13.7–14.2 / tanh 24.2 / as 30.4 的排序（work/gelu7/sim8.py）；Tanh / Exp 没这么粗。
+ *  → 默认 [DEFAULT] 改为 AS_SPLIT 全部 24 处（只用 Abs / Mul / Add / Reciprocal / Clip / Exp / Relu / Sub）。
+ *    混合变体（[Variant.rest]）给诊断用：as 只改 mask 头、其余原生 Gelu（as-mask）或 tanh（as-mask+t），沙箱 fp16 都 ≈30.4，单窗应接近原生。
  */
 object VocalSepNpuGraph {
     enum class Gelu(val tag: String, val label: String) {
@@ -45,14 +53,24 @@ object VocalSepNpuGraph {
         BRK("brk", "保持 Erf、打断融合"),
     }
 
-    /** [only] = 只改这些区域（[REGIONS] 的键），null = 全部 */
-    class Variant(val gelu: Gelu, val only: Set<String>? = null) {
-        val tag: String get() = gelu.tag + (only?.sorted()?.joinToString("") { "-$it" } ?: "")
+    /**
+     * [only] = 这些区域（[REGIONS] 的键）用 [gelu]，null = 全部；[rest] = 其余区域的写法（test8 混合变体，默认 [Gelu.NATIVE] = 不改）。
+     * 标签：s5、s5-mask、as-mask+t（mask 用 as、其余 tanh）
+     */
+    class Variant(val gelu: Gelu, val only: Set<String>? = null, val rest: Gelu = Gelu.NATIVE) {
+        val tag: String get() = gelu.tag + (only?.sorted()?.joinToString("") { "-$it" } ?: "") + (if (only != null && rest != Gelu.NATIVE) "+${rest.tag}" else "")
+        /** 某区域的 GELU 用哪种写法 */
+        fun kindFor(region: String?): Gelu = if (only == null || region in only) gelu else rest
+        /** 一处都不改（全原生） */
+        val isNative: Boolean get() = gelu == Gelu.NATIVE && (only == null || rest == Gelu.NATIVE)
+        /** 日志用说明（中文原文，界面另用 tr） */
+        val label: String get() = if (isNative) Gelu.NATIVE.label else gelu.label + (only?.let { o ->
+            "（只改 ${o.sorted().joinToString("/")}" + (if (rest != Gelu.NATIVE) "，其余 ${rest.label}" else "，其余原生 Gelu") + "）" } ?: "")
         override fun toString() = tag
     }
 
-    /** test7 正常路径用的 NPU 图 */
-    val DEFAULT = Variant(Gelu.SIG5)
+    /** test8 正常路径用的 NPU 图：A&S relu 拆分，24 处全换（真机 test7 诊断 30.9 dB，单分区）；test7 是 s5（真机 15.3） */
+    val DEFAULT = Variant(Gelu.AS_SPLIT)
 
     /** 区域 → 顶层模块名前缀判断（折叠图节点名 /<模块>/…） */
     val REGIONS = listOf("enc", "dual", "dec", "mask")
@@ -93,8 +111,8 @@ object VocalSepNpuGraph {
 
     /** 改写：返回新模型（节点仍是拓扑序，新常量是内联标量）、改了几处、新增节点数。[Gelu.NATIVE] 原样返回 */
     fun apply(m: OnnxSub.Model, v: Variant): Result {
-        if (v.gelu == Gelu.NATIVE) return Result(m, 0, 0)
-        val gs = gelus(m).filter { v.only == null || it.region in v.only }
+        if (v.isNative) return Result(m, 0, 0)
+        val gs = gelus(m).filter { v.kindFor(it.region) != Gelu.NATIVE }
         val kill = HashSet<Int>(); val at = HashMap<Int, Int>()
         gs.forEachIndexed { i, g -> kill += g.nodes; at[g.nodes.last()] = i }
         val inits = LinkedHashMap(m.inits)
@@ -111,7 +129,7 @@ object VocalSepNpuGraph {
                 out += OnnxSub.Node(out.size, name, t, ins, listOf(res), OnnxSub.nodeBytes(name, t, ins, listOf(res))); added++
                 return res
             }
-            emit(v.gelu, g.x, g.y, ::c, ::op)
+            emit(v.kindFor(g.region), g.x, g.y, ::c, ::op)
         }
         val removed = gs.size * 5
         return Result(OnnxSub.Model(m.head, m.graphName, out, inits, m.inputs, m.outputs, m.valueInfo), gs.size, added - removed)

@@ -72,7 +72,7 @@ internal fun VocalSepNpuDiagDialog(vm: MainViewModel, busy: Boolean, onDismiss: 
                 Text(tr("给开发者定位「分离用 NPU」精度不够的原因用，不影响正常使用，也不改变 NPU 的校验结论。"), fontSize = 14.sp)
                 Text(tr("逐段定位：把分离模型按块截成若干段，每段在 NPU 上编译运行一遍，和 CPU 结果比较，找出误差从哪一段开始变大。"), fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
                 Text(tr("QNN 选项组合：整个模型换几种 NPU 设置各编译运行一次（关掉 fp16 精度、最高优化级别、把 GELU / Softmax / LayerNorm 留在 CPU），比较精度和速度。"), fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
-                Text(tr("GELU 写法与区域：把模型里的 GELU 换成几种写法各编译运行一次，再按区域把 GELU 留在 CPU、把最后的复数乘法放到 CPU，比较精度和速度。"), fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+                Text(tr("GELU 写法与区域：把模型里的 GELU 换成几种写法（含只改掩码部分的混合写法）各编译运行一次，再把掩码部分的 GELU 留在 CPU 作对照，比较精度和速度。"), fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
                 Text(tr("诊断期间不能转换；可以随时停止。编译的临时文件跑完会删除。结果写进日志，跑完后请在日志页导出日志发给开发者。"), fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
                 if (busy) Text(tr("正在转换，等转换结束后再诊断。"), fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
                 TextButton(tr("逐段定位（{0}）", VocalSepNpuDiag.estimate(VocalSepNpuDiag.BLOCKS)), onClick = { pending = VocalSepNpuDiag.BLOCKS }, enabled = !busy,

@@ -27,6 +27,8 @@ import java.io.File
  *
  * test7（test6 真机诊断：逐段 SNR 从 dec1 48 dB 掉到 mask 28、整图 15.3；GELU 切段留 CPU 35.7 dB，其余选项不变）：骁龙 QNN 改用图变体
  * [NPU_VARIANT]（[npuGraph]，GELU 写成 x·sigmoid(五次多项式)，避开 QNN EP gelu_fusion 融成的原生 Gelu），[GRAPH] = 3，结论 tpl 带变体标签。
+ * test8（test7 真机诊断：s5 / 原生 Gelu / 所有 Sigmoid 写法都是 15.3 dB，A&S relu 拆分 30.9 dB 单分区）：默认变体改为 as（[VocalSepNpuGraph.DEFAULT]），
+ * 变体标签进 QNN 上下文名和结论 tpl（_as），test7 的 _s5 结论 / 上下文不再被读到，重新编译校验；[GRAPH] 不变（折叠图不用重做）。
  *
  * 校验：首次用两组固定种子样本窗（[VocalSepNpuCheck.sampleSpec]）和同一进程里的 ORT CPU 比整窗谱 SNR，滞回判定 [VocalSepNpuCheck.verdict]
  * （≥20 dB 启用，<15 dB 禁用）；结论写 .json（带 versionCode，试跑失败的结论跨版本作废，见 [NpuTrialVerdict]），不通过以后直接用 CPU。
@@ -45,7 +47,8 @@ internal object VocalSepNpu {
     /**
      * test7：骁龙 QNN 用的图变体（[VocalSepNpuGraph.DEFAULT]，进 QNN 上下文名和结论的 tpl）。CPU 路径、天玑 LiteRT 仍用原折叠图。
      * 真机 test6 诊断：GELU 留 CPU 35.7 dB、其余设置都是 15.3 dB → QNN EP 把 Erf-GELU 融成的原生 Gelu 精度差，mask 头最关键；
-     * 沙箱 fp16 模拟各写法见 [VocalSepNpuGraph]，选 x·sigmoid(五次多项式)（s5，24 处全换，全是 HTP 支持的算子）
+     * 沙箱 fp16 模拟各写法见 [VocalSepNpuGraph]，选 x·sigmoid(五次多项式)（s5，24 处全换，全是 HTP 支持的算子）。
+     * test8：真机 s5 仍 15.3（HTP Sigmoid 本身精度差），改 as（A&S 7.1.26 relu 拆分，24 处，真机 30.9 dB）
      */
     val NPU_VARIANT: VocalSepNpuGraph.Variant = VocalSepNpuGraph.DEFAULT
     /** 结论 .json 的 tpl：模板标签 + 图变体，二者任一变了都重新校验 */
@@ -57,9 +60,8 @@ internal object VocalSepNpu {
      */
     fun npuGraph(folded: File, v: VocalSepNpuGraph.Variant = NPU_VARIANT): Pair<File, String> {
         val f = File(folded.parentFile, "npu_${v.tag}.onnx")
-        val label = if (v.gelu == VocalSepNpuGraph.Gelu.NATIVE) "原图（GELU 由 QNN 融合成原生 Gelu）"
-            else "GELU 改写为 ${v.gelu.label}" + (v.only?.let { "（只改 ${it.sorted().joinToString("/")}）" } ?: "")
-        if (v.gelu == VocalSepNpuGraph.Gelu.NATIVE) return folded to "图变体 ${v.tag}：$label"
+        val label = if (v.isNative) "原图（GELU 由 QNN 融合成原生 Gelu）" else "GELU 改写为 ${v.label}"
+        if (v.isNative) return folded to "图变体 ${v.tag}：$label"
         if (f.isFile && f.length() > 0) return f to "图变体 ${v.tag}：$label"
         val t0 = System.currentTimeMillis()
         val m = micmask.core.OnnxSub.parse(folded.readBytes())

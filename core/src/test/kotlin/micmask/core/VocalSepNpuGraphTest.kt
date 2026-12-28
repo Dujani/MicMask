@@ -93,6 +93,23 @@ class VocalSepNpuGraphTest {
         assertEquals(1, only.count); assertEquals(listOf("enc"), VocalSepNpuGraph.gelus(only.model).map { it.region })
         assertEquals("s5-mask", only.model.let { VocalSepNpuGraph.Variant(VocalSepNpuGraph.Gelu.SIG5, setOf("mask")).tag })
         assertEquals(m, VocalSepNpuGraph.apply(m, VocalSepNpuGraph.Variant(VocalSepNpuGraph.Gelu.NATIVE)).model)
+        // test8 混合变体：mask 用 as、enc 用 tanh；两处都改，误差按较粗的 tanh
+        val mix = VocalSepNpuGraph.Variant(VocalSepNpuGraph.Gelu.AS_SPLIT, setOf("mask"), VocalSepNpuGraph.Gelu.TANH)
+        assertEquals("as-mask+t", mix.tag)
+        assertEquals("as-mask", VocalSepNpuGraph.Variant(VocalSepNpuGraph.Gelu.AS_SPLIT, setOf("mask")).tag)
+        val rm = VocalSepNpuGraph.apply(m, mix)
+        assertEquals(2, rm.count); assertEquals(0, VocalSepNpuGraph.gelus(rm.model).size)
+        val ops = rm.model.nodes.map { it.op }
+        assertTrue("Relu" in ops && "Tanh" in ops && "Erf" !in ops)
+        val (y, y2) = run(OnnxSub.build(rm.model, rm.model.nodes.indices.toList(), OnnxSub.graphInputs(rm.model), rm.model.outputs, null), x)
+        var e1 = 0.0; var e2 = 0.0
+        for (i in x.indices) { e1 = maxOf(e1, kotlin.math.abs((y[i] - ref[i]).toDouble())); e2 = maxOf(e2, kotlin.math.abs((y2[i] - ref2[i]).toDouble())) }
+        assertTrue("mask(as) $e1", e1 <= 3e-6); assertTrue("enc(tanh) $e2", e2 <= 6e-4)
+        // 节点名 / 输出名不重复
+        val outs = rm.model.nodes.flatMap { it.outputs }; assertEquals(outs.size, outs.toSet().size)
+        // rest 只在指定了 only 时有意义；全原生
+        assertTrue(VocalSepNpuGraph.Variant(VocalSepNpuGraph.Gelu.NATIVE, setOf("mask")).isNative)
+        assertEquals(VocalSepNpuGraph.Gelu.AS_SPLIT, VocalSepNpuGraph.DEFAULT.gelu); assertEquals("as", VocalSepNpuGraph.DEFAULT.tag)
     }
 
     @Test fun complexMul() {
