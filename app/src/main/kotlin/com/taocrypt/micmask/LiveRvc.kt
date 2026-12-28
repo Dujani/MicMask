@@ -228,6 +228,24 @@ class LiveRvc(private val open0: (String) -> Any?) {
         fun f0KindOf(v: Int) = if (v and ASTRA_FLAG != 0) F0_ASTRA else if (v and FCPE_FLAG != 0) F0_FCPE else F0_RMVPE
         fun f0FlagOf(kind: Int) = when (kind) { F0_ASTRA -> ASTRA_FLAG; F0_FCPE -> FCPE_FLAG; else -> 0 }
         fun f0Label(kind: Int) = when (kind) { F0_ASTRA -> "AstraF0"; F0_FCPE -> "FCPE"; else -> "RMVPE" }
+        /**
+         * 音高热切换后改写档位说明：去掉旧的「 · 音高 X」，非 RMVPE 时接在「初筛估算负载 N%（· 串行）」后面；
+         * 「特征 Nms」换成新的特征合计，负载按说明里的合成耗时重算（[featMs] ≤ 0 时不动耗时和负载）。纯字符串，单测 F0RelabelTest
+         */
+        fun relabelF0(sum: String, kind: Int, featMs: Long, blockMs: Int, serial: Boolean): String {
+            var s = sum.replace(Regex(" · 音高 (FCPE|AstraF0|RMVPE)"), "")
+            if (featMs > 0) {
+                s = s.replace(Regex("特征 \\d+ms"), "特征 ${featMs}ms")
+                val syn = Regex("合成 (\\d+)ms").find(s)?.groupValues?.get(1)?.toLongOrNull()
+                if (syn != null && blockMs > 0) {
+                    val load = "%.0f".format((if (serial) syn + featMs else maxOf(syn, featMs)) * 100.0 / blockMs)
+                    s = s.replace(Regex("初筛估算负载 \\d+%"), "初筛估算负载 $load%")
+                }
+            }
+            if (kind == F0_RMVPE) return s
+            val m = Regex("初筛估算负载 \\d+%( · 串行)?").find(s) ?: return s
+            return s.substring(0, m.range.last + 1) + " · 音高 ${f0Label(kind)}" + s.substring(m.range.last + 1)
+        }
         /** 音高算法位（FCPE / AstraF0）：变声中直接热切换，不算进测速配置 */
         const val F0_FLAGS = FCPE_FLAG or ASTRA_FLAG
         /** 延迟高反馈 12-21：声码器设为 NPU 但 NPU 声码器不可用时，档位说明末尾的标记（延迟自检据此不把「换手机」排第一） */
@@ -3030,6 +3048,8 @@ class LiveRvc(private val open0: (String) -> Any?) {
                             if (benchFeatMs > 0) benchFeatMs = (benchFeatMs - f0Ms + ms).coerceAtLeast(1)
                             f0Ms = ms
                             L.i("live 音高算法热切换 → ${nf.name}：用时 ${(System.nanoTime() - t0) / 1_000_000}ms，音高 ${ms}ms，特征合计≈${benchFeatMs}ms")
+                            // 12-28 用户反馈：热切换后档位说明里「音高 X」和特征耗时不跟着变，这里按新算法改写
+                            benchSummary = relabelF0(benchSummary, want, benchFeatMs, BLOCK * 10, serial)
                         }.onFailure { L.e("live 音高算法热切换后测速失败", it) }
                         }
                 } catch (_: java.util.concurrent.RejectedExecutionException) {
