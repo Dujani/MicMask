@@ -1539,7 +1539,7 @@
   "已结束 {0} 个注入进程": "Stopped {0} injector process(es)",
   "已停止注入，真麦克风已还原": "Injection stopped; real microphone restored",
   "停止注入": "Stop injection",
-  "变声停不下来时点这里": "Tap here if the voice changer won't stop",
+  "退出APP后变声停不下来时点这里": "Tap here if the voice changer keeps running after you exit the app",
   "推理卡住，正在重启注入服务…": "Inference got stuck, restarting the injection service…",
   "推理多次卡住，已停止：请在设置里「停止注入」后重试，并导出日志反馈": "Inference got stuck repeatedly and was stopped: use \"Stop injection\" in Settings, try again, and export logs to report it",
   "模型文件损坏：{0}，请从模型仓库重新下载": "Model file is corrupted: {0}. Please download it again from the model repository",

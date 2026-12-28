@@ -81,7 +81,7 @@ const labels = {
   "反馈": "Feedback",
   "发送": "Send",
   "变声": "Voice",
-  "变声停不下来时点这里": "Tap here if the voice changer won't stop",
+  "退出APP后变声停不下来时点这里": "Tap here if the voice changer keeps running after you exit the app",
   "变声模式": "Voice modes",
   "变声设置": "Voice settings",
   "另一模式运行中": "Another mode is running",
