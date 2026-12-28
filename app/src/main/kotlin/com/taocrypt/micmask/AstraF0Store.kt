@@ -16,6 +16,9 @@ import java.io.File
  */
 object AstraF0Store {
     const val FILE = ModelStore.ASTRAF0
+    /** 本地导入时按它认文件（与官方仓库同一份） */
+    const val SIZE = 4_392_090L
+    const val SHA256 = "1031225996741a6a8bbef2169bcf4b75d5077bee1a35163c86f85cd1137c88b8"
 
     /** 仓库里拿不到 AstraF0：[noRepo] = 没添加 / 没启用任何仓库；否则是已启用的仓库清单里都没有 */
     class Missing(val noRepo: Boolean) : java.io.IOException(

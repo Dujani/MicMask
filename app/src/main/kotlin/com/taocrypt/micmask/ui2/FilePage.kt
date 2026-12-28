@@ -378,7 +378,9 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                             if (i == 1 && !vm.astraReady()) { if (vm.hasRepo()) astraAsk = true else vm.astraMiss.value = true }
                             else vm.setFileF0(if (i == 1) "astraf0" else "rmvpe")
                         })
-                    if (astraAsk) AstraF0DownloadDialog(vm, onDismiss = { astraAsk = false }) { ok -> astraHave = ok; if (ok) vm.setFileF0("astraf0") }
+                    val astraPick = rememberPitchPicker(vm, "astraf0") { ok -> if (ok) { astraHave = true; vm.setFileF0("astraf0") } }
+                    PitchImportHelpDialog(vm)
+                    if (astraAsk) AstraF0DownloadDialog(vm, onDismiss = { astraAsk = false }, onImport = astraPick) { ok -> astraHave = ok; if (ok) vm.setFileF0("astraf0") }
                     AstraF0MissDialog(vm)
                     val f0Why = remember(st.fileEngine, qnnHave) { vm.fileNpuF0Why(st, qnnHave) }
                     val f0Ok = f0Why == null && !astraSel

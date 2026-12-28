@@ -82,10 +82,10 @@ internal fun ResourcePageButtons(anchors: List<String>, top: androidx.compose.ui
  * 问一句是不是手上没有，并给一个跳官网资源页对应锚点的按钮（导入模型 → RVC 音色模型；音效包 → 音效包；提取音色选音频 → MeanVC2 音色模型）。
  */
 @Composable
-internal fun NoPickDialog(title: String, anchor: String, onDismiss: () -> Unit) {
+internal fun NoPickDialog(title: String, anchor: String, onDismiss: () -> Unit, desc: String? = null) {
     WindowDialog(show = true, title = title, onDismissRequest = onDismiss) {
-        // 用户 12-16 23:06：加「去腾讯频道」按钮，说明可以去频道的「素材分享」板块找
-        Text(tr("可以去官网资源下载页下载「{0}」，也可以去腾讯频道的「素材分享」板块找，下好后回来再选。", resourceName(anchor)), fontSize = 14.sp)
+        // 用户 12-16 23:06：加「去腾讯频道」按钮，说明可以去频道的「素材分享」板块找。12-28：[desc] 非空时换成写明具体文件的说明（音高模型导入）
+        Text(desc ?: tr("可以去官网资源下载页下载「{0}」，也可以去腾讯频道的「素材分享」板块找，下好后回来再选。", resourceName(anchor)), fontSize = 14.sp)
         ResourcePageButtons(listOf(anchor), top = 12.dp, onOpen = onDismiss)
         val ctx = LocalContext.current
         TextButton(tr("去腾讯频道"), onClick = {

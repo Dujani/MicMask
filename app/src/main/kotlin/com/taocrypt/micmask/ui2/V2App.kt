@@ -1716,6 +1716,10 @@ private fun F0Algo(vm: MainViewModel) {
     var aBusy by remember { mutableStateOf(false) }
     var ask by remember { mutableStateOf(false) }
     var aAsk by remember { mutableStateOf(false) }
+    // 12-28：下载弹窗里的「本地导入」。选择器放在弹窗外（弹窗点按钮就关），结果回来时这里还在
+    val fcpePick = rememberPitchPicker(vm, "fcpe") { ok -> if (ok) { have = true; algo = "fcpe"; vm.setAiF0Algo("fcpe") } }
+    val astraPick = rememberPitchPicker(vm, "astraf0") { ok -> if (ok) { aHave = true; algo = "astraf0"; vm.setAiF0Algo("astraf0") } }
+    PitchImportHelpDialog(vm)
     Text(tr("音高算法"), Modifier.padding(top = 12.dp), fontSize = 14.sp)
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("rmvpe" to "RMVPE", "fcpe" to "FCPE", "astraf0" to "AstraF0").forEach { (v, t) ->
@@ -1771,9 +1775,10 @@ private fun F0Algo(vm: MainViewModel) {
     }
     if (ask) {
         top.yukonga.miuix.kmp.window.WindowDialog(show = true, title = tr("下载 FCPE 音高模型"), onDismissRequest = { ask = false }) {
-            Text(tr("FCPE 需要从已添加的模型仓库额外下载约 15 MB 的模型（MIT 许可，来自 CNChTu/FCPE，由 MicMask 转成 ONNX 并量化），下载后校验完整性，只存在本机。"), fontSize = 14.sp)
+            Text(tr("FCPE 需要从已添加的模型仓库额外下载约 15 MB 的模型（MIT 许可，来自 CNChTu/FCPE，由 MicMask 转成 ONNX 并量化），下载后校验完整性，只存在本机。\n\n已经从官网资源下载页「RVC 基础模型」下好了 fcpe_q8.onnx，也可以点「本地导入」选它。"), fontSize = 14.sp)
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 top.yukonga.miuix.kmp.basic.TextButton(tr("取消"), onClick = { ask = false }, modifier = Modifier.weight(1f))
+                top.yukonga.miuix.kmp.basic.TextButton(tr("本地导入"), onClick = { ask = false; fcpePick() }, modifier = Modifier.weight(1f))
                 top.yukonga.miuix.kmp.basic.TextButton(tr("下载"), onClick = {
                     ask = false; busy = true
                     vm.fcpeDownload { ok -> busy = false; have = ok; if (ok) { algo = "fcpe"; vm.setAiF0Algo("fcpe") } }
@@ -1781,7 +1786,7 @@ private fun F0Algo(vm: MainViewModel) {
             }
         }
     }
-    if (aAsk) AstraF0DownloadDialog(vm, onDismiss = { aAsk = false }, onStart = { aBusy = true }) { ok ->
+    if (aAsk) AstraF0DownloadDialog(vm, onDismiss = { aAsk = false }, onStart = { aBusy = true }, onImport = astraPick) { ok ->
         aBusy = false; aHave = ok; if (ok) { algo = "astraf0"; vm.setAiF0Algo("astraf0") }
     }
     AstraF0MissDialog(vm)

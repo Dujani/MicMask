@@ -4159,6 +4159,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             withContext(Dispatchers.Main) { onDone(ok) }
         }
     }
+    /**
+     * 12-28 用户要求：下载 FCPE / AstraF0 音高模型的弹窗加「本地导入」。[which] = "fcpe" / "astraf0"；[uri] = null 表示选择器没选文件。
+     * 不看文件名，只按内置大小 + sha256 认（与官方仓库同一份文件），认上后存成标准文件名。
+     * 没选文件 / 选错都经 [pitchHelp] 弹窗（没选：和其它导入没选文件同一个弹窗，写明要下载哪个文件；选错：出错说明 + 同样的资源页按钮）。
+     */
+    class PitchHelp(val which: String, val msg: String)
+    private class WrongPitchFile(msg: String) : java.io.IOException(msg)
+    val pitchHelp = MutableStateFlow<PitchHelp?>(null)
+    fun pitchImport(which: String, uri: Uri?, onDone: (Boolean) -> Unit) {
+        val astra = which == "astraf0"
+        val label = if (astra) "AstraF0" else "FCPE"
+        if (uri == null) { L.i("导入 $label 音高模型：选择器没有选文件，弹窗提示"); pitchHelp.value = PitchHelp(which, ""); onDone(false); return }
+        val name = if (astra) AstraF0Store.FILE else FcpeStore.FILE
+        val size = if (astra) AstraF0Store.SIZE else FcpeStore.SIZE
+        val sha = if (astra) AstraF0Store.SHA256 else FcpeStore.SHA256
+        val prog = if (astra) astraProgress else fcpeProgress
+        viewModelScope.launch(Dispatchers.IO) {
+            prog.value = tr("正在导入并校验…")
+            val err = runCatching {
+                val disp = queryName(uri) ?: uri.lastPathSegment.orEmpty()
+                writeAtomic(File(ModelStore.internalDir(ctx), name)) { tmp ->
+                    val md = java.security.MessageDigest.getInstance("SHA-256")
+                    ctx.contentResolver.openInputStream(uri)!!.use { i -> tmp.outputStream().use { o ->
+                        val buf = ByteArray(1 shl 16); var n: Int
+                        while (i.read(buf).also { n = it } > 0) { md.update(buf, 0, n); o.write(buf, 0, n) }
+                    } }
+                    val got = md.digest().joinToString("") { "%02x".format(it) }
+                    if (tmp.length() != size || got != sha) {
+                        L.w("导入 $label 音高模型：$disp 不对（${tmp.length()} 字节，sha256 $got）")
+                        throw WrongPitchFile(tr("选的文件「{0}」不是 {1}。", disp, name))
+                    }
+                }
+                ModelStore.dropExternal(ctx, name, "导入")
+                L.i("导入 $label 音高模型：$disp → $name")
+            }.exceptionOrNull()?.let { if (it is WrongPitchFile) it.message!! else { L.e("导入 $label 音高模型失败", it); tr("导入失败：{0}", it.message ?: it.javaClass.simpleName) } }
+            prog.value = null
+            withContext(Dispatchers.Main) {
+                if (err == null) toast(tr("{0} 音高模型已导入", label)) else pitchHelp.value = PitchHelp(which, err)
+                onDone(err == null)
+            }
+        }
+    }
     /** 删除 AstraF0 模型：实时、文件变声选着它的都改回 RMVPE */
     fun astraDelete() {
         if (aiF0Astra()) setAiF0Algo("rmvpe")

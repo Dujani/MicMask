@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -22,11 +24,13 @@ import top.yukonga.miuix.kmp.window.WindowDialog
  * 模型只从已添加的模型仓库下载（清单 pitch 段），不进 APK、不写死地址。
  */
 @Composable
-internal fun AstraF0DownloadDialog(vm: MainViewModel, onDismiss: () -> Unit, onStart: () -> Unit = {}, onDone: (Boolean) -> Unit) {
+internal fun AstraF0DownloadDialog(vm: MainViewModel, onDismiss: () -> Unit, onStart: () -> Unit = {}, onImport: () -> Unit, onDone: (Boolean) -> Unit) {
+    // 12-28：加「本地导入」。[onImport] 打开的选择器由调用处用 rememberPitchPicker 建在弹窗外（弹窗一点按钮就关、组合被移除，选择器放里面会收不到结果）
     WindowDialog(show = true, title = tr("下载 AstraF0 音高模型"), onDismissRequest = onDismiss) {
-        Text(tr("AstraF0 需要从已添加的模型仓库额外下载约 4.4 MB 的模型（MIT 许可，来自 KdaiP/AstraF0，由 MicMask 转成 ONNX），下载后校验完整性，只存在本机。"), fontSize = 14.sp)
+        Text(tr("AstraF0 需要从已添加的模型仓库额外下载约 4.4 MB 的模型（MIT 许可，来自 KdaiP/AstraF0，由 MicMask 转成 ONNX），下载后校验完整性，只存在本机。\n\n已经从官网资源下载页「RVC 基础模型」下好了 astraf0_fp32.onnx，也可以点「本地导入」选它。"), fontSize = 14.sp)
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TextButton(tr("取消"), onClick = onDismiss, modifier = Modifier.weight(1f))
+            TextButton(tr("本地导入"), onClick = { onDismiss(); onImport() }, modifier = Modifier.weight(1f))
             TextButton(tr("下载"), onClick = { onDismiss(); onStart(); vm.astraDownload(onDone) }, modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.textButtonColorsPrimary())
         }
@@ -45,4 +49,31 @@ internal fun AstraF0MissDialog(vm: MainViewModel) {
                 colors = ButtonDefaults.textButtonColorsPrimary())
         }
     }
+}
+
+/**
+ * 12-28：FCPE / AstraF0 音高模型「本地导入」的文件选择器（[which] = "fcpe" / "astraf0"），返回打开选择器的函数。
+ * 选择器结果交给 MainViewModel.pitchImport（按内置大小 + sha256 认，不看文件名）；没选 / 选错由 [PitchImportHelpDialog] 弹窗。
+ */
+@Composable
+internal fun rememberPitchPicker(vm: MainViewModel, which: String, onDone: (Boolean) -> Unit): () -> Unit {
+    val l = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> vm.pitchImport(which, u, onDone) }
+    return { l.launch(arrayOf("*/*")) }
+}
+
+/** 音高模型导入没选文件 / 选错：和其它导入没选文件同一个弹窗（NoPickDialog），说明写明要下载哪个文件 */
+@Composable
+internal fun PitchImportHelpDialog(vm: MainViewModel) {
+    val h by vm.pitchHelp.collectAsStateWithLifecycle()
+    val x = h ?: return
+    val astra = x.which == "astraf0"
+    val desc = if (astra) tr("AstraF0 音高模型是官网资源下载页「RVC 基础模型」里的 astraf0_fp32.onnx（约 4.4 MB），也可以去腾讯频道的「素材分享」板块找，下好后回来点「本地导入」选它。")
+        else tr("FCPE 音高模型是官网资源下载页「RVC 基础模型」里的 fcpe_q8.onnx（约 15 MB），也可以去腾讯频道的「素材分享」板块找，下好后回来点「本地导入」选它。")
+    val title = when {
+        x.msg.isNotEmpty() -> if (astra) tr("没能导入 AstraF0 音高模型") else tr("没能导入 FCPE 音高模型")
+        astra -> tr("没有 AstraF0 音高模型文件？")
+        else -> tr("没有 FCPE 音高模型文件？")
+    }
+    NoPickDialog(title, com.taocrypt.micmask.repo.ResourcePage.RVC_BASE, onDismiss = { vm.pitchHelp.value = null },
+        desc = if (x.msg.isEmpty()) desc else x.msg + "\n\n" + desc)
 }
