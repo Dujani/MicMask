@@ -1383,6 +1383,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = _state.value.copy(toast = if (VocalSepNpu.lingeringCount() > 0) tr("上次的 NPU 准备还在后台进行，等它结束或重启 App 后再分离会重新准备")
             else tr("下次分离时会重新准备 NPU"))
     }
+    /** test6：「NPU 分离精度诊断」（开发者向，[VocalSepNpuDiag]）：[mode] = BLOCKS / OPTIONS / ALL；转换进行中不开始，诊断期间也不能开始转换 */
+    fun sepNpuDiagStart(mode: Int) {
+        if (_state.value.busy || VocalSepNpuDiag.progress.value != null) return
+        L.i("UI NPU 分离精度诊断：开始（模式 $mode）")
+        viewModelScope.launch(Dispatchers.IO) { VocalSepNpuDiag.run(ctx, mode) }
+    }
+    fun sepNpuDiagCancel() = VocalSepNpuDiag.cancel()
     fun setFileSepNpu(v: Boolean) {
         prefs.edit().putBoolean(FileVcModels.PREF_NPU_SEP, v).apply()
         _state.value = _state.value.copy().let { __u -> __u.copy(fv = __u.fv.copy(fileSepNpu = v)) }
@@ -7074,6 +7081,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         if (s.busy) return
+        // test6：NPU 分离精度诊断进行中不开始转换（两边都要用 HTP）
+        if (VocalSepNpuDiag.progress.value != null) { L.i("文件变声：NPU 分离精度诊断进行中，不启动转换"); _state.value = _state.value.copy(error = tr("NPU 分离精度诊断进行中，等它结束或停止后再转换")); return }
         _state.value = s.copy(busy = true, stage = tr("准备"), progress = 0f, error = null, resultFile = null, fileVcStarted = true)
         viewModelScope.launch(Dispatchers.Default) {
             try {

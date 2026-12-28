@@ -76,6 +76,9 @@ internal object VocalSepNpu {
     /** 被放弃、还在后台跑的准备线程数（原生编译打断不了）。>0 时本进程不再开始新的准备 */
     private val lingering = java.util.concurrent.atomic.AtomicInteger(0)
     fun lingeringCount(): Int = lingering.get()
+    /** test6：「NPU 分离精度诊断」放弃等待、原生编译还在后台时也记在这里（正常路径这时不开始新的准备，避免两个 QNN 编译抢 HTP） */
+    internal fun lingerAdd() { lingering.incrementAndGet() }
+    internal fun lingerDone() { lingering.decrementAndGet() }
 
     /** 界面「跳过，用 CPU」：只跳过 NPU 准备，转换继续（本次分离用 CPU） */
     fun requestSkip() {

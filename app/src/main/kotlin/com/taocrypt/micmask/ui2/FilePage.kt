@@ -437,6 +437,16 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                     if (prepNote != null) Text(tr("重试 NPU 准备"), Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp).clip(RoundedCornerShape(10.dp))
                         .clickable(enabled = !st.busy) { vm.sepNpuPrepRetry(); prepFail = vm.sepNpuPrepFail() }.padding(vertical = 6.dp, horizontal = 4.dp),
                         fontSize = 13.sp, color = MiuixTheme.colorScheme.primary)
+                    // test6：开发者向「NPU 分离精度诊断」（只骁龙，标准档模型就绪时；不看开关开没开，诊断不改正常路径结论）
+                    if (sepWhy == null && st.vsepReady && com.taocrypt.micmask.VocalSepNpuDiag.supported()) {
+                        var diagOpen by remember { mutableStateOf(false) }
+                        val diagProg by com.taocrypt.micmask.VocalSepNpuDiag.progress.collectAsState()
+                        Text(if (diagProg != null) tr("NPU 分离精度诊断进行中…（点开查看）") else tr("NPU 分离精度诊断（开发者）"),
+                            Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp).clip(RoundedCornerShape(10.dp))
+                                .clickable { diagOpen = true }.padding(vertical = 6.dp, horizontal = 4.dp),
+                            fontSize = 13.sp, color = MiuixTheme.colorScheme.primary)
+                        if (diagOpen) VocalSepNpuDiagDialog(vm, st.busy) { diagOpen = false }
+                    }
                 }
                 // 骁龙没下载组件：NPU 开关下面放下载按钮（下载中也留着显示进度，下载完 qnnHave 变 true 后收起）
                 if (qnnArch != null && !qnnHave) Box(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) { NpuPack(vm, qnnArch, qnnHave) { qnnHave = it } }
