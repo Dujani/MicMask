@@ -3878,7 +3878,7 @@ private fun LazyListScope.settingsPage(vm: MainViewModel, st: UiState, open: (St
             ArrowPreference(title = tr("音频还原"), summary = tr("有应用播放不出声音时点这里还原"), onClick = { vm.repairAudio() })
             ArrowPreference(title = tr("停止注入"), summary = tr("退出APP后变声停不下来时点这里"), onClick = { vm.forceStopInjectors() })
             var askReset by remember { mutableStateOf(false) }
-            ArrowPreference(title = tr("重置换源"), summary = tr("某个应用一直没声/系统降噪失效时点这里重试"), onClick = { askReset = true })
+            ArrowPreference(title = tr("重置换源"), summary = tr("某个应用一直没声/系统降噪失效时点这里"), onClick = { askReset = true })
             if (askReset) WindowDialog(show = true, title = tr("重置换源"), onDismissRequest = { askReset = false }) {
                 Text(tr("清掉本机记住的换源结果（哪些应用换录音方式无效、通话录音方式会被抢占），下次变声重新判定。确定重置？"), fontSize = 14.sp)
                 Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

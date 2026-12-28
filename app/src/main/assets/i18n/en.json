@@ -1564,7 +1564,7 @@
   "· 远程连接：在传音页最下方（默认收起）。两台设备不在同一网络时，打开后下载插件并登录同一个 Tailscale 账号，再从列表里选对方。": "· Remote connection: at the bottom of the Link page (collapsed by default). When the two devices are not on the same network, turn it on, download the plugin, sign in to the same Tailscale account, then pick the other device from the list.",
   "或在发送端点「扫码」扫这个二维码：自动填好本机地址和配对码，连上后记住本机": "Or tap \"Scan\" on the sender and scan this QR code: it fills in this device's address and the pairing code, and remembers this device once connected",
   "重置换源": "Reset sources",
-  "某个应用一直没声/系统降噪失效时点这里重试": "Tap if one app stays silent or system noise suppression stops working",
+  "某个应用一直没声/系统降噪失效时点这里": "Tap here if one app stays silent or system noise suppression stops working",
   "已打包 {0}": "Packed {0}",
   "文件名：{0}": "File name: {0}",
   "时间": "Time",
