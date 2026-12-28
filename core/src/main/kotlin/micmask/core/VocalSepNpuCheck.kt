@@ -27,6 +27,19 @@ object VocalSepNpuCheck {
         else -> prev ?: false
     }
 
+    /**
+     * test5：已有「校验不通过」结论（SNR 低于启用线，含灰区 15–20 dB 而没有上次通过结论的）时下次怎么办。
+     * true = 沿用，直接用 CPU（不再编译、试跑、校验、等待）；false = 作废，重新校验。
+     * 作废的情况：App versionCode 变了、模板标签变了（结论里没记模板的也算变了）、判定规则升级且旧 SNR 在灰区（≥ [OFF_DB]）。
+     * 不会因为「灰区」本身每次重试：同版本同模板灰区不通过就一直用 CPU，要重试得换版本 / 模板（或删结论文件）。
+     */
+    fun reuseFail(snr: Double?, rule: Int, ver: Long, tpl: String?, curVer: Long, curTpl: String?): Boolean = when {
+        ver != curVer -> false
+        curTpl != null && tpl != curTpl -> false
+        rule < RULE && snr != null && snr >= OFF_DB -> false
+        else -> true
+    }
+
     fun snrDb(ref: FloatArray, got: FloatArray): Double {
         require(ref.size == got.size) { "长度不同：${ref.size} / ${got.size}" }
         var s = 0.0; var e = 0.0

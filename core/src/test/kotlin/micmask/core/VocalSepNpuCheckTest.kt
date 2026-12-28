@@ -20,6 +20,34 @@ class VocalSepNpuCheckTest {
         assertFalse(VocalSepNpuCheck.verdict(Double.NaN, true))
     }
 
+    /** test5：校验不通过的结论按 versionCode + 模板标签沿用（同版本同模板直接用 CPU，灰区也不每次重试） */
+    @Test fun reuseFailByVersionAndTemplate() {
+        val R = VocalSepNpuCheck.RULE
+        // 真机 test4 的情况：15.6 dB 不通过，同版本同模板 → 直接用 CPU
+        assertTrue(VocalSepNpuCheck.reuseFail(15.6, R, 217, "b9cad6ea", 217, "b9cad6ea"))
+        // 灰区（15–20）没有上次通过结论时也是不通过；同版本同模板不再每次试跑 + 校验
+        assertTrue(VocalSepNpuCheck.reuseFail(17.0, R, 217, "b9cad6ea", 217, "b9cad6ea"))
+        assertTrue(VocalSepNpuCheck.reuseFail(3.0, R, 217, "b9cad6ea", 217, "b9cad6ea"))
+        assertTrue(VocalSepNpuCheck.reuseFail(null, R, 217, "b9cad6ea", 217, "b9cad6ea"))
+        // App 版本变了 / 模板变了 / 旧结论没记模板 → 重新校验
+        assertFalse(VocalSepNpuCheck.reuseFail(15.6, R, 217, "b9cad6ea", 218, "b9cad6ea"))
+        assertFalse(VocalSepNpuCheck.reuseFail(15.6, R, 217, "6138cfd9", 217, "b9cad6ea"))
+        assertFalse(VocalSepNpuCheck.reuseFail(15.6, R, 217, null, 217, "b9cad6ea"))
+        // 判定规则升级：灰区旧结论重判，明显不通过的照旧
+        assertFalse(VocalSepNpuCheck.reuseFail(17.0, R - 1, 217, "b9cad6ea", 217, "b9cad6ea"))
+        assertTrue(VocalSepNpuCheck.reuseFail(9.0, R - 1, 217, "b9cad6ea", 217, "b9cad6ea"))
+    }
+
+    /** test5：APK 里的模板是 fp16 安全版（20 处 LayerNorm 先乘 1/32 再平方，tools/vocalsep_template/fp16safe.py），只查结构不需要权重 */
+    @Test fun templateIsFp16Safe() {
+        val f = java.io.File("../app/src/main/assets/vocalsep/${VocalSep.TEMPLATE_FILE}")
+        org.junit.Assume.assumeTrue("找不到模板", f.isFile)
+        val s = String(f.readBytes(), Charsets.ISO_8859_1)
+        assertTrue(s.contains("fp16safe_ln_k"))
+        assertEquals(20, Regex("/fp16safe/ln\\d+/Mul").findAll(s).count())
+        assertEquals(20, Regex("fp16safe_eps_\\d+").findAll(s).map { it.value }.toSet().size)
+    }
+
     @Test fun snr() {
         val r = FloatArray(1000) { kotlin.math.sin(it * 0.1).toFloat() }
         assertTrue(VocalSepNpuCheck.snrDb(r, r.copyOf()) > 150)

@@ -16,7 +16,28 @@
 4. 核对：`python ref_sep.py <nvs 源码目录> <放模板和 .pte 的目录> <wav> <输出目录>`，得到 ExecuTorch 参考人声 `v_et.f32`；
    再跑 `MICMASK_VOCALSEP_REF=<输出目录> gradle :core:test --tests micmask.core.VocalSepTest`，Kotlin 前后处理 + ORT 模板的整首人声应和参考 SNR ≥ 60 dB。
 
-生成结果：模板 1,056,969 字节，sha256 `6138cfd9ea92a829b7984e62326e63712adbaca96f9a09aefa8e5740854e79de`。
+5. `python fp16safe.py nvs-m-v1.onnx <输出>/nvs-m-v1.onnx`（2026-12-28 起，见下节）。
+
+生成结果：pte2onnx 输出 1,056,969 字节（sha256 `6138cfd9…54e79de`）；经 fp16safe.py 后入库的模板 1,057,924 字节，
+sha256 `b9cad6ea6c91e5d0c31dae8319e55a8890340e65a5e03cbbbe7153bad8aeb504`。
+
+## fp16 安全的 LayerNorm（2026-12-28，test5）
+
+真机（SM8650 / V75 / QNN 2.42.0 HTP fp16）编译、全图上 NPU 都正常，但与 ORT CPU 的整窗谱 SNR 只有 15.6 / 16.2 dB（启用线 20 dB）。
+沙箱用真实权重逐张量统计：手写 LayerNorm（`attn_norm="ln_manual"`，mean / var 用乘 1/C 的 MatMul 求）里 `(x-mean)²` 最大约 2.1e5，
+超过 fp16 上限 65504，20 处 LayerNorm（5 个 dual 块 × time / band × norm1 / norm2）全部会溢出。`fp16safe.py` 插入 `c' = (x-mean) * 1/32`，
+平方和归一都用 `c'`，eps 乘 1/1024。LayerNorm 对缩放不变，且 2 的整数次幂缩放在 fp32 下只平移指数，所以 ORT CPU 输出逐位不变
+（沙箱 26 窗：合成样本 2 + MUSDB 参考窗 4 + MUSDB 11 首取 20 窗，ALL / BASIC 两种优化级别最大差 0）；对 ExecuTorch 参考约 130 dB 不变。
+
+fp16 模拟（ORT CPU：权重和每个中间张量都过一次 fp16 存储，GELU 内部按 ORT 1.29 QNN EP 的 gelu_fusion 当原生 Gelu 不截断）：
+
+| | 合成样本 11 / 23 | MUSDB 参考窗 ×4 | MUSDB 11 首 20 窗 |
+|---|---|---|---|
+| 原模板（溢出按 inf / 按饱和） | -53 / -54 dB；2.2 / 4.1 dB | 3–5 dB；22–26 dB | 中位 1.9 dB |
+| fp16safe | 35.9 / 35.6 dB | 62.9–63.7 dB | 最低 37.0，中位 61.5 dB |
+
+GELU 不融合（Erf 输出也截成 fp16）时 fp16safe 合成样本为 24.4 / 24.3 dB。真机 15.6 dB 与模拟的 2–4 dB 不完全一致（HTP 溢出处理未知），
+但溢出量级（3.3 倍）足以解释，属 fp16 通用问题而不是 HTP 特有问题。
 
 ## 高质量档 nvs-p-v5（2026-12-27）
 

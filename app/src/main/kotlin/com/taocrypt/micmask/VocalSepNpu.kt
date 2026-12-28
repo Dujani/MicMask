@@ -17,8 +17,12 @@ import java.io.File
  * （944 个节点、15 种算子、全静态形状，BN 已并进 Conv）。折叠结果含权重的变换（来自用户自己的 .pte，非商用），**只放 filesDir，不进 APK / 仓库**；
  * 模板本身、模板里指向 .pte 的外部数据偏移都不动。为什么不在构建期折叠：折叠出的常量是权重算出来的，放进仓库就等于分发权重。
  *
- * 目录：filesDir/vocalsep/npu/<.pte 大小>_<修改时间>_v<versionCode>_g<[GRAPH]>/，模型重新导入或 App 升级就换目录（旧目录删掉）：
- *  fold/folded.onnx(.data)、fold/sep.vsnpu_qnn_<架构>_<QNN 版本>.ctx.onnx、sep.vsnpu_qnn_….json、sep.vsnpu_mtk_<LiteRT 版本>.tflite / .cache / .json。
+ * 目录：filesDir/vocalsep/npu/<.pte 大小>_<修改时间>_v<versionCode>_g<[GRAPH]>_t<[tplTag]>/，模型重新导入、App 升级或模板改动就换目录（旧目录删掉）：
+ *  fold/folded.onnx(.data)、fold/sep.vsnpu_qnn_<架构>_<QNN 版本>_o<finalization>_t<模板标签>.ctx.onnx、sep.vsnpu_qnn_….json、sep.vsnpu_mtk_<LiteRT 版本>.tflite / .cache / .json。
+ *
+ * test5（test4 真机 V2329A / SM8650 / V75：编译 53.6 s 完成、1 个 QNN 分区、0 个 CPU 节点、单窗 106 ms，但校验 15.6 / 16.2 dB 回 CPU）：
+ * 沙箱用真实权重做 fp16 模拟定位到模板里手写的 LayerNorm（attn_norm="ln_manual"）：(x-mean)² 最大约 2.1e5，超过 fp16 上限 65504，方差溢出。
+ * 模板改成先乘 1/32 再平方（[GRAPH] = 2），CPU 输出逐位不变；模拟（GELU 按 QNN EP 融合成原生 Gelu）合成样本 35.9 / 35.6 dB、真实音乐（MUSDB 11 首 20 窗）最低 37 dB。
  *
  * 校验：首次用两组固定种子样本窗（[VocalSepNpuCheck.sampleSpec]）和同一进程里的 ORT CPU 比整窗谱 SNR，滞回判定 [VocalSepNpuCheck.verdict]
  * （≥20 dB 启用，<15 dB 禁用）；结论写 .json（带 versionCode，试跑失败的结论跨版本作废，见 [NpuTrialVerdict]），不通过以后直接用 CPU。
@@ -28,8 +32,26 @@ import java.io.File
  * 真机 QNN HTP 是否全收、fp16 精度、天玑编译器能否吃下整图，都未验证。
  */
 internal object VocalSepNpu {
-    /** 折叠 / 写图方式版本（进目录名） */
-    const val GRAPH = 1
+    /**
+     * 折叠 / 写图方式版本（进目录名）。2 = test5：模板里 20 处 LayerNorm 改成 fp16 安全写法（tools/vocalsep_template/fp16safe.py，
+     * CPU 输出逐位不变），旧的折叠图 / QNN 上下文 / 校验结论随目录一起作废，重新折叠、编译、校验
+     */
+    const val GRAPH = 2
+
+    /**
+     * 模板标签：APK 里模板（assets/vocalsep/nvs-m-v1.onnx）SHA-256 前 8 位。进工作目录名和 QNN 上下文文件名，
+     * 结论（.json 的 tpl）按 versionCode + 模板标签记：模板一变就重新折叠、编译、校验（[VocalSepNpuCheck.reuseFail]）
+     */
+    @Volatile private var tplTagCache: String? = null
+    fun tplTag(ctx: Context): String = tplTagCache ?: runCatching {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        ctx.assets.open("vocalsep/${micmask.core.VocalSep.TEMPLATE_FILE}").use { i ->
+            val b = ByteArray(1 shl 16); while (true) { val n = i.read(b); if (n <= 0) break; md.update(b, 0, n) }
+        }
+        md.digest().take(4).joinToString("") { "%02x".format(it) }
+    }.getOrDefault("t0").also { tplTagCache = it }
+    /** 最近一次 [tplTag] 的值（[workDir] 已算过；进 QNN 上下文 / 天玑 .tflite 文件名） */
+    fun tplTagNow(): String = tplTagCache ?: "t0"
 
     interface Backend : java.io.Closeable {
         /** "骁龙 QNN" / "天玑 LiteRT" */
@@ -104,7 +126,7 @@ internal object VocalSepNpu {
     }
 
     /** 当前工作目录名（不建、不删别的目录；界面读结论用） */
-    private fun workName(ctx: Context): String { val pte = VocalSepStore.model(ctx); return "${pte.length()}_${pte.lastModified()}_v${BuildConfig.VERSION_CODE}_g$GRAPH" }
+    private fun workName(ctx: Context): String { val pte = VocalSepStore.model(ctx); return "${pte.length()}_${pte.lastModified()}_v${BuildConfig.VERSION_CODE}_g${GRAPH}_t${tplTag(ctx)}" }
 
     private fun prepMetas(ctx: Context): List<Pair<File, Meta>> =
         File(root(ctx), workName(ctx)).listFiles { f -> f.name.startsWith("sep.vsnpu_") && f.name.endsWith(".json") }.orEmpty()
@@ -132,8 +154,7 @@ internal object VocalSepNpu {
 
     /** 当前模型 + App 版本的工作目录；别的（旧模型、旧版本）删掉 */
     fun workDir(ctx: Context): File {
-        val pte = VocalSepStore.model(ctx)
-        val name = "${pte.length()}_${pte.lastModified()}_v${BuildConfig.VERSION_CODE}_g$GRAPH"
+        val name = workName(ctx)
         val r = root(ctx).also { it.mkdirs() }
         r.listFiles()?.forEach { d -> if (d.name != name) { d.deleteRecursively(); L.i("人声分离 NPU：删除旧的准备结果 ${d.name}") } }
         return File(r, name).also { it.mkdirs() }
@@ -197,17 +218,18 @@ internal object VocalSepNpu {
     // ---------------------------------------------------------------- 两条路共用的结论文件
 
     /** 结论：ok / why / snr / rule / ver（App versionCode）/ kind（trial = 试跑失败） */
-    class Meta(val ok: Boolean, val why: String, val snr: Double?, val rule: Int, val ver: Long, val kind: String?, val crash: Boolean)
+    class Meta(val ok: Boolean, val why: String, val snr: Double?, val rule: Int, val ver: Long, val kind: String?, val crash: Boolean, val tpl: String? = null)
 
     fun readMeta(f: File): Meta? = if (!f.isFile) null else runCatching {
         val j = org.json.JSONObject(f.readText())
         Meta(j.optBoolean("ok", false), j.optString("why"), if (j.has("snr")) j.optDouble("snr") else null, j.optInt("rule", 0),
-            j.optLong("ver", -1), j.optString("kind").ifEmpty { null }, j.optBoolean("crash", false))
+            j.optLong("ver", -1), j.optString("kind").ifEmpty { null }, j.optBoolean("crash", false), j.optString("tpl").ifEmpty { null })
     }.getOrNull()
 
     fun writeMeta(f: File, ok: Boolean, why: String, snr: Double? = null, kind: String? = null, extra: Map<String, Any> = emptyMap()) {
         runCatching {
             val j = org.json.JSONObject().put("ok", ok).put("why", why).put("rule", VocalSepNpuCheck.RULE).put("ver", BuildConfig.VERSION_CODE.toLong())
+            tplTagCache?.let { j.put("tpl", it) }
             if (snr != null && !snr.isNaN()) j.put("snr", snr)
             if (kind != null) j.put("kind", kind)
             for ((k, v) in extra) j.put(k, v)
@@ -233,8 +255,13 @@ internal object VocalSepNpu {
         if (NpuTrialVerdict.retry(false, m.why, m.kind, m.crash, m.ver, BuildConfig.VERSION_CODE.toLong())) {
             L.i("$what：上次试跑失败（${m.why}，版本 ${m.ver}），App 版本变了，再试一次"); meta.delete(); return null
         }
-        if (m.rule < VocalSepNpuCheck.RULE && m.snr != null && m.snr >= VocalSepNpuCheck.OFF_DB) { L.i("$what：旧结论在灰区，按新规则重判"); return null }
-        L.i("$what：之前判定不可用（${m.why}）；删除 ${meta.name} 可重试")
+        // test5：校验不通过（含灰区 15–20 dB 没有上次通过结论的）按 versionCode + 模板标签记，同版本同模板直接用 CPU，不再编译 / 试跑 / 校验
+        val tplNow = tplTagCache
+        if (!VocalSepNpuCheck.reuseFail(m.snr, m.rule, m.ver, m.tpl, BuildConfig.VERSION_CODE.toLong(), tplNow)) {
+            L.i("$what：上次校验不通过（${m.why}；版本 ${m.ver} 模板 ${m.tpl ?: "?"}），${if (m.rule < VocalSepNpuCheck.RULE) "判定规则升级" else "App 版本或模板变了"}，重新校验")
+            meta.delete(); return null
+        }
+        L.i("$what：同版本（${m.ver}）同模板（${m.tpl ?: "?"}）上次校验不通过（${m.why}），直接用 CPU，不再编译 / 试跑")
         throw Unavailable(tr("这台手机上次分离 NPU 校验不通过，直接用 CPU"))
     }
 

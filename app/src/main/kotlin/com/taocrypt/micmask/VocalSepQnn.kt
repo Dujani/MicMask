@@ -11,7 +11,7 @@ import java.nio.FloatBuffer
  * 人声分离上骁龙 NPU（ORT QNN EP，HTP fp16），由 [VocalSepNpu.open] 调用。
  *
  * 输入是 [VocalSepNpu.fold] 折叠出的静态图（folded.onnx + folded.onnx.data，外部数据由 ORT 本身读，QNN EP 拿到的是内存里的常量）。
- * 首次用 ORT 的 EP 上下文功能生成 fold/sep.vsnpu_qnn_<架构>_<QNN 版本>.ctx.onnx（QNN 二进制内嵌；留在 CPU 的节点也写在里面，
+ * 首次用 ORT 的 EP 上下文功能生成 fold/sep.vsnpu_qnn_<架构>_<QNN 版本>_o<finalization>_t<模板标签>.ctx.onnx（QNN 二进制内嵌；留在 CPU 的节点也写在里面，
  * 它们的常量可能仍按相对路径指向 folded.onnx.data，所以上下文和折叠结果放同一目录），
  * 之后直接从它加载，不再编译。会话选项：burst、fp16；**finalization 优化用 [FINALIZE]（1），不是 [QnnRmvpe] / SVC 的 3**（见下）。
  * 首次与 ORT CPU 比 SNR（[VocalSepNpu.check]），结论写 .json；编译 / 试跑前写「进行中」标记（[MtkVocoder.crashEnter]，进程崩溃两次就不再试）。
@@ -63,7 +63,7 @@ internal object VocalSepQnn {
     fun open(env: OrtEnvironment, qnnDir: File, dir: File, folded: File, cpu: (FloatArray) -> FloatArray, gate: Any,
              onStage: (String) -> Unit, t0: Long, cancelled: () -> Boolean = { false }): VocalSepNpu.Backend {
         val arch = QnnPack.deviceArch() ?: throw VocalSepNpu.Unavailable(tr("本机不是支持的骁龙芯片"))
-        val base = File(dir, "sep.vsnpu_qnn_${arch}_${QnnPack.VERSION}_o$FINALIZE")
+        val base = File(dir, "sep.vsnpu_qnn_${arch}_${QnnPack.VERSION}_o${FINALIZE}_t${VocalSepNpu.tplTagNow()}")
         val meta = File(base.path + ".json")
         val what = "人声分离 骁龙 NPU"
         // 上下文放在 folded.onnx 同一目录：留在 CPU 的节点的常量在生成的上下文模型里可能仍按相对路径指向 folded.onnx.data
@@ -88,7 +88,7 @@ internal object VocalSepQnn {
         var genMs = 0L
         if (!ctxF.isFile || ctxF.length() == 0L) {
             val tmp = File(ctxF.path + ".tmp"); tmp.delete()
-            L.i("$what：会话选项 backend=HTP perf=burst fp16=1 finalization=$FINALIZE ep.context_enable=1 embed=1（$soc · $arch · QNN ${QnnPack.VERSION}），" +
+            L.i("$what：会话选项 backend=HTP perf=burst fp16=1 finalization=$FINALIZE ep.context_enable=1 embed=1（$soc · $arch · QNN ${QnnPack.VERSION}），模板 ${VocalSepNpu.tplTagNow()} 图 g${VocalSepNpu.GRAPH}（LayerNorm fp16 安全），" +
                 "图 ${folded.name} ${folded.length() shr 10}KB + 权重 ${File(folded.path + ".data").length() shr 20}MB")
             // 生成：只建会话（ORT 写出上下文）再关掉，在独立线程里跑；放弃等待后线程跑完时把 .tmp 改名留作缓存（下次直接加载）
             fun gen(): Long {

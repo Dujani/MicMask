@@ -35,7 +35,7 @@ internal object VocalSepMtk {
              cancelled: () -> Boolean = { false }): VocalSepNpu.Backend {
         if (!MtkVocoder.supported) throw VocalSepNpu.Unavailable(tr("本机不是支持的天玑芯片"))
         val lib = MtkVocoder.libDir() ?: throw VocalSepNpu.Unavailable(tr("找不到 LiteRT 联发科库"))
-        val base = File(dir, "sep.vsnpu_mtk_${MtkVocoder.VERSION}")
+        val base = File(dir, "sep.vsnpu_mtk_${MtkVocoder.VERSION}_t${VocalSepNpu.tplTagNow()}")
         val meta = File(base.path + ".json")
         val what = "人声分离 天玑 NPU"
         val prev = VocalSepNpu.prior(meta, what) { File(base.path + ".cache.ok").isFile }
