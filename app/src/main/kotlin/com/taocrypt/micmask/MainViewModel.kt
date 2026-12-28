@@ -151,6 +151,8 @@ data class UiState(
     val fileFp32: Boolean = true,
     /** 音高用 NPU（复用实时的 NPU 音高图；默认见 [FileVcModels.NPU_F0_DEFAULT]） */
     val fileNpuF0: Boolean = FileVcModels.NPU_F0_DEFAULT,
+    /** 音高算法（RVC 音色、SVC 模型）："rmvpe"（默认）/ "astraf0" */
+    val fileF0: String = FileVcModels.F0_DEFAULT,
     /** 上次转换用的引擎 / 精度（结果卡显示） */
     val fileEngineInfo: String = "",
     /** 选中的 SVC 模型名（files/models/svc/<名字>_SoVits.onnx） */
@@ -1087,7 +1089,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         fileMaxSec = micmask.core.FileSegments.clampMaxSec(prefs.getFloat("file_max_sec", micmask.core.FileSegments.MAX_SEC_DEFAULT)),
         fileOverlap = micmask.core.FileSegments.clampOverlap(prefs.getFloat("file_overlap", micmask.core.FileSegments.OVERLAP_DEFAULT)),
         fileFp32 = prefs.getBoolean(FileVcModels.PREF_FP32, true),
-        fileNpuF0 = prefs.getBoolean(FileVcModels.PREF_NPU_F0, FileVcModels.NPU_F0_DEFAULT),).let { __u -> __u.copy(fv = __u.fv.copy(fileSvcSpk = prefs.getInt(SvcModels.PREF_SPK, 0),
+        fileNpuF0 = prefs.getBoolean(FileVcModels.PREF_NPU_F0, FileVcModels.NPU_F0_DEFAULT),
+        fileF0 = FileVcModels.f0Of(prefs.getString(FileVcModels.PREF_F0, FileVcModels.F0_DEFAULT)),).let { __u -> __u.copy(fv = __u.fv.copy(fileSvcSpk = prefs.getInt(SvcModels.PREF_SPK, 0),
         fileSvcNoise = prefs.getFloat(SvcModels.PREF_NOISE, micmask.core.SvcFilePipeline.NOISE_DEFAULT).coerceIn(0f, 1f),
         fileSvcThreads = micmask.core.SvcThreads.clamp(prefs.getInt(SvcModels.PREF_THREADS, 0)),
         fileSvcNpu = prefs.getBoolean(SvcModels.PREF_NPU, false),
@@ -1110,7 +1113,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val a = _state.value
         L.i("UI 文件变声恢复默认参数：变调 ${before.pitchShift}→${a.pitchShift} 噪声比例 ${before.fileSvcNoise}→${a.fileSvcNoise} 聚类/检索占比 ${before.fileSvcMix}→${a.fileSvcMix} " +
             "方式 ${before.fileSvcMixMode}→${a.fileSvcMixMode} 说话人 ${before.fileSvcSpk}→${a.fileSvcSpk} NPU ${before.fileSvcNpu}→${a.fileSvcNpu} SVC线程 ${before.fileSvcThreads}→${a.fileSvcThreads} " +
-            "fp32 ${before.fileFp32}→${a.fileFp32} 音高NPU ${before.fileNpuF0}→${a.fileNpuF0} 分段 ${before.fileMaxSec}→${a.fileMaxSec} 重叠 ${before.fileOverlap}→${a.fileOverlap}（共 ${FileParamKeys.KEYS.size} 项，引擎与所选音色 / 模型不变）")
+            "fp32 ${before.fileFp32}→${a.fileFp32} 音高NPU ${before.fileNpuF0}→${a.fileNpuF0} 音高算法 ${before.fileF0}→${a.fileF0} 分段 ${before.fileMaxSec}→${a.fileMaxSec} 重叠 ${before.fileOverlap}→${a.fileOverlap}（共 ${FileParamKeys.KEYS.size} 项，引擎与所选音色 / 模型不变）")
     }
     fun setThreads(v: Int) { prefs.edit().putInt("threads", v).apply(); _state.value = _state.value.copy(threads = v) }
 
@@ -1374,6 +1377,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setFileOverlap(v: Float) { val x = micmask.core.FileSegments.clampOverlap(Math.round(v * 10f) / 10f); prefs.edit().putFloat("file_overlap", x).apply(); _state.value = _state.value.copy(fileOverlap = x) }
     fun setFileFp32(v: Boolean) { prefs.edit().putBoolean(FileVcModels.PREF_FP32, v).apply(); _state.value = _state.value.copy(fileFp32 = v); L.i("UI 文件模式 fp32 → ${if (v) "开" else "关"}") }
     fun setFileNpuF0(v: Boolean) { prefs.edit().putBoolean(FileVcModels.PREF_NPU_F0, v).apply(); _state.value = _state.value.copy(fileNpuF0 = v); L.i("UI 文件变声音高用 NPU → ${if (v) "开" else "关"}") }
+    /** 文件变声音高算法（"rmvpe" / "astraf0"）；选 AstraF0 前界面先确认模型已下载（没下载时弹下载框），这里不拦 */
+    fun setFileF0(v0: String) {
+        val v = FileVcModels.f0Of(v0)
+        prefs.edit().putString(FileVcModels.PREF_F0, v).apply(); _state.value = _state.value.copy(fileF0 = v)
+        L.i("UI 文件变声音高算法 → ${VoiceTune.f0Label(v)}${if (v == "astraf0" && !AstraF0Store.ready(ctx)) "（模型未下载，转换时仍用 RMVPE）" else ""}")
+    }
+    fun fileF0(): String = _state.value.fileF0
+    /** 这次转换实际用的音高算法：选了 AstraF0 且模型在才用，否则 RMVPE */
+    fun fileF0Effective(s: UiState): String = if (s.fileF0 == "astraf0" && AstraF0Store.ready(ctx)) "astraf0" else "rmvpe"
     /** 导入 .pth 完成提示里的「文件模式 fp32」一句：成功 / 失败（失败不影响导入，文件变声用 int8）；开关关着不写 */
     private fun fp32ImportNote(): String {
         val ns = FileVcModels.importNotes.keys.toList().mapNotNull { FileVcModels.importNotes.remove(it) }.filterNot { it.off }
@@ -4150,6 +4162,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 删除 AstraF0 模型：实时、文件变声选着它的都改回 RMVPE */
     fun astraDelete() {
         if (aiF0Astra()) setAiF0Algo("rmvpe")
+        if (fileF0() == "astraf0") setFileF0("rmvpe")
         AstraF0Store.delete(ctx); astraProgress.value = null
         L.i("AstraF0 音高模型已删除")
     }
@@ -7035,7 +7048,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val opts = FileVcRunner.Opts(
                     engine = s.fileEngine, voice = voice,
                     pitch = s.pitchShift, indexRate = if (s.useIndex) s.indexRate else 0f, protect = s.protect,
-                    maxSec = s.fileMaxSec, overlapSec = s.fileOverlap, threads = s.threads, fp32 = s.fileFp32, npuF0 = s.fileNpuF0 && fileNpuF0Usable(s),
+                    maxSec = s.fileMaxSec, overlapSec = s.fileOverlap, threads = s.threads, fp32 = s.fileFp32, npuF0 = s.fileNpuF0 && fileNpuF0Usable(s) && fileF0Effective(s) == "rmvpe",
+                    f0 = fileF0Effective(s),
                     // 声纹音色：高频补全按当前设置（关着为 null）
                     bwe = if (mv2) BweSr.offlineFiles(ctx) else null,
                     svc = if (s.fileSvc) s.fileSvcSel else null, svcSpk = s.fileSvcSpk, svcNoise = s.fileSvcNoise,

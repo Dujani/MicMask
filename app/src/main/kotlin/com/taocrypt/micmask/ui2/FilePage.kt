@@ -361,11 +361,34 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                 }
                 // 阶段 B12：本机或当前设置用不了就置灰（不再写芯片）。阶段 B14（用户 12-23 17:14）：声纹音色自带音高，开关直接不显示（值照存）
                 if (st.fileEngine != micmask.core.FileVcPick.VOICEPRINT) {
+                    // 音高算法（RVC 音色、SVC 模型）：RMVPE（默认）/ AstraF0（模型从模型仓库按需下载，没下载时选它先弹下载框）
+                    var astraHave by remember { mutableStateOf(vm.astraReady()) }
+                    var astraAsk by remember { mutableStateOf(false) }
+                    val astraProg by vm.astraProgress.collectAsState()
+                    val astraSel = st.fileF0 == "astraf0" && astraHave
+                    GlassDropdownPreference(items = listOf("RMVPE", "AstraF0"), selectedIndex = if (astraSel) 1 else 0,
+                        title = tr("音高算法"),
+                        summary = astraProg ?: when {
+                            astraSel -> tr("AstraF0：更快、更抗噪，实验；只用 CPU。和 RMVPE 有少量音高差别，不满意就切回 RMVPE")
+                            astraHave -> tr("RMVPE：默认，最稳。也可选 AstraF0：更快、更抗噪，实验")
+                            else -> tr("RMVPE：默认，最稳。也可选 AstraF0：更快、更抗噪，实验；需额外下载约 4.4 MB")
+                        },
+                        enabled = !st.busy && !vm.astraBusy(),
+                        onSelectedIndexChange = { i ->
+                            if (i == 1 && !vm.astraReady()) { if (vm.hasRepo()) astraAsk = true else vm.astraMiss.value = true }
+                            else vm.setFileF0(if (i == 1) "astraf0" else "rmvpe")
+                        })
+                    if (astraAsk) AstraF0DownloadDialog(vm, onDismiss = { astraAsk = false }) { ok -> astraHave = ok; if (ok) vm.setFileF0("astraf0") }
+                    AstraF0MissDialog(vm)
                     val f0Why = remember(st.fileEngine, qnnHave) { vm.fileNpuF0Why(st, qnnHave) }
-                    val f0Ok = f0Why == null
-                    GreyTap(f0Ok && !st.busy, com.taocrypt.micmask.GreyTip.f0(f0Why, st.busy)) {
+                    val f0Ok = f0Why == null && !astraSel
+                    GreyTap(f0Ok && !st.busy, com.taocrypt.micmask.GreyTip.f0(f0Why, st.busy, astraSel)) {
                         SwitchPreference(checked = st.fileNpuF0 && f0Ok, onCheckedChange = { vm.setFileNpuF0(it) }, enabled = f0Ok && !st.busy, title = tr("音高用 NPU"),
-                            summary = if (f0Why == com.taocrypt.micmask.GreyTip.Why.NPU_NO_PACK) tr("先下载 NPU 组件") else tr("和实时变声共用同一张 NPU 音高图；不可用时自动用 CPU"))
+                            summary = when {
+                                f0Why == com.taocrypt.micmask.GreyTip.Why.NPU_NO_PACK -> tr("先下载 NPU 组件")
+                                astraSel -> tr("音高算法是 AstraF0 时不用 NPU，只用 CPU")
+                                else -> tr("和实时变声共用同一张 NPU 音高图；不可用时自动用 CPU")
+                            })
                     }
                     // 骁龙没下载组件：两个开关下面放下载按钮（下载中也留着显示进度，下载完 qnnHave 变 true 后收起）
                     if (qnnArch != null && !qnnHave) Box(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) { NpuPack(vm, qnnArch, qnnHave) { qnnHave = it } }
@@ -820,6 +843,7 @@ private fun greyText(w: com.taocrypt.micmask.GreyTip.Why): String = when (w) {
     com.taocrypt.micmask.GreyTip.Why.SEP_OFF -> tr("先打开「分离人声和伴奏」")
     com.taocrypt.micmask.GreyTip.Why.NPU_UNSUPPORTED -> tr("本机不支持此项")
     com.taocrypt.micmask.GreyTip.Why.NPU_NO_PACK -> tr("先下载 NPU 组件")
+    com.taocrypt.micmask.GreyTip.Why.F0_ASTRA_CPU -> tr("音高算法是 AstraF0，只用 CPU，不需要 NPU")
     com.taocrypt.micmask.GreyTip.Why.BUSY -> tr("转换进行中，结束后再改")
     else -> com.taocrypt.micmask.fileStartText(w) ?: ""
 }

@@ -56,6 +56,8 @@ internal class FileVcRunner(private val ctx: Context) : java.io.Closeable {
         val svcNpu: Boolean = false,
         /** 阶段 B11：分离人声和伴奏（关着为 null） */
         val sep: VocalSepRun.Opts? = null,
+        /** 音高算法（RVC 音色、SVC 模型）："rmvpe" / "astraf0"（调用方已确认模型在；AstraF0 只走 CPU，[npuF0] 应为 false） */
+        val f0: String = "rmvpe",
     )
 
     class Out(val file: File, val display: String, val seconds: Float, val ms: Long, val sampleRate: Int,
@@ -71,7 +73,7 @@ internal class FileVcRunner(private val ctx: Context) : java.io.Closeable {
 
     private val env = OrtEnvironment.getEnvironment()
 
-    /** 缓存的音色引擎（同音色、同文件、同设置时复用，省掉每次 3–10 s 加载） */
+    /** 缓存的音色引擎（同音色、同文件、同设置时复用，省掉每次 3–10 s 加载）；[rmvpe] = 音高会话（RMVPE 或 AstraF0） */
     private class VoiceEng(val key: String, val hubert: OrtSession, val rmvpe: OrtSession, val synth: OrtSession,
                            val pipe: RvcFilePipeline, val npu: NpuRmvpe?, private val opts: List<OrtSession.SessionOptions>) : java.io.Closeable {
         override fun close() {
@@ -82,7 +84,7 @@ internal class FileVcRunner(private val ctx: Context) : java.io.Closeable {
     }
     private var eng: VoiceEng? = null
 
-    /** 缓存的 SVC 引擎（同模型、同设置时复用） */
+    /** 缓存的 SVC 引擎（同模型、同设置时复用）；[rmvpe] = 音高会话（RMVPE 或 AstraF0） */
     private class SvcEng(val key: String, val hubert: OrtSession, val rmvpe: OrtSession, val synth: OrtSession,
                          val pipe: SvcFilePipeline, val npu: NpuRmvpe?, private val opts: List<OrtSession.SessionOptions>,
                          /** 日志用：线程数和实际用的核（阶段 B6 / S0） */
@@ -294,7 +296,8 @@ internal class FileVcRunner(private val ctx: Context) : java.io.Closeable {
         val me = mv2Eng
         L.i("FILEVC_START 引擎=$engineKey 精度=$precision 合成器=${when { se != null -> svcName + SvcModels.ONNX_SUFFIX; mv2 -> "MeanVC2 int8 套装 + ${ModelStore.mv2Emb(voice!!)}"; else -> synthName }} " +
             "输入=${"%.1f".format(audio.size / 16000f)}s 段数=${segs.size} 段长上限=${"%.1f".format(FileSegments.clampMaxSec(maxSec))}s${if (hubCap != null && maxSec == hubCap) "（NPU HuBERT 整段图 T=${QnnHubLong.T} 放得下的上限，用户设 ${"%.0f".format(FileSegments.clampMaxSec(o.maxSec))}s）" else ""} 重叠=${"%.1f".format(FileSegments.clampOverlap(o.overlapSec))}s " +
-            "切点(s)=${cuts.joinToString(",") { "%.1f".format(it / 16000f) }} 音高=${when { se != null -> if (se.npu != null) "RMVPE NPU 可用" else "RMVPE CPU"; mv2 -> "MeanVC2 内置"; else -> if (e?.npu != null) "RMVPE NPU 可用" else "RMVPE CPU" }} " +
+            "切点(s)=${cuts.joinToString(",") { "%.1f".format(it / 16000f) }} 音高=${when { mv2 -> "MeanVC2 内置"; o.f0 == "astraf0" -> "AstraF0 CPU"; se != null -> if (se.npu != null) "RMVPE NPU 可用" else "RMVPE CPU"; else -> if (e?.npu != null) "RMVPE NPU 可用" else "RMVPE CPU" }} " +
+            (if (!mv2) "音高算法=${VoiceTune.f0Label(o.f0)} " else "") +
             "线程=${if (se != null) se.threadsDesc else if (o.threads > 0) o.threads else "auto"} " +
             // 阶段 B6：检索 / 保护只对 RVC 音色有意义，声纹音色、SVC 不再写
             (if (!mv2 && se == null) "检索=${"%.2f".format(o.indexRate)} 保护=${"%.2f".format(o.protect)} " else "") +
@@ -576,11 +579,14 @@ internal class FileVcRunner(private val ctx: Context) : java.io.Closeable {
 
     private fun ensureVoice(v: String, synthF: File, o: Opts, checkCancel: () -> Unit = {}, onStage: (String) -> Unit = {}) {
         val idx = ModelStore.locate(ctx, ModelStore.voiceFile(v, ModelStore.LIVE_INDEX))
-        val key = listOf(v, synthF.absolutePath, synthF.length(), synthF.lastModified(), idx?.length() ?: 0, o.threads, o.npuF0).joinToString("|")
+        val astra = o.f0 == "astraf0"
+        val key = listOf(v, synthF.absolutePath, synthF.length(), synthF.lastModified(), idx?.length() ?: 0, o.threads, o.npuF0 && !astra, o.f0).joinToString("|")
         if (eng?.key == key) { synthName = synthF.name; return }
         close()
         val hubF = ModelStore.locate(ctx, ModelStore.HUBERT) ?: throw IllegalStateException(tr("缺模型 {0}，请先下载基础模型", ModelStore.HUBERT))
-        val rmF = ModelStore.locate(ctx, ModelStore.RMVPE) ?: throw IllegalStateException(tr("缺模型 {0}，请先下载基础模型", ModelStore.RMVPE))
+        // AstraF0：不加载 RMVPE（约 94 MB），也不走 NPU 音高
+        val rmF = if (astra) null else ModelStore.locate(ctx, ModelStore.RMVPE) ?: throw IllegalStateException(tr("缺模型 {0}，请先下载基础模型", ModelStore.RMVPE))
+        val asF = if (!astra) null else ModelStore.locate(ctx, ModelStore.ASTRAF0) ?: throw IllegalStateException(tr("缺 AstraF0 音高模型，请先在音高算法里下载，或改回 RMVPE"))
         val os = ArrayList<OrtSession.SessionOptions>()
         val sessions = ArrayList<OrtSession>()
         try {
@@ -588,27 +594,28 @@ internal class FileVcRunner(private val ctx: Context) : java.io.Closeable {
             fun mk(f: File): OrtSession = env.createSession(f.absolutePath, opts(o.threads).also { os += it }).also { sessions += it }
             val syn = mk(synthF)
             val hub = mk(hubF)
-            val rm = mk(rmF)
+            val rm = mk(rmF ?: asF!!)
             val dim = RvcFilePipeline.embOf(syn)
             val index = idx?.let { f -> runCatching { FaissIvfIndex.load(f, dim) }.onFailure { L.w("文件变声：检索索引已跳过：${it.message}") }.getOrNull() }
-            val pipe = RvcFilePipeline(env, hub, rm, syn, index)
+            val pipe = if (astra) RvcFilePipeline(env, hub, null, syn, index, astra = rm) else RvcFilePipeline(env, hub, rm, syn, index)
+            val npuF0 = o.npuF0 && rmF != null
             // 天玑：原路径不变（MtkRmvpe）。阶段 B13（用户 12-23 16:05）：骁龙 RVC 也能「音高用 NPU」，加载 QNN、准备 RMVPE 图、校验、失败回 CPU 与 SVC 共用
-            val qdir = if (o.npuF0 && !MtkVocoder.supported) qnnLoad("RVC") else null
+            val qdir = if (npuF0 && !MtkVocoder.supported) qnnLoad("RVC") else null
             checkCancel()
             val npu = when {
-                !o.npuF0 -> null
+                !npuF0 || rmF == null -> null
                 MtkVocoder.supported -> runCatching { openNpuF0(rmF, rm) }.onFailure { L.w("文件变声：NPU 音高不可用：${it.message}") }.getOrNull()
                 else -> prepNpuF0("RVC", rmF, rm, qdir, onStage)
             }
             checkCancel()
             if (npu != null) pipe.npuF0 = npuF0Fn(npu, if (qdir != null) npuGate else null)
-            if (o.npuF0 && npu == null) L.i("文件变声：音高用 CPU（本机没有可用的 NPU 音高）")
+            if (npuF0 && npu == null) L.i("文件变声：音高用 CPU（本机没有可用的 NPU 音高）")
             if (qdir != null) onStage(tr("加载模型"))
             if (Prefs.main(ctx).getBoolean(FileVcModels.PREF_NPU_SYNTH, false)) L.i("文件变声：合成 NPU fp16 还没接入，按 CPU 跑")
             eng = VoiceEng(key, hub, rm, syn, pipe, npu, os)
             synthName = synthF.name
             L.i("文件变声：音色 $v 加载完成 ${System.currentTimeMillis() - t0}ms 合成器=${synthF.name} ${synthF.length() shr 20}MB ${if (pipe.compat) "兼容模式" else "流式图"} " +
-                "特征 ${dim} 维 检索=${if (index != null) "有" else "无"} 音高=${npu?.desc?.let { "NPU $it" } ?: "CPU"}")
+                "特征 ${dim} 维 检索=${if (index != null) "有" else "无"} 音高=${if (astra) "AstraF0 CPU" else npu?.desc?.let { "NPU $it" } ?: "CPU"}")
         } catch (t: Throwable) {
             sessions.forEach { runCatching { it.close() } }; os.forEach { runCatching { it.close() } }
             throw t
@@ -632,11 +639,14 @@ internal class FileVcRunner(private val ctx: Context) : java.io.Closeable {
     /** SVC 引擎：HuBERT（vec768l12 取 feat 768 维，vec256l9 取 feat9 256 维）+ RMVPE + SVC 合成器（CPU fp32，关内存池） */
     private fun ensureSvc(name: String, conf: SvcModel.Conf, o: Opts, checkCancel: () -> Unit = {}, onStage: (String) -> Unit = {}) {
         val synF = SvcModels.onnx(ctx, name)
-        val key = listOf(name, synF.length(), synF.lastModified(), o.svcThreads, o.npuF0, o.svcNpu).joinToString("|")
+        val astra = o.f0 == "astraf0"
+        val key = listOf(name, synF.length(), synF.lastModified(), o.svcThreads, o.npuF0 && !astra, o.svcNpu, o.f0).joinToString("|")
         if (svcEng?.key == key) return
         closeSvc()
         val hubF = ModelStore.locate(ctx, ModelStore.HUBERT) ?: throw IllegalStateException(tr("缺模型 {0}，请先下载基础模型", ModelStore.HUBERT))
-        val rmF = ModelStore.locate(ctx, ModelStore.RMVPE) ?: throw IllegalStateException(tr("缺模型 {0}，请先下载基础模型", ModelStore.RMVPE))
+        // AstraF0：不加载 RMVPE（约 94 MB），也不走 NPU 音高
+        val rmF = if (astra) null else ModelStore.locate(ctx, ModelStore.RMVPE) ?: throw IllegalStateException(tr("缺模型 {0}，请先下载基础模型", ModelStore.RMVPE))
+        val asF = if (!astra) null else ModelStore.locate(ctx, ModelStore.ASTRAF0) ?: throw IllegalStateException(tr("缺 AstraF0 音高模型，请先在音高算法里下载，或改回 RMVPE"))
         val os = ArrayList<OrtSession.SessionOptions>()
         val sessions = ArrayList<OrtSession>()
         var ready: SvcNpu.Ready? = null
@@ -667,13 +677,14 @@ internal class FileVcRunner(private val ctx: Context) : java.io.Closeable {
             val hub = mk(hubF)
             val want = conf.encoder.hubertOut
             if (want !in hub.outputNames) throw IllegalStateException(tr("基础模型 {0} 没有 {1} 输出，请更新基础模型", ModelStore.HUBERT, want))
-            val rm = mk(rmF)
-            val pipe = SvcFilePipeline(env, hub, rm, syn, conf, lay)
+            val rm = mk(rmF ?: asF!!)
+            val pipe = if (astra) SvcFilePipeline(env, hub, null, syn, conf, lay, astra = rm) else SvcFilePipeline(env, hub, rm, syn, conf, lay)
+            val npuF0 = o.npuF0 && rmF != null
             // 阶段 B10：骁龙上 HuBERT 跟随「NPU 加速」开关走 NPU（天玑音高照旧只看 npuF0）。
             // 阶段 B13：骁龙音高改为只看「音高用 NPU」（RVC 同理），QNN 加载与 RMVPE 准备 / 校验 / 回退走和 RVC 共用的 qnnLoad / prepNpuF0
-            val qdir = if ((o.svcNpu || o.npuF0) && !MtkVocoder.supported) qnnLoad("SVC") else null
+            val qdir = if ((o.svcNpu || npuF0) && !MtkVocoder.supported) qnnLoad("SVC") else null
             checkCancel()
-            val npu = if (o.npuF0) prepNpuF0("SVC", rmF, rm, qdir, onStage) else null
+            val npu = if (npuF0 && rmF != null) prepNpuF0("SVC", rmF, rm, qdir, onStage) else null
             checkCancel()
             if (npu != null) pipe.npuF0 = npuF0Fn(npu, if (qdir != null || ready != null) npuGate else null)
             var hubDesc = "CPU"
@@ -700,7 +711,7 @@ internal class FileVcRunner(private val ctx: Context) : java.io.Closeable {
                     { z, h, c -> synchronized(npuGate) { sp.dec(z, h, c) } }, sp.win, sp.ctx, sp.xf, sp.desc) }
             svcEng = SvcEng(key, hub, rm, syn, pipe, npu, os, thDesc, ready, synthDesc, hubNpu, hubDesc)
             L.i("文件变声：SVC 模型 $name 加载完成 ${System.currentTimeMillis() - t0}ms 合成器=${synF.name} ${synF.length() shr 20}MB $synthDesc 线程=$thDesc " +
-                "${conf.rate}Hz hop=${conf.hop} 编码器=${conf.encoder.config}/${conf.encoder.hubertOut} sid=${lay.sid} vol=${lay.vol} 说话人=${conf.characters.size} 音高=${npu?.desc?.let { "NPU $it" } ?: "CPU"} HuBERT=$hubDesc")
+                "${conf.rate}Hz hop=${conf.hop} 编码器=${conf.encoder.config}/${conf.encoder.hubertOut} sid=${lay.sid} vol=${lay.vol} 说话人=${conf.characters.size} 音高=${if (astra) "AstraF0 CPU" else npu?.desc?.let { "NPU $it" } ?: "CPU"} HuBERT=$hubDesc")
         } catch (t: Throwable) {
             runCatching { ready?.close() }; runCatching { hubNpu?.close() }
             sessions.forEach { runCatching { it.close() } }; os.forEach { runCatching { it.close() } }

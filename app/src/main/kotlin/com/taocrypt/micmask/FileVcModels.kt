@@ -29,6 +29,11 @@ object FileVcModels {
     const val TIER = "L55"
     const val PREF_FP32 = "file_fp32"
     const val PREF_NPU_F0 = "file_npu_f0"
+    /** 文件变声音高算法（RVC 音色、SVC 模型）："rmvpe"（默认）/ "astraf0"；声纹音色自带音高，不用 */
+    const val PREF_F0 = "file_f0"
+    const val F0_DEFAULT = "rmvpe"
+    /** 只认 "astraf0"，其余按 RMVPE */
+    fun f0Of(v: String?): String = if (v == "astraf0") "astraf0" else "rmvpe"
     /**
      * 「音高用 NPU」的默认值（启动读取、「恢复默认参数」重读、UiState 初值共用这一处）。
      * 阶段 B14（用户 12-23 17:06）：骁龙、天玑都改成默认关。只有界面开关 setFileNpuF0 会写 [PREF_NPU_F0]，

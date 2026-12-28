@@ -16,6 +16,7 @@ internal object FileParamKeys {
         "setFileOverlap" to "file_overlap",
         "setFileFp32" to FileVcModels.PREF_FP32,
         "setFileNpuF0" to FileVcModels.PREF_NPU_F0,
+        "setFileF0" to FileVcModels.PREF_F0,
         "setSvcSpk" to SvcModels.PREF_SPK,
         "setSvcNoise" to SvcModels.PREF_NOISE,
         "setSvcMix" to SvcModels.PREF_MIX,

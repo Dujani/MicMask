@@ -38,6 +38,8 @@ object GreyTip {
      */
     enum class Why {
         NO_SEP_MODEL, SEP_OFF, NPU_UNSUPPORTED, NPU_NO_PACK, BUSY,
+        /** 音高算法选了 AstraF0：只走 CPU，「音高用 NPU」置灰 */
+        F0_ASTRA_CPU,
         /** 阶段 B15：「开始变声」置灰的原因（RVC / 声纹音色 / SVC：这一类一个都没有、有但没选中），文案见 [fileStartText] */
         RVC_NONE, RVC_NOT_SELECTED, MV2_NONE, MV2_NOT_SELECTED, SVC_NONE, SVC_NOT_SELECTED,
     }
@@ -71,7 +73,7 @@ object GreyTip {
     /**
      * 「音高用 NPU」：[f0] = 当前设置下能不能用（MainViewModel.fileNpuF0Why 给出原因，null = 能用）
      */
-    fun f0(f0: Why?, busy: Boolean): Why? = f0 ?: if (busy) Why.BUSY else null
+    fun f0(f0: Why?, busy: Boolean, astra: Boolean = false): Why? = f0 ?: if (astra) Why.F0_ASTRA_CPU else if (busy) Why.BUSY else null
 
     /**
      * 「音高用 NPU」为什么用不了（null = 能用）。和 MainViewModel.fileNpuF0Usable 同一套判定：
