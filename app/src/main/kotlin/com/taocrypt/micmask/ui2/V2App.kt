@@ -3875,7 +3875,7 @@ private fun LazyListScope.settingsPage(vm: MainViewModel, st: UiState, open: (St
         Card(Modifier.fillMaxWidth().padding(PagePad)) {
             ArrowPreference(title = tr("外观"), summary = tr("深浅色、莫奈取色、底栏样式"), onClick = { open("theme") })
             ArrowPreference(title = tr("日志"), summary = tr("查看、筛选、导出日志"), onClick = { open("logs") })
-            ArrowPreference(title = tr("音频还原"), summary = tr("应用没声音时点这里还原"), onClick = { vm.repairAudio() })
+            ArrowPreference(title = tr("音频还原"), summary = tr("有应用播放不出声音时点这里还原"), onClick = { vm.repairAudio() })
             ArrowPreference(title = tr("停止注入"), summary = tr("退出APP后变声停不下来时点这里"), onClick = { vm.forceStopInjectors() })
             var askReset by remember { mutableStateOf(false) }
             ArrowPreference(title = tr("重置换源"), summary = tr("某个应用一直没声/系统降噪失效时点这里重试"), onClick = { askReset = true })

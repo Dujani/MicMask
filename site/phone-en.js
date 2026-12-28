@@ -133,7 +133,7 @@ const labels = {
   "已开：回声消除 + 降噪": "On: echo cancellation + noise reduction",
   "已授权": "Authorized",
   "已选 0 个应用": "0 apps selected",
-  "应用没声音时点这里还原": "Tap if an app loses sound",
+  "有应用播放不出声音时点这里还原": "Tap here to restore if an app can't play sound",
   "底噪抑制（噪声门）": "Noise suppression (gate)",
   "延时": "Delay",
   "开": "On",
