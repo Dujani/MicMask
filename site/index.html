@@ -1919,7 +1919,14 @@ html[data-platform="win"] .not-win { display: none !important; }
             seen[name.toLowerCase()] = 1;
             out.push({ name: name, contributor: true, avatar: s.avatar ? String(s.avatar) : "", remark: s.remark ? String(s.remark) : "" });
           });
-          (Array.isArray(d && d.contributors) ? d.contributors : []).forEach(function (g) {
+          // GitHub 贡献者：优先用 Actions 每 6 小时直接从 GitHub 拉的 sponsors/contributors.json（后台额度用完时它的名单会停更），
+          // 昵称和备注仍以后台/快照里的为准
+          var base = Array.isArray(d && d.contributors) ? d.contributors : [];
+          var gh = ghContrib ? ghContrib.map(function (g) {
+            var o = null; base.forEach(function (b) { if (b && String(b.login || "").toLowerCase() === String(g.login || "").toLowerCase()) o = b; });
+            return o ? { login: g.login, name: o.name || g.name, contributions: g.contributions, avatar_url: g.avatar_url || o.avatar_url, remark: o.remark || g.remark } : g;
+          }) : base;
+          gh.forEach(function (g) {
             if (!g || typeof g !== "object") return;
             var name = String(g.name || g.login || ""); if (!name || seen[name.toLowerCase()]) return;
             out.push({ name: name, contributor: true, commits: num(g.contributions), avatar: g.avatar_url ? String(g.avatar_url) : "", remark: g.remark ? String(g.remark) : "" });
@@ -2018,6 +2025,24 @@ html[data-platform="win"] .not-win { display: none !important; }
           try { var c = JSON.parse(localStorage.getItem(WALL_KEY) || "null"); return c && c.d && Array.isArray(c.d.sponsors) ? c : null; } catch (e) { return null; }
         }
         function saveWallCache(d, at) { try { localStorage.setItem(WALL_KEY, JSON.stringify({ at: at, d: d })); } catch (e) {} }
+        var ghContrib = null;
+        (function () {
+          var urls = [SNAP_RAW + "contributors.json", SNAP_CDN + "contributors.json"];
+          (function next(i) {
+            if (i >= urls.length) return;
+            var ctl = window.AbortController ? new AbortController() : null;
+            var tm = setTimeout(function () { if (ctl) ctl.abort(); }, 8000);
+            fetch(urls[i], { cache: "no-cache", signal: ctl ? ctl.signal : undefined })
+              .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+              .then(function (j) {
+                clearTimeout(tm);
+                if (!j || !Array.isArray(j.contributors) || !j.contributors.length) throw new Error("bad");
+                ghContrib = j.contributors.filter(function (g) { return g && typeof g === "object" && g.login; });
+                if (sponState) renderContrib(sponState);
+              })
+              .catch(function () { clearTimeout(tm); next(i + 1); });
+          })(0);
+        })();
         function showWall(d, asOf) { sponState = d; sponAsOf = asOf; renderSponsors(d); renderContrib(d); flyOnce(d); }
         try {
           getWall("https://beacon.0666555.xyz/v1/micmask/sponsors", 8000)
