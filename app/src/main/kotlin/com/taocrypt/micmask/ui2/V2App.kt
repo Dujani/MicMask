@@ -1776,9 +1776,10 @@ private fun F0Algo(vm: MainViewModel) {
     if (ask) {
         top.yukonga.miuix.kmp.window.WindowDialog(show = true, title = tr("下载 FCPE 音高模型"), onDismissRequest = { ask = false }) {
             Text(tr("FCPE 需要从已添加的模型仓库额外下载约 15 MB 的模型（MIT 许可，来自 CNChTu/FCPE，由 MicMask 转成 ONNX 并量化），下载后校验完整性，只存在本机。\n\n已经从官网资源下载页「RVC 基础模型」下好了 fcpe_q8.onnx，也可以点「本地导入」选它。"), fontSize = 14.sp)
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // 12-28：「本地导入」单独一行（三个按钮一行太挤）
+            top.yukonga.miuix.kmp.basic.TextButton(tr("本地导入"), onClick = { ask = false; fcpePick() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 top.yukonga.miuix.kmp.basic.TextButton(tr("取消"), onClick = { ask = false }, modifier = Modifier.weight(1f))
-                top.yukonga.miuix.kmp.basic.TextButton(tr("本地导入"), onClick = { ask = false; fcpePick() }, modifier = Modifier.weight(1f))
                 top.yukonga.miuix.kmp.basic.TextButton(tr("下载"), onClick = {
                     ask = false; busy = true
                     vm.fcpeDownload { ok -> busy = false; have = ok; if (ok) { algo = "fcpe"; vm.setAiF0Algo("fcpe") } }

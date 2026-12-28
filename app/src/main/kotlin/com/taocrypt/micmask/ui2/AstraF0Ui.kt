@@ -28,9 +28,10 @@ internal fun AstraF0DownloadDialog(vm: MainViewModel, onDismiss: () -> Unit, onS
     // 12-28：加「本地导入」。[onImport] 打开的选择器由调用处用 rememberPitchPicker 建在弹窗外（弹窗一点按钮就关、组合被移除，选择器放里面会收不到结果）
     WindowDialog(show = true, title = tr("下载 AstraF0 音高模型"), onDismissRequest = onDismiss) {
         Text(tr("AstraF0 需要从已添加的模型仓库额外下载约 4.4 MB 的模型（MIT 许可，来自 KdaiP/AstraF0，由 MicMask 转成 ONNX），下载后校验完整性，只存在本机。\n\n已经从官网资源下载页「RVC 基础模型」下好了 astraf0_fp32.onnx，也可以点「本地导入」选它。"), fontSize = 14.sp)
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // 12-28 用户反馈三个按钮一行太挤：「本地导入」单独一行，下面「取消 / 下载」
+        TextButton(tr("本地导入"), onClick = { onDismiss(); onImport() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TextButton(tr("取消"), onClick = onDismiss, modifier = Modifier.weight(1f))
-            TextButton(tr("本地导入"), onClick = { onDismiss(); onImport() }, modifier = Modifier.weight(1f))
             TextButton(tr("下载"), onClick = { onDismiss(); onStart(); vm.astraDownload(onDone) }, modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.textButtonColorsPrimary())
         }
