@@ -22,6 +22,7 @@ class ResourcePageTest {
         assertEquals(listOf("soundpack"), ResourcePage.anchors(DownloadNetHint.TOPIC_SFX))
         assertEquals(listOf("rvc-base"), ResourcePage.anchors(DownloadNetHint.TOPIC_RVC_BASE))
         assertEquals(listOf("rvc-base"), ResourcePage.anchors(DownloadNetHint.TOPIC_FCPE))
+        assertEquals(listOf("rvc-base"), ResourcePage.anchors(DownloadNetHint.TOPIC_ASTRAF0))
         assertEquals(listOf("rvc-voice"), ResourcePage.anchors(DownloadNetHint.TOPIC_RVC_VOICE))
         assertEquals(listOf("gptsovits-base"), ResourcePage.anchors(DownloadNetHint.TOPIC_TTS_BASE))
         assertEquals(listOf("gptsovits-voice"), ResourcePage.anchors(DownloadNetHint.TOPIC_TTS_VOICE))

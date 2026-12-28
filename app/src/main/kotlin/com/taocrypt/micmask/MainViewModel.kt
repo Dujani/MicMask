@@ -849,7 +849,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     @Volatile private var svcSeen = 0
     fun importModelFiles(uris: List<Uri>) {
         if (uris.isEmpty() || _state.value.importing) return
-        val known0 = (ModelStore.required + ModelStore.optional + ModelStore.FCPE).toSet()
+        val known0 = (ModelStore.required + ModelStore.optional + ModelStore.FCPE + ModelStore.ASTRAF0).toSet()
         // phone15：音色的检索索引（<音色>_stream_index.bin）也认，导出包里带着它（以前只能经 .index 转换得到）
         val known = object : AbstractSet<String>() { override val size get() = known0.size; override fun iterator() = known0.iterator(); override fun contains(element: String) = element in known0 || ModelStore.VOICE_RE.matches(element) || ModelStore.INDEX_RE.matches(element) || ModelStore.MV2_RE.matches(element) }
         // 浏览器/网盘重复下载会把文件改名成「hubert_dyn8 (1).onnx」「rmvpe_q8-1.onnx」等，按基础文件名认回来

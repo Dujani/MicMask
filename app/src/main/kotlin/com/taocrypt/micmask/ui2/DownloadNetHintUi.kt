@@ -41,6 +41,7 @@ internal fun resourceTip(topic: Int, baseReady: Boolean): String {
     val a = ResourcePage.anchors(topic, baseReady)
     return when {
         topic == DownloadNetHint.TOPIC_VOCALSEP -> tr("去官网资源下载页找人声分离模型 nvs-m-v1（.pte 或装着它的 zip），下好后回 App 在文件变声页用「导入模型文件」导入。")
+        topic == DownloadNetHint.TOPIC_ASTRAF0 -> tr("去官网资源下载页「RVC 基础模型」卡片找 AstraF0 音高模型 astraf0_fp32.onnx，下好后回 App 用「导入模型」导入。")
         topic == DownloadNetHint.TOPIC_FCPE -> tr("去官网资源下载页下载「RVC 基础模型」（内含 FCPE 音高模型 fcpe_q8.onnx），下好后回 App 用「导入模型」导入。")
         a == listOf(ResourcePage.RVC_BASE, ResourcePage.RVC_VOICE) -> tr("这台手机还没有 RVC 基础模型：去官网资源下载页先下载「RVC 基础模型」，再下载需要的「RVC 音色模型」，下好后回 App 用「导入模型」导入。")
         a == listOf(ResourcePage.TTS_BASE, ResourcePage.TTS_VOICE) -> tr("去官网资源下载页下载「GPT-SoVITS 基础模型」（文字转语音必需）和需要的「GPT-SoVITS 音色模型」，下好后回 App 在文字转语音页用「从手机导入」导入。")
