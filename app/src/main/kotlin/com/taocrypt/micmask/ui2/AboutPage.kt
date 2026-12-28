@@ -151,7 +151,10 @@ object AboutLinks {
             Triple("GPT-SoVITS", tr("文本转语音与语气参考"), "https://github.com/RVC-Boss/GPT-SoVITS"),
         ),
         tr("音高提取与人声处理") to listOf(
+            // 三个音高模型放一组：RMVPE → FCPE → AstraF0
+            Triple("RMVPE", tr("实时与文件变声默认的音高提取模型（Dream-High，Apache-2.0），由 MicMask 转成 ONNX 并量化，按需下载"), "https://github.com/Dream-High/RMVPE"),
             Triple("FCPE", tr("可选的快速音高提取模型（MIT），由 MicMask 转成 ONNX 并量化，按需下载"), "https://github.com/CNChTu/FCPE"),
+            Triple("AstraF0", tr("可选的轻量音高提取模型，更快、更抗噪（KdaiP，MIT），由 MicMask 转成 ONNX，按需下载"), "https://github.com/KdaiP/AstraF0"),
             Triple("Alkove", tr("可选的声纹聚焦（端侧目标人声提取，Apache-2.0），原生库随 APK，模型按需下载"), "https://github.com/alkove-ai/alkove"),
             Triple("GTCRN", tr("AI 变声「输入降噪」默认用的超轻量流式降噪模型（Rong Xiaobin，MIT），随 APK 附带"), "https://github.com/Xiaobin-Rong/gtcrn"),
             Triple("android-realtime-voice-isolation", tr("GTCRN 在安卓上逐帧流式调用的做法参考（André Naumann，MIT），代码自写"), "https://github.com/sk2andy/android-realtime-voice-isolation"),

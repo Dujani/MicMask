@@ -22,12 +22,12 @@ import top.yukonga.miuix.kmp.window.WindowDialog
  * 模型只从已添加的模型仓库下载（清单 pitch 段），不进 APK、不写死地址。
  */
 @Composable
-internal fun AstraF0DownloadDialog(vm: MainViewModel, onDismiss: () -> Unit, onDone: (Boolean) -> Unit) {
+internal fun AstraF0DownloadDialog(vm: MainViewModel, onDismiss: () -> Unit, onStart: () -> Unit = {}, onDone: (Boolean) -> Unit) {
     WindowDialog(show = true, title = tr("下载 AstraF0 音高模型"), onDismissRequest = onDismiss) {
         Text(tr("AstraF0 需要从已添加的模型仓库额外下载约 4.4 MB 的模型（MIT 许可，来自 KdaiP/AstraF0，由 MicMask 转成 ONNX），下载后校验完整性，只存在本机。"), fontSize = 14.sp)
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TextButton(tr("取消"), onClick = onDismiss, modifier = Modifier.weight(1f))
-            TextButton(tr("下载"), onClick = { onDismiss(); vm.astraDownload(onDone) }, modifier = Modifier.weight(1f),
+            TextButton(tr("下载"), onClick = { onDismiss(); onStart(); vm.astraDownload(onDone) }, modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.textButtonColorsPrimary())
         }
     }

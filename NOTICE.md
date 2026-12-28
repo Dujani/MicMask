@@ -207,6 +207,17 @@ mel 前端与 local_argmax 解码（`core/Fcpe.kt`）按 torchfcpe 源码用 Kot
 > MIT License
 > Copyright (c) 2023 CN_ChiTu
 
+### AstraF0 音高模型（MIT，按需下载，不随 APK 分发）
+
+实时变声与文件变声的可选「音高算法 → AstraF0」使用 AstraF0（PyPI `astraf0` 0.1.0）自带的权重。音高网络（含 sigmoid）的 ONNX 导出（fp32，opset 17）由 MicMask 完成，
+得到 `astraf0_fp32.onnx`（4,392,090 字节，sha256 `1031225996741a6a8bbef2169bcf4b75d5077bee1a35163c86f85cd1137c88b8`），
+托管在官方模型仓库（CNB `taocrypt/MicMask` 与魔搭镜像，附 `base/LICENSE-AstraF0.txt`，清单 `pitch` 段），只在用户选择 AstraF0 时从用户添加的模型仓库下载，不包含在本仓库与 APK 中。
+mel 前端与解码（`core/AstraF0.kt`）按 astraf0 源码用 Kotlin 重写。MIT 全文见 notices/AstraF0-MIT.txt。
+
+> AstraF0 — https://github.com/KdaiP/AstraF0 （PyPI: astraf0）
+> MIT License
+> Copyright (c) 2026 AstraF0 contributors
+
 ### Alkove（声纹聚焦，Apache-2.0：代码与模型权重）
 
 可选功能「声纹聚焦（Alkove）」（`AlkoveFocus.kt` / `AlkoveStore.kt`，默认关闭）通过 Maven 依赖 `ai.alkove:alkove:0.5.0`

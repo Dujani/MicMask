@@ -152,7 +152,9 @@ MicMask **不附带任何音色模型**。在「设置 → 模型仓库」填写
 - [GPT-SoVITS](https://github.com/RVC-Boss/GPT-SoVITS)：文本转语音
 
 **音高提取与人声处理**
+- [RMVPE](https://github.com/Dream-High/RMVPE)：实时与文件变声默认的音高提取模型（Dream-High，Apache-2.0），由 MicMask 转成 ONNX 并量化，按需下载
 - [FCPE](https://github.com/CNChTu/FCPE)：可选的快速音高提取模型（MIT），由 MicMask 转成 ONNX 并量化，按需下载
+- [AstraF0](https://github.com/KdaiP/AstraF0)：可选的轻量音高提取模型，更快、更抗噪（KdaiP，MIT），由 MicMask 转成 ONNX，按需下载
 - [Alkove](https://github.com/alkove-ai/alkove)：可选的声纹聚焦（端侧目标人声提取，Apache-2.0），原生库随 APK，模型按需下载
 - [GTCRN](https://github.com/Xiaobin-Rong/gtcrn)：AI 变声「输入降噪」默认用的超轻量流式降噪模型（MIT），随 APK 附带
 - [android-realtime-voice-isolation](https://github.com/sk2andy/android-realtime-voice-isolation)：GTCRN 在安卓上逐帧流式调用的做法参考（MIT），代码自写

@@ -1703,25 +1703,30 @@ private fun AdvFoldTitle(title: String, desc: String, open: Boolean, custom: Boo
     Text(desc, fontSize = 12.sp, color = Summary)
 }
 
-/** 音高算法（2.1.1-alpha.27）：RMVPE（默认）/ FCPE（更快、模型小，需额外下载约 15 MB，音色可能略有不同） */
+/** 音高算法（2.1.1-alpha.27）：RMVPE（默认）/ FCPE（更快、模型小，需额外下载约 15 MB）/ AstraF0（更快、更抗噪，实验，需额外下载约 4.4 MB）。选项只写名字，说明在下面一行 */
 @Composable
 private fun F0Algo(vm: MainViewModel) {
     val prog by vm.fcpeProgress.collectAsStateWithLifecycle()
     val miss by vm.fcpeMiss.collectAsStateWithLifecycle()
-    var fcpe by remember(vm.aiResetGen.intValue) { mutableStateOf(vm.aiF0Fcpe()) }
+    val aProg by vm.astraProgress.collectAsStateWithLifecycle()
+    var algo by remember(vm.aiResetGen.intValue) { mutableStateOf(vm.aiF0()) }
     var have by remember { mutableStateOf(vm.fcpeReady()) }
+    var aHave by remember { mutableStateOf(vm.astraReady()) }
     var busy by remember { mutableStateOf(false) }
+    var aBusy by remember { mutableStateOf(false) }
     var ask by remember { mutableStateOf(false) }
+    var aAsk by remember { mutableStateOf(false) }
     Text(tr("音高算法"), Modifier.padding(top = 12.dp), fontSize = 14.sp)
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(false to "RMVPE", true to "FCPE").forEach { (v, t) ->
-            val on = fcpe == v
+        listOf("rmvpe" to "RMVPE", "fcpe" to "FCPE", "astraf0" to "AstraF0").forEach { (v, t) ->
+            val on = algo == v
             Box(Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(10.dp))
                 .background(if (on) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.secondaryContainer)
                 .clickable {
                     // 模型只从已添加的模型仓库下载：一个仓库都没有就直接提示去添加（仍用 RMVPE）
-                    if (v && !vm.fcpeReady()) { if (vm.hasRepo()) ask = true else vm.fcpeMiss.value = true; return@clickable }
-                    fcpe = v; vm.setAiF0(v)
+                    if (v == "fcpe" && !vm.fcpeReady()) { if (vm.hasRepo()) ask = true else vm.fcpeMiss.value = true; return@clickable }
+                    if (v == "astraf0" && !vm.astraReady()) { if (vm.hasRepo()) aAsk = true else vm.astraMiss.value = true; return@clickable }
+                    algo = v; vm.setAiF0Algo(v)
                 }, contentAlignment = Alignment.Center) {
                 Text(t, fontSize = 13.sp, maxLines = 1,
                     color = if (on) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSecondaryContainer)
@@ -1730,20 +1735,36 @@ private fun F0Algo(vm: MainViewModel) {
     }
     Text(when {
         busy -> prog ?: tr("准备下载…")
+        aBusy -> aProg ?: tr("准备下载…")
         prog != null -> prog!!
-        fcpe -> tr("FCPE：提取音高更快（约为 RMVPE 的 1/4）、模型小，冷启动更快；和 RMVPE 有少量音高差别，个别音色可能听起来略不同，不满意就切回 RMVPE。变声中切换即时生效")
-        else -> tr("RMVPE：默认，最稳，与大多数 RVC 音色训练时用的一致")
+        aProg != null -> aProg!!
+        algo == "fcpe" -> tr("FCPE：提取音高更快（约为 RMVPE 的 1/4）、模型小，冷启动更快；和 RMVPE 有少量音高差别，个别音色可能听起来略不同，不满意就切回 RMVPE。变声中切换即时生效")
+        algo == "astraf0" -> tr("AstraF0：更快、更抗噪，实验；只用 CPU。和 RMVPE 有少量音高差别，不满意就切回 RMVPE。变声中切换即时生效")
+        aHave -> tr("RMVPE：默认，最稳，与大多数 RVC 音色训练时用的一致")
+        else -> tr("RMVPE：默认，最稳，与大多数 RVC 音色训练时用的一致。AstraF0 更快、更抗噪，实验；需额外下载约 4.4 MB")
     }, fontSize = 12.sp, color = Summary, modifier = Modifier.padding(top = 6.dp))
     // 删除前二次确认（12-20 用户要求，与「删除高频补全模型」一致）
     var delAsk by remember { mutableStateOf(false) }
+    var aDelAsk by remember { mutableStateOf(false) }
     if (have && !busy) Text(tr("删除 FCPE 模型"), Modifier.padding(top = 4.dp).clip(RoundedCornerShape(6.dp)).clickable {
         delAsk = true
+    }.padding(vertical = 4.dp), fontSize = 13.sp, color = MiuixTheme.colorScheme.primary)
+    if (aHave && !aBusy) Text(tr("删除 AstraF0 模型"), Modifier.padding(top = 4.dp).clip(RoundedCornerShape(6.dp)).clickable {
+        aDelAsk = true
     }.padding(vertical = 4.dp), fontSize = 13.sp, color = MiuixTheme.colorScheme.primary)
     if (delAsk) top.yukonga.miuix.kmp.window.WindowDialog(show = true, title = tr("删除 FCPE 模型"), onDismissRequest = { delAsk = false }) {
         Text(tr("删除已下载的 FCPE 音高模型，音高算法改回 RMVPE，之后再选 FCPE 需要重新下载。确定删除？"), fontSize = 14.sp)
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             top.yukonga.miuix.kmp.basic.TextButton(tr("取消"), onClick = { delAsk = false }, modifier = Modifier.weight(1f))
-            top.yukonga.miuix.kmp.basic.TextButton(tr("删除"), onClick = { delAsk = false; vm.fcpeDelete(); have = false; fcpe = false }, modifier = Modifier.weight(1f),
+            top.yukonga.miuix.kmp.basic.TextButton(tr("删除"), onClick = { delAsk = false; vm.fcpeDelete(); have = false; if (algo == "fcpe") algo = "rmvpe" }, modifier = Modifier.weight(1f),
+                colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
+        }
+    }
+    if (aDelAsk) top.yukonga.miuix.kmp.window.WindowDialog(show = true, title = tr("删除 AstraF0 模型"), onDismissRequest = { aDelAsk = false }) {
+        Text(tr("删除已下载的 AstraF0 音高模型，实时与文件变声的音高算法都改回 RMVPE，之后再选 AstraF0 需要重新下载。确定删除？"), fontSize = 14.sp)
+        Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            top.yukonga.miuix.kmp.basic.TextButton(tr("取消"), onClick = { aDelAsk = false }, modifier = Modifier.weight(1f))
+            top.yukonga.miuix.kmp.basic.TextButton(tr("删除"), onClick = { aDelAsk = false; vm.astraDelete(); aHave = false; if (algo == "astraf0") algo = "rmvpe" }, modifier = Modifier.weight(1f),
                 colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
         }
     }
@@ -1754,11 +1775,15 @@ private fun F0Algo(vm: MainViewModel) {
                 top.yukonga.miuix.kmp.basic.TextButton(tr("取消"), onClick = { ask = false }, modifier = Modifier.weight(1f))
                 top.yukonga.miuix.kmp.basic.TextButton(tr("下载"), onClick = {
                     ask = false; busy = true
-                    vm.fcpeDownload { ok -> busy = false; have = ok; if (ok) { fcpe = true; vm.setAiF0(true) } }
+                    vm.fcpeDownload { ok -> busy = false; have = ok; if (ok) { algo = "fcpe"; vm.setAiF0Algo("fcpe") } }
                 }, modifier = Modifier.weight(1f), colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
             }
         }
     }
+    if (aAsk) AstraF0DownloadDialog(vm, onDismiss = { aAsk = false }, onStart = { aBusy = true }) { ok ->
+        aBusy = false; aHave = ok; if (ok) { algo = "astraf0"; vm.setAiF0Algo("astraf0") }
+    }
+    AstraF0MissDialog(vm)
     // 仓库里拿不到 FCPE：口径同「还缺基础模型」，仍用 RMVPE
     miss?.let { noRepo ->
         top.yukonga.miuix.kmp.window.WindowDialog(show = true, title = tr("还缺 FCPE 模型"), onDismissRequest = { vm.dismissFcpeMiss() }) {
@@ -2184,7 +2209,7 @@ private fun VoiceItem(vm: MainViewModel, st: UiState, v: String, handle: Modifie
 
 /**
  * 导出音色（phone15）：存成「导入模型」能直接导入的 zip（SAF 保存或系统分享）。
- * 导出前提示版权；可选带上基础模型（HuBERT / RMVPE；该音色音高算法选 FCPE 时另含 FCPE）。QNN 库与本机缓存不打包（见 MainViewModel.voiceExportFiles）。
+ * 导出前提示版权；可选带上基础模型（HuBERT / RMVPE；该音色音高算法选 FCPE / AstraF0 时另含该模型）。QNN 库与本机缓存不打包（见 MainViewModel.voiceExportFiles）。
  */
 @Composable
 private fun VoiceExportDialog(vm: MainViewModel, v: String, onDismiss: () -> Unit) {
@@ -2198,6 +2223,7 @@ private fun VoiceExportDialog(vm: MainViewModel, v: String, onDismiss: () -> Uni
     val mb = remember(withBase) { vm.voiceExportBytes(v, withBase) / 1048576f }
     // round7：基础模型大小按实际要打包的文件算（选 FCPE 时含 FCPE）
     val baseFcpe = remember(v) { vm.voiceExportBase(v).names.contains(com.taocrypt.micmask.ModelStore.FCPE) }
+    val baseAstra = remember(v) { vm.voiceExportBase(v).names.contains(com.taocrypt.micmask.ModelStore.ASTRAF0) }
     val baseMb = remember(v) { (vm.voiceExportBytes(v, true) - vm.voiceExportBytes(v, false)) / 1048576f }
     val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         // 先关弹窗再 launch 会让这个 launcher 随弹窗一起注销，选完位置收不到结果：SAF 已建好空文件，导出却从没开始（0 B zip）
@@ -2211,7 +2237,8 @@ private fun VoiceExportDialog(vm: MainViewModel, v: String, onDismiss: () -> Uni
             Text(tr("「{0}」约 {1} MB", vm.voiceLabel(v), "%.1f".format(mb)), fontSize = 14.sp)
             SwitchPreference(checked = withBase, onCheckedChange = { withBase = it }, title = tr("同时打包基础模型"),
                 summary = if (baseFcpe) tr("HuBERT / RMVPE / FCPE（该音色音高算法是 FCPE），约 {0} MB；对方还没有基础模型时才需要", "%.0f".format(baseMb))
-                    else tr("HuBERT / RMVPE（选 FCPE 音高算法时另含 FCPE），约 {0} MB；对方还没有基础模型时才需要", "%.0f".format(baseMb)))
+                    else if (baseAstra) tr("HuBERT / RMVPE / AstraF0（该音色音高算法是 AstraF0），约 {0} MB；对方还没有基础模型时才需要", "%.0f".format(baseMb))
+                    else tr("HuBERT / RMVPE（选 FCPE 或 AstraF0 音高算法时另含该模型），约 {0} MB；对方还没有基础模型时才需要", "%.0f".format(baseMb)))
             if (cfgOn) SwitchPreference(checked = withCfg && hasCfg, onCheckedChange = { withCfg = it }, enabled = hasCfg, title = tr("附带该音色的配置"),
                 summary = if (hasCfg) tr("音高、共振峰、检索、保护、响度、增益、音高算法、相位锁定；对方导入后自动用这套设置")
                     else tr("这个音色还没有单独配置"))

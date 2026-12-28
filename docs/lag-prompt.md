@@ -14,7 +14,7 @@
 
 ## 先提取这些信息
 - 「会话开始」行：app 版本、device（机型）、soc、cores、android 版本
-- 「高级参数」行：档位、静音门限、线程（特征/合成）、绑大核、检索、无声段保护、声码器（及 HuBERT=NPU）、音高算法（RMVPE / FCPE）
+- 「高级参数」行：档位、静音门限、线程（特征/合成）、绑大核、检索、无声段保护、声码器（及 HuBERT=NPU）、音高算法（RMVPE / FCPE / AstraF0）
   - 绑大核：就是界面上的「允许测速比较核心分配」，同一个开关。=true 时，没有测速配置的非天玑机型每次加载把特征/合成线程及其辅助线程绑到大核（日志「绑大核（无测速配置）：… → cpu …」「RVC_AFFINITY requested=FAST(default-big)」；跳过时写「绑大核：跳过（原因）」），测速时允许比较绑核方案；天玑和有测速配置时不在这一步绑核。=false 时一律系统调度。
   - 版本说明：alpha.28/29 里没有测速配置时不绑核，这是已修复的问题，不要按当前行为解读这两个版本的日志。
 - 「音色参数」行：响度跟随、共振峰、共振峰算法（PSOLA / 包络（实验），2.1.4-alpha.3 草稿起；没有这一项 = 旧版，按 PSOLA）、输入降噪、输出降噪、首句缓冲保护（骁龙才有，PR #9 实验开关，默认关；没有这一项 = 非骁龙或旧版，按关）、后期（AI 后期效果：无 / 普通音色 / 声卡；这一行在加载模型时写，取的是注入进程最近一次收到的值，刚开始变声时可能是「未收到」或上一次的值，以「后期效果（AI）→」行和 App 侧「开始 AI 变声：后期效果=」「UI AI 后期效果 →」行为准）
@@ -34,7 +34,7 @@
   - 自动降档试用（after-211 起）：「RVC_TIER_TRIAL action=TRY … standardBlockMs= standardBlocks= standardOverBudget= standardWorkP50Ms= standardTroubles60s= standardOverloaded=」= 开始试用大块长时原档的快照（最近 ≤30 个、120 s 内的原档推理块数、其中关键路径超过块长的块数、关键路径中位数、近 60 s 断流 / 丢块次数，以及是否判为持续超预算：≥8 块且超预算占比 ≥50%，或断流 / 丢块 ≥3 次且超预算占比 ≥25%）。「action=KEEP reason=faster」= 比出来更快，保留；「action=REQUEST_RESTORE reason=insufficient-contiguous-speech / slower / no-clear-gain / capture-loss-increased」= 切回原档（随后有 CAPTURE_SWITCH、RESTORED）；「action=KEEP reason=insufficient-speech-standard-overloaded trialReason=insufficient-contiguous-speech」= 试用期间连续说话不够、比不出来，但原档试用前已持续超预算，所以保留大块长不切回（同时有一条「live 大块长试用期间连续说话不够…→ 保留大块长」）。用户说「一直卡、一直断」而日志反复出现 REQUEST_RESTORE reason=insufficient-contiguous-speech，多半是旧版本这个问题。
   - 「RVC_TIER_SESSION action=REMEMBER from= to= toMs=」/「action=CLEAR reason=停止变声 / 换了音色」：注入进程记下 / 清除「本次变声会话已降档成功」；「RVC_TIER_RESUME from= to= toMs= reason=session-downshift-kept」= 改参数重新加载模型时直接沿用降后的块长（汇总行的档位说明带「沿用本次降档」），不再从 300 ms 重新开始。
   - 状态行：alpha.28/29 是「至混音器待播 X ms · 阶段负载 Y ms（R×块长）」；alpha.29 之后的版本第一行改回「延迟约 E ms · 实时率 R」（E = 块长 + 块就绪至推送 + 输出缓冲，R = 阶段负载 ÷ 块长；2.1.2-alpha.6 及以前开麦后 E 用至混音器待播代替输出缓冲、重复计算偏高，热切换后才回到正常口径，用户说「热切换降延迟」先查这个），原来那行挪到点开后的明细第一行。待播 = 推理完还在输出缓冲里等系统混音器取走的长度；R 接近 1 会断音。日志字段名不变。
-- 「特征=」包含 HuBERT、检索和音高提取。音高默认 RMVPE；块日志和「live 测速」行里出现「f0=FCPE」时音高用的是 FCPE（2.1.1-alpha.27 起可选），这时「rmvpe=」字段记的是 FCPE 的耗时，一般只有 RMVPE 的 1/4 左右。「live FCPE 不可用（…），用 RMVPE」= 选了 FCPE 但模型缺失或加载失败，已自动退回。「保护=N」= 这块有 N 帧按「无声段保护」混回了原特征（只在检索开启且保护 < 0.5 时出现）。
+- 「特征=」包含 HuBERT、检索和音高提取。音高默认 RMVPE；块日志和「live 测速」行里出现「f0=FCPE」时音高用的是 FCPE（2.1.1-alpha.27 起可选），这时「rmvpe=」字段记的是 FCPE 的耗时，一般只有 RMVPE 的 1/4 左右。「live FCPE 不可用（…），用 RMVPE」= 选了 FCPE 但模型缺失或加载失败，已自动退回。AstraF0（3.0.2-alpha 之后的版本起可选，实验）同理：「f0=AstraF0」「音高 AstraF0」、测速行「astraf0=」，「live AstraF0 不可用（…），用 RMVPE」= 已退回；AstraF0 只在 CPU 上跑，F0 后处理和 FCPE 一样只做桥接和清毛刺（「门控」恒为 0）。「保护=N」= 这块有 N 帧按「无声段保护」混回了原特征（只在检索开启且保护 < 0.5 时出现）。
 - 特征或合成经常接近或超过块长，说明算力跟不上，会出现「超预算」「丢弃」「断流」。被丢弃的块用静音补上，听起来就是断音或吞字。
 - 「丢块累计」「静音块累计」是从会话开始算起的累计值，不是最近 20 块的数。
 - 每 20 块的「live 汇总(20块)」行（2.1.1-alpha.29 之后的版本）还写了：
@@ -200,7 +200,7 @@
 - 调度诊断（alpha.31，AI → 高级 → 实验功能）：调度方式（自动 / 27 版调度 / PR #3 调度）、输入积压处理（关 / 1.5 块 / 3 块（仅静音优先））、推理绑大核、ADPF、NPU 校验不够时退 NEON。骁龙和天玑默认不同：骁龙等 = 27 版调度、积压关、ADPF 整块、NPU 不退 NEON；天玑 = PR #3 调度、积压 3 块静音优先、ADPF 60%、退 NEON。用户改过任一项，「实验功能」收起时会显示「已自定义」。
 - 静音门限：默认 -60 dB。字被吞就调低，环境吵才调高。
 - 检索比例、输入/输出降噪：开着会多占一些算力，卡顿时可以调低或关闭试试。
-- 音高算法：RMVPE（默认）/ FCPE。特征耗时偏高、算力紧张时可以试 FCPE（要额外下载约 15 MB，音色可能略有不同）。
+- 音高算法：RMVPE（默认）/ FCPE / AstraF0。特征耗时偏高、算力紧张时可以试 FCPE（要额外下载约 15 MB，音色可能略有不同）或 AstraF0（实验，约 4.4 MB，只用 CPU，更抗噪）。
 - 无声段保护：默认 0.33，0.5 为关闭；只在检索开启时起作用，几乎不占算力，不是卡顿原因。
 - 性能测试：自动测出并采用合适的档位、声码器和线程，大约 1–2 分钟。注意它会把档位改回「自动」，也会改写线程。非天玑机型测的就是平时的跑法（开关开着时绑大核），当前设置作为基线一起比较。
 - 恢复默认：参数改乱了时用。
@@ -446,3 +446,7 @@
   - **解码缓存**：命中「解码复用缓存 指纹=<前 12 位> 读取=Xms（<名字>，16k n 点，原采样率 rHz f 帧）」，解码完成行写「复用缓存=Xms」；未命中解码完成行末「，已存入解码缓存 指纹=…」；算不出指纹「解码缓存：算不出指纹，这次不缓存（…）」；重叠解码被后选的替代「…这次结果不用（解码缓存保留）」。
   - **NPU 组件**：骁龙没下载时两个开关灰；组件不在且已存为开时「文件变声：骁龙 NPU 组件不在，「NPU 加速」「音高用 NPU」已存的开改成关（n 项）」。下载行沿用 AI 变声页（「NPU 组件已下载」/「NPU 组件下载失败」）。
   - **下载网络提示**：「下载网络提示：网络问题，下载失败（SSLHandshakeException）→ 弹「下载慢或中断？」（入口=人声分离，topic 11）」；非网络「下载网络提示：非网络问题 → 弹「模型下载失败」（入口=…，topic t）…」。以前的「tag 类别 11」是入口编号，不是错误分类。
+- **AstraF0 音高算法（feat/astraf0，12-28，未发布，未真机验证）**：
+  - 实时：设置位 32 = AstraF0（8 = FCPE、16 = NEON 合并计算不变），注入进程「高级参数」行「音高=AstraF0」；切换「AI 音高算法 → astraf0」「live 音高算法热切换 → AstraF0：用时 …ms，音高 Xms」；档位说明「· 音高 AstraF0」；模型缺失或加载失败「live AstraF0 不可用（…），用 RMVPE」。「HuBERT / 音高用 NPU」开着时只有 HuBERT 上 NPU，音高留在 CPU（没有 NPU 音高行是正常的）。
+  - 文件变声（RVC 音色、SVC 模型）：FILEVC_START「音高=AstraF0 CPU 音高算法=AstraF0」（RMVPE 时「音高算法=RMVPE」，声纹音色不写这一项）；加载行「音高=AstraF0 CPU」；FILEVC_SEG「音高=c(AstraF0 CPU)」。选 AstraF0 时不加载 RMVPE、不走 NPU 音高，「音高用 NPU」开着也不生效。「UI 文件变声音高算法 → AstraF0 / RMVPE（模型未下载，转换时仍用 RMVPE）」。
+  - 下载：「AstraF0 音高模型已下载」「AstraF0 音高模型：已添加的模型仓库里没有 AstraF0 模型，仍用 RMVPE」；下载网络提示入口「AstraF0」（topic 12）。「AstraF0 音高模型已删除」后实时和文件变声都回 RMVPE。
