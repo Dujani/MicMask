@@ -457,7 +457,7 @@ internal object VocalSepRun {
                     if (o.npu) {
                         val tp = System.currentTimeMillis()
                         npu = runCatching {
-                            VocalSepNpu.open(ctx, env, tpl, { x -> cpuRun(x).copyOf() }, npuGate) { msg -> stage(msg, 0f) }
+                            VocalSepNpu.open(ctx, env, tpl, { x -> cpuRun(x).copyOf() }, npuGate, { msg -> stage(msg, 0f) }, cancelled)
                         }.onFailure { e ->
                             npuNote = (e as? VocalSepNpu.Unavailable)?.message ?: (e.message?.take(80) ?: e.javaClass.simpleName)
                             if (e is VocalSepNpu.Unavailable) L.w("FILEVC_SEP 分离用 NPU 没开成，用 CPU：$npuNote")
@@ -620,6 +620,8 @@ internal object VocalSepRun {
             }
             var vocalF: File? = null; var instR: AudioIo.SaveResult? = null; var origR: AudioIo.SaveResult? = null
             if (o.keep) {
+                // test4：伴奏 / 原人声名字带实际用的分离档（缓存按缓存所属档，高质量回落时是标准）：_inst_std / _inst_hq、_vocal_orig_std / _vocal_orig_hq
+                val tier = ResultTracks.tierOf(sep.model != VocalSep.STD)
                 w = 0
                 vocalF = AudioIo.saveWavStream(ctx, "${base}_vocal", VocalSep.SR, 1, n.toLong(), blk) { buf ->
                     val c = minOf(blk, n - w)
@@ -629,14 +631,14 @@ internal object VocalSepRun {
                     w += c; stage(tr("另存人声和伴奏"), 0.7f + 0.1f * w / n); c
                 }.file
                 w = 0
-                instR = AudioIo.saveWavStream(ctx, "${base}_inst", VocalSep.SR, 2, n.toLong(), blk) { buf ->
+                instR = AudioIo.saveWavStream(ctx, base + ResultTracks.suffix(ResultTracks.Kind.INST, tier), VocalSep.SR, 2, n.toLong(), blk) { buf ->
                     val c = minOf(blk, n - w)
                     if (c <= 0) return@saveWavStream 0
                     a.position(2 * w); a.get(buf, 0, 2 * c)
                     w += c; stage(tr("另存人声和伴奏"), 0.8f + 0.1f * w / n); c
                 }
                 w = 0
-                origR = AudioIo.saveWavStream(ctx, "${base}_vocal_orig", VocalSep.SR, 2, n.toLong(), blk) { buf ->
+                origR = AudioIo.saveWavStream(ctx, base + ResultTracks.suffix(ResultTracks.Kind.VOCAL_ORIG, tier), VocalSep.SR, 2, n.toLong(), blk) { buf ->
                     val c = minOf(blk, n - w)
                     if (c <= 0) return@saveWavStream 0
                     v.position(2 * w); v.get(buf, 0, 2 * c)
@@ -657,7 +659,7 @@ internal object VocalSepRun {
                 "合并峰值=${"%.3f".format(pk)}(在${if (pkAt >= 0) sec(pkAt) else "-"} 人声${"%+.3f".format(atVoc)} 伴奏${"%+.3f".format(atInst)}) " +
                 "分项峰值 变声人声=${"%.3f".format(pkVoc)} 伴奏=${"%.3f".format(pkInst)} 原人声=${"%.3f".format(pkVocOrig)} 原曲=${"%.3f".format(pkOrig)} 不做响度匹配时合并=${"%.3f".format(pkG1)} " +
                 "限幅=阈值-1dBFS 前看${PeakLimiter.LOOKAHEAD_MS.toInt()}ms 释放${PeakLimiter.RELEASE_MS.toInt()}ms 超阈值${lim.overs}点 受影响${lim.limited}点(${"%.2f".format(100.0 * lim.limited / maxOf(n, 1))}%) 最大衰减${"%.1f".format(lim.maxAttenDb)}dB " +
-                "变声输出=${vcSr}Hz ${vcN}点 → 44100Hz ${n}点(有效${avail}) 另存=${if (o.keep) "开" else "关"} 耗时=${ms}ms 输出=${mixR.file.name}" +
+                "变声输出=${vcSr}Hz ${vcN}点 → 44100Hz ${n}点(有效${avail}) 另存=${if (o.keep) "开（分离档 ${sep.model.id}）" else "关"} 耗时=${ms}ms 输出=${mixR.file.name}" +
                 (if (o.keep) " 变声人声=${vocalF?.name} 伴奏=${instR?.file?.name} 原人声=${origR?.file?.name}" else ""))
             return Mixed(mixR, vocalF, instR?.file, origR?.file, gDb, lim, pk, ms)
         } finally { work.deleteRecursively() }

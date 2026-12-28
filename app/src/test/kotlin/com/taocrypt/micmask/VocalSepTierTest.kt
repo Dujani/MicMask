@@ -61,8 +61,10 @@ class VocalSepTierTest {
     @Test fun uiAndLogTexts() {
         fun src(rel: String) = listOf(File(rel), File("app", rel)).first { it.isFile }.readText()
         val page = src("src/main/kotlin/com/taocrypt/micmask/ui2/FilePage.kt")
-        for (t in listOf("分离质量", "标准", "高质量", "高质量档暂不支持 NPU", "本机内存不足 8 GB，高质量档不可用", "下载高质量模型", "发布页", "NOTICE", "许可协议"))
+        for (t in listOf("分离质量", "标准", "高质量", "高质量档暂不支持 NPU", "本机内存不足 8 GB，高质量档不可用", "下载模型", "发布页", "NOTICE", "许可协议"))
             assertTrue("FilePage 应有 tr(\"$t\")", page.contains("tr(\"$t\")"))
+        // test4（用户 12-28）：高质量档下载按钮改短为「下载模型」（上方说明已写明是高质量模型），不再用会折行的「下载高质量模型」
+        assertTrue("高质量档按钮不再写「下载高质量模型」", !page.contains("tr(\"下载高质量模型\")"))
         assertTrue("界面写明 CC BY-NC-SA 4.0 与非商用", page.contains("CC BY-NC-SA 4.0") && page.contains("不得商用"))
         val vm = src("src/main/kotlin/com/taocrypt/micmask/MainViewModel.kt")
         assertTrue("日志「UI 文件变声分离质量 → 标准/高质量」", vm.contains("L.i(\"UI 文件变声分离质量 → \${VocalSepTier.label(x)}"))

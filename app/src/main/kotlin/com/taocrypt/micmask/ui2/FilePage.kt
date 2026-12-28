@@ -303,11 +303,9 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                         Text(st.vsepBusy, fontSize = 12.sp, color = Dim)
                         if (st.vsepBusy != tr("正在导入并校验…"))
                             TextButton(tr("取消下载"), onClick = { vm.vsepCancelDownload() }, modifier = Modifier.fillMaxWidth())
-                    } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(tr("下载模型"), onClick = { vm.vsepDownload() }, enabled = !st.busy, modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.textButtonColorsPrimary())
-                        TextButton(tr("导入模型文件"), onClick = { vsepPicker.launch(arrayOf("*/*")) }, enabled = !st.busy, modifier = Modifier.weight(1f))
-                    }
+                    } else OneLineButtons(listOf(   // test4：两个按钮等宽、单行（窄屏 / 英文不折行）
+                        LineBtn(tr("下载模型"), 1f, !st.busy, primary = true) { vm.vsepDownload() },
+                        LineBtn(tr("导入模型文件"), 1f, !st.busy) { vsepPicker.launch(arrayOf("*/*")) }))
                 }
             }
             if (sepSw.checked) {
@@ -341,11 +339,9 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                                 Text(st.vsepHqBusy, fontSize = 12.sp, color = Dim)
                                 if (st.vsepHqBusy != tr("正在导入并校验…"))
                                     TextButton(tr("取消下载"), onClick = { vm.vsepHqCancelDownload() }, modifier = Modifier.fillMaxWidth())
-                            } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton(tr("下载高质量模型"), onClick = { vm.vsepHqDownload() }, enabled = !st.busy, modifier = Modifier.weight(1f),
-                                    colors = ButtonDefaults.textButtonColorsPrimary())
-                                TextButton(tr("导入模型文件"), onClick = { vsepHqPicker.launch(arrayOf("*/*")) }, enabled = !st.busy, modifier = Modifier.weight(1f))
-                            }
+                            } else OneLineButtons(listOf(   // test4（用户 12-28：「下载高质量模型」在手机上折成两行）：上面已写明是高质量模型，按钮只写「下载模型」；等宽、单行
+                                LineBtn(tr("下载模型"), 1f, !st.busy, primary = true) { vm.vsepHqDownload() },
+                                LineBtn(tr("导入模型文件"), 1f, !st.busy) { vsepHqPicker.launch(arrayOf("*/*")) }))
                             Spacer(Modifier.height(6.dp))
                         }
                         Text(tr("高质量模型 nvs-p-v5 由 NeriPlayer 作者 cwuom 发布，许可为 CC BY-NC-SA 4.0（派生自 musetric 的 Apache-2.0 模型，这部分仍按 Apache-2.0），仅限非商业用途、不得商用；模型不随 App 分发，下载或导入的是原版文件"),
@@ -369,7 +365,7 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
             // _inst、_vocal_orig 是分离出的原样，不乘伴奏音量、不限幅（用户 12-22 未反对，按此做）
             GreyTap(sepSw.keepEnabled, com.taocrypt.micmask.GreyTip.keep(st.vsepReady, sepSw.checked, st.busy)) {
                 SwitchPreference(checked = sepSw.keepChecked, onCheckedChange = { vm.setFileSepKeep(it) }, enabled = sepSw.keepEnabled, title = tr("另存人声和伴奏"),
-                    summary = tr("除了合并结果 _mix，再存三条：变声人声 _vocal、伴奏 _inst、原人声 _vocal_orig，都在历史结果里，方便自己混音。伴奏和原人声是分离出的原样，不乘伴奏音量、不限幅；会多占大约 2.5 倍空间"))
+                    summary = tr("除了合并结果 _mix，再存三条：变声人声 _vocal、伴奏 _inst、原人声 _vocal_orig（后两条名字带分离档：标准 _std、高质量 _hq），都在历史结果里，方便自己混音。伴奏和原人声是分离出的原样，不乘伴奏音量、不限幅；会多占大约 2.5 倍空间"))
             }
             // ---- 高级参数（阶段 B6：从单独的卡片挪进参数卡片，开关展开，默认折叠；文案不变） ----
             var advOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -422,15 +418,22 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                     val sepHq = com.taocrypt.micmask.VocalSepTier.hqEffective(st.fileSepHq, vm.totalMemBytes)
                     val sepWhy = remember(qnnHave) { vm.fileSepNpuWhy(qnnHave) }
                     val sepOk = sepWhy == null && !sepHq
+                    // test4：上次首次准备超时 / 被跳过 / 被取消时（同版本不再自动试），开关下说明并给「重试 NPU 准备」（清结论）
+                    var prepFail by remember { mutableStateOf<String?>(null) }
+                    androidx.compose.runtime.LaunchedEffect(st.busy) { if (!st.busy) prepFail = vm.sepNpuPrepFail() }
+                    val prepNote = if (sepOk && st.fileSepNpu) prepFail?.let { k -> com.taocrypt.micmask.VocalSepPrepText.note(k) } else null
                     GreyTap(sepOk && !st.busy, com.taocrypt.micmask.GreyTip.sepNpu(sepWhy, st.busy, sepHq)) {
                         SwitchPreference(checked = st.fileSepNpu && sepOk, onCheckedChange = { vm.setFileSepNpu(it) }, enabled = sepOk && !st.busy, title = tr("分离用 NPU"),
-                            summary = if (sepHq) tr("高质量档暂不支持 NPU") else when (sepWhy) {
+                            summary = if (sepHq) tr("高质量档暂不支持 NPU") else if (prepNote != null) prepNote else when (sepWhy) {
                                 com.taocrypt.micmask.GreyTip.Why.NPU_NO_PACK -> tr("先下载 NPU 组件")
                                 com.taocrypt.micmask.GreyTip.Why.NPU_UNSUPPORTED -> tr("本机不支持")
                                 else -> if (com.taocrypt.micmask.MtkVocoder.supported) tr("人声分离放到 NPU 上算；首次要准备，校验不过自动用 CPU。这类手机还没有真机实测过")
                                     else tr("人声分离放到 NPU 上算；首次要准备，校验不过自动用 CPU")
                             })
                     }
+                    if (prepNote != null) Text(tr("重试 NPU 准备"), Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp).clip(RoundedCornerShape(10.dp))
+                        .clickable(enabled = !st.busy) { vm.sepNpuPrepRetry(); prepFail = vm.sepNpuPrepFail() }.padding(vertical = 6.dp, horizontal = 4.dp),
+                        fontSize = 13.sp, color = MiuixTheme.colorScheme.primary)
                 }
                 // 骁龙没下载组件：NPU 开关下面放下载按钮（下载中也留着显示进度，下载完 qnnHave 变 true 后收起）
                 if (qnnArch != null && !qnnHave) Box(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) { NpuPack(vm, qnnArch, qnnHave) { qnnHave = it } }
@@ -474,7 +477,13 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                     Spacer(Modifier.height(10.dp))
                     LinearProgressIndicator(progress = st.progress)
                     Text("${st.stage}  ${(st.progress * 100).roundToInt()}%", fontSize = 12.sp, color = Dim)
-                    if (st.fileVcStarted) TextButton(tr("取消转换"), onClick = { vm.cancelFileVc() }, modifier = Modifier.fillMaxWidth())
+                    // test4：人声分离首次准备 NPU 时多一个「跳过，用 CPU」（只跳过 NPU 准备，转换继续）；「取消转换」照旧取消整个转换
+                    val prepWait by com.taocrypt.micmask.VocalSepNpu.prepWaiting.collectAsState()
+                    if (st.fileVcStarted && prepWait != null) {
+                        OneLineButtons(listOf(
+                            LineBtn(tr("跳过，用 CPU"), 1f, true, primary = true) { com.taocrypt.micmask.VocalSepNpu.requestSkip() },
+                            LineBtn(tr("取消转换"), 1f, true) { vm.cancelFileVc() }))
+                    } else if (st.fileVcStarted) TextButton(tr("取消转换"), onClick = { vm.cancelFileVc() }, modifier = Modifier.fillMaxWidth())
                 }
             }
         }
@@ -875,16 +884,20 @@ private fun TrackTag(f: File, short: Boolean, modifier: Modifier = Modifier) {
 private fun trackShort(f: File): String? = when (com.taocrypt.micmask.ResultTracks.kind(f.name)) {
     com.taocrypt.micmask.ResultTracks.Kind.MIX -> tr("合并")
     com.taocrypt.micmask.ResultTracks.Kind.VOCAL -> tr("变声人声")
-    com.taocrypt.micmask.ResultTracks.Kind.VOCAL_ORIG -> tr("原人声")
-    com.taocrypt.micmask.ResultTracks.Kind.INST -> tr("伴奏")
+    com.taocrypt.micmask.ResultTracks.Kind.VOCAL_ORIG -> withTier(tr("原人声"), f)
+    com.taocrypt.micmask.ResultTracks.Kind.INST -> withTier(tr("伴奏"), f)
     com.taocrypt.micmask.ResultTracks.Kind.MAIN -> null
 }
+
+/** test4（用户 12-28）：分离出的伴奏 / 原人声标明来自哪一档（文件名 _std / _hq，见 ResultTracks.Tier）；test4 以前的文件不带 */
+private fun withTier(base: String, f: File): String = com.taocrypt.micmask.ResultTracks.label(base, com.taocrypt.micmask.ResultTracks.tier(f.name),
+    { tr("{0}（标准）", it) }, { tr("{0}（高质量）", it) })
 
 private fun trackLabel(f: File): String = when (com.taocrypt.micmask.ResultTracks.kind(f.name)) {
     com.taocrypt.micmask.ResultTracks.Kind.MIX -> tr("合并结果")
     com.taocrypt.micmask.ResultTracks.Kind.VOCAL -> tr("变声人声")
-    com.taocrypt.micmask.ResultTracks.Kind.VOCAL_ORIG -> tr("原人声")
-    com.taocrypt.micmask.ResultTracks.Kind.INST -> tr("伴奏")
+    com.taocrypt.micmask.ResultTracks.Kind.VOCAL_ORIG -> withTier(tr("原人声"), f)
+    com.taocrypt.micmask.ResultTracks.Kind.INST -> withTier(tr("伴奏"), f)
     com.taocrypt.micmask.ResultTracks.Kind.MAIN -> tr("变声结果")
 }
 
@@ -924,7 +937,7 @@ private class NumEdit(val title: String, val unit: String, val value: Float, val
 private const val SVC_NPU_HINT = true
 
 /** [OneLineButtons] 的一个按钮：文字、正常字号下的宽度比例、是否可点、点击 */
-private class LineBtn(val text: String, val weight: Float, val enabled: Boolean, val onClick: () -> Unit)
+private class LineBtn(val text: String, val weight: Float, val enabled: Boolean, val primary: Boolean = false, val onClick: () -> Unit)
 
 /**
  * 一排普通按钮，保证单行（阶段 B7，做法同 [OneLineChoice]）：正常字号下按 weight 分宽度；字体放大放不下时每个按内容变宽
@@ -939,9 +952,14 @@ private fun OneLineButtons(items: List<LineBtn>, modifier: Modifier = Modifier) 
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(gap)) {
             items.forEach { b ->
                 Button(onClick = b.onClick, enabled = b.enabled, modifier = Modifier.widthIn(min = free * (b.weight / total)),
-                    colors = ButtonDefaults.buttonColors(), minWidth = 0.dp, insideMargin = PaddingValues(horizontal = 12.dp, vertical = 12.dp)) {
-                    Text(b.text, color = if (b.enabled) MiuixTheme.colorScheme.onSecondaryVariant else MiuixTheme.colorScheme.disabledOnSecondaryVariant,
-                        fontSize = MiuixTheme.textStyles.button.fontSize, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+                    colors = if (b.primary) ButtonDefaults.buttonColorsPrimary() else ButtonDefaults.buttonColors(), minWidth = 0.dp,
+                    insideMargin = PaddingValues(horizontal = 10.dp, vertical = 12.dp)) {
+                    val fg = when {
+                        b.primary -> if (b.enabled) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.disabledOnPrimaryButton
+                        b.enabled -> MiuixTheme.colorScheme.onSecondaryVariant
+                        else -> MiuixTheme.colorScheme.disabledOnSecondaryVariant
+                    }
+                    Text(b.text, color = fg, fontSize = MiuixTheme.textStyles.button.fontSize, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
                 }
             }
         }

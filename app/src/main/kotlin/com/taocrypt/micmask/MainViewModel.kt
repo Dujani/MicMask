@@ -1365,6 +1365,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun fileSepNpuWhy(qnnPack: Boolean = qnnPackPresent()): GreyTip.Why? =
         GreyTip.f0Why(mtk = MtkVocoder.supported, qnn = QnnPack.deviceArch() != null, qnnPack = qnnPack)
+    /** test4：上次人声分离 NPU 首次准备超时 / 被跳过 / 被取消（同版本不再自动试）时的 kind，没有为 null（[VocalSepNpu.prepFailKind]） */
+    fun sepNpuPrepFail(): String? = VocalSepNpu.prepFailKind(ctx)
+    /** test4：「重试 NPU 准备」：清掉上次超时 / 跳过 / 取消的结论，下次分离时再准备 */
+    fun sepNpuPrepRetry() {
+        VocalSepNpu.retryPrep(ctx)
+        _state.value = _state.value.copy(toast = if (VocalSepNpu.lingeringCount() > 0) tr("上次的 NPU 准备还在后台进行，等它结束或重启 App 后再分离会重新准备")
+            else tr("下次分离时会重新准备 NPU"))
+    }
     fun setFileSepNpu(v: Boolean) {
         prefs.edit().putBoolean(FileVcModels.PREF_NPU_SEP, v).apply()
         _state.value = _state.value.copy().let { __u -> __u.copy(fv = __u.fv.copy(fileSepNpu = v)) }

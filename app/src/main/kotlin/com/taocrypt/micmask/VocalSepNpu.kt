@@ -3,6 +3,7 @@ package com.taocrypt.micmask
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.Context
+import micmask.core.NpuPrepGuard
 import micmask.core.VocalSepNpuCheck
 import java.io.File
 
@@ -41,7 +42,85 @@ internal object VocalSepNpu {
         fun run(spec: FloatArray): FloatArray
     }
 
-    class Unavailable(msg: String) : Exception(msg)
+    open class Unavailable(msg: String) : Exception(msg)
+    /** 首次准备被放弃（超时 / 跳过 / 取消），原生编译线程还在后台；[kind] 见 [NpuPrepGuard] */
+    class PrepAbandoned(val kind: String, msg: String) : Unavailable(msg)
+
+    // ---------------------------------------------------------------- 首次准备的超时 / 跳过（test4，见 [NpuPrepGuard]）
+
+    /** 正在等首次准备时为已等待 ms，否则 null；FilePage 据此在进度下显示「跳过，用 CPU」 */
+    val prepWaiting = kotlinx.coroutines.flow.MutableStateFlow<Long?>(null)
+    @Volatile private var skipReq = false
+    /** 被放弃、还在后台跑的准备线程数（原生编译打断不了）。>0 时本进程不再开始新的准备 */
+    private val lingering = java.util.concurrent.atomic.AtomicInteger(0)
+    fun lingeringCount(): Int = lingering.get()
+
+    /** 界面「跳过，用 CPU」：只跳过 NPU 准备，转换继续（本次分离用 CPU） */
+    fun requestSkip() {
+        if (prepWaiting.value != null && !skipReq) { skipReq = true; L.i("人声分离 NPU：用户点了「跳过，用 CPU」（已等 ${(prepWaiting.value ?: 0) / 1000} 秒）") }
+    }
+
+    /**
+     * 在独立线程里跑首次准备 [block]（QNN 生成上下文 / LiteRT 编译），最多等 [NpuPrepGuard.TIMEOUT_MS]；界面每秒刷新已等待秒数，
+     * 每 30 秒记一行日志。超时、跳过、取消时写结论（kind + versionCode，同版本不再自动试）并抛 [PrepAbandoned]，调用方用 CPU；
+     * 线程跑完后由 [onLate] 收尾（在那个线程上调用）。[block] 自己出错照原样抛出。
+     */
+    fun <T> guarded(what: String, meta: File, soc: String, cancelled: () -> Boolean, onStage: (String) -> Unit,
+                    onLate: (Result<T>, Long) -> Unit, block: () -> T): T {
+        if (lingering.get() > 0) throw Unavailable(tr("上次的 NPU 准备还在后台进行，这次用 CPU"))
+        skipReq = false
+        val head = tr("正在为 NPU 准备人声分离（只需一次）")
+        L.i("$what：开始编译（在独立线程，超时 ${NpuPrepGuard.TIMEOUT_MS / 1000} 秒，可跳过 / 取消）")
+        var lastSec = -1L
+        val r = try {
+            NpuPrepGuard.await("vocalsep-npu-prep", cancelled = cancelled, skip = { skipReq },
+                onTick = { ms ->
+                    prepWaiting.value = ms
+                    val sec = ms / 1000
+                    if (sec != lastSec) {
+                        lastSec = sec
+                        onStage(if (sec < 1) head else tr("{0}：已等待 {1} 秒。首次准备可能需要 1–2 分钟，可点「跳过，用 CPU」", head, sec))
+                        if (sec > 0 && sec % 30 == 0L) L.i("$what：编译中，已等待 $sec 秒")
+                    }
+                },
+                onLate = { res, ms -> lingering.decrementAndGet(); onLate(res, ms) }, block = block)
+        } finally { prepWaiting.value = null; skipReq = false }
+        when (r) {
+            is NpuPrepGuard.Outcome.Done -> return r.value
+            is NpuPrepGuard.Outcome.Failed -> throw r.error
+            is NpuPrepGuard.Outcome.Abandoned -> {
+                lingering.incrementAndGet()
+                val why = NpuPrepGuard.why(r.kind, r.waitedMs)
+                L.w("$what：$why，放弃等待，这次用 CPU；原生编译线程打断不了，留在后台跑完（它不拿 NPU 锁，跑完会关掉会话、留下已生成的缓存）。" +
+                    "结论已记（版本 ${BuildConfig.VERSION_CODE}），同版本不再自动尝试，可在「分离用 NPU」下重试")
+                writeMeta(meta, false, why, kind = r.kind, extra = mapOf("soc" to soc, "waitedMs" to r.waitedMs))
+                throw PrepAbandoned(r.kind, when (r.kind) {
+                    NpuPrepGuard.KIND_TIMEOUT -> tr("NPU 准备超过 {0} 秒，这次改用 CPU", NpuPrepGuard.TIMEOUT_MS / 1000)
+                    NpuPrepGuard.KIND_SKIP -> tr("已跳过 NPU 准备，这次用 CPU")
+                    else -> tr("NPU 准备被取消")
+                })
+            }
+        }
+    }
+
+    /** 当前工作目录名（不建、不删别的目录；界面读结论用） */
+    private fun workName(ctx: Context): String { val pte = VocalSepStore.model(ctx); return "${pte.length()}_${pte.lastModified()}_v${BuildConfig.VERSION_CODE}_g$GRAPH" }
+
+    private fun prepMetas(ctx: Context): List<Pair<File, Meta>> =
+        File(root(ctx), workName(ctx)).listFiles { f -> f.name.startsWith("sep.vsnpu_") && f.name.endsWith(".json") }.orEmpty()
+            .mapNotNull { f -> readMeta(f)?.let { f to it } }.filter { NpuPrepGuard.isPrepFail(it.second.kind) }
+
+    /** 上次首次准备没完成的原因（[NpuPrepGuard] 的 kind），没有为 null。「分离用 NPU」开关下据此提示并给「重试」 */
+    fun prepFailKind(ctx: Context): String? = runCatching { prepMetas(ctx).firstOrNull()?.second?.kind }.getOrNull()
+
+    /** 「重试 NPU 准备」：删掉超时 / 跳过 / 取消的结论，下次分离时再准备。返回是否删了 */
+    fun retryPrep(ctx: Context): Boolean {
+        val xs = runCatching { prepMetas(ctx) }.getOrDefault(emptyList())
+        xs.forEach { it.first.delete() }
+        if (xs.isNotEmpty()) L.i("人声分离 NPU：用户点了「重试 NPU 准备」，删除结论 ${xs.joinToString { it.first.name + "（" + it.second.why + "）" }}" +
+            if (lingering.get() > 0) "；上次的编译还在后台，这个进程里要等它结束才会再试" else "")
+        return xs.isNotEmpty()
+    }
 
     /** 本机有没有能试的 NPU（骁龙在 QNN 架构表里，或天玑 + Android 12） */
     fun supported(): Boolean = QnnPack.deviceArch() != null || MtkVocoder.supported
@@ -99,7 +178,8 @@ internal object VocalSepNpu {
      * 准备 NPU 后端。[cpu] = 同一个模板的 ORT CPU 会话推理（校验参考，返回新数组）；[gate] = FileVcRunner 的 NPU 锁；
      * [onStage] = 界面进度文字。失败抛 [Unavailable]（原因给日志和界面），调用方用 CPU。
      */
-    fun open(ctx: Context, env: OrtEnvironment, tpl: File, cpu: (FloatArray) -> FloatArray, gate: Any, onStage: (String) -> Unit): Backend {
+    fun open(ctx: Context, env: OrtEnvironment, tpl: File, cpu: (FloatArray) -> FloatArray, gate: Any, onStage: (String) -> Unit,
+             cancelled: () -> Boolean = { false }): Backend {
         if (!supported()) throw Unavailable(tr("本机不支持"))
         val t0 = System.currentTimeMillis()
         val dir = workDir(ctx)
@@ -108,8 +188,8 @@ internal object VocalSepNpu {
         val (folded, foldMs) = try { fold(env, tpl, dir) } catch (e: Unavailable) { throw e } catch (e: Throwable) {
             L.e("人声分离 NPU：常量折叠失败", e); throw Unavailable(tr("常量折叠失败：{0}", e.message?.take(80) ?: e.javaClass.simpleName))
         }
-        val b = if (mtk()) VocalSepMtk.open(dir, folded, cpu, gate, onStage, t0)
-            else VocalSepQnn.open(env, qnnLoad(ctx), dir, folded, cpu, gate, onStage, t0)
+        val b = if (mtk()) VocalSepMtk.open(dir, folded, cpu, gate, onStage, t0, cancelled)
+            else VocalSepQnn.open(env, qnnLoad(ctx), dir, folded, cpu, gate, onStage, t0, cancelled)
         L.i("人声分离 NPU：${b.kind} 就绪，${b.desc}，准备共 ${System.currentTimeMillis() - t0}ms（其中折叠 ${foldMs}ms）")
         return b
     }
@@ -139,8 +219,16 @@ internal object VocalSepNpu {
      * 之前的结论怎么处理：null = 没有结论（要校验）；true = 之前通过（直接用）；抛 [Unavailable] = 之前不通过。
      * 「试跑失败」且 versionCode 变了的作废重试（[NpuTrialVerdict.retry]）；判定规则升级时灰区的旧结论重判（返回 null）。
      */
-    fun prior(meta: File, what: String): Boolean? {
+    fun prior(meta: File, what: String, ctxReady: () -> Boolean = { false }): Boolean? {
         val m = readMeta(meta) ?: return null
+        if (NpuPrepGuard.isPrepFail(m.kind)) {
+            val ready = ctxReady()
+            if (NpuPrepGuard.retry(m.kind, m.ver, BuildConfig.VERSION_CODE.toLong(), ready)) {
+                L.i("$what：上次${m.why}（版本 ${m.ver}），${if (ready) "后台已把缓存生成好" else "App 版本变了"}，再试一次"); meta.delete(); return null
+            }
+            L.i("$what：上次${m.why}，同版本不再自动尝试，直接用 CPU（「分离用 NPU」下可重试）")
+            throw Unavailable(tr("上次 NPU 准备没完成，这次直接用 CPU；可在「分离用 NPU」下重试"))
+        }
         if (m.ok) return if (m.rule < VocalSepNpuCheck.RULE && (m.snr ?: 99.0) < VocalSepNpuCheck.ON_DB) null else true
         if (NpuTrialVerdict.retry(false, m.why, m.kind, m.crash, m.ver, BuildConfig.VERSION_CODE.toLong())) {
             L.i("$what：上次试跑失败（${m.why}，版本 ${m.ver}），App 版本变了，再试一次"); meta.delete(); return null
@@ -170,4 +258,15 @@ internal object VocalSepNpu {
             "启用 ≥${VocalSepNpuCheck.ON_DB}，禁用 <${VocalSepNpuCheck.OFF_DB}）"
         return Triple(ok, why, worst)
     }
+}
+
+/**
+ * test4：「分离用 NPU」开关下、上次首次准备没完成时的说明（[NpuPrepGuard] 的 kind → 界面文字）。纯逻辑，单测 VocalSepPrepTextTest。
+ */
+object VocalSepPrepText {
+    fun note(kind: String): String = tr("上次 NPU 准备没完成（{0}），现在直接用 CPU 分离。首次准备可能要 1–2 分钟，可点下面「重试 NPU 准备」再试一次", when (kind) {
+        NpuPrepGuard.KIND_TIMEOUT -> tr("超过 {0} 秒", NpuPrepGuard.TIMEOUT_MS / 1000)
+        NpuPrepGuard.KIND_SKIP -> tr("被跳过")
+        else -> tr("被取消")
+    })
 }

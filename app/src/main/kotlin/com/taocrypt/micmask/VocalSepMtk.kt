@@ -12,6 +12,8 @@ import java.io.File
  * 检查完整性），之后约 0.1 s 加载（推断，同声码器）。输入 / 输出都是 [1,4,2048,256]，和 ORT 同布局，不用在 CPU 重排。
  * 推理走 FileVcRunner 的 NPU 锁 + 天玑进程内读写闸（[MtkVocoder.infer]）；编译 / 试跑前写「进行中」标记（崩溃两次不再试），
  * 首次与 ORT CPU 比 SNR，结论写 .json（试跑失败的结论带 versionCode，版本变了再试一次，[NpuTrialVerdict]）。
+ * test4：首次编译（没有编译缓存时的 CompiledModel.create）同骁龙一样放进 [VocalSepNpu.guarded]（独立线程、120 s 超时、可跳过 / 取消）；
+ * 从缓存加载不套（约 0.1 s，且要在当前线程拿 / 放 [MtkVocoder.loadGate]）。
  */
 internal object VocalSepMtk {
     private class Be(private val env: Environment, private val m: CompiledModel, private val gate: Any,
@@ -29,19 +31,23 @@ internal object VocalSepMtk {
         }
     }
 
-    fun open(dir: File, folded: File, cpu: (FloatArray) -> FloatArray, gate: Any, onStage: (String) -> Unit, t0: Long): VocalSepNpu.Backend {
+    fun open(dir: File, folded: File, cpu: (FloatArray) -> FloatArray, gate: Any, onStage: (String) -> Unit, t0: Long,
+             cancelled: () -> Boolean = { false }): VocalSepNpu.Backend {
         if (!MtkVocoder.supported) throw VocalSepNpu.Unavailable(tr("本机不是支持的天玑芯片"))
         val lib = MtkVocoder.libDir() ?: throw VocalSepNpu.Unavailable(tr("找不到 LiteRT 联发科库"))
         val base = File(dir, "sep.vsnpu_mtk_${MtkVocoder.VERSION}")
         val meta = File(base.path + ".json")
         val what = "人声分离 天玑 NPU"
-        val prev = VocalSepNpu.prior(meta, what)
+        val prev = VocalSepNpu.prior(meta, what) { File(base.path + ".cache.ok").isFile }
         if (!MtkVocoder.crashEnter(base, meta, what)) throw VocalSepNpu.Unavailable(tr("这台手机之前准备 NPU 时进程退出，直接用 CPU"))
-        try { return body(lib, base, meta, folded, cpu, gate, onStage, t0, prev, what) } finally { MtkVocoder.crashExit(base) }
+        var handed = false
+        try { return body(lib, base, meta, folded, cpu, gate, onStage, t0, prev, what, cancelled) }
+        catch (e: VocalSepNpu.PrepAbandoned) { handed = true; throw e }
+        finally { if (!handed) MtkVocoder.crashExit(base) }
     }
 
     private fun body(lib: String, base: File, meta: File, folded: File, cpu: (FloatArray) -> FloatArray, gate: Any,
-                     onStage: (String) -> Unit, t0: Long, prev: Boolean?, what: String): VocalSepNpu.Backend {
+                     onStage: (String) -> Unit, t0: Long, prev: Boolean?, what: String, cancelled: () -> Boolean): VocalSepNpu.Backend {
         val soc = MtkVocoder.soc()
         val tfl = File(base.path + ".tflite"); val cache = File(base.path + ".cache")
         fun bad(why: String, e: Throwable? = null, kind: String? = null): Nothing {
@@ -66,16 +72,27 @@ internal object VocalSepMtk {
         if (fresh) onStage(tr("正在为 NPU 准备人声分离（只需一次）")) else onStage(tr("准备 NPU"))
         runCatching { android.system.Os.setenv("TMPDIR", File(cache.parentFile, ".npu_tmp").apply { mkdirs() }.absolutePath, true) }
         val tl = System.currentTimeMillis()
-        val held = MtkVocoder.loadGate(fresh, what)
-        val opts = mapOf(Environment.Option.DispatchLibraryDir to lib, Environment.Option.CompilerPluginLibraryDir to lib)
-        val env = try { Environment.create(MtkVocoder.CacheCtx(cache), opts, true) } catch (e: Throwable) {
-            MtkVocoder.unloadGate(held); L.e("$what：LiteRT 环境创建失败", e); throw VocalSepNpu.Unavailable(tr("LiteRT 环境创建失败"))
+        val build = {
+            val held = MtkVocoder.loadGate(fresh, what)
+            val opts = mapOf(Environment.Option.DispatchLibraryDir to lib, Environment.Option.CompilerPluginLibraryDir to lib)
+            val env = try { Environment.create(MtkVocoder.CacheCtx(cache), opts, true) } catch (e: Throwable) {
+                MtkVocoder.unloadGate(held); L.e("$what：LiteRT 环境创建失败", e); throw VocalSepNpu.Unavailable(tr("LiteRT 环境创建失败"))
+            }
+            val m = try { CompiledModel.create(tfl.path, CompiledModel.Options(Accelerator.NPU), env) } catch (e: Throwable) {
+                MtkVocoder.unloadGate(held); runCatching { env.close() }; cache.deleteRecursively(); bad("建模型失败（$soc）", e)
+            }
+            MtkVocoder.unloadGate(held)
+            env to m
         }
-        val m = try { CompiledModel.create(tfl.path, CompiledModel.Options(Accelerator.NPU), env) } catch (e: Throwable) {
-            MtkVocoder.unloadGate(held); runCatching { env.close() }; cache.deleteRecursively(); bad("建模型失败（$soc）", e)
-        }
-        MtkVocoder.unloadGate(held)
+        val (env, m) = if (!fresh) build() else VocalSepNpu.guarded(what, meta, soc, cancelled, onStage, onLate = { r, ms ->
+            MtkVocoder.crashExit(base)
+            r.fold({ (e2, m2) ->
+                runCatching { m2.close() }; runCatching { e2.close() }; MtkVocoder.cacheOk(cache)
+                L.i("$what：被放弃的 LiteRT 编译在开始后 ${ms / 1000} 秒完成，编译缓存已留下（未校验），下次直接从缓存加载再校验")
+            }, { e -> L.w("$what：被放弃的 LiteRT 编译在开始后 ${ms / 1000} 秒以失败结束：${e.message?.take(160)}") })
+        }, block = build)
         val loadMs = System.currentTimeMillis() - tl
+        if (fresh) L.i("$what：编译完成 ${loadMs}ms，开始试跑")
         val cacheMb = cache.walkTopDown().filter { it.isFile }.sumOf { it.length() } shr 20
         val be0 = try { Be(env, m, gate, "", 0) } catch (e: Throwable) { runCatching { m.close() }; runCatching { env.close() }; bad("建输入输出缓冲失败", e) }
         val runMs = try {
