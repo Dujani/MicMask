@@ -443,6 +443,14 @@ class LiveRvc(private val open0: (String) -> Any?) {
     private var backendTrial: RvcScheduleTrial? = RvcScheduleTrial()
     @Volatile private var useResidentOrt = false
     private val affinity = CpuPin()
+    /** r303 方案二 P0：推理两段线程（CpuPin.stageTids）当前在哪个核上，形如「1234@cpu6/1240@cpu7」；没有在跑的为空 */
+    fun stageCpus(): String = affinity.stageTids.joinToString("/") { tid ->
+        "$tid@cpu" + com.taocrypt.micmask.inject.CpuGroup.lastCpu(runCatching { java.io.File("/proc/self/task/$tid/stat").readText() }.getOrNull())
+    }
+    /** r303：加载时的允许核数（CpuPin 布局，变了只记日志、不重绑） */
+    fun pinAllowed(): List<Int> = affinity.layout.allowed
+    /** r303b 第 5 项：当前测速配置记录的测速时允许核数（没有测速配置 / 旧配置没记录 → null） */
+    fun profileCalCpus(): Int? = profile?.calCpus?.size
     @Volatile private var profile: RvcProfile? = null
     @Volatile private var measuredStartRejected = false
     private var quick: RvcQuick? = null
@@ -576,7 +584,20 @@ class LiveRvc(private val open0: (String) -> Any?) {
 
     private fun effThreads() {
         baseSerial = false
-        profile?.let { effF = it.featThreads; effS = it.synThreads; serial = it.serial; return }
+        profile?.let {
+            effF = it.featThreads; effS = it.synThreads; serial = it.serial
+            // r303 方案二：允许核比全部核少一半以上（推理进程落在受限 cpuset）时按允许核截断测速配置的线程数
+            val allowed = CpuPin.topology().allowed.size
+            val all = com.taocrypt.micmask.inject.CpuGroup.parseCpus(runCatching { java.io.File("/sys/devices/system/cpu/possible").readText() }.getOrNull())?.size
+                ?: Runtime.getRuntime().availableProcessors()
+            // r303b 第 5 项：和测速时的允许核数比（旧配置没有记录 → 全部核数）
+            val ref = com.taocrypt.micmask.inject.CpuGroup.refCount(it.calCpus?.size, all)
+            com.taocrypt.micmask.inject.CpuGroup.truncThreads(effF, effS, serial, allowed, ref)?.let { (f, sy) ->
+                L.w("线程：允许核只有 $allowed 个（测速时 ${it.calCpus?.size?.toString() ?: "未记录，按全部 $all"} 个，推理进程 cpuset 受限），测速配置 $effF/$effS${if (serial) " 串行" else " 并行"} 截断为 $f/$sy")
+                effF = f; effS = sy
+            }
+            return
+        }
         effF = featThreads; effS = synThreads; serial = false
         if (pinCores.isNotEmpty()) {
             val n = pinCores.size

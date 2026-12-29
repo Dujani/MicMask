@@ -291,6 +291,8 @@ data class UiState(
     val forceNormal: Boolean = false,
     /** 运行模式选了 ROOT（不经 Shizuku，su 执行） */
     val rootMode: Boolean = false,
+    /** r303：设置「ROOT：推理进程前台优先级」（默认开；只在 ROOT 模式显示） */
+    val rootTopApp: Boolean = true,
     /** 系统权限模式生效中（App 已是 priv-app 且用户选了它） */
     val privMode: Boolean = false,
     /** App 自身已被授予 MODIFY_AUDIO_ROUTING（装了系统权限模块）；为 false 时界面不显示系统权限模式 */
@@ -638,6 +640,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         com.taocrypt.micmask.inject.MicInjector.forceNormal = prefs.getBoolean("force_normal", false)
         com.taocrypt.micmask.inject.MicInjector.rootMode = prefs.getBoolean("root_mode", false)
+        com.taocrypt.micmask.inject.MicInjector.rootTopApp = prefs.getBoolean("root_top_app", true)
+        com.taocrypt.micmask.inject.MicInjector.onCpusetFight = { toast(tr("推理进程反复被系统挪出前台组（1 分钟 3 次以上），已停止抢回；卡顿时可在 MicMask 前台重新开始变声")) }
         val privAvail = com.taocrypt.micmask.inject.MicInjector.privGranted(ctx)
         if (privAvail) {
             // 第一次检测到系统权限（刚刷模块）且没选普通模式：自动切到系统权限模式；之后以用户选择为准
@@ -683,7 +687,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // exitstuck：上一个 App 进程（被一键清理 / 强停）留下的注入进程是孤儿，启动时检查并清理
         com.taocrypt.micmask.inject.MicInjector.startupSweep(ctx)
         _state.value = _state.value.copy(forceNormal = com.taocrypt.micmask.inject.MicInjector.forceNormal, rootMode = com.taocrypt.micmask.inject.MicInjector.rootMode,
-            privMode = com.taocrypt.micmask.inject.MicInjector.privMode, privAvail = privAvail)
+            privMode = com.taocrypt.micmask.inject.MicInjector.privMode, privAvail = privAvail, rootTopApp = com.taocrypt.micmask.inject.MicInjector.rootTopApp)
         // Toast 由 ViewModel 直接用系统 Toast 弹出：App 在后台（悬浮窗操作）时也能看到
         viewModelScope.launch {
             _state.collect { st -> st.toast?.let { msg ->
@@ -3212,6 +3216,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         inj.tuneMicDev = if (aiMic() == 4) aiMicDev() else ""
         inj.tuneBtLazy = btLazy()
         inj.tuneKeep7 = keep7()
+        inj.tuneBt7 = btSrc7()
         inj.tuneFirstSpeechGuard = aiFirstSpeechGuard()
         inj.tuneBwe = BweSr.liveMode(ctx)
         inj.tuneF0Clean = aiF0Clean()
@@ -4505,6 +4510,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         am.getDevices(android.media.AudioManager.GET_DEVICES_ALL).any { it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
             it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == 26 || it.type == 27 }
     }.getOrDefault(false)
+    /** r303b：状态行蓝牙一键提示（目标在录全 0 满 8 s / 共用通话录音可能串音）的「改用机身麦」：输入通道设成机身麦（tuneMic=1），走现有改设置的路径 */
+    fun btUseBuiltin(why: String) {
+        L.i("状态行一键：改用机身麦（$why）")
+        com.taocrypt.micmask.inject.LiveHints.clearBt()
+        setAiMic(1)
+    }
     fun setAiMic(v: Int, dev: String = "") {
         val n = v.coerceIn(0, 4)
         val d = if (n == 4) dev else ""
@@ -4537,6 +4548,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putBoolean("keep_src7_wired", v).apply()
         com.taocrypt.micmask.inject.MicInjector.tuneKeep7 = v
         L.i("保留通话录音（源 7，有线 / USB 耳机麦）→ ${if (v) "开" else "关"}")
+        if (_state.value.liveOn) Thread { com.taocrypt.micmask.inject.MicInjector.pushTune() }.start()
+        else Thread { com.taocrypt.micmask.inject.MicInjector.pushTuneIfAlive() }.start()
+    }
+    /**
+     * r303b：蓝牙麦用通话录音（源 7）。默认开：输入通道 = 蓝牙耳机时（安卓 12+）固定通话录音源 7、等通话链路就绪再开录，建链期间不换源；
+     * 关 = r303 之前的旧蓝牙逻辑（用用户 / 自动录音源，全 0 时撤通信设备改源 7 重建一次，再全 0 回退）。下次开始变声生效
+     */
+    fun btSrc7(): Boolean = prefs.getBoolean("bt_src7", true)
+    fun setBtSrc7(v: Boolean) {
+        prefs.edit().putBoolean("bt_src7", v).apply()
+        com.taocrypt.micmask.inject.MicInjector.tuneBt7 = v
+        L.i("蓝牙麦用通话录音（源 7）→ ${if (v) "开" else "关"}")
         if (_state.value.liveOn) Thread { com.taocrypt.micmask.inject.MicInjector.pushTune() }.start()
         else Thread { com.taocrypt.micmask.inject.MicInjector.pushTuneIfAlive() }.start()
     }
@@ -5990,6 +6013,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun userApps(): List<com.taocrypt.micmask.inject.MicInjector.UserApps> = com.taocrypt.micmask.inject.MicInjector.userApps(ctx)
 
     /** 进程内供音开关（设置「运行模式」）；变声中不能改 */
+    /** r303 方案二：ROOT 模式拉起注入（推理）进程时降权前先进 top-app；下次启动注入服务生效 */
+    fun setRootTopApp(on: Boolean) {
+        val inj = com.taocrypt.micmask.inject.MicInjector
+        inj.rootTopApp = on
+        prefs.edit().putBoolean("root_top_app", on).apply()
+        _state.value = _state.value.copy(rootTopApp = on)
+        L.i("UI ROOT：推理进程前台优先级 → ${if (on) "开" else "关"}（下次启动注入服务生效）")
+    }
+
     fun setZygMode(on: Boolean) {
         val inj = com.taocrypt.micmask.inject.MicInjector
         if (inj.liveOn || _state.value.liveOn) { toast(tr("请先关闭变声，再切换模式")); return }
