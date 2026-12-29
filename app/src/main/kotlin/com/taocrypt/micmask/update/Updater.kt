@@ -343,7 +343,8 @@ object Updater {
      *  espacios del nombre/label se convierten en puntos
      *  («MicMask Fork...No. 60.apk» → «MicMask.Fork...No.60.apk»); con
      *  %20 la descarga pública responde 404 (medido 2026-12-28). */
-    fun githubAssetFileName(name: String): String = name.trim().replace(' ', '.')
+    fun githubAssetFileName(name: String): String =
+        name.trim().replace(' ', '.').replace(Regex("\\.+"), ".")
 
     /** URL pública directa de un asset de release, sin pasar por la API. */
     fun publicAssetUrl(repoBase: String, tag: String, name: String): String =
