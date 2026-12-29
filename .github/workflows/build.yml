@@ -230,15 +230,20 @@ jobs:
           json.dump(data, open("artifacts/update.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
           PY
           cat artifacts/update.json
-      # 版本号含 alpha/beta/rc 的标为 prerelease，releases/latest（官网下载、GitHub「Latest」）只指向正式版。
-      # App 内更新不看这个标记：2.0-alpha30 起按 tag 名区分通道，并读 update-feed 里的 stable.json / beta.json。
+      # No. 62 (regla de Dujani): la version mas reciente de Dujani/MicMask
+      # SIEMPRE queda marcada Latest y nunca como pre-release oculta, aunque
+      # la etiqueta lleve alpha; releases/latest apunta a la ultima del fork.
+      # El actualizador no se rompe: sigue por Atom -> update.json de la
+      # etiqueta mayor y el canal se decide por el nombre de la etiqueta,
+      # no por la marca pre-release. update-feed queda pre-release y
+      # --latest=false: no es una version y no debe robar el Latest.
       - name: Publish
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="$GITHUB_REF_NAME"
-          if echo "$TAG" | grep -qiE 'alpha|beta|rc'; then PRE="--prerelease"; else PRE="--prerelease=false"; fi
+          PRE="--prerelease=false --latest"
           ls -l artifacts
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --title "$TAG" --notes-file notes.md $PRE
@@ -285,7 +290,7 @@ jobs:
             echo "::warning::没有 $MZIP，跳过模块更新清单"
           fi
           if ! gh release view update-feed >/dev/null 2>&1; then
-            gh release create update-feed --target "$GITHUB_SHA" --prerelease --title "update-feed" \
+            gh release create update-feed --target "$GITHUB_SHA" --prerelease --latest=false --title "update-feed" \
               --notes "App 内更新通道清单（自动维护，勿删）：stable.json = 稳定版，beta.json = 测试版；module-*.json / module-*.md = 模块管理器内更新。"
           fi
           gh release upload update-feed $FILES --clobber

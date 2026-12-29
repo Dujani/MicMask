@@ -22,11 +22,16 @@ import org.json.JSONArray
  * primera vez se registraba la base sin avisar: así la alpha.14 oficial
  * quedó «vista» sin diálogo.
  *
- * Ahora avisa si la oficial es mayor que la instalada aunque sea la
- * primera vez; no repite una ya vista («Ver cambios») ni una pospuesta en
- * esta sesión («Más tarde»). Mismos disparadores que el fork: al abrir,
- * a los 2 s, cada 3 min, al cambiar de pantalla y al volver a primer
- * plano ([checkIfDue]).
+ * No. 62: la base oficial integrada en este fork es la alpha.17 (No. 60),
+ * pero el versionName del fork sigue siendo 2.1.4-alpha.13-es.NN, así que
+ * comparar la oficial contra la instalada avisaba alpha.17 como nueva
+ * aunque ya viniera dentro. Ahora manda [INTEGRATED_BASE]: alpha.17 y
+ * anteriores nunca avisan; solo avisa una oficial mayor (alpha.18+),
+ * aunque sea la primera vez. No repite una ya vista («Ver cambios») ni
+ * una pospuesta en esta sesión («Más tarde»). Mismos disparadores que el
+ * fork: al abrir, a los 2 s, cada 3 min, al cambiar de pantalla y al
+ * volver a primer plano ([checkIfDue]). Al integrar una base oficial
+ * nueva hay que subir [INTEGRATED_BASE] en esa misma versión.
  *
  * Nunca se descarga ni se instala la versión original: instalarla
  * borraría el español y los ajustes del fork; las actualizaciones
@@ -35,6 +40,9 @@ import org.json.JSONArray
 object UpstreamNotice {
 
     const val REPO = "https://github.com/Taocrypt/MicMask"
+    /** Base oficial ya integrada en este fork (No. 60: alpha.16+alpha.17).
+     *  El aviso del original solo sale si publica una mayor que esta. */
+    const val INTEGRATED_BASE = "v2.1.4-alpha.17"
     const val RELEASES_ATOM = "$REPO/releases.atom"
     private const val API_LIST = "https://api.github.com/repos/Taocrypt/MicMask/releases?per_page=20"
     private const val PREF_SEEN = "upstream_seen_tag"
@@ -48,15 +56,19 @@ object UpstreamNotice {
     @Volatile private var laterTag: String? = null
 
     /**
-     * Decisión pura (pruebas JVM): avisar si la oficial es mayor que la
+     * Decisión pura (pruebas JVM): avisar solo si la oficial es mayor que
+     * la base integrada ([base], alpha.17 desde la No. 62) y mayor que la
      * instalada, aunque nunca se hubiera visto ninguna (primera vez), y no
      * repetir la ya vista ni la pospuesta en esta sesión. Si ya se vio una
-     * mayor, una menor no vuelve a avisar.
+     * mayor, una menor no vuelve a avisar. Alpha.17 o anterior: nunca,
+     * porque ya viene dentro del fork aunque el versionName diga
+     * alpha.13-es.NN.
      */
-    fun shouldShow(tag: String, seen: String?, installed: String, later: String? = null): Boolean {
+    fun shouldShow(tag: String, seen: String?, installed: String, later: String? = null,
+                   base: String = INTEGRATED_BASE): Boolean {
         if (tag.isBlank() || tag == later) return false
         if (!seen.isNullOrBlank() && !Updater.isNewer(tag, seen)) return false
-        return Updater.isNewer(tag, installed)
+        return Updater.isNewer(tag, base) && Updater.isNewer(tag, installed)
     }
 
     /** Fecha ISO de GitHub → yyyy-MM-dd para el diálogo. */

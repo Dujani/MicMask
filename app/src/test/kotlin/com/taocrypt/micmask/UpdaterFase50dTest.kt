@@ -179,20 +179,22 @@ class UpdaterFase50dTest {
 
     @Test fun avisoOficialAunquePrimeraVez() {
         val instalada = "2.1.4-alpha.13-es.49"
+        // Base integrada historica de entonces (la No. 62 registra alpha.17).
+        val base = "v2.1.4-alpha.13"
         // Primera vez (sin base vista): alpha.14 oficial SÍ avisa.
-        assertTrue(UpstreamNotice.shouldShow("v2.1.4-alpha.14", seen = null, installed = instalada))
-        assertTrue(UpstreamNotice.shouldShow("v2.1.4-alpha.14", seen = "", installed = instalada))
+        assertTrue(UpstreamNotice.shouldShow("v2.1.4-alpha.14", seen = null, installed = instalada, base = base))
+        assertTrue(UpstreamNotice.shouldShow("v2.1.4-alpha.14", seen = "", installed = instalada, base = base))
         // Ya vista o pospuesta en esta sesión: no repite.
-        assertFalse(UpstreamNotice.shouldShow("v2.1.4-alpha.14", seen = "v2.1.4-alpha.14", installed = instalada))
+        assertFalse(UpstreamNotice.shouldShow("v2.1.4-alpha.14", seen = "v2.1.4-alpha.14", installed = instalada, base = base))
         assertFalse(UpstreamNotice.shouldShow("v2.1.4-alpha.14", seen = null, installed = instalada,
-            later = "v2.1.4-alpha.14"))
+            later = "v2.1.4-alpha.14", base = base))
         // Oficial igual o menor que la instalada: no avisa.
-        assertFalse(UpstreamNotice.shouldShow("v2.1.4-alpha.13", seen = null, installed = instalada))
+        assertFalse(UpstreamNotice.shouldShow("v2.1.4-alpha.13", seen = null, installed = instalada, base = base))
         // Ya se vio una mayor: una menor no vuelve a avisar; una mayor sí.
-        assertFalse(UpstreamNotice.shouldShow("v2.1.4-alpha.14", seen = "v2.1.4-alpha.15", installed = instalada))
+        assertFalse(UpstreamNotice.shouldShow("v2.1.4-alpha.14", seen = "v2.1.4-alpha.15", installed = instalada, base = base))
         assertTrue(UpstreamNotice.shouldShow("v2.1.4-alpha.16", seen = "v2.1.4-alpha.15", installed = instalada,
-            later = "v2.1.4-alpha.15"))
-        assertFalse(UpstreamNotice.shouldShow("", seen = null, installed = instalada))
+            later = "v2.1.4-alpha.15", base = base))
+        assertFalse(UpstreamNotice.shouldShow("", seen = null, installed = instalada, base = base))
     }
 
     @Test fun etaDescarga() {
