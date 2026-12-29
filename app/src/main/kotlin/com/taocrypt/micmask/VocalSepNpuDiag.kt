@@ -5,6 +5,9 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.Context
+import com.google.ai.edge.litert.Accelerator
+import com.google.ai.edge.litert.CompiledModel
+import com.google.ai.edge.litert.Environment
 import kotlinx.coroutines.flow.MutableStateFlow
 import micmask.core.NpuPrepGuard
 import micmask.core.OnnxSub
@@ -15,34 +18,20 @@ import java.io.RandomAccessFile
 import java.nio.FloatBuffer
 
 /**
- * test6（用户 12-28 17:10）：「NPU 分离精度诊断」，开发者向，只在骁龙上可用。入口：文件变声页「分离用 NPU」开关下的「NPU 分离精度诊断（开发者）」。
- *
- * 起因（真机 observed，V2329A / SM8650 / V75 / QNN 2.42.0，17:07–17:08）：test5 的 fp16 安全模板 b9cad6ea 编译 34.9 s、1 个 QNN 分区、0 个 CPU 节点、
- * 单窗 94 ms，校验仍只有 15.3 / 16.6 dB——LayerNorm 平方溢出不是（或不是唯一）HTP 上的原因（inferred：HTP 可能把 LN 融合成原生算子或内部 fp32 累加）。
- *
- * 两部分（每次编译都在独立线程，[NpuPrepGuard.await] 管超时 / 取消；编译出的 QNN 上下文写临时目录 cacheDir/vsnpu-diag/，跑完整个删掉）：
- *  1. 逐段定位（[BLOCKS]）：按 [OnnxSub.checkpoints] 把折叠图截成「输入 → 第 k 块输出」的前缀子图（split、enc1、enc2、down2、dual.0 内部四处残差、
- *     dual.1–4、dec2、dec1、mask、整图），每个子图在 HTP（fp16、finalization 1，同正常路径）编译跑一遍，和同一子图的 ORT CPU fp32 比 SNR，
- *     逐个写日志：块名、节点数、编译耗时、QNN 分区 / CPU 节点数、单次耗时、SNR、参考最大绝对值、NPU 输出里的 NaN / Inf 个数。
- *  2. QNN 选项组合（[OPTIONS]）：整图各编译一次、两组固定样本取最小 SNR，记单窗耗时：基线（同正常路径）、enable_htp_fp16_precision=0、
- *     GELU（Div→Erf→Add→Mul→Mul）留 CPU、Softmax 留 CPU、LayerNorm（/norm1/ /norm2/ /fp16safe/）留 CPU、finalization=3（超时 300 s，放最后）。
- *     「留 CPU」是自己切段（[OnnxSub.segments]）：QNN 段编译成 HTP 图、CPU 段用 ORT CPU，按拓扑序依次跑、在 Kotlin 里传张量；单窗耗时 = 各段单次耗时之和。
- *     沙箱（ORT 1.29 CPU，真实权重）：前缀子图输出与整图中间张量逐位一致；三种切段全走 CPU 时对整图约 100 dB（各段内融合不同带来的差，是这一项的上限）。
- *  3. test7「GELU 写法与区域」（[GELU]，[geluSection]）：各 GELU 写法整图编译、按区域切段留 CPU、图尾复数乘法放 CPU；逐段定位和选项组合改用正常路径的图变体。
- *     test8：只留对照（原生、s5、tanh、as、mask 留 CPU）和混合变体（as-mask、as-mask+t），去掉 test7 已证实无用的项。
- * 诊断不读不写正常路径的结论文件（.json）、不动工作目录里的 QNN 上下文缓存，阈值不变；结果只进日志和弹窗。
- * 诊断期间不能开始转换（MainViewModel 拦下）；放弃等待的编译线程记进 [VocalSepNpu.lingerAdd]，那期间正常路径也不开始新的 NPU 准备。
+ * 「NPU 分离精度诊断」（开发者向）。test9（用户 12-29）：平时隐藏，只在本机正常路径的 NPU 分离校验没通过后（[VocalSepNpu.checkFailed]：
+ * SNR < 20、编译 / 试跑 / 校验出错回 CPU、准备超时、天玑进程崩溃）在「分离用 NPU」下出现入口；精简成一个模式，约 3–5 分钟：
+ *  - 骁龙（QNN HTP fp16，finalization 同正常路径）：原生 Gelu、as-mask、as、tanh 整图各编译运行一次（[VocalSepNpuGraph.DIAG]），
+ *    可选「mask 头 GELU 留 CPU」对照（切段，[partitioned]，多约 2 分钟）；
+ *  - 天玑（LiteRT + 联发科编译插件，[mtkSection]）：同样四种 GELU 写法各写一份 .tflite、加速器 NPU 编译运行；正常路径的变体（[VocalSepNpu.MTK_VARIANT]）
+ *    再加 NPU 不回 CPU（disableAutoFallbackToCpu，编不过 = 有算子 APU 不支持）、LiteRT CPU（fp32，查写图本身对不对）、GPU fp16 / fp32（本机有 GPU 加速器时）。
+ * 每项都和原折叠图的 ORT CPU fp32 比（两组固定样本取最小 SNR，同正常路径的校验），记单窗耗时与编译耗时；日志一行格式两边一致（「NPU 分离精度诊断 [GELU] …」）。
+ * test6–test8 的逐段定位、QNN 选项组合、全部等长项去掉（真机已定位到 GELU / HTP Sigmoid，见 VocalSepNpuGraph）。
+ * 诊断不读不写正常路径的结论文件、不动工作目录里的上下文 / 编译缓存（只可能多写一份 fold/npu_<变体>.onnx，和正常路径同名同内容），阈值不变；结果只进日志和弹窗。
+ * 编译出的东西写 cacheDir/vsnpu-diag/，跑完删。诊断期间不能开始转换（MainViewModel 拦下）；放弃等待的编译线程记进 [VocalSepNpu.lingerAdd]。
  */
 internal object VocalSepNpuDiag {
-    const val BLOCKS = 1
-    const val OPTIONS = 2
-    /** test7：GELU 写法 / 区域 / 图尾复数乘法 */
-    const val GELU = 4
-    const val ALL = 7
-
     private const val TAG = "NPU 分离精度诊断"
     private const val COMPILE_TIMEOUT_MS = 180_000L
-    private const val FIN3_TIMEOUT_MS = 300_000L
 
     /** 进行中时为界面进度文字，否则 null */
     val progress = MutableStateFlow<String?>(null)
@@ -52,22 +41,20 @@ internal object VocalSepNpuDiag {
 
     fun cancel() { if (progress.value != null && !cancelReq) { cancelReq = true; L.i("$TAG：用户点了「停止诊断」") } }
 
-    /** 本机能不能跑（骁龙 + 已下载 NPU 组件；天玑不支持诊断） */
-    fun supported(): Boolean = !MtkVocoder.supported && QnnPack.deviceArch() != null
+    /** 本机能不能跑（骁龙在 QNN 架构表里，或天玑 + Android 12） */
+    fun supported(): Boolean = VocalSepNpu.supported()
+
+    /** 入口出现的条件：本机支持，且正常路径的 NPU 校验没通过（或诊断正在跑 / 刚跑完，让人能回去看结果） */
+    fun available(ctx: Context): Boolean = supported() && (progress.value != null || summary.value != null || VocalSepNpu.checkFailed(ctx))
 
     /**
-     * test6 真机（SM8650）：逐段 5.7 分钟、选项组合 5.9 分钟；test7 的 GELU 一组（9 写法 + 4 区域 + 图尾）实测 814 秒，整图编译 41–101 秒 / 次。
-     * test8 的 GELU 一组缩成 6 次整图编译 + mask 留 CPU 1 组（test7 同类项合计约 7 分钟）
+     * 预计时长。骁龙按 test8 真机（SM8650）：整图编译 41–62 秒 / 次，四种写法约 3.5–4 分钟；mask 留 CPU 切 7 段，多约 2 分钟。
+     * 天玑没实测（编译耗时未知），按同样规模估
      */
-    fun estimate(mode: Int): String = when (mode) {
-        BLOCKS -> tr("约 5–7 分钟")
-        OPTIONS -> tr("约 5–10 分钟")
-        GELU -> tr("约 7–10 分钟")
-        else -> tr("约 18–27 分钟")
-    }
-
-    fun modeName(mode: Int): String = when (mode) {
-        BLOCKS -> tr("逐段定位"); OPTIONS -> tr("QNN 选项组合"); GELU -> tr("GELU 写法与区域"); else -> tr("全部")
+    fun estimate(maskCpu: Boolean): String = when {
+        VocalSepNpu.mtk() -> tr("约 3–5 分钟（天玑未实测，以实际为准）")
+        maskCpu -> tr("约 5–7 分钟")
+        else -> tr("约 3–5 分钟")
     }
 
     private class Stop(msg: String) : Exception(msg)
@@ -75,7 +62,8 @@ internal object VocalSepNpuDiag {
     private class Out(val data: FloatArray, val shape: LongArray)
     private class Q(val outs: List<Map<String, Out>>, val compileMs: Long, val runMs: Long, val ctxSum: String)
 
-    fun run(ctx: Context, mode: Int) {
+    /** [maskCpu]：骁龙加「mask 头 GELU 留 CPU」对照（天玑忽略） */
+    fun run(ctx: Context, maskCpu: Boolean) {
         if (progress.value != null) return
         cancelReq = false
         summary.value = null
@@ -84,10 +72,11 @@ internal object VocalSepNpuDiag {
         val lines = ArrayList<String>()
         val t0 = System.currentTimeMillis()
         try {
-            if (!supported()) throw Stop(tr("这台手机不是支持的骁龙芯片，诊断只支持骁龙 NPU"))
+            if (!supported()) throw Stop(tr("这台手机不支持「分离用 NPU」"))
             if (!VocalSepStore.ready(ctx)) throw Stop(tr("先下载或导入标准档人声分离模型"))
             if (VocalSepNpu.lingeringCount() > 0) throw Stop(tr("上次的 NPU 准备还在后台进行，等它结束或重启 App 后再诊断"))
-            val qnnDir = VocalSepNpu.qnnLoad(ctx)
+            val mtk = VocalSepNpu.mtk()
+            val qnnDir = if (mtk) null else VocalSepNpu.qnnLoad(ctx)
             val env = OrtEnvironment.getEnvironment()
             val tpl = VocalSepStore.template(ctx)
             val dir = VocalSepNpu.workDir(ctx)
@@ -95,23 +84,17 @@ internal object VocalSepNpuDiag {
             val folded = VocalSepNpu.fold(env, tpl, dir).first
             tmp.deleteRecursively(); tmp.mkdirs()
             val m0 = OnnxSub.parse(folded.readBytes())
-            // test7：逐段定位、选项组合用正常路径的 NPU 图变体（VocalSepNpu.NPU_VARIANT）；GELU 一组从原折叠图出发逐个改写
-            val mv = VocalSepNpuGraph.apply(m0, VocalSepNpu.NPU_VARIANT)
-            val m = mv.model
+            val dev = if (mtk) "${MtkVocoder.soc()} · LiteRT ${MtkVocoder.VERSION}" else "${QnnPack.deviceSoc() ?: "?"} · ${QnnPack.deviceArch()} · QNN ${QnnPack.VERSION}"
+            L.i("$TAG：开始（${if (mtk) "天玑" else "骁龙"}，GELU 写法 ${VocalSepNpuGraph.DIAG.joinToString("/") { it.tag }}" +
+                (if (!mtk && maskCpu) " + mask 留 CPU" else "") + "，预计 ${estimate(maskCpu)}）$dev · ORT ${env.version} · 模板 ${VocalSepNpu.tplTagNow()} 图 g${VocalSepNpu.GRAPH}，" +
+                "折叠图 ${m0.nodes.size} 个节点；正常路径图变体 ${VocalSepNpu.variantNow().tag}（${VocalSepNpu.variantNow().label}）；临时目录 ${tmp.path}（跑完删除）；不改正常路径的结论文件")
             RandomAccessFile(File(folded.path + ".data"), "r").use { raf ->
                 val rd: (OnnxSub.Ext) -> ByteArray = { e ->
                     val n = if (e.length >= 0) e.length.toInt() else (raf.length() - e.offset).toInt()
                     ByteArray(n).also { synchronized(raf) { raf.seek(e.offset); raf.readFully(it) } }
                 }
-                val soc = QnnPack.deviceSoc() ?: "?"
-                val parts = listOfNotNull("逐段定位".takeIf { mode and BLOCKS != 0 }, "QNN 选项组合".takeIf { mode and OPTIONS != 0 }, "GELU 写法与区域".takeIf { mode and GELU != 0 })
-                L.i("$TAG：开始（${parts.joinToString(" + ")}，预计 ${estimate(mode)}）" +
-                    "$soc · ${QnnPack.deviceArch()} · QNN ${QnnPack.VERSION} · ORT ${env.version} · 模板 ${VocalSepNpu.tplTagNow()} 图 g${VocalSepNpu.GRAPH}，" +
-                    "折叠图 ${m0.nodes.size} 个节点；正常路径 NPU 图变体 ${VocalSepNpu.NPU_VARIANT.tag}（${VocalSepNpu.NPU_VARIANT.label}，改写 ${mv.count} 处 GELU，" +
-                    "${m.nodes.size} 个节点，逐段定位 / 选项组合用它）；临时目录 ${tmp.path}（跑完删除）；不改正常路径的结论文件")
-                if (mode and BLOCKS != 0) blocks(env, qnnDir, tmp, m, rd, lines)
-                if (mode and OPTIONS != 0) options(env, qnnDir, tmp, m, rd, lines)
-                if (mode and GELU != 0) geluSection(env, qnnDir, tmp, m0, rd, lines)
+                if (mtk) mtkSection(env, tmp, folded, m0, rd, lines)
+                else qnnSection(env, qnnDir!!, tmp, m0, rd, maskCpu, lines)
             }
             val head = tr("诊断完成，用时 {0} 秒。详细结果已写进日志（搜「{1}」），可导出日志发给开发者。", (System.currentTimeMillis() - t0) / 1000, TAG)
             summary.value = head + "\n\n" + lines.joinToString("\n")
@@ -214,100 +197,19 @@ internal object VocalSepNpuDiag {
 
     private fun spec(seed: Long) = mapOf("spec" to Out(VocalSepNpuCheck.sampleSpec(seed), longArrayOf(1, 4, micmask.core.VocalSep.BINS.toLong(), micmask.core.VocalSep.FRAMES.toLong())))
 
-    // ---------------------------------------------------------------- 1. 逐段定位
-
-    private fun blocks(env: OrtEnvironment, qnnDir: File, tmp: File, m: OnnxSub.Model, rd: (OnnxSub.Ext) -> ByteArray, lines: MutableList<String>) {
-        val cps = OnnxSub.checkpoints(m)
-        val x = listOf(spec(VocalSepNpuCheck.SEEDS[0]))
-        val inName = m.inputs.firstOrNull()?.name ?: "spec"
-        val xi = x.map { mapOf(inName to it.getValue("spec")) }
-        L.i("$TAG [逐段]：${cps.size} 个截断点：${cps.joinToString("、") { it.first }}；图变体 ${VocalSepNpu.NPU_VARIANT.tag}，HTP fp16=1 finalization=1（同正常路径），固定样本 1 组（种子 ${VocalSepNpuCheck.SEEDS[0]}），每个子图和自己的 ORT CPU fp32 比")
-        lines += tr("【逐段定位】（图变体 {0}，HTP 对同一子图的 ORT CPU，SNR 越低误差越大）", VocalSepNpu.NPU_VARIANT.tag)
-        var firstBad: String? = null
-        for ((i, cp) in cps.withIndex()) {
-            check()
-            val (label, t) = cp
-            val idx = OnnxSub.ancestors(m, listOf(t))
-            val model = OnnxSub.build(m, idx, OnnxSub.graphInputs(m), listOf(t), rd)
-            val head = tr("逐段定位 {0}/{1}：{2}（{3} 个节点）", i + 1, cps.size, label, idx.size)
-            progress.value = head
-            val ref = cpuRun(env, model, xi, listOf(t)).first().getValue(t)
-            val q = try {
-                qnnRun(env, qnnDir, tmp, label, model, "1", VocalSepQnn.FINALIZE, COMPILE_TIMEOUT_MS, xi, listOf(t)) { ms ->
-                    progress.value = head + "\n" + tr("编译中，已等待 {0} 秒", ms / 1000)
-                }
-            } catch (e: Stop) { throw e } catch (e: Throwable) {
-                L.e("$TAG [逐段 ${i + 1}/${cps.size}] $label：HTP 编译或运行失败", e)
-                lines += "%s：%s".format(label, tr("HTP 编译或运行失败（{0}）", QnnHubert.qnnErrName(e.message).ifEmpty { e.message?.take(60) ?: e.javaClass.simpleName }))
-                continue
-            }
-            val got = q.outs.first().getValue(t)
-            val s = VocalSepNpuCheck.snrDb(ref.data, got.data)
-            L.i("$TAG [逐段 ${i + 1}/${cps.size}] $label：输出 $t ${ref.shape.joinToString("×")}，节点 ${idx.size}，编译 ${q.compileMs}ms（${q.ctxSum}），" +
-                "单次 ${q.runMs}ms，SNR ${db(s)} dB，${stat(ref.data, got.data)}")
-            lines += tr("{0}：SNR {1} dB（{2} 个节点，编译 {3} 秒）", label, db(s), idx.size, q.compileMs / 1000)
-            if (firstBad == null && (s.isNaN() || s < VocalSepNpuCheck.ON_DB)) firstBad = label
-        }
-        val fb = firstBad
-        L.i("$TAG [逐段]：" + (if (fb != null) "第一个低于 ${VocalSepNpuCheck.ON_DB} dB 的截断点是「$fb」" else "所有截断点都不低于 ${VocalSepNpuCheck.ON_DB} dB"))
-        lines += if (fb != null) tr("第一个低于 {0} dB 的位置：{1}", VocalSepNpuCheck.ON_DB.toInt(), fb) else tr("所有位置都不低于 {0} dB", VocalSepNpuCheck.ON_DB.toInt())
-    }
-
-    // ---------------------------------------------------------------- 2. QNN 选项组合
-
-    private fun options(env: OrtEnvironment, qnnDir: File, tmp: File, m: OnnxSub.Model, rd: (OnnxSub.Ext) -> ByteArray, lines: MutableList<String>) {
-        val inName = m.inputs.firstOrNull()?.name ?: "spec"
-        val outName = m.outputs.first()
-        val xs = VocalSepNpuCheck.SEEDS.map { mapOf(inName to spec(it).getValue("spec")) }
-        progress.value = tr("QNN 选项组合：计算 CPU 参考…")
-        val full = OnnxSub.build(m, m.nodes.indices.toList(), OnnxSub.graphInputs(m), m.outputs, rd)
-        val refs = cpuRun(env, full, xs, listOf(outName)).map { it.getValue(outName).data }
-        lines += tr("【QNN 选项组合】（图变体 {0}，整图，两组固定样本取最小 SNR，和同一图的 ORT CPU 比）", VocalSepNpu.NPU_VARIANT.tag)
-        L.i("$TAG [选项]：图变体 ${VocalSepNpu.NPU_VARIANT.tag} 整图 ${m.nodes.size} 个节点，两组固定样本（种子 ${VocalSepNpuCheck.SEEDS.joinToString("/")}），和整图 ORT CPU fp32 比，取最小")
-        fun report(label: String, outs: List<FloatArray>, compileMs: Long, runMs: Long, extra: String) = reportLine("选项", refs, label, outs, compileMs, runMs, extra, lines)
-        val whole = listOf(
-            Triple(tr("基线（fp16 精度=1，finalization=1，同正常路径）"), "1", VocalSepQnn.FINALIZE),
-            Triple(tr("enable_htp_fp16_precision=0"), "0", "1"),
-        )
-        for ((label, fp16, fin) in whole) {
-            check()
-            progress.value = tr("QNN 选项组合：{0}", label)
-            runCatching {
-                qnnRun(env, qnnDir, tmp, label, full, fp16, fin, COMPILE_TIMEOUT_MS, xs, listOf(outName)) { ms -> progress.value = tr("QNN 选项组合：{0}", label) + "\n" + tr("编译中，已等待 {0} 秒", ms / 1000) }
-            }.onSuccess { q -> report(label, q.outs.map { it.getValue(outName).data }, q.compileMs, q.runMs, q.ctxSum) }
-             .onFailure { e -> if (e is Stop) throw e; failLine(label, e, lines) }
-        }
-        val forced = listOf(
-            tr("GELU（Erf）留 CPU") to OnnxSub.geluNodes(m),
-            tr("Softmax 留 CPU") to OnnxSub.softmaxNodes(m),
-            tr("LayerNorm 留 CPU") to OnnxSub.lnNodes(m),
-        )
-        for ((label, set) in forced) {
-            check()
-            runCatching { partitioned(env, qnnDir, tmp, m, rd, label, set, xs, outName) }
-                .onSuccess { (outs, c, r, extra) -> report(label, outs, c, r, extra) }
-                .onFailure { e -> if (e is Stop) throw e; failLine(label, e, lines) }
-        }
-        check()
-        val l3 = tr("finalization=3（最长等 300 秒）")
-        progress.value = tr("QNN 选项组合：{0}", l3)
-        runCatching {
-            qnnRun(env, qnnDir, tmp, l3, full, "1", "3", FIN3_TIMEOUT_MS, xs, listOf(outName)) { ms -> progress.value = tr("QNN 选项组合：{0}", l3) + "\n" + tr("编译中，已等待 {0} 秒", ms / 1000) }
-        }.onSuccess { q -> report(l3, q.outs.map { it.getValue(outName).data }, q.compileMs, q.runMs, q.ctxSum) }
-         .onFailure { e -> if (e is Stop) throw e; failLine(l3, e, lines) }
-    }
-
-    /** 一组结果：日志一行（SNR 各组、编译、单窗、分区、误差统计）+ 弹窗摘要一行（SNR、单窗、编译、分区数） */
-    private fun reportLine(sec: String, refs: List<FloatArray>, label: String, outs: List<FloatArray>, compileMs: Long, runMs: Long, extra: String, lines: MutableList<String>) {
+    /**
+     * 一组结果：日志一行（SNR 各组、编译、单窗、额外信息、误差统计；骁龙 / 天玑同一格式）+ 弹窗摘要一行（SNR、单窗、编译、[tail]：QNN 分区数或天玑加速器）。
+     * 单窗 = 热身后两组样本各跑一次取最小（含拷入拷出）
+     */
+    private fun reportLine(refs: List<FloatArray>, label: String, outs: List<FloatArray>, compileMs: Long, runMs: Long, extra: String, tail: String, lines: MutableList<String>) {
         val ss = refs.indices.map { VocalSepNpuCheck.snrDb(refs[it], outs[it]) }
         val worst = if (ss.any { it.isNaN() }) Double.NaN else ss.min()
-        L.i("$TAG [$sec] $label：SNR ${db(worst)} dB（${ss.joinToString("/") { db(it) }}），编译 ${compileMs}ms，单窗 ${runMs}ms，$extra，${stat(refs[0], outs[0])}")
-        val parts = Regex("QNN 分区 (\\d+) 个").find(extra)?.groupValues?.get(1) ?: Regex("共 (\\d+) 个 QNN 分区").find(extra)?.groupValues?.get(1) ?: "?"
-        lines += tr("{0}：SNR {1} dB，单窗 {2} ms，编译 {3} 秒，QNN 分区 {4}", label, db(worst), runMs, compileMs / 1000, parts)
+        L.i("$TAG [GELU] $label：SNR ${db(worst)} dB（${ss.joinToString("/") { db(it) }}），编译 ${compileMs}ms，单窗 ${runMs}ms，$extra，${stat(refs[0], outs[0])}")
+        lines += tr("{0}：SNR {1} dB，单窗 {2} ms，编译 {3} 秒，{4}", label, db(worst), runMs, compileMs / 1000, tail)
     }
 
     private fun failLine(label: String, e: Throwable, lines: MutableList<String>) {
-        L.e("$TAG [选项] $label：失败", e)
+        L.e("$TAG [GELU] $label：失败", e)
         lines += "%s：%s".format(label, tr("失败（{0}）", QnnHubert.qnnErrName(e.message).ifEmpty { e.message?.take(60) ?: e.javaClass.simpleName }))
     }
 
@@ -329,50 +231,152 @@ internal object VocalSepNpuDiag {
 
     private data class P(val outs: List<FloatArray>, val compileMs: Long, val runMs: Long, val extra: String)
 
-    // ---------------------------------------------------------------- 3. GELU 写法与区域（test7，test8 精简 + 混合变体）
+    // ---------------------------------------------------------------- 骁龙
 
     /**
-     * 都从原折叠图 [m0] 出发、和原图整图 ORT CPU fp32 比（所以近似写法自身的误差也算在内，同正常路径的校验）。
-     * test8（test7 真机：原生 15.3、s5 15.3、tanh 24.1、as 30.9、mask 留 CPU 31.4；s17 / s5-mask / sigmoid 三次 / A&S sign / 保持 Erf /
-     * enc·dual·dec 单区域留 CPU / s5 到掩码 + CPU 复数乘法都已证实无用，去掉）：
-     *  1. 整图编译：对照 原生 Gelu、s5、tanh、as（正常路径默认），混合 as-mask（as 只改 mask 头 6 处，其余原生 Gelu）、as-mask+t（其余 tanh）；
-     *  2. 对照：mask 头的 GELU 切段留 CPU（其余原生 Gelu）。
-     * HTP 上原生 Gelu / Sigmoid 的精度沙箱模拟不出来，混合变体在沙箱只能排除明显差的，选哪个看这里的真机 SNR 与单窗耗时。
-     * finalization 用正常路径的 [VocalSepQnn.FINALIZE]（1）。
+     * 各写法从原折叠图 [m0] 出发、和原图整图 ORT CPU fp32 比（近似写法自身的误差也算在内，同正常路径的校验）。
+     * test8 真机（observed）：原生 15.3 / 105 ms、as-mask 29.1 / 118、as 30.9 / 211、tanh 24.1 / 160、mask 留 CPU 31.4 / 289。
      */
-    private fun geluSection(env: OrtEnvironment, qnnDir: File, tmp: File, m0: OnnxSub.Model, rd: (OnnxSub.Ext) -> ByteArray, lines: MutableList<String>) {
+    private fun qnnSection(env: OrtEnvironment, qnnDir: File, tmp: File, m0: OnnxSub.Model, rd: (OnnxSub.Ext) -> ByteArray, maskCpu: Boolean, lines: MutableList<String>) {
         val inName = m0.inputs.firstOrNull()?.name ?: "spec"
         val outName = m0.outputs.first()
         val xs = VocalSepNpuCheck.SEEDS.map { mapOf(inName to spec(it).getValue("spec")) }
-        progress.value = tr("GELU 写法与区域：计算 CPU 参考…")
+        progress.value = tr("计算 CPU 参考…")
         val full0 = OnnxSub.build(m0, m0.nodes.indices.toList(), OnnxSub.graphInputs(m0), m0.outputs, rd)
         val refs = cpuRun(env, full0, xs, listOf(outName)).map { it.getValue(outName).data }
-        lines += tr("【GELU 写法与区域】（整图，两组固定样本取最小 SNR，和原图 ORT CPU fp32 比，finalization={0}）", VocalSepQnn.FINALIZE)
-        L.i("$TAG [GELU]：原折叠图 ${m0.nodes.size} 个节点、GELU ${VocalSepNpuGraph.gelus(m0).size} 处；对照（原生 / s5 / tanh / as / mask 留 CPU）+ 混合变体（as-mask / as-mask+t）整图编译；和原图整图 ORT CPU fp32 比，两组样本取最小")
-        val mask = setOf("mask")
-        val variants = listOf(VocalSepNpuGraph.Variant(VocalSepNpuGraph.Gelu.NATIVE), VocalSepNpuGraph.Variant(VocalSepNpuGraph.Gelu.SIG5), VocalSepNpuGraph.Variant(VocalSepNpuGraph.Gelu.TANH), VocalSepNpuGraph.Variant(VocalSepNpuGraph.Gelu.AS_SPLIT),
-            VocalSepNpuGraph.Variant(VocalSepNpuGraph.Gelu.AS_SPLIT, mask), VocalSepNpuGraph.Variant(VocalSepNpuGraph.Gelu.AS_SPLIT, mask, VocalSepNpuGraph.Gelu.TANH))
+        lines += tr("【骁龙 QNN HTP fp16】（整图，两组固定样本取最小 SNR，和原图 ORT CPU fp32 比，finalization={0}）", VocalSepQnn.FINALIZE)
+        L.i("$TAG [GELU]：原折叠图 ${m0.nodes.size} 个节点、GELU ${VocalSepNpuGraph.gelus(m0).size} 处；HTP fp16=1 finalization=${VocalSepQnn.FINALIZE}；和原图整图 ORT CPU fp32 比，两组样本取最小")
+        val variants = VocalSepNpuGraph.DIAG
+        val total = variants.size + if (maskCpu) 1 else 0
         for ((vi, v) in variants.withIndex()) {
             check()
             val label = variantLabel(v) + " [${v.tag}]"
-            val head = tr("GELU 写法 {0}/{1}：{2}", vi + 1, variants.size, label)
+            val head = tr("诊断 {0}/{1}：{2}", vi + 1, total, label)
             progress.value = head
             runCatching {
                 val r = VocalSepNpuGraph.apply(m0, v)
                 val model = OnnxSub.build(r.model, r.model.nodes.indices.toList(), OnnxSub.graphInputs(r.model), r.model.outputs, rd)
                 val q = qnnRun(env, qnnDir, tmp, label, model, "1", VocalSepQnn.FINALIZE, COMPILE_TIMEOUT_MS, xs, listOf(outName)) { ms -> progress.value = head + "\n" + tr("编译中，已等待 {0} 秒", ms / 1000) }
                 q to "改写 ${r.count} 处，${r.model.nodes.size} 个节点，${q.ctxSum}"
-            }.onSuccess { (q, extra) -> reportLine("GELU", refs, label, q.outs.map { it.getValue(outName).data }, q.compileMs, q.runMs, extra, lines) }
+            }.onSuccess { (q, extra) -> reportLine(refs, label, q.outs.map { it.getValue(outName).data }, q.compileMs, q.runMs, extra, partsOf(extra), lines) }
              .onFailure { e -> if (e is Stop) throw e; failLine(label, e, lines) }
         }
+        if (!maskCpu) return
         check()
         val set = VocalSepNpuGraph.gelus(m0).filter { it.region == "mask" }.flatMap { it.nodes }.toSet()
         if (set.isNotEmpty()) {
             val label = tr("GELU 只在 {0} 留 CPU（其余原生 Gelu）", "mask")
+            progress.value = tr("诊断 {0}/{1}：{2}", total, total, label)
             runCatching { partitioned(env, qnnDir, tmp, m0, rd, label, set, xs, outName) }
-                .onSuccess { (outs, c, r, extra) -> reportLine("GELU", refs, label, outs, c, r, extra, lines) }
+                .onSuccess { (outs, c, r, extra) -> reportLine(refs, label, outs, c, r, extra, partsOf(extra), lines) }
                 .onFailure { e -> if (e is Stop) throw e; failLine(label, e, lines) }
         }
+    }
+
+    private fun partsOf(extra: String): String = tr("QNN 分区 {0}",
+        Regex("QNN 分区 (\\d+) 个").find(extra)?.groupValues?.get(1) ?: Regex("共 (\\d+) 个 QNN 分区").find(extra)?.groupValues?.get(1) ?: "?")
+
+    // ---------------------------------------------------------------- 天玑
+
+    private class Acc(val label: String, val tag: String, val opts: () -> CompiledModel.Options)
+
+    /**
+     * 天玑：四种写法各写一份 .tflite（[VocalSepNpu.npuGraph] 改写 + [VocalSepTflite]），加速器 NPU 编译、运行；正常路径的变体再试 NPU 不回 CPU、
+     * LiteRT CPU（fp32，参考写图是否正确：应远高于阈值）、GPU fp16 / fp32（本机 LiteRT 报告有 GPU 加速器时；APK 里没带 GPU 加速器库时不会有）。
+     * LiteRT 2.4.2 Kotlin 接口没有联发科 NPU 的精度选项（[VocalSepMtk.PRECISION_NOTE]），所以 NPU 只有「允许 / 不允许回 CPU」两种。未经天玑真机验证。
+     */
+    private fun mtkSection(env: OrtEnvironment, tmp: File, folded: File, m0: OnnxSub.Model, rd: (OnnxSub.Ext) -> ByteArray, lines: MutableList<String>) {
+        val lib = MtkVocoder.libDir() ?: throw Stop(tr("找不到 LiteRT 联发科库"))
+        val inName = m0.inputs.firstOrNull()?.name ?: "spec"
+        val outName = m0.outputs.first()
+        val xs = VocalSepNpuCheck.SEEDS.map { mapOf(inName to spec(it).getValue("spec")) }
+        progress.value = tr("计算 CPU 参考…")
+        val refs = cpuOpts().use { so -> env.createSession(folded.absolutePath, so).use { s -> xs.map { runOnce(env, s, it, listOf(outName)).getValue(outName).data } } }
+        val accs = runCatching { val c = File(tmp, "probe").apply { mkdirs() }
+            Environment.create(MtkVocoder.CacheCtx(c), envOpts(lib), true).use { VocalSepMtk.accels(it) } }.getOrDefault("?")
+        val gpu = accs.contains("GPU")
+        val def = VocalSepNpu.MTK_VARIANT
+        val npu = Acc(tr("NPU（允许回 CPU）"), "npu") { CompiledModel.Options(Accelerator.NPU) }
+        val extra = buildList {
+            add(Acc(tr("NPU（不回 CPU）"), "npu-strict") { CompiledModel.Options(Accelerator.NPU).disableAutoFallbackToCpu() })
+            add(Acc(tr("LiteRT CPU fp32"), "cpu") { CompiledModel.Options(Accelerator.CPU) })
+            if (gpu) for ((p, nm) in listOf(CompiledModel.GpuOptions.Precision.FP16 to "fp16", CompiledModel.GpuOptions.Precision.FP32 to "fp32"))
+                add(Acc(tr("GPU {0}", nm), "gpu-$nm") { CompiledModel.Options(Accelerator.GPU).apply { gpuOptions = CompiledModel.GpuOptions(precision = p) } })
+        }
+        lines += tr("【天玑 LiteRT】（整图，两组固定样本取最小 SNR，和原图 ORT CPU fp32 比；可用加速器 {0}；NPU 精度由联发科编译插件决定）", accs)
+        L.i("$TAG [GELU]：天玑 LiteRT ${MtkVocoder.VERSION}，可用加速器 $accs；${VocalSepMtk.PRECISION_NOTE}；原折叠图 ${m0.nodes.size} 个节点、GELU ${VocalSepNpuGraph.gelus(m0).size} 处；" +
+            "各写法 NPU，正常路径变体 ${def.tag} 另加 ${extra.joinToString("/") { it.tag }}；和原图整图 ORT CPU fp32 比，两组样本取最小")
+        val plan = VocalSepNpuGraph.DIAG.flatMap { v -> listOf(v to npu) + (if (v.tag == def.tag) extra.map { v to it } else emptyList()) }
+        var lastV: String? = null; var tfl: File? = null; var tline = ""
+        for ((i, pv) in plan.withIndex()) {
+            check()
+            val (v, acc) = pv
+            val label = variantLabel(v) + " [${v.tag}] · " + acc.label
+            val head = tr("诊断 {0}/{1}：{2}", i + 1, plan.size, label)
+            progress.value = head
+            runCatching {
+                if (lastV != v.tag) {
+                    tfl?.delete(); tfl = null; lastV = v.tag
+                    val f = File(tmp, "v_${v.tag}.tflite")
+                    val (src, _) = VocalSepNpu.npuGraph(folded, v)
+                    val st = VocalSepTflite.write(src, f)
+                    tline = with(VocalSepTflite) { st.line() }
+                    tfl = f
+                }
+                val f = tfl ?: throw IllegalStateException("没写出 .tflite")
+                mtkRun(lib, tmp, label, f, acc, xs.map { it.getValue(inName).data }) { ms -> progress.value = head + "\n" + tr("编译中，已等待 {0} 秒", ms / 1000) }
+            }.onSuccess { (outs, c, r, nat) ->
+                reportLine(refs, label, outs, c, r, "加速器 ${acc.tag}（${if (acc.tag == "npu") "LiteRT 默认，NPU 不支持的算子回 CPU" else acc.label}），" +
+                    (if (acc.tag.startsWith("npu")) VocalSepMtk.PRECISION_NOTE + "，" else "") + ".tflite $tline，LiteRT 原生单次 ${nat}ms", acc.label, lines)
+            }.onFailure { e -> if (e is Stop) throw e; failLine(label, e, lines); MtkVocoder.nativeLogTail().takeIf { it.isNotEmpty() }?.let { L.w("$TAG：LiteRT 原生日志：$it") } }
+        }
+        tfl?.delete()
+    }
+
+    private fun envOpts(lib: String) = mapOf(Environment.Option.DispatchLibraryDir to lib, Environment.Option.CompilerPluginLibraryDir to lib)
+
+    private data class MR(val outs: List<FloatArray>, val compileMs: Long, val runMs: Long, val nativeMs: Long)
+
+    /** 天玑：编译（独立线程，可停止 / 超时，编译缓存写临时目录）→ 热身一次 → 两组输入各跑一次，单窗取最小 */
+    private fun mtkRun(lib: String, tmp: File, label: String, tfl: File, acc: Acc, xs: List<FloatArray>, tick: (Long) -> Unit): MR {
+        val cache = File(tmp, "c${System.nanoTime()}").apply { mkdirs() }
+        val r = NpuPrepGuard.await("vsnpu-diag", timeoutMs = COMPILE_TIMEOUT_MS, cancelled = { cancelReq }, onTick = tick,
+            onLate = { res, ms ->
+                VocalSepNpu.lingerDone()
+                res.getOrNull()?.let { (e2, m2) -> runCatching { m2.close() }; runCatching { e2.close() } }
+                cache.deleteRecursively()
+                L.i("$TAG：放弃等待的编译（$label）在开始后 ${ms / 1000} 秒${if (res.isSuccess) "完成" else "以失败结束：" + res.exceptionOrNull()?.message?.take(120)}，文件已删")
+            }) {
+            val held = MtkVocoder.loadGate(true, TAG)
+            try {
+                val e = Environment.create(MtkVocoder.CacheCtx(cache), envOpts(lib), true)
+                val m = try { CompiledModel.create(tfl.path, acc.opts(), e) } catch (t: Throwable) { runCatching { e.close() }; throw t }
+                e to m
+            } finally { MtkVocoder.unloadGate(held) }
+        }
+        val (e, m) = when (r) {
+            is NpuPrepGuard.Outcome.Done -> r.value
+            is NpuPrepGuard.Outcome.Failed -> { cache.deleteRecursively(); throw r.error }
+            is NpuPrepGuard.Outcome.Abandoned -> {
+                VocalSepNpu.lingerAdd()
+                throw Stop(if (r.kind == NpuPrepGuard.KIND_TIMEOUT) tr("「{0}」编译超过 {1} 秒，诊断到此为止（编译线程留在后台跑完）", label, COMPILE_TIMEOUT_MS / 1000)
+                    else tr("已停止"))
+            }
+        }
+        val compileMs = (r as NpuPrepGuard.Outcome.Done).waitedMs
+        try {
+            val be = VocalSepMtk.Be(e, m, Any(), "", 0)
+            try {
+                be.run(xs.first())
+                var best = Long.MAX_VALUE; var nat = Long.MAX_VALUE
+                val outs = xs.map { x ->
+                    val a = System.nanoTime(); val o = be.run(x).copyOf()
+                    best = minOf(best, (System.nanoTime() - a) / 1_000_000); nat = minOf(nat, m.lastNativeInferenceDurationNanoseconds / 1_000_000); o
+                }
+                return MR(outs, compileMs, best, nat)
+            } finally { be.close() }
+        } catch (t: Throwable) { runCatching { m.close() }; runCatching { e.close() }; throw t }
+        finally { cache.deleteRecursively() }
     }
 
     /**
@@ -383,7 +387,7 @@ internal object VocalSepNpuDiag {
                             cpuSet: Set<Int>, xs: List<Map<String, Out>>, outName: String): P {
         val segs = OnnxSub.segments(m) { it.idx in cpuSet }
         val nq = segs.count { !it.cpu }
-        L.i("$TAG [选项] $label：${cpuSet.size} 个节点留 CPU，切成 ${segs.size} 段（QNN $nq 段，CPU ${segs.size - nq} 段）")
+        L.i("$TAG [GELU] $label：${cpuSet.size} 个节点留 CPU，切成 ${segs.size} 段（QNN $nq 段，CPU ${segs.size - nq} 段）")
         val envs = xs.map { HashMap(it) }
         var compile = 0L; var run = 0L; var parts = 0; var cpuNodes = 0; var qi = 0
         for ((si, sg) in segs.withIndex()) {
@@ -400,7 +404,7 @@ internal object VocalSepNpuDiag {
                 } }
             } else {
                 qi++
-                val head = tr("QNN 选项组合：{0}（QNN 段 {1}/{2}）", label, qi, nq)
+                val head = tr("{0}（QNN 段 {1}/{2}）", label, qi, nq)
                 progress.value = head
                 val q = qnnRun(env, qnnDir, tmp, "$label 段 $si", model, "1", VocalSepQnn.FINALIZE, COMPILE_TIMEOUT_MS, inputsPer, sg.outputs) { ms ->
                     progress.value = head + "\n" + tr("编译中，已等待 {0} 秒", ms / 1000)

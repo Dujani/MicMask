@@ -109,7 +109,9 @@ class VocalSepNpuGraphTest {
         val outs = rm.model.nodes.flatMap { it.outputs }; assertEquals(outs.size, outs.toSet().size)
         // rest 只在指定了 only 时有意义；全原生
         assertTrue(VocalSepNpuGraph.Variant(VocalSepNpuGraph.Gelu.NATIVE, setOf("mask")).isNative)
-        assertEquals(VocalSepNpuGraph.Gelu.AS_SPLIT, VocalSepNpuGraph.DEFAULT.gelu); assertEquals("as", VocalSepNpuGraph.DEFAULT.tag)
+        assertEquals(VocalSepNpuGraph.Gelu.AS_SPLIT, VocalSepNpuGraph.DEFAULT.gelu); assertEquals("as-mask", VocalSepNpuGraph.DEFAULT.tag)
+        assertEquals("as", VocalSepNpuGraph.MTK_DEFAULT.tag)
+        assertEquals(listOf("n", "as-mask", "as", "t"), VocalSepNpuGraph.DIAG.map { it.tag })
     }
 
     @Test fun complexMul() {

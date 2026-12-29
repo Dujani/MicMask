@@ -360,7 +360,8 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                             fontSize = 13.sp, color = MiuixTheme.colorScheme.primary)
                     }
                 }
-                if (st.vsepReady) Text(tr("删除人声分离模型"), Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp).clip(RoundedCornerShape(10.dp))
+                // test9（用户 12-29）：「删除人声分离模型」（标准档）只在分离质量为「标准」时出现；高质量档有自己的「删除高质量模型」
+                if (st.vsepReady && !com.taocrypt.micmask.VocalSepTier.hqEffective(st.fileSepHq, vm.totalMemBytes)) Text(tr("删除人声分离模型"), Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp).clip(RoundedCornerShape(10.dp))
                     .clickable(enabled = !st.busy) { vsepDel = true }.padding(vertical = 6.dp, horizontal = 4.dp),
                     fontSize = 13.sp, color = MiuixTheme.colorScheme.primary)
             }
@@ -437,11 +438,13 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                     if (prepNote != null) Text(tr("重试 NPU 准备"), Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp).clip(RoundedCornerShape(10.dp))
                         .clickable(enabled = !st.busy) { vm.sepNpuPrepRetry(); prepFail = vm.sepNpuPrepFail() }.padding(vertical = 6.dp, horizontal = 4.dp),
                         fontSize = 13.sp, color = MiuixTheme.colorScheme.primary)
-                    // test6：开发者向「NPU 分离精度诊断」（只骁龙，标准档模型就绪时；不看开关开没开，诊断不改正常路径结论）
-                    if (sepWhy == null && st.vsepReady && com.taocrypt.micmask.VocalSepNpuDiag.supported()) {
+                    // test9：「NPU 分离精度诊断」平时隐藏，只在本机 NPU 分离校验没通过后出现（骁龙、天玑；标准档模型就绪时；诊断不改正常路径结论）
+                    var diagShow by remember { mutableStateOf(false) }
+                    androidx.compose.runtime.LaunchedEffect(st.busy, st.vsepReady) { if (!st.busy) diagShow = vm.sepNpuDiagAvailable() }
+                    if (sepWhy == null && !sepHq && st.vsepReady && diagShow) {
                         var diagOpen by remember { mutableStateOf(false) }
                         val diagProg by com.taocrypt.micmask.VocalSepNpuDiag.progress.collectAsState()
-                        Text(if (diagProg != null) tr("NPU 分离精度诊断进行中…（点开查看）") else tr("NPU 分离精度诊断（开发者）"),
+                        Text(if (diagProg != null) tr("NPU 分离精度诊断进行中…（点开查看）") else tr("NPU 校验没通过：精度诊断（开发者）"),
                             Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp).clip(RoundedCornerShape(10.dp))
                                 .clickable { diagOpen = true }.padding(vertical = 6.dp, horizontal = 4.dp),
                             fontSize = 13.sp, color = MiuixTheme.colorScheme.primary)

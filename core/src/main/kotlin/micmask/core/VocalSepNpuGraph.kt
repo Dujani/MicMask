@@ -31,6 +31,7 @@ import kotlin.math.sqrt
  * enc / dual / dec 单独留 CPU 15.3–15.6。inferred：HTP 的 Sigmoid（原生 Gelu 大概也基于它）输出有约 2^-10.5 的绝对误差——沙箱在 fp16 模拟上给
  * Sigmoid 输出加 2^-10 量化可复现 sigmoid 类 13.7–14.2 / tanh 24.2 / as 30.4 的排序（work/gelu7/sim8.py）；Tanh / Exp 没这么粗。
  *  → 默认 [DEFAULT] 改为 AS_SPLIT 全部 24 处（只用 Abs / Mul / Add / Reciprocal / Clip / Exp / Relu / Sub）。
+ * test9（真机 test8 诊断）：骁龙默认改 as-mask（[DEFAULT]）；天玑写 .tflite 前也走这里的改写（[MTK_DEFAULT] = as，见 VocalSepTflite）。
  *    混合变体（[Variant.rest]）给诊断用：as 只改 mask 头、其余原生 Gelu（as-mask）或 tanh（as-mask+t），沙箱 fp16 都 ≈30.4，单窗应接近原生。
  */
 object VocalSepNpuGraph {
@@ -69,8 +70,23 @@ object VocalSepNpuGraph {
         override fun toString() = tag
     }
 
-    /** test8 正常路径用的 NPU 图：A&S relu 拆分，24 处全换（真机 test7 诊断 30.9 dB，单分区）；test7 是 s5（真机 15.3） */
-    val DEFAULT = Variant(Gelu.AS_SPLIT)
+    /**
+     * 骁龙 QNN 正常路径用的 NPU 图。test9：as-mask（只把 mask 头 6 处 GELU 写成 A&S relu 拆分，其余 18 处保持原生 Gelu）。
+     * 真机 test8 诊断（SM8650 / V75 / QNN 2.42.0，observed）：as-mask 29.1 dB / 118 ms，as 30.9 / 211，原生 15.3 / 105，tanh 24.1 / 160，
+     * as-mask+t 31.0 / 164，mask 留 CPU 31.4 / 289 → as-mask 精度过阈值（20）且单窗接近原生。test8 是 as（24 处），test7 是 s5。
+     */
+    val DEFAULT = Variant(Gelu.AS_SPLIT, setOf("mask"))
+
+    /**
+     * test9：天玑（LiteRT + 联发科编译插件）写 .tflite 前用的图变体：as（24 处全换，不用内置 GELU）。未经天玑真机验证（inferred）。
+     * 理由（沙箱 work/mtk9/sim9.py，fp16 存储模拟 + 超越函数输出量化，合成样本最小值）：APU 的内置 GELU 实现未知；把它按「sigmoid 形式 + 输出绝对误差 2^-k」建模，
+     * as-mask 在 2^-8 时 30.1、2^-6 时 25.8、2^-4 时 16.0，原生全用 2^-8 时只有 3.4；as 不含 GELU / Sigmoid，与这项无关（30.4）。
+     * 两者都受 Exp 精度影响且相近（Exp 2^-10：as 27.3、as-mask 27.4；2^-8：18.9 / 18.6）。→ 对未知硬件 as 最稳；也不依赖 APU 是否支持 GELU 算子。
+     */
+    val MTK_DEFAULT = Variant(Gelu.AS_SPLIT)
+
+    /** test9 诊断（骁龙、天玑同一套）：原生、as-mask、as、tanh 整图 */
+    val DIAG = listOf(Variant(Gelu.NATIVE), Variant(Gelu.AS_SPLIT, setOf("mask")), Variant(Gelu.AS_SPLIT), Variant(Gelu.TANH))
 
     /** 区域 → 顶层模块名前缀判断（折叠图节点名 /<模块>/…） */
     val REGIONS = listOf("enc", "dual", "dec", "mask")
@@ -85,7 +101,7 @@ object VocalSepNpuGraph {
     /** 一处精确 GELU：输入 x、输出 y、5 个节点（Div / Erf / Add / Mul / Mul）的下标、区域 */
     class G(val x: String, val y: String, val nodes: List<Int>, val region: String?)
 
-    /** 找导出时的精确 GELU：Div(x,√2) → Erf → Add(1) → Mul(x,·) → Mul(·,0.5)（与 [OnnxSub.geluNodes] 同一模式，这里要求完整） */
+    /** 找导出时的精确 GELU：Div(x,√2) → Erf → Add(1) → Mul(x,·) → Mul(·,0.5)（要求完整五节点） */
     fun gelus(m: OnnxSub.Model): List<G> {
         val r = ArrayList<G>()
         for (e in m.nodes) if (e.op == "Erf") {

@@ -25,6 +25,8 @@ import java.nio.channels.FileChannel
  *    其余 Add / Sub / Mul / Div → ADD / SUB / MUL / DIV（除以常量改乘倒数），常量按张量布局转置后广播；
  *  - Slice → SLICE，Concat → CONCATENATION（轴按布局换算），Softmax → SOFTMAX（只在物理最后一维），Sqrt → SQRT；
  *  - BatchNormalization 在 ORT 折叠时已经并进 Conv（图里不出现）。
+ * test9：天玑也用图变体（[VocalSepNpu.MTK_VARIANT]，默认 as）：先由 VocalSepNpuGraph 在 ONNX 上改写 GELU（同骁龙），这里再把改写出的
+ * Abs / Exp / Relu / Tanh / Sigmoid / Reciprocal（DIV 1/x）/ Clip（MAXIMUM + MINIMUM）映射成内置算子；原生变体（n）仍是内置 GELU。
  * 沙箱验证（2026-12-27，随机权重 .pte，BN 方差取正；ORT 1.32 折叠出 944 节点；本转换写出 973 个算子：TRANSPOSE 86、GELU 24、MEAN 40）：
  * LiteRT CPU 解释器（ai-edge-litert，fp32）对 ORT CPU fp32 两组合成输入 SNR 128.3 / 128.5 dB；小号合成图（单测里的 mini）165 / 167 dB。
  * fp16 在联发科 NPU 上的精度、编译器能否吃下整图（尤其常量在左的 BATCH_MATMUL、四维广播 DIV、GELU）未经天玑真机验证。
@@ -248,6 +250,9 @@ object VocalSepTflite {
     private const val MUL = 18; private const val RESHAPE = 22; private const val SOFTMAX = 25; private const val TRANSPOSE = 39; private const val MEAN = 40
     private const val SUB = 41; private const val DIV = 42; private const val SLICE = 65; private const val TCONV = 67; private const val SQRT = 75
     private const val BMM = 126; private const val GELU = 150
+    // test9：图变体（VocalSepNpuGraph 改写过的 GELU）用到的一元 / 截断算子
+    private const val LOGISTIC = 14; private const val RELU = 19; private const val TANH = 28; private const val EXP = 47
+    private const val MAXIMUM = 55; private const val MINIMUM = 57; private const val ABS = 101
 
     /** 激活值：G 里的张量序号 + 逻辑形状 + 布局 q（phys = logical.permute(q)） */
     private class V(val t: Int, val shape: IntArray, val q: IntArray) {
@@ -400,6 +405,29 @@ object VocalSepTflite {
                     "Mul" -> binary(n, MUL, 21, empty1)
                     "Sqrt" -> { val x = v(n.inputs[0]); set(n.outputs[0], V(opCode(SQRT, intArrayOf(x.t), x.physShape), x.shape, x.q)) }
                     "Erf" -> error("Erf 不在 GELU 结构里，LiteRT 没有内置 Erf")
+                    // test9：GELU 改写后的算子（A&S relu 拆分 / tanh / sigmoid 写法，见 VocalSepNpuGraph），逐个对应内置算子
+                    "Abs" -> unary(n, ABS)
+                    "Exp" -> unary(n, EXP)
+                    "Relu" -> unary(n, RELU)
+                    "Tanh" -> unary(n, TANH)
+                    "Sigmoid" -> unary(n, LOGISTIC)
+                    "Reciprocal" -> {
+                        // 1 / x：DIV（常量 1 在左，标量广播）；LiteRT 没有单独的倒数算子
+                        val x = v(n.inputs[0])
+                        val one = constFor(Cst(IntArray(0), 1, null, 0, floats = floatArrayOf(1f)), x.rank, x.q)
+                        set(n.outputs[0], V(opCode(DIV, intArrayOf(one, x.t), x.physShape, 29, empty1), x.shape, x.q))
+                    }
+                    "Clip" -> {
+                        // Clip(x, min, max)（min / max 是常量标量，可省）→ MAXIMUM 再 MINIMUM
+                        var x = v(n.inputs[0])
+                        for ((k, code) in listOf(1 to MAXIMUM, 2 to MINIMUM)) {
+                            val nm = n.inputs.getOrNull(k)?.takeIf { it.isNotEmpty() } ?: continue
+                            val c = cst(nm) ?: error("Clip 的界不是常量")
+                            require(c.size == 1) { "Clip 的界不是标量" }
+                            x = V(opCode(code, intArrayOf(x.t, constFor(c, x.rank, x.q)), x.physShape), x.shape, x.q)
+                        }
+                        set(n.outputs[0], x)
+                    }
                     "Softmax" -> {
                         var x = v(n.inputs[0]); val a = ((n.i("axis", -1) + x.rank) % x.rank).toInt()
                         if (inv(x.q)[a] != x.rank - 1) x = std(n.inputs[0])
@@ -417,6 +445,8 @@ object VocalSepTflite {
             val y = std(outName)
             return y.t to Stats(g.ops.size, transposes, byOp, gelus, means)
         }
+
+        private fun unary(n: Node, code: Int) { val x = v(n.inputs[0]); set(n.outputs[0], V(opCode(code, intArrayOf(x.t), x.physShape), x.shape, x.q)) }
 
         private fun fcOpt(): (FlatBufferBuilder) -> Int = { fb -> fb.startTable(5); fb.endTable() }
 
@@ -569,5 +599,6 @@ object VocalSepTflite {
         return st
     }
 
-    fun Stats.line(): String = "$ops 个算子（TRANSPOSE $transposes，GELU $gelu，均值 $mean）"
+    fun Stats.line(): String = "$ops 个算子（TRANSPOSE $transposes，内置 GELU $gelu，均值 $mean" +
+        (listOf("Exp", "Tanh", "Sigmoid").mapNotNull { k -> byOp[k]?.let { "$k $it" } }.takeIf { it.isNotEmpty() }?.joinToString("，", "，") ?: "") + "）"
 }

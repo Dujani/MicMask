@@ -1383,12 +1383,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = _state.value.copy(toast = if (VocalSepNpu.lingeringCount() > 0) tr("上次的 NPU 准备还在后台进行，等它结束或重启 App 后再分离会重新准备")
             else tr("下次分离时会重新准备 NPU"))
     }
-    /** test6：「NPU 分离精度诊断」（开发者向，[VocalSepNpuDiag]）：[mode] = BLOCKS / OPTIONS / GELU（test7）/ ALL；转换进行中不开始，诊断期间也不能开始转换 */
-    fun sepNpuDiagStart(mode: Int) {
+    /** test9：「NPU 分离精度诊断」（[VocalSepNpuDiag]，只在本机 NPU 分离校验没通过后出现）：[maskCpu] = 骁龙加 mask 头 GELU 留 CPU 对照；转换进行中不开始，诊断期间也不能开始转换 */
+    fun sepNpuDiagStart(maskCpu: Boolean) {
         if (_state.value.busy || VocalSepNpuDiag.progress.value != null) return
-        L.i("UI NPU 分离精度诊断：开始（模式 $mode）")
-        viewModelScope.launch(Dispatchers.IO) { VocalSepNpuDiag.run(ctx, mode) }
+        viewModelScope.launch(Dispatchers.IO) { VocalSepNpuDiag.run(ctx, maskCpu) }
     }
+    /** test9：诊断入口要不要出现（读结论文件，界面在转换结束后重算） */
+    fun sepNpuDiagAvailable(): Boolean = VocalSepNpuDiag.available(ctx)
     fun sepNpuDiagCancel() = VocalSepNpuDiag.cancel()
     fun setFileSepNpu(v: Boolean) {
         prefs.edit().putBoolean(FileVcModels.PREF_NPU_SEP, v).apply()

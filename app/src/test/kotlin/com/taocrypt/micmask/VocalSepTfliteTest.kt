@@ -202,6 +202,28 @@ class VocalSepTfliteTest {
         } finally { dir.deleteRecursively() }
     }
 
+    /** test9：天玑也用图变体——ONNX 上先改写 GELU（VocalSepNpuGraph，同骁龙），改写出的算子都映射成内置算子，不再有内置 GELU */
+    @Test fun miniVariantsMapToBuiltins() {
+        val dir = kotlin.io.path.createTempDirectory("vsep").toFile()
+        try {
+            val f = mini(dir)
+            val m = micmask.core.OnnxSub.parse(f.readBytes())
+            val want = mapOf("as" to setOf(101, 47, 19, 55, 57, 42), "as-mask" to setOf(150), "t" to setOf(28), "n" to setOf(150))
+            for (v in micmask.core.VocalSepNpuGraph.DIAG) {
+                val r = micmask.core.VocalSepNpuGraph.apply(m, v)
+                val vf = File(dir, "v_${v.tag}.onnx")   // 同目录：外部数据仍按相对路径 mini.onnx.data 读
+                vf.writeBytes(micmask.core.OnnxSub.build(r.model, r.model.nodes.indices.toList(), micmask.core.OnnxSub.graphInputs(r.model), r.model.outputs, null))
+                val (g, y, st) = VocalSepTflite.convert(VocalSepTflite.read(vf))
+                val codes = g.ops.map { it.code }.toSet()
+                for (c in want.getValue(v.tag)) assertTrue("${v.tag} 缺算子 $c（$codes）", c in codes)
+                // mini 的节点没有模块名（区域 null）：as-mask 不改任何一处，仍是 2 个内置 GELU
+                assertEquals("${v.tag} 内置 GELU", if (v.tag == "as" || v.tag == "t") 0 else 2, st.gelu)
+                assertArrayEquals(intArrayOf(1, 4, 64, 16), g.ts[y].shape)
+                System.getenv("MICMASK_VSEP_MINI_OUT")?.let { d -> MtkVocoder.write(g, y, File(d, "mini_${v.tag}.tflite"), "micmask_vocalsep") }
+            }
+        } finally { dir.deleteRecursively() }
+    }
+
     @Test fun unsupportedErfFails() {
         val dir = kotlin.io.path.createTempDirectory("vsep").toFile()
         try {
@@ -217,8 +239,16 @@ class VocalSepTfliteTest {
         val src = System.getenv("MICMASK_VSEP_FOLDED")
         val out = System.getenv("MICMASK_VSEP_OUT")
         assumeTrue(src != null && out != null && File(src).isFile)
-        val st = VocalSepTflite.write(File(src!!), File(out!!))
-        println("VSEP_TFLITE ${st.ops} ops transposes=${st.transposes} gelu=${st.gelu} mean=${st.mean} byOp=${st.byOp}")
-        assertTrue(st.gelu == 24 && st.mean == 40)
+        // test9：MICMASK_VSEP_VARIANT = 图变体标签（as / as-mask / t / n），先改写再写图（改写图放在折叠图同目录，外部数据相对路径不变）
+        val tag = System.getenv("MICMASK_VSEP_VARIANT") ?: "n"
+        val v = micmask.core.VocalSepNpuGraph.DIAG.first { it.tag == tag }
+        val folded = File(src!!)
+        val inp = if (v.isNative) folded else File(folded.parentFile, "npu_${v.tag}.onnx").also { vf ->
+            val r = micmask.core.VocalSepNpuGraph.apply(micmask.core.OnnxSub.parse(folded.readBytes()), v)
+            vf.writeBytes(micmask.core.OnnxSub.build(r.model, r.model.nodes.indices.toList(), micmask.core.OnnxSub.graphInputs(r.model), r.model.outputs, null))
+        }
+        val st = VocalSepTflite.write(inp, File(out!!))
+        println("VSEP_TFLITE ${v.tag} ${st.ops} ops transposes=${st.transposes} gelu=${st.gelu} mean=${st.mean} byOp=${st.byOp}")
+        assertTrue(st.mean == 40 && st.gelu == when (v.tag) { "n" -> 24; "as-mask" -> 18; else -> 0 })
     }
 }

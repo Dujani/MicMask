@@ -46,10 +46,10 @@ class OnnxSubTest {
         assertEquals(6, m.nodes.size)
         assertEquals(listOf("x"), m.inputs.map { it.name }); assertEquals(listOf("y"), m.outputs)
         assertEquals("w.data", m.inits["c"]!!.ext!!.location); assertEquals(4L, m.inits["c"]!!.ext!!.offset)
-        assertEquals(setOf(0, 1, 2, 3, 4), OnnxSub.geluNodes(m)); assertEquals(setOf(5), OnnxSub.softmaxNodes(m))
+        val gelu = setOf(0, 1, 2, 3, 4)
         assertEquals(listOf(0, 1), OnnxSub.ancestors(m, listOf("e")))
         // GELU 留 CPU：两段，CPU 段输出 g 给 QNN 段
-        val segs = OnnxSub.segments(m) { it.idx in OnnxSub.geluNodes(m) }
+        val segs = OnnxSub.segments(m) { it.idx in gelu }
         assertEquals(2, segs.size); assertTrue(segs[0].cpu)
         assertEquals(listOf("x"), segs[0].inputs); assertEquals(listOf("g"), segs[0].outputs)
         assertEquals(listOf("g"), segs[1].inputs); assertEquals(listOf("y"), segs[1].outputs)
@@ -60,41 +60,5 @@ class OnnxSubTest {
         assertEquals(1, asked); assertEquals(2, m2.nodes.size); assertEquals(setOf("c"), m2.inits.keys); assertEquals(null, m2.inits["c"]!!.ext)
         assertEquals(listOf("e"), m2.outputs)
         assertEquals(listOf("/act/Div", "/act/Erf"), m2.nodes.map { it.name }); assertEquals(listOf("d"), m2.nodes[0].outputs)
-    }
-
-    /**
-     * 真实折叠图（环境变量 MICMASK_FOLDED = folded.onnx 路径，沙箱用 tools 脚本对照 ORT）：截断点、三种强制留 CPU 的分段数，
-     * 并把子图写到 MICMASK_SUB_OUT 目录（有设时）供 Python ORT 核对数值。默认跳过。
-     */
-    @Test fun realFolded() {
-        val p = System.getenv("MICMASK_FOLDED") ?: return
-        val f = File(p); val data = java.io.RandomAccessFile(File(f.parentFile, "folded.onnx.data"), "r")
-        val rd: (OnnxSub.Ext) -> ByteArray = { e -> ByteArray(e.length.toInt()).also { data.seek(e.offset); data.readFully(it) } }
-        val m = OnnxSub.parse(f.readBytes())
-        val cps = OnnxSub.checkpoints(m)
-        println("节点 ${m.nodes.size}，截断点 ${cps.size}：" + cps.joinToString { "${it.first}=${OnnxSub.ancestors(m, listOf(it.second)).size}" })
-        assertTrue(cps.size >= 12)
-        val kinds = mapOf("gelu" to OnnxSub.geluNodes(m), "softmax" to OnnxSub.softmaxNodes(m), "ln" to OnnxSub.lnNodes(m))
-        for ((k, s) in kinds) println("$k：${s.size} 个节点，分段 ${OnnxSub.segments(m) { it.idx in s }.size}")
-        val out = System.getenv("MICMASK_SUB_OUT")?.let { File(it).apply { mkdirs() } } ?: return
-        val js = StringBuilder("{\"cps\":[")
-        cps.forEachIndexed { i, (n, t) ->
-            File(out, "cp$i.onnx").writeBytes(OnnxSub.build(m, OnnxSub.ancestors(m, listOf(t)), OnnxSub.graphInputs(m), listOf(t), rd))
-            js.append(if (i > 0) "," else "").append("[\"").append(n).append("\",\"").append(t).append("\"]")
-        }
-        js.append("],\"segs\":{")
-        kinds.entries.forEachIndexed { ki, (k, s) ->
-            val segs = OnnxSub.segments(m) { it.idx in s }
-            js.append(if (ki > 0) "," else "").append("\"").append(k).append("\":[")
-            segs.forEachIndexed { i, sg ->
-                val ins = sg.inputs.map { n -> m.inputs.firstOrNull { it.name == n }?.let { OnnxSub.In(n, it.elemType, it.shape) } ?: OnnxSub.In(n, 1, null) }
-                File(out, "seg_${k}_$i.onnx").writeBytes(OnnxSub.build(m, sg.nodes, ins, sg.outputs, rd))
-                js.append(if (i > 0) "," else "").append("{\"cpu\":").append(sg.cpu).append(",\"in\":[").append(sg.inputs.joinToString(",") { "\"$it\"" })
-                    .append("],\"out\":[").append(sg.outputs.joinToString(",") { "\"$it\"" }).append("]}")
-            }
-            js.append("]")
-        }
-        js.append("}}")
-        File(out, "index.json").writeText(js.toString())
     }
 }

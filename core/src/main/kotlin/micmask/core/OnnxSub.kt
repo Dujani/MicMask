@@ -166,54 +166,6 @@ object OnnxSub {
         }
     }
 
-    /**
-     * GELU（Div → Erf → Add → Mul → Mul，导出时的精确 GELU）涉及的节点：以每个 Erf 为中心找前后。
-     * test7：NPU 图变体里改写出的 GELU（节点名 /npu_gelu/…，见 [VocalSepNpuGraph]）也算
-     */
-    fun geluNodes(m: Model): Set<Int> {
-        val r = HashSet<Int>()
-        m.nodes.forEach { if (it.name.startsWith("/npu_gelu/")) r += it.idx }
-        for (e in m.nodes) if (e.op == "Erf") {
-            r += e.idx
-            m.producer(e.inputs.first())?.takeIf { it.op == "Div" }?.let { r += it.idx }
-            for (a in m.consumersOf(e.outputs.first()).filter { it.op == "Add" }) {
-                r += a.idx
-                for (m1 in m.consumersOf(a.outputs.first()).filter { it.op == "Mul" }) {
-                    r += m1.idx
-                    m.consumersOf(m1.outputs.first()).filter { it.op == "Mul" }.forEach { r += it.idx }
-                }
-            }
-        }
-        return r
-    }
-
-    /** LayerNorm（模板里手写的 ln_manual，折叠后名字在 /norm1/、/norm2/ 下，test5 的 fp16 安全缩放在 /fp16safe/ 下）涉及的节点 */
-    fun lnNodes(m: Model): Set<Int> = m.nodes.filter { n -> "/norm1/" in n.name || "/norm2/" in n.name || n.name.startsWith("/fp16safe/") }.map { it.idx }.toSet()
-
-    fun softmaxNodes(m: Model): Set<Int> = m.nodes.filter { it.op == "Softmax" }.map { it.idx }.toSet()
-
-    /**
-     * 逐段定位的截断点：（块名, 张量名）。顶层模块按顺序取最后一个节点的输出（split / enc1 / enc2 / down2 / dual.k / dec2 / dec1 / mask），
-     * dual.0 内部再细分四处残差（时间轴注意力、时间轴前馈、频带轴注意力、频带轴前馈），最后是整图输出。找不到的跳过。
-     */
-    fun checkpoints(m: Model): List<Pair<String, String>> {
-        val last = LinkedHashMap<String, String>()
-        for (n in m.nodes) {
-            val p = n.name.split('/')
-            if (n.name.startsWith("/") && p.size > 2 && p[1] != "fp16safe" && p[1] != "npu_gelu") last[p[1]] = n.outputs.first()
-        }
-        val r = ArrayList<Pair<String, String>>()
-        fun top(k: String, label: String = k) { last[k]?.let { r += label to it } }
-        top("split", "split（频带切分）"); top("enc1"); top("enc2"); top("down2")
-        for ((nm, label) in listOf("/dual.0/time/Add" to "dual.0 时间轴注意力", "/dual.0/time/Add_1" to "dual.0 时间轴前馈",
-            "/dual.0/band/Add" to "dual.0 频带轴注意力", "/dual.0/band/Add_1" to "dual.0 频带轴前馈"))
-            m.node(nm)?.let { r += label to it.outputs.first() }
-        for (k in 1..9) top("dual.$k")
-        top("dec2"); top("dec1"); top("mask", "mask（掩码）")
-        m.outputs.firstOrNull()?.let { r += "整图输出" to it }
-        return r.distinctBy { it.second }
-    }
-
     // ---------------------------------------------------------------- protobuf 写
 
     private class W {

@@ -49,10 +49,18 @@ internal object VocalSepNpu {
      * 真机 test6 诊断：GELU 留 CPU 35.7 dB、其余设置都是 15.3 dB → QNN EP 把 Erf-GELU 融成的原生 Gelu 精度差，mask 头最关键；
      * 沙箱 fp16 模拟各写法见 [VocalSepNpuGraph]，选 x·sigmoid(五次多项式)（s5，24 处全换，全是 HTP 支持的算子）。
      * test8：真机 s5 仍 15.3（HTP Sigmoid 本身精度差），改 as（A&S 7.1.26 relu 拆分，24 处，真机 30.9 dB）
+     * test9：真机 test8 诊断 as-mask 29.1 dB / 118 ms（as 30.9 / 211）→ 默认 as-mask（只改 mask 头 6 处），_as 结论作废、重新编译校验
      */
     val NPU_VARIANT: VocalSepNpuGraph.Variant = VocalSepNpuGraph.DEFAULT
+    /**
+     * test9：天玑 LiteRT 写 .tflite 前用的图变体（[VocalSepNpuGraph.MTK_DEFAULT] = as，不用内置 GELU）。进 .tflite / 结论文件名和结论 tpl。
+     * 未经天玑真机验证；沙箱理由见 [VocalSepNpuGraph.MTK_DEFAULT]
+     */
+    val MTK_VARIANT: VocalSepNpuGraph.Variant = VocalSepNpuGraph.MTK_DEFAULT
+    /** 本机正常路径用的图变体（天玑 / 骁龙） */
+    fun variantNow(): VocalSepNpuGraph.Variant = if (mtk()) MTK_VARIANT else NPU_VARIANT
     /** 结论 .json 的 tpl：模板标签 + 图变体，二者任一变了都重新校验 */
-    fun graphTagNow(): String = "${tplTagNow()}_${NPU_VARIANT.tag}"
+    fun graphTagNow(): String = "${tplTagNow()}_${variantNow().tag}"
 
     /**
      * 骁龙 QNN 用的图：在 [folded] 同目录写 npu_<变体>.onnx（常量仍按相对路径指向 folded.onnx.data，新加的标量常量内联），已有就直接用。
@@ -60,7 +68,7 @@ internal object VocalSepNpu {
      */
     fun npuGraph(folded: File, v: VocalSepNpuGraph.Variant = NPU_VARIANT): Pair<File, String> {
         val f = File(folded.parentFile, "npu_${v.tag}.onnx")
-        val label = if (v.isNative) "原图（GELU 由 QNN 融合成原生 Gelu）" else "GELU 改写为 ${v.label}"
+        val label = if (v.isNative) "原图（GELU 由 QNN 融合成原生 Gelu / 天玑写成内置 GELU）" else "GELU 改写为 ${v.label}"
         if (v.isNative) return folded to "图变体 ${v.tag}：$label"
         if (f.isFile && f.length() > 0) return f to "图变体 ${v.tag}：$label"
         val t0 = System.currentTimeMillis()
@@ -183,6 +191,20 @@ internal object VocalSepNpu {
             if (lingering.get() > 0) "；上次的编译还在后台，这个进程里要等它结束才会再试" else "")
         return xs.isNotEmpty()
     }
+
+    /**
+     * test9：「NPU 分离精度诊断」入口只在本机正常路径的 NPU 校验没通过后出现：当前工作目录里、当前后端 + 当前图变体的结论是不通过
+     * （SNR 低于阈值、编译 / 试跑 / 校验出错、准备超时；用户自己点的「跳过」「取消」不算），或天玑判定过进程崩溃。没有结论（还没试过）、通过了都不出现。
+     */
+    fun checkFailed(ctx: Context): Boolean = runCatching {
+        if (!supported()) return@runCatching false
+        val dir = File(root(ctx), workName(ctx))
+        if (!dir.isDirectory) return@runCatching false
+        if (mtk() && MtkVocoder.crashedHere(dir) != null) return@runCatching true
+        val meta = (if (mtk()) VocalSepMtk.metaFile(dir) else VocalSepQnn.metaFile(dir)) ?: return@runCatching false
+        val m = readMeta(meta) ?: return@runCatching false
+        !m.ok && m.kind != NpuPrepGuard.KIND_SKIP && m.kind != NpuPrepGuard.KIND_CANCEL
+    }.getOrDefault(false)
 
     /** 本机有没有能试的 NPU（骁龙在 QNN 架构表里，或天玑 + Android 12） */
     fun supported(): Boolean = QnnPack.deviceArch() != null || MtkVocoder.supported
