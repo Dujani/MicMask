@@ -39,6 +39,8 @@ object DownloadNetHint {
     const val TOPIC_VOCALSEP = 11
     /** AstraF0 音高模型 astraf0_fp32.onnx（实时 / 文件变声「音高算法」选 AstraF0 时下载；打开资源页 RVC 基础模型卡片） */
     const val TOPIC_ASTRAF0 = 12
+    /** test6（用户 12-28）：高质量档人声分离模型 nvs-p-v5（同样打开资源页 #vocal-sep：标准 / 高质量两个压缩包在同一个网盘链接里），弹窗说明写高质量档 */
+    const val TOPIC_VOCALSEP_HQ = 13
 
     /** round7：按正在下载的文件把入口细化成基础 / 音色 tag，规则见 [DownloadTopic.refine]（纯逻辑，单测 DownloadTopicTest） */
     fun refine(entry: Int, item: String): Int = DownloadTopic.refine(entry, item)

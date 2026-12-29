@@ -41,7 +41,7 @@ object DownloadNetRules {
      */
     fun topicName(t: Int): String = when (t) {
         0 -> "通用"; 1 -> "声纹音色 MeanVC2"; 2 -> "音效包"; 3 -> "模型"; 5 -> "文字转语音"; 6 -> "RVC 基础模型"; 7 -> "RVC 音色"
-        8 -> "文字转语音基础模型"; 9 -> "文字转语音音色"; 10 -> "FCPE"; 11 -> "人声分离"; 12 -> "AstraF0"; else -> "未知"
+        8 -> "文字转语音基础模型"; 9 -> "文字转语音音色"; 10 -> "FCPE"; 11 -> "人声分离"; 12 -> "AstraF0"; 13 -> "高质量人声分离"; else -> "未知"
     }
 
     /** 是否像网络问题（断线、超时、DNS、连接被重置、5xx…）；校验失败、LFS 指针、清单错误等不算 */
@@ -154,7 +154,7 @@ object ResourcePage {
         DownloadNetHint.TOPIC_RVC_VOICE -> listOf(RVC_VOICE)
         DownloadNetHint.TOPIC_TTS_BASE -> listOf(TTS_BASE)
         DownloadNetHint.TOPIC_TTS_VOICE -> listOf(TTS_VOICE)
-        DownloadNetHint.TOPIC_VOCALSEP -> listOf(VOCAL_SEP)
+        DownloadNetHint.TOPIC_VOCALSEP, DownloadNetHint.TOPIC_VOCALSEP_HQ -> listOf(VOCAL_SEP)
         DownloadNetHint.TOPIC_MODEL -> when (rvcBaseReady) {
             true -> listOf(RVC_VOICE)
             false -> listOf(RVC_BASE, RVC_VOICE)

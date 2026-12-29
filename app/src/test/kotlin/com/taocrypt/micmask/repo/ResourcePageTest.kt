@@ -27,6 +27,7 @@ class ResourcePageTest {
         assertEquals(listOf("gptsovits-base"), ResourcePage.anchors(DownloadNetHint.TOPIC_TTS_BASE))
         assertEquals(listOf("gptsovits-voice"), ResourcePage.anchors(DownloadNetHint.TOPIC_TTS_VOICE))
         assertEquals(listOf("vocal-sep"), ResourcePage.anchors(DownloadNetHint.TOPIC_VOCALSEP))   // 分离模型下载失败弹窗
+        assertEquals(listOf("vocal-sep"), ResourcePage.anchors(DownloadNetHint.TOPIC_VOCALSEP_HQ))   // test6：高质量档下载失败也去同一张卡片（两个压缩包同一链接）
         assertEquals(emptyList<String>(), ResourcePage.anchors(DownloadNetHint.TOPIC_GENERIC))
     }
 

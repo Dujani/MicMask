@@ -145,6 +145,12 @@ dependencies {
     // 用户需要 NPU 时在 App 内同意许可后从官方 Maven 仓库按需下载（QnnPack.kt）。
     implementation("com.microsoft.onnxruntime:onnxruntime-android-qnn:1.29.0") { exclude(group = "com.qualcomm.qti") }
 
+    // 人声分离高质量档（nvs-p-v5，3.0.2 测试中）：ExecuTorch Android 运行时直接跑 NeriPlayer 发布的原版 .pte（XNNPACK，CPU）。
+    // Maven Central 官方 AAR（BSD-3-Clause），版本钉 1.5.1：与 .pte（头 ET12）导出 / 上游 NeriPlayer CPU 运行时（nvs-runtime-executorch-1.5.1）/
+    // 评估用的 Python executorch 同一版本。带 arm64-v8a、x86_64 两个 libexecutorch.so，abiFilters 只留 arm64-v8a；
+    // 依赖 fbjni 0.7.0（libfbjni.so + libc++_shared.so，Apache-2.0）与 SoLoader nativeloader 0.10.5（Apache-2.0）。模型权重不进 APK。许可见 NOTICE.md
+    implementation("org.pytorch:executorch-android:1.5.1")
+
     // 软件回声消除（WebRTC AEC3，可选功能默认关）：Kotlin/JNI 绑定。3.0.x 换到 groupId cn.enaium.webrtc 的 1.0.4-rolling.pRJneQThJ
     // （修了 32/48 kHz 分频带，上游提交 b493670；Maven 上这个坐标目前只有这一个版本，钉死它）；旧坐标 cn.enaium.webrtc.aec3:1.0.3 不分频带。
     // AAR 带 4 个 ABI 的 .so，上面 abiFilters 只留 arm64-v8a，
