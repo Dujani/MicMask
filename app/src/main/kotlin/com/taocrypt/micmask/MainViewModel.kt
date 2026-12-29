@@ -5272,7 +5272,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val st = _state.value
         if (inj.liveOn || st.liveOn || st.liveBenching || threadTune.isActive) return
         if (!LiveRvc.modelPresent(ctx) || baseMissing()) {
-            _state.value = st.copy(benchDialog = tr("缺实时变声模型，先在模型页导入"))
+            _state.value = st.copy(benchDialog = if (!LiveRvc.modelPresent(ctx)) benchNoModelMsg() else tr("缺实时变声模型，先在模型页导入"))
             return
         }
         _state.value = st.copy(liveBenching = true, liveMsg = if (clear) tr("正在清除测速配置…") else if (CpuPin.mediaTek && aiSchedPr3()) tr("正在用内置人声测速，中断后 30 分钟内再点「性能测试」可接着测")
@@ -5306,11 +5306,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 2.1.1：性能测试的线程寻优在后台跑（主测速一完成就弹结果），寻优中点开始变声 = 停掉寻优、测完手上这组后自动开始 */
     private val threadTune = BenchThreadTune()
 
+    /** test9（用户 12-29）：没导入音色模型时点「性能测试」的提示（弹窗里另给「导入模型」按钮，见 V2App.ImportRow） */
+    fun benchNoModelMsg(): String = tr("先导入音色模型才能做性能测试。可以点「导入模型」导入音色文件，或在模型仓库里下载。")
     fun runLiveBench() {
         // 天玑走 PR #3 调度时「性能测试」= 联合测速；改成 27 版调度后回到 alpha.27 的测速
         if (CpuPin.mediaTek && aiSchedPr3()) { calibrateVoice(false); return }
         if (com.taocrypt.micmask.inject.MicInjector.liveOn || _state.value.liveBenching || threadTune.isActive) return
-        if (!LiveRvc.modelPresent(ctx)) { _state.value = _state.value.copy(liveBench = tr("缺实时变声模型，先在模型页导入")); return }
+        if (!LiveRvc.modelPresent(ctx)) { _state.value = _state.value.copy(benchDialog = benchNoModelMsg()); return }
         _state.value = _state.value.copy(liveBenching = true, liveMsg = tr("性能测试中，约 1–2 分钟…"))
         val ticket = bench.begin()
         Thread {

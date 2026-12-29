@@ -2077,8 +2077,10 @@ private fun ImportRow(vm: MainViewModel, st: UiState) {
     Row(Modifier.fillMaxWidth().padding(PagePad).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(tr("导入模型"), onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f))
         st.benchDialog?.let { msg ->
-            top.yukonga.miuix.kmp.window.WindowDialog(show = true, title = tr("性能测试结果"), onDismissRequest = { vm.dismissBenchDialog() }) {
+            top.yukonga.miuix.kmp.window.WindowDialog(show = true, title = if (msg == vm.benchNoModelMsg()) tr("性能测试") else tr("性能测试结果"), onDismissRequest = { vm.dismissBenchDialog() }) {
                 Text(msg, fontSize = 14.sp)
+                if (msg == vm.benchNoModelMsg()) top.yukonga.miuix.kmp.basic.TextButton(tr("导入模型"), onClick = { vm.dismissBenchDialog(); picker.launch(arrayOf("*/*")) },
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
                 top.yukonga.miuix.kmp.basic.TextButton(tr("知道了"), onClick = { vm.dismissBenchDialog() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                     colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary())
             }
