@@ -67,19 +67,58 @@ object FastDownload {
     ): Boolean = abortIfSlow && elapsedMs >= SLOW_GRACE_MS &&
         remainingBytes > SEGMENT_MIN_BYTES && windowBps in 0 until thresholdBps
 
+    /** URL de asset de la API de GitHub: sin `Accept:
+     *  application/octet-stream` devuelve el JSON del asset, no el archivo
+     *  (causa No. 61: Range sobre 653 bytes de JSON en la es.60). */
+    fun isGithubApiAssetUrl(url: String): Boolean =
+        Regex("""^https://api\.github\.com/repos/[^/]+/[^/]+/releases/assets/\d+""").containsMatchIn(url)
+
+    fun acceptFor(url: String): String =
+        if (isGithubApiAssetUrl(url)) "application/octet-stream" else "*/*"
+
+    /** Error HTTP completo: código, tipo, Content-Range, URL y cuerpo
+     *  (hasta 256 KB; si el cuerpo es mayor se declara el corte). Nunca un
+     *  «HTTP 403» a secas ni un Content-Range sin contexto. */
+    fun httpError(c: HttpURLConnection, url: String, what: String): IOException {
+        val code = runCatching { c.responseCode }.getOrDefault(-1)
+        val body = runCatching {
+            val ins = c.errorStream ?: c.inputStream
+            val buf = ByteArray(256 * 1024); var n = 0
+            ins.use { while (n < buf.size) { val r = it.read(buf, n, buf.size - n); if (r < 0) break; n += r } }
+            String(buf, 0, n, Charsets.UTF_8) +
+                if (n == buf.size) "\n(cuerpo cortado a 256 KB en el error)" else ""
+        }.getOrDefault("")
+        return IOException(buildString {
+            append(what).append(": HTTP ").append(code)
+            c.contentType?.let { append(" (").append(it).append(')') }
+            c.getHeaderField("Content-Range")?.let { append("\nContent-Range: ").append(it) }
+            append('\n').append(url)
+            if (body.isNotBlank()) append('\n').append(body.trim())
+        })
+    }
+
+    private fun rejectNonFile(c: HttpURLConnection, url: String) {
+        val ct = c.contentType.orEmpty()
+        if (ct.startsWith("text/html") || ct.startsWith("application/json"))
+            throw httpError(c, url,
+                "Respuesta HTML/JSON en vez del archivo (en la API de assets de GitHub falta Accept: application/octet-stream)")
+    }
+
     /**
      * Abridor por defecto: sigue redirecciones a mano conservando el Range
-     * (GitHub/HF redirigen a su CDN; el Range debe llegar al destino final).
+     * (GitHub/HF redirigen a su CDN; el Range debe llegar al destino final)
+     * y el Accept correcto en cada salto. readTimeout 15 s: sin bytes ese
+     * tiempo la conexión se corta y se reintenta reanudando (sin 0 % colgado).
      */
     fun open(url: String, rangeStart: Long, rangeEnd: Long?, userAgent: String = "MicMask (Android)"): HttpURLConnection {
         var current = url
         repeat(8) {
             val c = (URL(current).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15_000
-                readTimeout = 30_000
+                readTimeout = STALL_MS.toInt()
                 instanceFollowRedirects = false
                 setRequestProperty("User-Agent", userAgent)
-                setRequestProperty("Accept", "*/*")
+                setRequestProperty("Accept", acceptFor(current))
                 if (rangeStart > 0 || rangeEnd != null)
                     setRequestProperty("Range", "bytes=$rangeStart-${rangeEnd?.toString().orEmpty()}")
             }
@@ -224,19 +263,26 @@ object FastDownload {
         active += c
         try {
             val code = c.responseCode
-            if (code == 200) throw RangeIgnoredException()
-            if (code != 206) throw IOException("HTTP $code al bajar tramo $start-$end")
+            if (code == 200) {
+                // 200 con JSON/HTML no es «Range ignorado»: es la respuesta
+                // equivocada (p. ej. JSON del asset de la API); error
+                // completo y ni un byte al tramo.
+                rejectNonFile(c, url)
+                throw RangeIgnoredException()
+            }
+            if (code != 206) throw httpError(c, url, "Al bajar tramo $start-$end")
+            rejectNonFile(c, url)
             val cr = ResumableDownload.parseContentRange(c.getHeaderField("Content-Range"))
-                ?: throw IOException("Content-Range ausente al bajar tramo $start-$end")
+                ?: throw httpError(c, url, "Content-Range ausente al bajar tramo $start-$end (pedido ${start + have}-$end/$total)")
             if (cr.start != start + have || cr.end != end || (cr.total != null && cr.total != total))
-                throw IOException("Content-Range no válido: ${c.getHeaderField("Content-Range")} (pedido ${start + have}-$end/$total)")
+                throw httpError(c, url, "Content-Range no válido (pedido ${start + have}-$end/$total)")
             c.inputStream.buffered(1 shl 18).use { input ->
                 FileOutputStream(seg, have > 0).buffered(1 shl 18).use { out ->
                     val buf = ByteArray(1 shl 18)
                     while (have < want) {
                         if (stop.get() || isCancelled()) throw InterruptedException("Descarga detenida")
                         val n = input.read(buf, 0, minOf(buf.size.toLong(), want - have).toInt())
-                        if (n < 0) throw IOException("Tramo cortado: $have de $want")
+                        if (n < 0) throw IOException("Tramo cortado: $have de $want bytes (tramo $start-$end/$total)\n$url")
                         out.write(buf, 0, n); have += n; onBytes(n.toLong())
                     }
                 }
@@ -256,12 +302,11 @@ object FastDownload {
         val c = opener(url, have, null)
         try {
             val code = c.responseCode
-            if (code != 200 && code != 206) throw IOException("HTTP $code")
+            if (code != 200 && code != 206) throw httpError(c, url, "Descarga secuencial")
+            rejectNonFile(c, url)
             if (code == 206 && !ResumableDownload.contentRangeOk(c.getHeaderField("Content-Range"), have, size))
-                throw IOException("Content-Range no válido: ${c.getHeaderField("Content-Range")} (pedido desde $have)")
+                throw httpError(c, url, "Content-Range no válido (pedido desde $have/$size)")
             if (code == 200 && have > 0) { part.delete(); have = 0L }
-            if (c.contentType?.startsWith("text/html") == true)
-                throw IOException("Respuesta HTML en vez del archivo")
             onProgress(have)
             val t0 = System.currentTimeMillis()
             var markMs = t0; var markBytes = have
@@ -271,7 +316,7 @@ object FastDownload {
                     while (have < size) {
                         if (isCancelled()) throw InterruptedException("Descarga cancelada")
                         val n = input.read(buf, 0, minOf(buf.size.toLong(), size - have).toInt())
-                        if (n < 0) throw IOException("Descarga cortada: $have de $size")
+                        if (n < 0) throw IOException("Descarga cortada: $have de $size bytes\n$url")
                         out.write(buf, 0, n); have += n; onProgress(have)
                         val now = System.currentTimeMillis()
                         if (now - markMs >= SLOW_WINDOW_MS) {

@@ -105,7 +105,7 @@ object Updater {
     private const val NID_DONE = 7302
 
     // ---------------------------------------------------------------- 数据
-    data class Asset(val name: String, val url: String, val size: Long)
+    data class Asset(val name: String, val url: String, val size: Long, val sha256: String = "")
     data class Release(val tag: String, val notes: String, val pageUrl: String, val assets: List<Asset>, val minVersion: String?, val versionCode: Int = 0, val publishedAt: String = "") {
         val version get() = tag.removePrefix("v").removePrefix("V")
         fun forces(current: String = BuildConfig.VERSION_NAME) = minVersion != null && isNewer(minVersion, current)
@@ -328,33 +328,84 @@ object Updater {
         return 0
     }
 
-    private fun assetOf(o: JSONObject): Asset? {
-        val url = listOf("url", "browser_download_url", "download_url")
-            .firstNotNullOfOrNull { o.optString(it).takeIf { s -> s.isNotBlank() && s != "null" } } ?: return null
+    /** URL de asset de la API de GitHub (`api.github.com/.../releases/assets/<id>`).
+     *  Sin `Accept: application/octet-stream` esa URL devuelve el JSON del
+     *  asset (653 bytes en la es.60), no la APK: el Range se aplicaba sobre
+     *  el JSON y salía «Content-Range no válido: bytes 0-652/653». */
+    fun isApiAssetUrl(url: String): Boolean =
+        Regex("""^https://api\.github\.com/repos/[^/]+/[^/]+/releases/assets/\d+""").containsMatchIn(url)
+
+    /** Accept correcto para descargar [url]: octet-stream solo en la API de assets. */
+    fun acceptFor(url: String): String =
+        if (isApiAssetUrl(url)) "application/octet-stream" else "*/*"
+
+    /** Nombre de archivo tal cual lo sirve GitHub en la URL pública: los
+     *  espacios del nombre/label se convierten en puntos
+     *  («MicMask Fork...No. 60.apk» → «MicMask.Fork...No.60.apk»); con
+     *  %20 la descarga pública responde 404 (medido 2026-12-28). */
+    fun githubAssetFileName(name: String): String = name.trim().replace(' ', '.')
+
+    /** URL pública directa de un asset de release, sin pasar por la API. */
+    fun publicAssetUrl(repoBase: String, tag: String, name: String): String =
+        "$repoBase/releases/download/$tag/${githubAssetFileName(name)}"
+
+    private fun shaOf(o: JSONObject): String {
+        for (k in listOf("sha256", "digest", "sha")) {
+            val v = o.optString(k).trim().removePrefix("sha256:").lowercase()
+            if (Regex("^[0-9a-f]{64}$").matches(v)) return v
+        }
+        return ""
+    }
+
+    /**
+     * No. 61: manda `browser_download_url` (URL pública directa de GitHub,
+     * sin cuota de API y con Range real sobre la APK). Antes mandaba `url`,
+     * que en la API es la URL del asset en api.github.com y sin
+     * `Accept: application/octet-stream` devuelve JSON. `url` queda solo
+     * como último recurso (y entonces se descarga con ese Accept). Si el
+     * objeto solo trae nombre (update.json mínimo de la es.60), se construye
+     * la URL pública desde la etiqueta.
+     */
+    private fun assetOf(o: JSONObject, tag: String = "", repoBase: String = REPO): Asset? {
         val name = o.optString("name").takeIf { it.isNotBlank() && it != "null" }
-            ?: url.substringBefore('?').substringAfterLast('/')
-        if (name.isBlank()) return null
-        return Asset(name, url, o.optLong("size", 0L))
+        val url = listOf("browser_download_url", "download_url", "url")
+            .firstNotNullOfOrNull { o.optString(it).takeIf { s -> s.isNotBlank() && s != "null" } }
+            ?: if (name != null && tag.isNotBlank()) publicAssetUrl(repoBase, tag, name) else return null
+        val finalName = name ?: url.substringBefore('?').substringAfterLast('/')
+        if (finalName.isBlank()) return null
+        return Asset(finalName, url, o.optLong("size", 0L), shaOf(o))
     }
 
     /** Assets de cualquiera de los esquemas: "assets"[], "asset" singular
-     *  (objeto o URL suelta) y "apk_url"/"download_url" de nivel raíz. */
-    private fun assetsOf(j: JSONObject): List<Asset> {
+     *  (objeto, URL suelta o solo el nombre del archivo, como el
+     *  update.json mínimo publicado en la es.60) y "apk_url"/"apkUrl" de
+     *  nivel raíz. Sin URL pero con nombre y etiqueta se construye la URL
+     *  pública directa; nunca se inventa una URL de la API. */
+    private fun assetsOf(j: JSONObject, tag: String = "", repoBase: String = REPO): List<Asset> {
         val out = mutableListOf<Asset>()
         j.optJSONArray("assets")?.let { arr ->
-            for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { assetOf(it)?.let { a -> out += a } }
+            for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { assetOf(it, tag, repoBase)?.let { a -> out += a } }
         }
         when (val single = j.opt("asset")) {
-            is JSONObject -> assetOf(single)?.let { a -> out += a }
-            is String -> if (single.isNotBlank() && single != "null")
-                out += Asset(single.substringBefore('?').substringAfterLast('/'), single, 0L)
+            is JSONObject -> assetOf(single, tag, repoBase)?.let { a -> out += a }
+            is String -> if (single.isNotBlank() && single != "null") {
+                if (single.startsWith("http://") || single.startsWith("https://"))
+                    out += Asset(single.substringBefore('?').substringAfterLast('/'), single, 0L)
+                else if (tag.isNotBlank())
+                    out += Asset(single, publicAssetUrl(repoBase, tag, single), 0L)
+            }
         }
         for (k in listOf("apk_url", "apkUrl")) {
             val u = j.optString(k)
             if (u.isNotBlank() && u != "null")
-                out += Asset(u.substringBefore('?').substringAfterLast('/'), u, j.optLong("apk_size", 0L))
+                out += Asset(u.substringBefore('?').substringAfterLast('/'), u, j.optLong("apk_size", 0L),
+                    j.optString("apk_sha256").trim().removePrefix("sha256:").lowercase()
+                        .takeIf { Regex("^[0-9a-f]{64}$").matches(it) } ?: "")
         }
-        return out.distinctBy { it.url }
+        // Mismo archivo por dos vías (asset singular + assets[]): una sola
+        // entrada, la que traiga tamaño/SHA.
+        return out.groupBy { githubAssetFileName(it.name).lowercase() }
+            .values.map { group -> group.maxWithOrNull(compareBy({ it.size }, { it.sha256.length }))!! }
     }
 
     internal fun parseApiRelease(j: JSONObject, repoBase: String = REPO): Release {
@@ -362,7 +413,7 @@ object Updater {
         val tag = j.optString("tag_name").ifBlank { j.optString("tag") }
         return Release(tag, stripMin(body),
             j.optString("html_url").takeIf { it.isNotBlank() } ?: "$repoBase/releases/tag/$tag",
-            assetsOf(j), parseMin(body),
+            assetsOf(j, tag, repoBase), parseMin(body),
             intOf(j, "versionCode", "version_code"),
             j.optString("published_at"))
     }
@@ -374,14 +425,16 @@ object Updater {
         val notes = j.optString("notes").ifBlank { j.optString("body") }
             .ifBlank { j.optString("changelog") }
         var tag = j.optString("tag").ifBlank { j.optString("tag_name") }
-        if (tag.isEmpty() && j.optString("version").isNotEmpty())
-            tag = j.optString("version").let { if (it.first().isDigit()) "v$it" else it }
+        // "version" (workflow) o "versionName" (update.json mínimo es.60).
+        val version = j.optString("version").ifBlank { j.optString("versionName") }
+        if (tag.isEmpty() && version.isNotEmpty())
+            tag = version.let { if (it.first().isDigit()) "v$it" else it }
         val min = j.optString("min_supported_version")
             .takeIf { it.isNotBlank() && it != "null" }?.removePrefix("v")
         return Release(tag, stripMin(notes),
             j.optString("html_url").takeIf { it.isNotBlank() }
                 ?: if (tag.isEmpty()) "$repoBase/releases" else "$repoBase/releases/tag/$tag",
-            assetsOf(j), min ?: parseMin(notes),
+            assetsOf(j, tag, repoBase), min ?: parseMin(notes),
             intOf(j, "versionCode", "version_code"),
             j.optString("published_at"))
     }
@@ -593,9 +646,11 @@ object Updater {
         val t0 = System.nanoTime(); var got = 0
         return try {
             val c = conn(mirrorUrl(base, gh), timeoutMs)
+            c.setRequestProperty("Accept", acceptFor(gh))
             c.setRequestProperty("Range", "bytes=0-${limit - 1}")
             val code = c.responseCode
-            if ((code != 200 && code != 206) || c.contentType?.startsWith("text/html") == true) return Speed(base, false, 0.0)
+            if ((code != 200 && code != 206) || c.contentType?.startsWith("text/html") == true ||
+                c.contentType?.startsWith("application/json") == true) return Speed(base, false, 0.0)
             c.inputStream.use { ins ->
                 val buf = ByteArray(16384)
                 while (got < limit) {
@@ -630,7 +685,10 @@ object Updater {
      * cambia de fuente reanudando lo bajado. Espejos del usuario mandan.
      */
     internal suspend fun plan(ctx: Context, gh: String): List<String?> {
-        if (mode(ctx) == 1) return listOf(null)
+        // Directo primero y sin espejos integrados (No. 59). Una URL de
+        // asset de la API no se puede prefijar con un espejo: solo directo
+        // (con Accept: application/octet-stream en el motor).
+        if (mode(ctx) == 1 || isApiAssetUrl(gh)) return listOf(null)
         return listOf<String?>(null) + userMirrors(ctx)
     }
 
@@ -659,7 +717,13 @@ object Updater {
             val dir = File(app.cacheDir, "updates").apply { mkdirs() }
             dir.listFiles()?.filter { it.name != asset.name && !it.name.startsWith(asset.name + ".part") }?.forEach { it.delete() }
             val file = File(dir, asset.name)
-            if (asset.size > 0 && file.length() == asset.size) { done(app, r, file); return@launch }
+            if (asset.size > 0 && file.length() == asset.size) {
+                val shaOk = asset.sha256.isBlank() ||
+                    withContext(Dispatchers.IO) { sha256Of(file) == asset.sha256 }
+                if (shaOk) { done(app, r, file); return@launch }
+                L.w("更新：APK ya descargada con SHA-256 distinto; se borra y se baja de nuevo")
+                file.delete()
+            }
             noteText = Triple("", 0L, asset.size); noteBps = 0.0
             _state.value = State.Downloading(r, File(dir, asset.name + ".part").length().coerceAtMost(asset.size.coerceAtLeast(0)), asset.size, tr("测速中…"), 0.0)
             UpdateService.start(app)
@@ -672,7 +736,7 @@ object Updater {
                 val name = nameOf(b)
                 val url = mirrorUrl(b, asset.url)
                 try {
-                    fetchTo(url, file, asset.size, abortIfSlow = srcIdx < sources.lastIndex) { got, total, bps ->
+                    fetchTo(url, file, asset.size, asset.sha256, abortIfSlow = srcIdx < sources.lastIndex) { got, total, bps ->
                         _state.value = State.Downloading(r, got, total, name, bps, etaSeconds(got, total, bps))
                         progressNote(app, r.tag, got, total, name, bps)
                     }
@@ -696,14 +760,26 @@ object Updater {
         (_state.value as? State.Downloading)?.let { _state.value = State.Newer(it.r) }
     }
 
+    /** SHA-256 de un archivo (motor único FileHash, No. 49/60). */
+    internal fun sha256Of(f: File): String = com.taocrypt.micmask.FileHash.sha256(f)
+
     /**
      * Descarga reanudable de la APK (fase 16): el `.part` persiste entre
      * intentos, espejos y aperturas; se pide Range desde lo ya bajado, se
      * valida Content-Range y el progreso 0–100 cuenta lo reanudado. Si el
      * servidor ignora el Range (200) se reinicia sin concatenar. Reintentos
      * de red con backoff exponencial; cancelar NO borra el parcial.
+     *
+     * No. 61: la URL preferente es la pública directa
+     * (`browser_download_url`); si solo queda la URL de asset de la API se
+     * pide con `Accept: application/octet-stream` (sin él GitHub devuelve
+     * el JSON del asset y el Range cae sobre 653 bytes de JSON). Al
+     * completar se validan tamaño exacto y, si la release lo publica,
+     * SHA-256: si no coincide se borra el parcial y el error sale completo
+     * (URL, tamaño, SHA esperado y obtenido), nunca se ofrece instalar.
      */
-    private suspend fun fetchTo(url: String, file: File, size: Long, abortIfSlow: Boolean = false,
+    private suspend fun fetchTo(url: String, file: File, size: Long, sha256: String = "",
+                                abortIfSlow: Boolean = false,
                                 onProg: (Long, Long, Double) -> Unit) {
         val part = File(file.path + ".part")
         if (size > 0 && part.length() > size) part.delete()
@@ -732,18 +808,34 @@ object Updater {
                         isCancelled = { job?.isActive != true },
                     ) { got -> report(got) }
                 } else {
+                    // Tamaño desconocido (update.json mínimo): una conexión
+                    // reanudable con Range desde lo ya bajado; si el
+                    // servidor responde 200 se reinicia sin concatenar.
+                    var have = if (part.isFile) part.length() else 0L
                     val c = conn(url, 30000)
+                    c.setRequestProperty("Accept", acceptFor(url))
+                    if (have > 0) c.setRequestProperty("Range", "bytes=$have-")
                     try {
                         val code = c.responseCode
                         if (code != 200 && code != 206) {
                             val body = runCatching { (c.errorStream ?: c.inputStream).bufferedReader().readText() }.getOrDefault("")
                             throw Exception(formatHttpError(code, url, body, c.contentType))
                         }
-                        if (c.contentType?.startsWith("text/html") == true)
-                            throw Exception(formatHttpError(code, url, "", c.contentType) + "\n(Respuesta HTML en vez de la APK.)")
-                        var got = 0L
+                        if (c.contentType?.startsWith("text/html") == true ||
+                            c.contentType?.startsWith("application/json") == true) {
+                            val body = runCatching { c.inputStream.bufferedReader().readText() }.getOrDefault("")
+                            throw Exception(formatHttpError(code, url, body, c.contentType) +
+                                "\n(Respuesta HTML/JSON en vez de la APK: falta Accept: application/octet-stream en la API de assets o es un espejo/portal cautivo.)")
+                        }
+                        if (code == 206 && have > 0 &&
+                            !com.taocrypt.micmask.repo.ResumableDownload.contentRangeOk(
+                                c.getHeaderField("Content-Range"), have, 0L))
+                            throw Exception("Content-Range no válido: ${c.getHeaderField("Content-Range")} (pedido desde $have)\n$url")
+                        if (code == 200 && have > 0) { part.delete(); have = 0L }
+                        var got = have
+                        report(got)
                         c.inputStream.buffered(1 shl 18).use { ins ->
-                            java.io.FileOutputStream(part).buffered(1 shl 18).use { out ->
+                            java.io.FileOutputStream(part, have > 0).buffered(1 shl 18).use { out ->
                                 val buf = ByteArray(1 shl 18)
                                 while (true) {
                                     coroutineContext.ensureActive()
@@ -767,7 +859,20 @@ object Updater {
                 kotlinx.coroutines.delay(com.taocrypt.micmask.repo.ResumableDownload.backoffMs(attempt))
             }
         }
-        if (size > 0 && part.length() != size) throw java.io.EOFException(tr("没下完"))
+        if (size > 0 && part.length() != size)
+            throw java.io.EOFException("Descarga incompleta: ${part.length()} de $size bytes\n$url")
+        if (part.length() <= 0L) throw java.io.EOFException("Descarga vacía (0 bytes)\n$url")
+        if (sha256.isNotBlank()) {
+            val actual = sha256Of(part)
+            if (actual != sha256) {
+                val gotBytes = part.length()
+                part.delete()
+                throw Exception("SHA-256 no coincide; parcial borrado, no se instala.\n$url\n" +
+                    "Tamaño descargado: $gotBytes bytes\n" +
+                    "Esperado: $sha256\nObtenido: $actual")
+            }
+            L.i("更新：SHA-256 verificado ($actual)")
+        }
         onProg(part.length(), size, 0.0)
         file.delete()
         if (!part.renameTo(file)) throw Exception(tr("保存失败"))

@@ -133,6 +133,8 @@ object WhatsNew {
         "No. 60: 3. NPU y ByteDance — Descripción: NPU Dimensity sin tragar palabras ni quedarse en la vía lenta; TikTok y aplicaciones ByteDance con carga compatible, módulo construcción 6.",
         "No. 60: 4. Muro de agradecimientos — Descripción: si el servidor no responde usa la lista guardada o la última local con su fecha de actualización.",
         "No. 58: 3. Sin fingir — Descripción: si la fuente no expone originales, o no expone cantados, se declara con el conteo hablados/cantados y quedan los generados localmente etiquetados Local, nunca como Original.",
+        "No. 61: 1. Descarga de actualización corregida — Descripción: causa arreglada (se bajaba la APK desde la URL de la API de GitHub sin pedir el archivo y GitHub devolvía un JSON de 653 bytes, por eso fallaba el Content-Range); ahora manda la URL pública directa de GitHub, sin espejos integrados, y si solo queda la URL de la API se pide el archivo con Accept: application/octet-stream.",
+        "No. 61: 2. Tamaño y SHA-256 verificados — Descripción: al completar se comprueban el tamaño exacto y la huella SHA-256 publicada; si no coinciden se borra el parcial, no se ofrece instalar y el error sale completo con URL, tamaño y huellas. Reanudación por tramos y corte sin bytes como en la No. 59, sin 0 % colgado.",
     )
     private val EN = listOf(
         "Complete Spanish interface, guides, manual, sounds and messages.",
@@ -252,5 +254,7 @@ object WhatsNew {
         "No. 60: 4. Sponsor wall — Description: if the server is unreachable it uses the saved or last local list with its update date.",
         "No. 58: 3. No faking — Description: if the source exposes no originals, or no sung ones, it is declared with spoken/sung counts and locally generated samples remain labelled Local, never Original.",
         "No. 52: 2. Honest measurement — Description: CI captures compared against each image with SSIM and Delta E; 1:1 is not claimed unless measurement proves it and your RedMagic check decides.",
+        "No. 61: 1. Update download fixed — Description: root cause repaired (the APK was fetched from the GitHub API asset URL without asking for the file, so GitHub returned a 653-byte JSON and the Content-Range failed); the public direct GitHub URL now leads, with no built-in mirrors, and if only the API URL remains the file is requested with Accept: application/octet-stream.",
+        "No. 61: 2. Size and SHA-256 verified — Description: on completion the exact size and published SHA-256 fingerprint are checked; on mismatch the partial file is deleted, install is not offered and the full error shows URL, size and fingerprints. Segmented resume and no-bytes cut as in No. 59, with no stuck 0%.",
     )
 }
