@@ -2324,7 +2324,113 @@ class InjectorService : Binder {
             val mx = rd("/sys/devices/system/cpu/cpu$c/cpufreq/scaling_max_freq")?.toLongOrNull()?.div(1000)
             "cpu$c=${cur ?: "?"}/${mx ?: "?"}"
         }
-        return "cgroup=$cg | 频率MHz(当前/上限) $freq | 温度 ${diagTemp()} | 温控状态 ${thermalStatus()} | App电池白名单 ${appWhitelisted()} | 前台 ${fgPkg()}"
+        return "cgroup=$cg | 频率MHz(当前/上限) $freq | 温度 ${diagTemp()} | 温控状态 ${thermalStatus()} | App电池白名单 ${appWhitelisted()} | 前台 ${fgPkg()} | ${cpuDiagLine()}"
+    }
+
+    // ---- r303 方案二：推理进程（本进程）的 cgroup / 可用核诊断，「核心受限」判定，cpuset 被挪回检测
+    @Volatile private var cgBase: String? = null
+    @Volatile private var cgLast: String? = null
+    @Volatile private var cgMoves = 0
+    @Volatile private var cpuLim = CpuGroup.Limit.OK
+    @Volatile private var cpuAllowedN = 0
+    @Volatile private var cpuTotalN = 0
+    @Volatile private var cgAllowedLast: Set<Int>? = null
+    private var cgTickN = 0
+    // ---- r303b 第 4 项：温控保护（本进程是我们写进 top-app 的，温控 ≥ SEVERE / 温度 ≥ 48°C → 请 App 用 su 写回原组；降到 MODERATE 以下 60 s 再回）
+    private val thGuard = CpuGroup.Thermal()
+    @Volatile private var thSeq = 0
+    @Volatile private var thAct = 0
+    @Volatile private var thOrig: CpuGroup.Orig? = null
+    /** 温控写组后下一次 cpuset 变化是预期的：不算「被挪动」（不加 cgMoves，App 不抢回） */
+    @Volatile private var cgExpect = false
+    private val svcStartMs = System.currentTimeMillis()
+    /** 拉起脚本记下的原组（ROOT 模式，CpuGroup.rootLaunch 写 cg_orig.txt）；不是本次拉起写的（早于本进程 60 s 以上）不算 */
+    private fun cgOrig(): CpuGroup.Orig? = runCatching {
+        val f = File(MODEL_DIR, CpuGroup.ORIG_FILE)
+        if (!f.isFile || f.lastModified() < svcStartMs - 60_000L) null else CpuGroup.parseOrig(f.readText())
+    }.getOrNull()
+    /** PowerManager.currentThermalStatus（0..6）；shell 进程取不到 / SDK < 29 → -1 */
+    private fun thermalInt(): Int = runCatching {
+        if (Build.VERSION.SDK_INT < 29) return@runCatching -1
+        val pm = shellCtx?.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager ?: return@runCatching -1
+        pm.currentThermalStatus
+    }.getOrDefault(-1)
+    private fun thTick(cs: String?) {
+        val st = thermalInt()
+        val tc = if (st < 0) runCatching { zoneTemp(true) }.getOrNull() else null
+        val orig = cgOrig()
+        val ourTop = CpuGroup.inTop(cs) && (orig?.wrote == true || (cgBase != null && !CpuGroup.inTop(cgBase)))
+        val how = if (st >= 0) "温控状态 $st" else tc?.let { "温度 ${"%.1f".format(it.first)}°C（${it.second}，温控状态取不到）" } ?: "温控状态 / 温度都取不到"
+        when (thGuard.onTick(System.currentTimeMillis(), st, tc?.first, ourTop)) {
+            CpuGroup.Thermal.Act.EXIT -> {
+                val o = orig?.takeIf { it.cpuset != null } ?: CpuGroup.Orig(true, cgBase?.takeIf { !CpuGroup.inTop(it) } ?: "/", orig?.cpu)
+                thOrig = o; thAct = 1; thSeq++; cgExpect = true
+                slog('W', "温控：退出 top-app（$how，门限 ≥ SEVERE / 备选 ≥ ${CpuGroup.Thermal.HOT_C.toInt()}°C；当前 cpuset=$cs → 请 App 写回原组 cpuset=${o.cpuset} cpu=${o.cpu ?: "不改"}；降到 MODERATE 以下持续 60 s 再允许回 top-app）")
+            }
+            CpuGroup.Thermal.Act.BACK -> {
+                thAct = 2; thSeq++; cgExpect = true
+                slog('I', "温控：已降温（$how）持续 ${CpuGroup.Thermal.HOLD_MS / 1000} s，允许回 top-app（App 按需写回，组已含大核则不写）")
+            }
+            CpuGroup.Thermal.Act.NONE -> {}
+        }
+    }
+    private val cpuHwBig: List<Int> by lazy { runCatching { CpuPin.legacyBigCoresHw() }.getOrDefault(emptyList()) }
+    private val cpuAll: Int by lazy {
+        CpuGroup.parseCpus(runCatching { File("/sys/devices/system/cpu/possible").readText() }.getOrNull())?.size ?: Runtime.getRuntime().availableProcessors()
+    }
+    private fun rdF(path: String) = runCatching { File(path).readText().trim() }.getOrNull()
+    private fun cpusStr(c: Set<Int>?): String = c?.let { s0 ->
+        val l = s0.sorted(); val out = ArrayList<String>(); var i = 0
+        while (i < l.size) { var j = i; while (j + 1 < l.size && l[j + 1] == l[j] + 1) j++; out += if (j > i) "${l[i]}-${l[j]}" else "${l[i]}"; i = j + 1 }
+        out.joinToString(",")
+    } ?: "?"
+    /** 一行：cgroup（cpuset / cpu）、允许核、推理线程当前所在核、各 cpufreq policy 当前 / 上限频率、温控状态、是否核心受限 */
+    private fun cpuDiagLine(): String {
+        val allowed = CpuGroup.allowedFromStatus(rdF("/proc/self/status"))
+        // r303b 第 5 项：和测速时允许核数比（top-app/main 3-7 这类机型测速时就是 5 核，不再误报）；没有测速配置 / 旧配置 → 全部核数
+        val calN = runCatching { engine?.profileCalCpus() }.getOrNull()
+        val lim = CpuGroup.limit(allowed, cpuHwBig, CpuGroup.refCount(calN, cpuAll))
+        cpuLim = lim; cpuAllowedN = allowed?.size ?: 0; cpuTotalN = cpuAll
+        val pol = runCatching {
+            File("/sys/devices/system/cpu/cpufreq").listFiles().orEmpty().filter { it.name.matches(Regex("policy\\d+")) }.sortedBy { it.name.removePrefix("policy").toInt() }
+                .joinToString(" ") { d ->
+                    val cur = rdF("${d.path}/scaling_cur_freq")?.toLongOrNull()?.div(1000); val mx = rdF("${d.path}/scaling_max_freq")?.toLongOrNull()?.div(1000)
+                    "${d.name}(${rdF("${d.path}/related_cpus")?.replace(' ', ',') ?: "?"})=${cur ?: "?"}/${mx ?: "?"}"
+                }
+        }.getOrDefault("?").ifEmpty { "?" }
+        val st = runCatching { engine?.stageCpus() }.getOrNull().orEmpty()
+        return "${CpuGroup.cgroupBrief(rdF("/proc/self/cgroup"))} 允许核=${cpusStr(allowed)}（${cpuAllowedN}/$cpuAll，测速时 ${calN?.toString() ?: "未记录"}，大核 ${cpuHwBig.joinToString(",").ifEmpty { "分不出" }}） " +
+            "推理线程=${st.ifEmpty { "无" }} 频率MHz(当前/上限) $pol 温控 ${thermalStatus()} 核心受限=${CpuGroup.limitLabel(lim)}"
+    }
+    /** 单独线程记一行 [cpuDiagLine]（不占读麦线程） */
+    private fun cpuDiag(tag: String) {
+        Thread({ runCatching { slog(if (cpuLimNow()) 'W' else 'I', "推理进程 CPU（$tag）：${cpuDiagLine()}") } }, "micmask-cpudiag").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() }
+    }
+    private fun cpuLimNow() = cpuLim != CpuGroup.Limit.OK
+    /**
+     * 看门狗线程每 5 s：读自己的 cpuset，变了记日志、cgMoves + 1（App 经状态字段 cgmv= 看到后，ROOT 模式用 su 重写回 top-app）；
+     * 允许核变了记日志（CpuPin 的大核表与线程数不随之重算，只记日志）
+     */
+    private fun cgTick() {
+        if (++cgTickN < 25) return
+        cgTickN = 0
+        val cs = rdF("/proc/self/cpuset") ?: CpuGroup.parseCgroup(rdF("/proc/self/cgroup"))["cpuset"]
+        val allowed = CpuGroup.allowedFromStatus(rdF("/proc/self/status"))
+        if (cgBase == null) { cgBase = cs; cgLast = cs; cgAllowedLast = allowed; slog('I', "推理进程 cpuset=${cs ?: "?"} 允许核=${cpusStr(allowed)}（开始监测，5 s 一次）"); return }
+        if (cs != cgLast) {
+            val prev = cgLast; cgLast = cs
+            if (cgExpect || thGuard.out) { cgExpect = false; slog('I', "推理进程 cpuset 变了：$prev → $cs（温控写组，预期内，不算被挪动）") }
+            else {
+                cgMoves++
+                slog('W', "推理进程 cpuset 变了：$prev → $cs（第 $cgMoves 次${if (CpuGroup.inTop(cs)) "，已在前台组" else ""}）；${cpuDiagLine()}")
+            }
+        }
+        if (allowed != cgAllowedLast) {
+            val prev = cgAllowedLast; cgAllowedLast = allowed
+            val pin = runCatching { engine?.pinAllowed() }.getOrNull()
+            slog('W', "推理进程允许核变化：${cpusStr(prev)} → ${cpusStr(allowed)}（引擎加载时 ${pin?.joinToString(",") ?: "?"}）：CpuPin 绑核 / 线程数不在运行中重算（只记日志，下次加载引擎按新允许核）")
+        }
+        runCatching { thTick(cs) }
     }
 
     private val diagBusy = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -2856,6 +2962,10 @@ class InjectorService : Binder {
     @Volatile private var tuneKeepContext = false
     /** batch31 B（fb-1239）：有线 / USB 耳机麦 +「降噪模式」时保留通话录音（源 7），开局不改无障碍录音（源 6）；默认关（代价：可能被并发录音静音） */
     @Volatile private var tuneKeep7 = false
+    /** r303b：设置「蓝牙麦用通话录音（源 7）」：追加在保留通话录音之后（旧版 App 不传 → 开）。下次开始变声生效（[bt7Now]） */
+    @Volatile private var tuneBt7 = true
+    /** r303b：本次变声锁定的 [tuneBt7]（开始变声时取一次）；关 = 完全走 r303 之前的旧蓝牙逻辑（基线） */
+    @Volatile private var bt7Now = true
     /** batch31 B：本次变声开局时用户要的录音源（7 = 降噪模式）；换到别的源后系统降噪 / AEC 挂不上 → [nsOffNow]（经 status 的 nsoff= 报给 App） */
     @Volatile private var userSrc = -1
     @Volatile private var nsOffNow = false
@@ -2899,7 +3009,11 @@ class InjectorService : Binder {
         // round11 P0：本次变声里蓝牙耳机麦已判定全 0 并回退 → 按「自动」选
         // 2.1.4-alpha.2 B2：按需占用时，目标停录后（btParked）和重新建链中（btPendingNs）按「自动」选，机身麦顶上
         val btHold = btParked || btPendingNs != 0L
-        val bt = if (tuneMic == 3 && !btFellBack && !btHold) mics.firstOrNull { it.type in BT_IN_TYPES } else null
+        // r303：和通信设备同一副耳机（地址相同优先），车机 + 耳机同时连时不选到车机的麦
+        val bt = if (tuneMic == 3 && !btFellBack && !btHold) {
+            if (bt7Now) BtMicPolicy.pickInput(mics.map { devOf(it) }, btCommDev)?.let { p -> mics.firstOrNull { it.id == p.id } }
+            else mics.firstOrNull { it.type in BT_IN_TYPES }   // r303b：开关关 = 基线
+        } else null
         if (warn && tuneMic == 3 && btFellBack) slog('W', "输入麦克风选了蓝牙耳机，但本次变声里蓝牙耳机麦只录到全 0，已回退自动")
         else if (warn && tuneMic == 3 && btHold) slog('I', "输入麦克风选了蓝牙耳机，按需占用：${if (btParked) "目标未在录音，蓝牙通话链路已释放" else "通话链路建立中"}，暂用自动")
         else if (warn && tuneMic == 3 && bt == null) slog('W', "输入麦克风选了蓝牙耳机，但没找到蓝牙耳机麦（SCO/LE）→ 回退自动")
@@ -2922,8 +3036,33 @@ class InjectorService : Binder {
     /** 2.1.4-alpha.2 B2：按需占用——目标停录 ≥3 s 已释放通话链路（录音回落自动）；目标开麦后重新建链的起点（0 = 不在建链） */
     @Volatile private var btParked = false
     @Volatile private var btPendingNs = 0L
-    /** TYPE_BLUETOOTH_SCO(7)、TYPE_BLE_HEADSET(26，API 31) */
-    private val BT_IN_TYPES = setOf(android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO, 26)
+    /** r303：按需占用重新建链中，第一次看到通信设备是蓝牙的时刻（开麦后毫秒，-1 = 还没） */
+    @Volatile private var btLazyReadyAt = -1L
+    /** r303：看门狗 → 主循环：已改首选设备切到蓝牙（进 WAIT，不回退）/ 已离开蓝牙（按需占用释放、断开）。btPol 只在主循环里推进 */
+    @Volatile private var btLazySwitchReq = false
+    @Volatile private var btLazyOffReq = false
+    /** TYPE_BLUETOOTH_SCO(7)、TYPE_BLE_HEADSET(26，API 31)、r303：LE 助听器新类型 33（Android 17） */
+    private val BT_IN_TYPES: Set<Int> get() = BtMicPolicy.inTypes(bt7Now)
+    /** r303 方案一：蓝牙耳机麦状态机（WAIT → LIVE / FAIL），只在 liveLoop 线程里推进；看门狗线程只读 state / 调 onTargetOpen */
+    private val btPol = BtMicPolicy()
+    /** r303b 第 6 项：蓝牙源 7 锁定下目标也用源 7（串道 / 共用输入），状态行提示一次 + 一键改机身麦（不换源） */
+    private val btShare = BtShareHint()
+    /** r303b 第 2 项：蓝牙 WAIT / LIVE 段、目标在录时连续全 0 计时（满 8 s 经 bthint= 提示一键改机身麦）；只在读麦线程推进 */
+    private val btZero = BtZeroWatch()
+    /** 本次 btEnable 选中的通信设备（id / 类型 / 地址），pickMic 按它挑同一副耳机的输入 */
+    @Volatile private var btCommDev: BtMicPolicy.Dev? = null
+    /** 第一次看到 communicationDevice 已是 [btCommDev] 的时刻（0 = 还没看到；btRestore 清零）：重建时已就绪超过 500 ms 就不再等 */
+    @Volatile private var btReadySeenNs = 0L
+    /** 本次蓝牙开录（startRecording）的时刻，算「startRecording→首个非零」 */
+    @Volatile private var btOpenNs = 0L
+    /** 中途接上蓝牙耳机但录音源不是 7（SDK ≥ 31）：看门狗置，主循环按源 7 重建一次 */
+    @Volatile private var btNeed7 = false
+    /** 本次变声里蓝牙「只记日志」类消息已记过的键（避免每秒刷屏） */
+    private val btLogged = java.util.Collections.synchronizedSet(HashSet<String>())
+    private fun btLogOnce(key: String, msg: String) { if (btLogged.add(key)) slog('I', msg) }
+    /** 本次变声的录音源锁在源 7（输入通道 = 蓝牙耳机、SDK ≥ 31、没回退，且在录蓝牙麦或按需占用暂时回落机身麦） */
+    private fun btLock(): Boolean = BtMicPolicy.sourceLocked(tuneMic, Build.VERSION.SDK_INT, btFellBack, curMicBt || btParked || btPendingNs != 0L, bt7Now)
+    private fun devOf(d: android.media.AudioDeviceInfo) = BtMicPolicy.Dev(d.id, d.type, runCatching { if (Build.VERSION.SDK_INT >= 28) d.address.orEmpty() else "" }.getOrDefault(""))
     /** 我们为蓝牙输入打开的通信设备 / SCO（停止时还原）；只在 shell 的 liveLoop 线程与看门狗线程里改 */
     @Volatile private var btCommSet = false
     @Volatile private var btScoStarted = false
@@ -2933,9 +3072,30 @@ class InjectorService : Binder {
      */
     private fun btEnable(): Boolean = runCatching {
         val m = am ?: return false
-        if (Build.VERSION.SDK_INT >= 31) {
+        if (Build.VERSION.SDK_INT >= 31 && !bt7Now) {
+            // r303b：开关「蓝牙麦用通话录音（源 7）」关 → 基线：第一个蓝牙通信设备
+            btCommDev = null
             val dev = m.availableCommunicationDevices.firstOrNull { it.type in BT_IN_TYPES } ?: run { slog('W', "蓝牙耳机：没有可用的通信设备（SCO/LE）"); return false }
             if (m.communicationDevice?.id == dev.id) { slog('I', "蓝牙耳机：通信设备已是 ${dev.type}/${dev.productName}"); return true }
+            val ok = m.setCommunicationDevice(dev)
+            if (ok) btCommSet = true
+            slog(if (ok) 'I' else 'W', "蓝牙耳机：setCommunicationDevice(${dev.type}/${dev.productName}) → $ok")
+            ok
+        } else if (Build.VERSION.SDK_INT >= 31) {
+            // r303：先挑地址与当前媒体输出一致的（车机 + 耳机同时连时不选到车机），再 LE（26/33），再 SCO
+            btCommDev = null
+            val avail = m.availableCommunicationDevices
+            val media = if (Build.VERSION.SDK_INT >= 33) runCatching {
+                m.getAudioDevicesForAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).build())
+                    .map { runCatching { it.address.orEmpty() }.getOrDefault("") }
+            }.getOrDefault(emptyList()) else emptyList()
+            val pick = BtMicPolicy.pickComm(avail.map { devOf(it) }, media)
+            val dev = avail.firstOrNull { it.id == pick?.id } ?: run { slog('W', "蓝牙耳机：没有可用的通信设备（SCO/LE）"); return false }
+            val bts = avail.filter { it.type in BT_IN_TYPES }
+            if (bts.size > 1 || media.isNotEmpty()) slog('I', "蓝牙耳机：可用通信设备 ${bts.joinToString("；") { "${it.id}/${it.type}/${it.productName}" }}，媒体输出地址 ${media.filter { it.isNotBlank() }.joinToString(",").ifEmpty { "无" }} → 选 ${dev.id}/${dev.type}/${dev.productName}")
+            btCommDev = pick
+            if (m.communicationDevice?.id == dev.id) { slog('I', "蓝牙耳机：通信设备已是 ${dev.type}/${dev.productName}"); return true }
+            btReadySeenNs = 0L
             val ok = m.setCommunicationDevice(dev)
             if (ok) btCommSet = true
             slog(if (ok) 'I' else 'W', "蓝牙耳机：setCommunicationDevice(${dev.type}/${dev.productName}) → $ok")
@@ -2947,8 +3107,59 @@ class InjectorService : Binder {
             true
         }
     }.getOrElse { slog('W', "蓝牙耳机：打开通话链路失败 ${describe(it)}"); false }
+    /**
+     * r303：等通信设备就绪（SDK ≥ 31）：每 50 ms 查一次 communicationDevice，最长 3 s，就绪后再等 500 ms。
+     * shell 进程里没有现成 Looper，不用 OnCommunicationDeviceChangedListener。已就绪超过 500 ms（重建）就直接返回。返回等了多少毫秒
+     */
+    private fun btWaitReady(): Long {
+        val m = am ?: return 0L
+        val want = btCommDev ?: return 0L
+        if (Build.VERSION.SDK_INT < 31) return 0L
+        fun ready() = runCatching { m.communicationDevice?.id == want.id }.getOrDefault(false)
+        val seen = btReadySeenNs
+        if (seen != 0L && System.nanoTime() - seen >= BtMicPolicy.READY_SETTLE_MS * 1_000_000L && ready()) return 0L
+        val t0 = System.nanoTime()
+        var readyAt = -1L
+        while (running) {
+            val el = (System.nanoTime() - t0) / 1_000_000
+            if (readyAt < 0 && ready()) { readyAt = el; if (btReadySeenNs == 0L) btReadySeenNs = System.nanoTime() }
+            val sl = BtMicPolicy.readyNext(el, readyAt)
+            if (sl <= 0) break
+            try { Thread.sleep(sl) } catch (_: InterruptedException) { break }
+        }
+        val tot = (System.nanoTime() - t0) / 1_000_000
+        if (readyAt >= 0) slog('I', "蓝牙耳机：通信设备就绪 ${readyAt}ms（再等 ${BtMicPolicy.READY_SETTLE_MS}ms 后开录，共 ${tot}ms）")
+        else slog('W', "蓝牙耳机：通信设备 ${BtMicPolicy.READY_MAX_MS}ms 内没切到 ${want.type}（当前 ${runCatching { m.communicationDevice?.let { "${it.type}/${it.productName}" } }.getOrNull() ?: "无"}），照样开录")
+        return tot
+    }
+    /**
+     * r303：LE 耳机（26/33）开录后放 3 s 静音 primer（部分 LE Audio HAL 没有播放就整段全 0，原文日志 skip kBleRestart due to no ble edge connected）。
+     * USAGE_VOICE_COMMUNICATION、MODE_STATIC；shell 进程里建不了就只记日志
+     */
+    private fun btPrimer(devType: Int) {
+        if (!BtMicPolicy.needsPrimer(devType)) { slog('I', "蓝牙耳机：输入类型 $devType 不是 LE，不放静音 primer"); return }
+        Thread({
+            var t: AudioTrack? = null
+            try {
+                val sr = 16000
+                val n = (sr * BtMicPolicy.PRIMER_MS / 1000).toInt()
+                val tr0 = AudioTrack.Builder()
+                    .setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                    .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(sr).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                    .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(n * 2).build()
+                t = tr0
+                val w = tr0.write(ShortArray(n), 0, n)
+                tr0.play()
+                slog('I', "蓝牙耳机：LE 静音 primer 已开（${BtMicPolicy.PRIMER_MS}ms，USAGE_VOICE_COMMUNICATION，写入 $w 帧）")
+                Thread.sleep(BtMicPolicy.PRIMER_MS + 100)
+            } catch (e: Throwable) { slog('W', "蓝牙耳机：LE 静音 primer 没开成（${describe(e)}），只记日志") }
+            finally { runCatching { t?.stop() }; runCatching { t?.release() } }
+        }, "bt-primer").apply { isDaemon = true; start() }
+    }
     /** 还原：只撤我们自己打开的 */
     private fun btRestore(why: String) {
+        btReadySeenNs = 0L
         val m = am ?: return
         if (btCommSet) { runCatching { if (Build.VERSION.SDK_INT >= 31) m.clearCommunicationDevice() }; btCommSet = false; slog('I', "蓝牙耳机：已还原通信设备（$why）") }
         if (btScoStarted) { @Suppress("DEPRECATION") runCatching { m.isBluetoothScoOn = false; m.stopBluetoothSco() }; btScoStarted = false; slog('I', "蓝牙耳机：已停止 SCO（$why）") }
@@ -2978,7 +3189,7 @@ class InjectorService : Binder {
             tuneDnDry = if (c >= 2) (c - 2).coerceIn(0, 100) / 100f else com.taocrypt.micmask.LiveRvc.DN_DRY_DEFAULT }
         if (d.dataAvail() >= 4) { val o = d.readInt(); tuneDnOut = o != 0; tuneDnOutAlgo = if (o == 2 || o > 100) com.taocrypt.micmask.LiveRvc.DN_OUT_DF3 else com.taocrypt.micmask.LiveRvc.DN_OUT_GATE
             tuneDnOutLim = if (o in 101..160) (o - 100).toFloat() else 100f }
-        if (d.dataAvail() >= 4) { val m = d.readInt().coerceIn(0, 4); if (m != tuneMic) btFellBack = false; tuneMic = m }
+        if (d.dataAvail() >= 4) { val m = d.readInt().coerceIn(0, 4); if (m != tuneMic) { btFellBack = false; btPol.reset(); btZero.reset(); btShare.hide() }; tuneMic = m }
         if (d.dataAvail() >= 12) {
             tuneVpOn = d.readInt() != 0; tuneVpThr = d.readFloat()
             val n = d.readInt()
@@ -3072,6 +3283,12 @@ class InjectorService : Binder {
                                                                 val k7 = d.readInt() != 0
                                                                 if (k7 != tuneKeep7) slog('I', "保留通话录音（源 7，有线 / USB 耳机麦）→ ${if (k7) "开" else "关"}${if (running) "（下次开始变声生效）" else ""}")
                                                                 tuneKeep7 = k7
+                                                                // r303b：蓝牙麦用通话录音（源 7）：追加在保留通话录音之后（旧版 App 不传 → 开）
+                                                                if (d.dataAvail() >= 4) {
+                                                                    val b7 = d.readInt() != 0
+                                                                    if (b7 != tuneBt7) slog('I', "蓝牙麦用通话录音（源 7）→ ${if (b7) "开" else "关（走 r303 之前的旧蓝牙逻辑）"}${if (running) "（下次开始变声生效）" else ""}")
+                                                                    tuneBt7 = b7
+                                                                }
                                                             }
                                                         }
                                                     }
@@ -3156,7 +3373,9 @@ class InjectorService : Binder {
         }, cancelled, log, progress, defaultPin)
         check(!cancelled() && key == RvcTuner.cacheKey(models, CpuPin.topology(), calibrationSettings() + "|pitch=$semitones", calLogic())) { "模型、设置或运行状态已改变，测速作废" }
         result.winner?.let {
-            RvcTuner.writeCache(dir, key, it)
+            // r303b 第 5 项：记下测速时允许的核
+            RvcTuner.writeCache(dir, key, runCatching { it.copy(calCpus = topology.allowed.toSet().takeIf { a -> a.isNotEmpty() }) }.getOrDefault(it))
+            slog('I', "RVC-CAL 测速时允许核 ${topology.allowed.size} 个：${topology.allowed.joinToString(",")}")
             rejectedKey = null
         }
         progress.finish()
@@ -3592,6 +3811,7 @@ class InjectorService : Binder {
         twPkg = recordingTargets().map { it.second }.firstOrNull { it.isNotEmpty() } ?: ""
         twEng = engine?.takeIf { liveExternal && liveRvcHere && engineState == "运行" }
         twEng?.targetWindowBegin()
+        cpuDiag("目标开麦")
     }
     /** 目标在录时每 1 s：大核当前频率、前台应用 */
     private fun twSample() {
@@ -3621,7 +3841,7 @@ class InjectorService : Binder {
                 slow -> " → 丢块多且大核被限频（≤ ${(SlowAppTracker.SLOW_FREQ_RATIO * 100).toInt()}%），提示：调度改自动、积压 3 块、开性能模式"
                 was == w.pkg && slowApps.latest()?.pkg != w.pkg -> " → 本次正常，撤掉限频提示"
                 else -> ""
-            })
+            } + " | 推理进程 ${runCatching { cpuDiagLine() }.getOrDefault("?")}")
     }
     @Volatile private var liveLevelDb = -120f
     @Volatile private var liveFrames = 0L
@@ -4267,6 +4487,10 @@ class InjectorService : Binder {
         val watchdogStop = java.util.concurrent.atomic.AtomicBoolean()
         try {
             resetLiveWrite()
+            bt7Now = tuneBt7   // r303b：本次变声用哪套蓝牙逻辑（关 = r303 之前的旧逻辑）
+            btFellBack = false; btPol.reset(); btLogged.clear(); btNeed7 = false; btZero.reset(); btShare.reset()   // r303：放在开局判定（preOk 的 btStart）之前
+            if (tuneMic == 3) slog('I', "蓝牙麦用通话录音（源 7）：${if (bt7Now) "开（r303 蓝牙路径）" else "关（r303 之前的旧蓝牙逻辑）"}")
+            cgTickN = 24; cpuDiag("开始变声")
             avoidVoip = false; ownLoopReq = 0; ownLoopTries = 0; ownLoopLastNs = 0L; micShareTried.clear(); micShareGaveUp = false; shareRetakeNs = 0L; p1cDone.clear()
             userSrc = liveSource; nsOffNow = false
             ownWatch.reset(); ownDevLog.reset(); startAvoidNote = false
@@ -4292,8 +4516,27 @@ class InjectorService : Binder {
                 // 常规 Builder → 失败则 native_setup 兜底（vivo 等 ROM 改了构造）；recCompat=强制兜底，用于测试
                 // 自动范围且无法排除自己：shell 用不在接管列表里的 VOICE_PERFORMANCE 录真麦
                 if (scopeAll && autoNoExclude && Build.VERSION.SDK_INT >= 29 && liveSource != 10) { slog('I', "录音源改为 VOICE_PERFORMANCE（避免录到注入声）"); liveSource = 10 }
-                // alpha.18：本次已确认源 7 会和目标共用输入、串进注入通道 → 任何退回 / 还原都不再回到源 7
-                if (avoidVoip && liveSource == android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION) {
+                // r303 方案一：先定输入设备。蓝牙路径（输入通道 = 蓝牙耳机、选中蓝牙、SDK ≥ 31）要在建录音前开通话链路、强制源 7
+                var want: android.media.AudioDeviceInfo? = null
+                runCatching {
+                    slog('I', "输入麦克风选择=${com.taocrypt.micmask.MicPick.modeLabel(tuneMic, tuneMicDev)}")
+                    if (bt7Now && tuneMic == 3 && !btFellBack && !btParked && btPendingNs == 0L && Build.VERSION.SDK_INT >= 31 &&
+                        am?.getDevices(android.media.AudioManager.GET_DEVICES_INPUTS)?.any { it.type in BT_IN_TYPES } == true) btEnable()
+                    want = pickMic(true)
+                }
+                val btWant = want?.let { BtMicPolicy.applies(tuneMic, it.type, Build.VERSION.SDK_INT, btFellBack, bt7Now) } == true && !(scopeAll && autoNoExclude)
+                if (!btWant && tuneMic == 3 && want?.type in BT_IN_TYPES && scopeAll && autoNoExclude) btLogOnce("bt-vp", "蓝牙耳机麦：自动范围且无法排除自己（录音源 10），不走蓝牙源 7 路径（源 7 会录到注入声）")
+                if (btWant && liveSource != android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION) {
+                    slog('I', "蓝牙耳机麦：录音源 $liveSource → 7（蓝牙麦只认通话录音源，其它源会静默录机身麦或全 0）")
+                    liveSource = android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION
+                }
+                if (btWant && avoidVoip) {
+                    btLogOnce("bt-avoid7", "蓝牙耳机麦：本次 / 本机记录过源 7 与目标冲突（避开通话源），蓝牙下只有源 7 能用，不换源（目标同用源 7 时共用输入，变声仍经注入送出）")
+                    // r303b 第 6 项：状态行提示一次 + 一键改机身麦
+                    if (btShare.onConflict(true)) slog('W', "蓝牙耳机麦：${BtShareHint.why(0)}，状态行提示「蓝牙麦和目标应用共用通话录音，可能串音」+ 一键改用机身麦（不自动换源，本次变声只提示一次）")
+                }
+                // alpha.18：本次已确认源 7 会和目标共用输入、串进注入通道 → 任何退回 / 还原都不再回到源 7（r303：蓝牙路径除外）
+                if (avoidVoip && !btWant && liveSource == android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION) {
                     // round8 P1-a：vivo 不再固定换成 src 1（和录音机 / 抖音常用的 src 1 共用输入会再串道），优先 9 再 6
                     val a = avoidSrc()
                     slog('I', "换源[避开通话源]：本次已确认本机源 7 与目标冲突（串进注入通道 / 被抢占静音），改用录音源 $a（${if (a == 1) "原始麦克风" else if (a == 9) "未处理录音" else "语音识别源"}，指定机身麦）")
@@ -4349,11 +4592,12 @@ class InjectorService : Binder {
                 sysAecWarned = false
                 // 指定真麦：小米 A13 实测自己的录音被路由到注入通道（设备 25 remote submix），录到的是静音，还和目标应用抢通道
                 runCatching {
-                    slog('I', "输入麦克风选择=${com.taocrypt.micmask.MicPick.modeLabel(tuneMic, tuneMicDev)}")
-                    val want = pickMic(true)
+                    val want = want
                     curMicId = want?.id ?: -1
                     curMicBt = want != null && want.type in BT_IN_TYPES
-                    if (curMicBt) btEnable()
+                    // r303：蓝牙路径上 btEnable 已在建录音前调过，这里等通信设备就绪（+500 ms）再开录；SDK < 31 / 不走蓝牙路径照旧
+                    if (curMicBt && btWant) btWaitReady()
+                    else if (curMicBt) btEnable()
                     // 2.1.4-alpha.2 B3：这次没指定蓝牙麦（没找到蓝牙耳机麦回退自动 / 改了输入通道），但之前为蓝牙打开的通话链路还开着 → 撤掉，
                     // 免得耳机一直停在通话模式（单声道）而录音其实用的是机身麦（22:33:11 日志）。重新建链中（B2）不撤
                     else if ((btCommSet || btScoStarted) && btPendingNs == 0L)
@@ -4370,6 +4614,12 @@ class InjectorService : Binder {
                     slog('I', "开始录音：重试成功")
                 }
                 if (tuneMic == 3) Thread({ runCatching { Thread.sleep(600) }; if (curRec === r || curRec == null) logRoute(r, "蓝牙耳机：") }, "bt-route").apply { isDaemon = true; start() }
+                if (btWant) {
+                    btOpenNs = System.nanoTime(); btPol.onOpen(btOpenNs / 1_000_000)
+                    micHint = BtMicPolicy.TEXT_WAIT
+                    slog('I', "蓝牙耳机麦：已开录（源 7，${want?.type}/${want?.productName}），等第一块非零（最长 ${BtMicPolicy.GRACE_MS / 1000} s；期间不做全 0 / 被静音换源判定，只记日志）")
+                    btPrimer(want?.type ?: -1)
+                } else btPol.off()
                 sysNsCheck(r)
                 lastReadNs = System.nanoTime()
                 val rd = runCatching { r.routedDevice }.getOrNull()
@@ -4391,7 +4641,11 @@ class InjectorService : Binder {
             // batch31 B：「保留通话录音（源 7）」开着、用户要的是源 7、当前输入是有线 / USB 耳机麦 → 开局不改无障碍录音（被静音时的延迟改无障碍仍保留）
             val keep7 = tuneKeep7 && liveSource == android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION && wiredUsbMicIn()
             if (keep7) slog('I', "保留通话录音（源 7）：输入是有线 / USB 耳机麦，开局不改无障碍录音（系统降噪 / 回声消除保留；目标并发录音时本机可能被系统静音，被静音时仍按原逻辑改无障碍录音）")
-            val preOk = !isVivo && Build.VERSION.SDK_INT >= 29 && liveSource != 10 && !(scopeAll && autoNoExclude) && !src6Dead && !keep7
+            // r303 方案一：输入通道选了蓝牙耳机且接着蓝牙麦（SDK ≥ 31）→ 开局不改源 6 无障碍（蓝牙麦只认源 7）
+            val btStart = bt7Now && tuneMic == 3 && Build.VERSION.SDK_INT >= 31 && !btFellBack &&
+                runCatching { am?.getDevices(android.media.AudioManager.GET_DEVICES_INPUTS)?.any { it.type in BT_IN_TYPES } == true }.getOrDefault(false)
+            if (btStart && !isVivo) slog('I', "蓝牙耳机麦：开局不改无障碍录音（源 6），录音源固定为通话源 7")
+            val preOk = !isVivo && Build.VERSION.SDK_INT >= 29 && liveSource != 10 && !(scopeAll && autoNoExclude) && !src6Dead && !keep7 && !btStart
             fun headsetOut(): Boolean = runCatching {
                 val t = setOf(android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET, android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
                     android.media.AudioDeviceInfo.TYPE_USB_HEADSET, android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
@@ -4470,6 +4724,7 @@ class InjectorService : Binder {
                     if (!running || watchdogStop.get()) break
                     // 指定 App：录音中出现目标的分身 uid（规则里还没有）→ 补进规则，放在数录音前，这一轮就按目标算
                     runCatching { cloneCheck() }.onFailure { slog('W', "分身检查出错：${describe(it)}") }
+                    runCatching { cgTick() }   // r303 方案二：每 5 s 读自己的 cpuset / 允许核
                     // 目标开麦检测（只 AI 外部模式用）：放在看门狗线程（每 200 ms 一次），不在读麦/写出的主循环里做 binder 调用。
                     // 第一次只记基线：开始变声时目标已在录不算开麦
                     if (watchdogStop.get()) break
@@ -4485,6 +4740,7 @@ class InjectorService : Binder {
                     // phone15：目标开麦（0 → ≥1）→ 重置快速重新接管的次数；通话模式下自己开的麦 → 学习「会自己开麦」
                     if (tgtPrev == 0 && rc > 0) {
                         retakeCount = 0; ownLoopTries = 0
+                        btPol.onTargetOpen()   // r303：每次目标开麦重新给一次蓝牙「原源 7 重建」
                         if (micPinnedWarned) { micPinnedWarned = false; if (micHint.startsWith("目标应用被系统固定到机身麦")) micHint = "" }
                         tgtOpenAtNs = System.nanoTime()
                         runCatching { twBegin() }
@@ -4509,7 +4765,12 @@ class InjectorService : Binder {
                                 am?.activeRecordingConfigurations?.firstOrNull { it.clientAudioSessionId == sid }?.isClientSilenced == true
                             }.getOrDefault(false)
                             val sinceRb = if (lastRecRebuildNs == 0L) Long.MAX_VALUE else (nowO - lastRecRebuildNs) / 1_000_000
-                            if (TargetOpenRules.fastSilence(age, silNow, sinceRb)) { silFastAgeMs = age; tgtOpenAtNs = 0L }
+                            if (TargetOpenRules.fastSilence(age, silNow, sinceRb)) {
+                                // r303：蓝牙 WAIT 段（还在建链）不提前重建，只记日志；LIVE 段交给每秒检查（只允许原源 7 重建一次）
+                                if (btPol.fastSilenceAllowed()) silFastAgeMs = age
+                                else slog('I', "蓝牙耳机麦：目标开麦后 ${age}ms 本机被系统静音，但蓝牙麦还在建链（等第一块非零），不立即重建，只记日志")
+                                tgtOpenAtNs = 0L
+                            }
                         }
                     }
                     // batch31 修法 1 / 4：本机录音设备变化日志；目标没在录时本机录音挂在注入通道也换源
@@ -4529,7 +4790,7 @@ class InjectorService : Binder {
                         if (rc > 0) btIdleSince = 0L else if (btIdleSince == 0L) btIdleSince = nowB
                         val idleMs = if (btIdleSince == 0L) 0L else (nowB - btIdleSince) / 1_000_000
                         if (curMicBt && TargetOpenRules.btShouldPark(true, true, btFellBack, rc, idleMs, btParked)) {
-                            btParked = true; btPendingNs = 0L
+                            btParked = true; btPendingNs = 0L; btLazyOffReq = true
                             runCatching {
                                 btRestore("按需占用：目标停录 ${idleMs}ms")
                                 val alt = pickMic(false)
@@ -4540,7 +4801,7 @@ class InjectorService : Binder {
                             }
                         }
                         if (btParked && rc > 0 && btPendingNs == 0L) {
-                            btPendingNs = nowB
+                            btPendingNs = nowB; btLazyReadyAt = -1L
                             val ok = btEnable()
                             slog('I', "按需占用：目标开麦，重新打开蓝牙通话链路（${if (ok) "已发起" else "失败，交给每秒重选"}），建链期间机身麦顶上")
                             if (!ok) { btParked = false; btPendingNs = 0L }
@@ -4549,13 +4810,18 @@ class InjectorService : Binder {
                         if (pend != 0L) {
                             val el = (nowB - pend) / 1_000_000
                             val commBt = Build.VERSION.SDK_INT < 31 || runCatching { am?.communicationDevice?.type in BT_IN_TYPES }.getOrDefault(false)
-                            if (TargetOpenRules.btSwitchNow(el, commBt)) {
+                            // r303：SDK ≥ 31 以「通信设备就绪 + 500 ms」为准切首选设备，最长 3 s（原 0.5–1.5 s）；SDK < 31 照旧
+                            if (commBt && btLazyReadyAt < 0) btLazyReadyAt = el
+                            val switchNow = if (Build.VERSION.SDK_INT >= 31 && bt7Now) BtMicPolicy.lazySwitchNow(el, btLazyReadyAt) else TargetOpenRules.btSwitchNow(el, commBt)
+                            if (switchNow) {
                                 btParked = false; btPendingNs = 0L
                                 runCatching {
                                     val bt = pickMic(false)
                                     if (bt != null && bt.type in BT_IN_TYPES) {
                                         curMicId = bt.id; curMicBt = true
-                                        slog('I', "按需占用：通话链路${if (commBt) "就绪" else "等待超时"}（开麦后 ${el}ms），录音切到蓝牙麦 ${bt.productName} ${r.setPreferredDevice(bt)}")
+                                        slog('I', "按需占用：通话链路${if (commBt) "就绪（通信设备就绪 ${btLazyReadyAt}ms）" else "等待超时"}（开麦后 ${el}ms），录音切到蓝牙麦 ${bt.productName} ${r.setPreferredDevice(bt)}（不重建录音，录音源 $liveSource）")
+                                        // r303：切过去后 WAIT（不重建、超时不回退）；2 s 内全 0 只记日志，机身麦不再顶上（改首选设备即切换）
+                                        if (Build.VERSION.SDK_INT >= 31 && bt7Now) btLazySwitchReq = true
                                         Thread({ runCatching { Thread.sleep(600) }; logRoute(r, "蓝牙耳机：") }, "bt-route").apply { isDaemon = true; start() }
                                     } else slog('W', "按需占用：重新打开通话链路后没找到蓝牙耳机麦，继续用 ${bt?.type}/${bt?.productName}")
                                 }
@@ -4575,6 +4841,7 @@ class InjectorService : Binder {
                                 val wasBt = btCommSet || btScoStarted
                                 val isBt = want.type in BT_IN_TYPES
                                 // phone15：蓝牙耳机断开 → 回退自动并提示；重新连上 → 再打开通话链路切回蓝牙
+                                if (wasBt && !isBt) btLazyOffReq = true
                                 if (wasBt && !isBt) {
                                     if (tuneMic == 3 && !btFellBack) {
                                         btRestore("蓝牙耳机已断开")
@@ -4586,6 +4853,11 @@ class InjectorService : Binder {
                                 curMicId = id; curMicBt = isBt
                                 slog('I', "输入设备变化 → ${want.type}/${want.productName} ${r.setPreferredDevice(want)}")
                                 if (isBt) Thread({ runCatching { Thread.sleep(600) }; logRoute(r, "蓝牙耳机：") }, "bt-route").apply { isDaemon = true; start() }
+                                // r303：中途接上蓝牙耳机（SDK ≥ 31）：源已是 7 → 当作按需占用切换（WAIT，不回退）；不是 7 → 主循环按源 7 重建一次
+                                if (isBt && BtMicPolicy.applies(tuneMic, want.type, Build.VERSION.SDK_INT, btFellBack, bt7Now)) {
+                                    if (liveSource == android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION) btLazySwitchReq = true
+                                    else { btNeed7 = true; slog('I', "蓝牙耳机麦：中途接上，当前录音源 $liveSource 不是 7，按源 7 重建一次") }
+                                }
                             }
                         }
                     }
@@ -4601,11 +4873,12 @@ class InjectorService : Binder {
                             slog('W', "看门狗：注入写出卡住 ${(nowW - wb) / 1_000_000}ms（不是麦克风问题，不停/重建录音）${audioSnapshot()}")
                         }
                         lastReadNs = nowW
-                    } else if (nowW - lastReadNs > (if (firstPending.get()) MicNoFrame.FIRST_FRAME_TIMEOUT_MS * 1_000_000L + 300_000_000L else 600_000_000L)) {
+                    } else if (nowW - lastReadNs > (if (firstPending.get()) btPol.firstFrameTimeoutMs(MicNoFrame.FIRST_FRAME_TIMEOUT_MS) * 1_000_000L + 300_000_000L else btPol.noDataMs(600L) * 1_000_000L)) {
+                        // r303：蓝牙 WAIT 段放宽到 8 s（建链期间空帧正常），LIVE 段 1 s
                         // fb-0612：首帧未到时由主循环的首帧看门狗在 1.5 s 处理（非阻塞读，换源），这里只做 1.8 s 的兜底
                         wdWriteLogged = false
                         micHint = "没有收到麦克风数据，正在重建录音"
-                        slog('W', "0.6 s 没有麦克风数据，停止当前录音以重建")
+                        slog('W', "${if (btPol.state == BtMicPolicy.State.OFF) "0.6" else "%.1f".format(btPol.noDataMs(600L) / 1000f)} s 没有麦克风数据，停止当前录音以重建" + if (btPol.state != BtMicPolicy.State.OFF) "（蓝牙 ${btPol.state}，重建不撤通信设备）" else "")
                         lastReadNs = System.nanoTime()
                         runCatching { r.stop() }
                     } else if (wb == 0L) wdWriteLogged = false
@@ -4669,8 +4942,42 @@ class InjectorService : Binder {
             var zeroFrames = 0
             // fb1840：全 0 期间每满 1 s 查一次系统静音 / 目标在录（[MicZeroHint]）；zeroTgtSec = 其中目标一直在录的连续秒数
             var zeroTgtSec = 0; var zeroHinted = false; var zeroQuietLogs = 0
-            // round11 P0：蓝牙耳机麦全 0 判定（0 = 观察中，1 = 已重建一次，2 = 结束：有声 / 已回退）
+            // round11 P0（r303b：只在开关「蓝牙麦用通话录音（源 7）」关时用，= r303 之前的旧逻辑）：蓝牙耳机麦全 0 判定（0 = 观察中，1 = 已重建一次，2 = 结束：有声 / 已回退）
             var btStage = 0; var btWin = 0; var btNz = 0; var btPrevSrc = -1
+            // r303 方案一：蓝牙状态机事件。0 = 无动作；1 = 已重建（主循环 continue）；-1 = 重建失败（结束变声）
+            // round11 的「3 s / 10 s 全 0 → 撤通信设备 + 改源 7 重建」已删除：重开流正是蓝牙麦起不来的原因（原文实测）
+            fun btHandle(ev: BtMicPolicy.Ev): Int {
+                when (ev.kind) {
+                    BtMicPolicy.Kind.NONE -> return 0
+                    BtMicPolicy.Kind.LIVE -> {
+                        slog('I', "蓝牙耳机麦：startRecording→首个非零 ${ev.ms}ms（首帧 ${if (ev.firstFrameMs < 0) "?" else "${ev.firstFrameMs}ms"}，之前全 0 块 ${ev.zeroBlocks}，录音源 $liveSource${if (btPol.lazyWait) "，按需占用切换" else ""}）")
+                        if (micHint == BtMicPolicy.TEXT_WAIT || micHint == BtMicPolicy.TEXT_ZERO) micHint = ""
+                        return 0
+                    }
+                    BtMicPolicy.Kind.ZERO_HINT -> {
+                        slog('W', "蓝牙耳机麦：开录 ${ev.ms}ms 仍是${ev.what}；不回退（源 7 开局不说话也可能是精确 0），只提示，继续等第一块非零")
+                        if (!btZero.shown) micHint = BtMicPolicy.TEXT_ZERO   // r303b：目标在录的一键提示已显示时不重复
+                        return 0
+                    }
+                    BtMicPolicy.Kind.LAZY_ZERO -> {
+                        slog('W', "按需占用：切到蓝牙麦后 ${ev.ms}ms 仍是${ev.what}，不立即回退（改首选设备也可能要重新建链），继续等，只记日志")
+                        return 0
+                    }
+                    BtMicPolicy.Kind.TIMEOUT_KEEP -> {
+                        slog('W', "蓝牙耳机麦：${ev.ms}ms 仍是${ev.what}；本次变声之前有过声音（重建 / 按需占用切换后），不回退，按已建链继续（源 7 字间全 0 正常）")
+                        if (micHint == BtMicPolicy.TEXT_WAIT) micHint = ""
+                        return 0
+                    }
+                    BtMicPolicy.Kind.FALLBACK -> {
+                        btFellBack = true
+                        slog('W', "蓝牙耳机麦：WAIT ${ev.ms}ms 读到的一直是${ev.what}（推断系统没建立蓝牙通话链路）→ 撤通信设备，本次变声输入回退自动（机身 / 有线耳机麦），不再试蓝牙")
+                        micHint = BtMicPolicy.TEXT_FAIL
+                        btRestore("蓝牙麦 ${ev.ms}ms 没声音，回退自动")
+                        if (userSrc >= 0 && userSrc != liveSource) { slog('I', "蓝牙耳机麦回退：录音源 $liveSource → $userSrc（用户 / 自动原录音源）"); liveSource = userSrc }
+                        return if (rebuildRec("蓝牙麦没建立通话链路，回退自动", count = false)) 1 else -1
+                    }
+                }
+            }
             // alpha.6：录到的一直是平的数字静音（vivo V2148A 2.0.0：shell 录音源 7 连续十几分钟恒为 -87 dB，说话也不变）→ 依次换录音源。
             // 判据：连续 10 s 最大电平 < -84 dB 且波动 ≤ 1.5 dB；真实底噪会起伏（小米源 7 静默时 -80~-85 来回跳）
             // 纯 0（-120 dB）不算：通话降噪不说话时本来就输出全 0（2410DPN6CC），那是被系统静音的检测管的
@@ -4966,7 +5273,13 @@ class InjectorService : Binder {
                 }
                 // ---- alpha.18：看门狗发现本机录音串进注入通道（或预防）→ 只重建本机录音、换掉源 7，不重新注册注入策略
                 val olr = ownLoopReq
-                if (olr != 0) {
+                if (olr != 0 && btLock()) {
+                    // r303：蓝牙路径上只有源 7 能用：串道 / 预防串道都不换源，只记日志（共用流是否串道要真机看）
+                    ownLoopReq = 0
+                    slog('W', "蓝牙耳机麦：看门狗报${BtShareHint.why(olr)}，蓝牙下不换源；${swCtx(rec)}")
+                    // r303b 第 6 项：状态行提示一次 + 一键改机身麦（仍不自动换源）
+                    if (btShare.onConflict(true)) slog('W', "蓝牙耳机麦：状态行提示「蓝牙麦和目标应用共用通话录音，可能串音」+ 一键改用机身麦（${BtShareHint.why(olr)}；本次变声只提示一次）")
+                } else if (olr != 0) {
                     ownLoopReq = 0
                     if (rec != null && liveSource == android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION) {
                         avoidVoip = true
@@ -5001,6 +5314,19 @@ class InjectorService : Binder {
                         slog('W', "换源[串进注入通道]：已试过录音源 ${micShareTried.joinToString(",")} 仍串道，改为重新注册注入策略；${swCtx(rec)}")
                     }
                 }
+                // r303 方案一：看门狗线程的蓝牙请求（btPol 只在本线程推进）
+                if (btLazyOffReq) { btLazyOffReq = false; btPol.off(); if (micHint == BtMicPolicy.TEXT_WAIT) micHint = "" }
+                if (btLazySwitchReq) {
+                    btLazySwitchReq = false
+                    if (rec != null && curMicBt) { btPol.onLazySwitch(System.nanoTime() / 1_000_000); micHint = BtMicPolicy.TEXT_WAIT }
+                }
+                if (btNeed7) {
+                    btNeed7 = false
+                    if (rec != null && curMicBt && liveSource != android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION) {
+                        if (!rebuildRec("蓝牙耳机接上，改用通话录音源 7", count = false)) return
+                        continue
+                    }
+                }
                 var got = 0
                 val tr0 = System.nanoTime()
                 var zeroReads = 0
@@ -5030,17 +5356,30 @@ class InjectorService : Binder {
                             continue
                         }
                         val el = (System.nanoTime() - recOpenNs.get()) / 1_000_000
-                        if (r < 0 || (el < MicNoFrame.FIRST_FRAME_TIMEOUT_MS && rr.recordingState != android.media.AudioRecord.RECORDSTATE_RECORDING)) {
+                        // r303：蓝牙 WAIT 段首帧宽限放到 8 s；超时回退由状态机判（读到的是空帧）
+                        val ffTo = btPol.firstFrameTimeoutMs(MicNoFrame.FIRST_FRAME_TIMEOUT_MS)
+                        if (r == 0 && btPol.state == BtMicPolicy.State.WAIT) {
+                            val br = btHandle(btPol.onPoll(System.nanoTime() / 1_000_000))
+                            if (br < 0) return
+                            if (br > 0) { got = 0; zeroReads = 0; continue }
+                        }
+                        if (r < 0 || (el < ffTo && rr.recordingState != android.media.AudioRecord.RECORDSTATE_RECORDING)) {
                             // 出错 / 被别处停掉（不是首帧超时）：照旧走普通重建
                             firstPending.set(false)
                             if (!rebuildRec("read=$r")) return
                             got = 0; zeroReads = 0; continue
                         }
-                        if (el < MicNoFrame.FIRST_FRAME_TIMEOUT_MS) { java.util.concurrent.locks.LockSupport.parkNanos(5_000_000L); continue }
+                        if (el < ffTo) { java.util.concurrent.locks.LockSupport.parkNanos(5_000_000L); continue }
                         // 首帧超时：一帧都没读到
                         firstPending.set(false)
                         val src0 = liveSource
                         val orig = if (preOrigSrc >= 0) preOrigSrc else if (tsOrig >= 0) tsOrig else a11yPrevSrc
+                        if (btLock()) {
+                            // r303：蓝牙路径上只有源 7 能用 → 不换源，按源 7 重建（不撤通信设备）；重建次数由 rebuildRec 的上限兜住
+                            slog('W', "首帧到达耗时 ∞（打开 ${el}ms 一帧都没读到，录音源 $src0，蓝牙 ${btPol.state}）：蓝牙路径不换源，按源 7 重建（不撤通信设备）")
+                            if (!rebuildRec("蓝牙麦打开后无数据", count = true)) return
+                            got = 0; zeroReads = 0; continue
+                        }
                         val act = noFrame.onNoFrame(src0, orig)
                         slog('W', "首帧到达耗时 ∞（打开 ${el}ms 一帧都没读到，录音源 $src0，无障碍=$a11yOn）")
                         when (act.kind) {
@@ -5105,8 +5444,32 @@ class InjectorService : Binder {
                 // 降噪模式（VOICE_COMMUNICATION）不说话时降噪本身就会输出全 0，不能据此提示（alpha101 真机误报）
                 var allZero = rec != null && liveSource != android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION
                 if (allZero) for (i in 0 until hop) if (inBuf[i].toInt() != 0) { allZero = false; break }
-                // round11 P0：选了「蓝牙耳机」且当前录音指定的是蓝牙麦 → 由下面的蓝牙判定处理，不出通用的纯静音提示
-                val btChk = rec != null && tuneMic == 3 && curMicBt && !btFellBack && btStage < 2
+                // r303 方案一：蓝牙 WAIT 段——这一块有没有非零样本，推进状态机（LIVE / 回退 / 只记日志）
+                if (rec != null && btPol.state == BtMicPolicy.State.WAIT) {
+                    var nz = false
+                    for (i in 0 until hop) if (inBuf[i].toInt() != 0) { nz = true; break }
+                    val br = btHandle(btPol.onFrames(System.nanoTime() / 1_000_000, nz))
+                    if (br < 0) return
+                    if (br > 0) continue
+                }
+                // r303b 第 2 项：蓝牙 WAIT / LIVE 段、目标在录（目标录音数 ≥ 1）时连续全 0 满 8 s → 状态行提示 + 一键「改用机身麦」；目标没在录不计时
+                run {
+                    val act = rec != null && bt7Now && btPol.quietZero && curMicBt
+                    var nz = false
+                    if (act) for (i in 0 until hop) if (inBuf[i].toInt() != 0) { nz = true; break }
+                    val nowZ = System.nanoTime() / 1_000_000
+                    val zms = btZero.zeroMs(nowZ)
+                    when (btZero.onBlock(nowZ, act, tgtRecNow >= 1, nz)) {
+                        BtZeroWatch.Act.SHOW -> {
+                            slog('W', "蓝牙耳机麦：目标在录时连续 ${btZero.zeroMs(nowZ)}ms 全 0（蓝牙 ${btPol.state}，录音源 $liveSource）→ 状态行提示一键改用机身麦（不自动换源）")
+                            if (micHint == BtMicPolicy.TEXT_ZERO) micHint = ""
+                        }
+                        BtZeroWatch.Act.CLEAR -> slog('I', "蓝牙耳机麦：全 0 提示撤掉（${if (!act) "离开蓝牙 WAIT / LIVE" else if (tgtRecNow < 1) "目标停录" else "读到非零，之前连续全 0 ${zms}ms"}）")
+                        BtZeroWatch.Act.NONE -> {}
+                    }
+                }
+                // r303b：开关「蓝牙麦用通话录音（源 7）」关 → round11 旧逻辑（选了「蓝牙耳机」且当前录音指定的是蓝牙麦 → 由下面的蓝牙判定处理，不出通用的纯静音提示）
+                val btChk = !bt7Now && rec != null && tuneMic == 3 && curMicBt && !btFellBack && btStage < 2
                 if (btChk) {
                     var nz = false
                     for (i in 0 until hop) if (inBuf[i].toInt() != 0) { nz = true; break }
@@ -5141,7 +5504,8 @@ class InjectorService : Binder {
                         }
                     }
                 } else { btWin = 0; btNz = 0 }
-                if (allZero && btChk) { zeroFrames = 0; zeroTgtSec = 0; zeroHinted = false }
+                // r303：蓝牙路径上（WAIT 建链 / LIVE 源 7 字间全 0）不出通用纯静音提示
+                if (allZero && (btChk || btPol.quietZero)) { zeroFrames = 0; zeroTgtSec = 0; zeroHinted = false }
                 else if (allZero) {
                     // fb1840：以前连续 3 s 全 0 就提示「…可能被系统静音或被占用」。vivo 平板挂了系统降噪 / 回声消除，说话停顿时也稳定出全 0，
                     // 系统并没报静音（日志「本机静音=false 目标静音=false」）→ 误报。现在只在系统报了静音、或目标在录且全 0 ≥ 8 s 时提示
@@ -5168,7 +5532,8 @@ class InjectorService : Binder {
                     val lv = liveLevelDb
                     if (lv < -84f) {
                         stuckMax = if (stuckSec == 0) lv else maxOf(stuckMax, lv); stuckMin = if (stuckSec == 0) lv else minOf(stuckMin, lv)
-                        if (++stuckSec >= 10 && !stuckGaveUp && stuckMax - stuckMin <= 1.5f && stuckMin > -100f && a11yChkSec !in 0..3 && !micHint.startsWith("麦克风被系统静音")) {
+                        if (++stuckSec >= 10 && !stuckGaveUp && stuckMax - stuckMin <= 1.5f && stuckMin > -100f && a11yChkSec !in 0..3 && !micHint.startsWith("麦克风被系统静音") &&
+                            !(btLock() || btPol.quietZero).also { b -> if (b) btLogOnce("bt-stuck", "蓝牙耳机麦：录音源 $liveSource 连续 10 s 平的数字静音，蓝牙路径不换源，只记日志") }) {
                             stuckSec = 0
                             if (stuckOrig < 0) stuckOrig = liveSource
                             stuckTried += liveSource
@@ -5319,7 +5684,7 @@ class InjectorService : Binder {
                         val tsAppNow = appRecording()
                         // 预防：上次实测有效的方案，目标以非通话源开麦且不在通话中 → 直接换（省掉 2 s 静音检测）
                         // round8：vivo 非通话不做这个预防（先按 2.1.0 的录音 / 注入行为，被静音且 2.1.0 做法无效才换方案）
-                        if (!vivoDev && tsAppNow && !tsAppRec && !sil && !preOn && !tsGaveUp && tsPlan < 0 && tsLearned >= 0 && liveSource == android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION && !inCall) {
+                        if (!vivoDev && tsAppNow && !tsAppRec && !sil && !preOn && !tsGaveUp && tsPlan < 0 && tsLearned >= 0 && liveSource == android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION && !inCall && !btLock()) {
                             val srcs = targetSources()
                             if (srcs.isNotEmpty() && android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION !in srcs) {
                                 tsAppRec = true
@@ -5369,7 +5734,11 @@ class InjectorService : Binder {
                         } else if (tsFailOk.isNotEmpty()) tsFailOk.clear()
                         val gaveUp = if (vivoDev) silUids.isNotEmpty() && tsGaveUpUids.containsAll(silUids) else tsGaveUp
                         // 我们没被静音、目标应用却被静音 2 s → 按方案表换源（alpha.18）；vivo 非通话先走 2.1.0 做法
-                        if (!sil && !preOn && !gaveUp && tsChk < 0 && !(legacyOn && a11yChkSec in 0..3) && ts) {
+                        if (!sil && ts && btLock()) {
+                            // r303：蓝牙路径上只有源 7 能用：目标被静音不走换源方案表，只记日志（每次变声一次）
+                            tgtSilSec = 0
+                            btLogOnce("bt-tgtsil", "蓝牙耳机麦：目标应用被系统静音${recDetail()}，蓝牙路径不换源（只有源 7 能拿到蓝牙麦），只记日志；蓝牙 ${btPol.state}")
+                        } else if (!sil && !preOn && !gaveUp && tsChk < 0 && !(legacyOn && a11yChkSec in 0..3) && ts) {
                             if (++tgtSilSec >= 2) {
                                 tgtSilSec = 0
                                 val tgSrc = targetSources()
@@ -5430,7 +5799,11 @@ class InjectorService : Binder {
                         }
                         // 本机录到纯静音（-100 dB 以下）而目标在录：源 7 字间降噪本来就会出全 0，所以源 7 只在非通话时、连续 5 s 才算；其他源（原始麦克风不会出纯 0）连续 2 s。
                         // rec-silent2 23:28:43 起退回源 7 后一直 -120 dB：目标那时还被静音，送出去的全是静音 → 立即换源，不再干等
-                        if (tsChk < 0 && tsAppNow && !sil && secPk > -199f) {
+                        if (tsChk < 0 && tsAppNow && !sil && secPk > -199f && (btLock() || btPol.quietZero)) {
+                            // r303：蓝牙路径上（WAIT 建链 / LIVE 源 7 字间全 0）不做「本机纯静音换源」
+                            if (secPk <= -100f) btLogOnce("bt-owndead", "蓝牙耳机麦：目标在录时本机录到纯静音（${"%.0f".format(secPk)}dB，蓝牙 ${btPol.state}），蓝牙路径不换源，只记日志")
+                            ownDeadSec = 0
+                        } else if (tsChk < 0 && tsAppNow && !sil && secPk > -199f) {
                             val v7 = liveSource == android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION
                             // 源 7 只在「目标被静音」或「已走过换源 / 退回」之后才算（正常时用户停顿 5 s 也会全 0，不能因此换掉回声消除）
                             if (secPk <= -100f && (!v7 || (!inCall && (ts || tsOrig >= 0)))) ownDeadSec++ else ownDeadSec = 0
@@ -5503,6 +5876,33 @@ class InjectorService : Binder {
                             if (fastAge >= 0 && silSec < 2) {
                                 silSec = 2
                                 slog('W', "目标开麦即被静音，立即重建：开麦后 ${fastAge}ms 本机录音源 $liveSource 被系统静音（${silWho()}），不等 2 s 计数")
+                            }
+                            // r303 方案一：蓝牙路径上被静音——不换源、不撤通信设备。WAIT 只记日志；LIVE 每次目标开麦最多一次原源 7 重建，仍静音登记无障碍（源保持 7），再往后只提示
+                            if (silSec >= 2 && btLock()) {
+                                silSec = 0
+                                when (btPol.onSilenced()) {
+                                    BtMicPolicy.SilAct.LOG_ONLY -> btLogOnce("bt-sil-wait", "蓝牙耳机麦：建链中（WAIT）本机被系统静音（${silWho()}），不重建、不换源，只记日志")
+                                    BtMicPolicy.SilAct.REBUILD7, BtMicPolicy.SilAct.NORMAL -> {
+                                        val sinceRb = if (lastRecRebuildNs == 0L) Long.MAX_VALUE else (System.nanoTime() - lastRecRebuildNs) / 1_000_000
+                                        if (sinceRb < 1000L) slog('I', "蓝牙耳机麦：被系统静音，但 ${sinceRb}ms 前刚重建过，不叠加")
+                                        else {
+                                            slog('W', "蓝牙耳机麦：录音源 $liveSource 被系统静音（${silWho()}），原源 7 重建一次（不换源、不撤通信设备；本次目标开麦内只此一次）")
+                                            liveSource = android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION
+                                            if (!rebuildRec("蓝牙：被系统静音，原源 7 重建")) return
+                                            continue
+                                        }
+                                    }
+                                    BtMicPolicy.SilAct.A11Y_KEEP7 -> {
+                                        val ok = !a11yOn && a11yBoost(true)
+                                        if (ok) {
+                                            a11yThread?.interrupt()
+                                            a11yThread = Thread({ try { while (true) { Thread.sleep(3000); a11yBoost(true, quiet = true) } } catch (_: InterruptedException) {} }, "a11y-keep").apply { isDaemon = true; start() }
+                                            runCatching { a11yKick(liveSource) }
+                                        }
+                                        slog('W', "蓝牙耳机麦：原源 7 重建后仍被系统静音（${silWho()}），${if (ok) "登记无障碍 uid，录音源保持 7（不重建）" else if (a11yOn) "无障碍已登记，录音源保持 7" else "无障碍登记失败，录音源保持 7"}；能否解除需真机确认")
+                                    }
+                                    BtMicPolicy.SilAct.HINT_ONLY -> btLogOnce("bt-sil-hint", "蓝牙耳机麦：本次目标开麦内仍被系统静音（${silWho()}），已重建 / 已登记无障碍，不再处理，只提示")
+                                }
                             }
                             if (silSec >= 2 && shmActive && inApp && ShellAudioRecord.privacySensitive) {
                                 // 进程内供音 + priv-app：隐私敏感录音仍被静音 → 改非隐私录音，靠 CAPTURE_AUDIO_OUTPUT（Android 16+ 还有 BYPASS_CONCURRENT_RECORD_AUDIO_RESTRICTION）绕过并发仲裁
@@ -6759,6 +7159,10 @@ class InjectorService : Binder {
             "mic=$micHint",
             "echo=${if (echoFlag) 1 else 0}",
             "slow=${slowApps.statusValue()}",
+            "cgmv=${CpuGroup.moveField(cgMoves, Process.myPid(), cgLast)}",
+            "cpulim=${CpuGroup.limitField(cpuLim, cpuAllowedN, cpuTotalN)}",
+            "cgth=${CpuGroup.thermalField(thSeq, thAct, Process.myPid(), thOrig)}",
+            "bthint=${BtHintField.encode(btZero.shown, btShare.shown)}",
             "note=${outHint.ifEmpty { if (tuneFocus != 0 && liveExternal) focus.note else "" }.ifEmpty { engine?.tierNote.orEmpty() }}",
             "muted=${if (micMuted) 1 else 0}",
             "fxoff=${fxAutoOffPoll()}",

@@ -12,11 +12,14 @@ import kotlinx.coroutines.flow.asStateFlow
  * 变声停止时清零（MicInjector.clearFxAutoOff）。
  */
 object LiveHints {
-    data class H(val nsOff: Boolean = false, val kxLift: Int = 0, val kxMute: Pair<Int, Int>? = null)
+    /** r303b：[btZero] = 蓝牙麦在目标录音时连续 8 s 全 0；[btShare] = 蓝牙源 7 与目标共用通话录音可能串音（状态字段 bthint=，见 BtHintField）。都附一键「改用机身麦」 */
+    data class H(val nsOff: Boolean = false, val kxLift: Int = 0, val kxMute: Pair<Int, Int>? = null, val btZero: Boolean = false, val btShare: Boolean = false)
     private val _s = MutableStateFlow(H())
     val state: StateFlow<H> = _s.asStateFlow()
     fun set(h: H) { if (_s.value != h) _s.value = h }
     fun clear() = set(H())
+    /** r303b：用户点了「改用机身麦」→ 先撤掉两条蓝牙一键提示（注入进程收到新输入通道后也会撤） */
+    fun clearBt() = set(_s.value.copy(btZero = false, btShare = false))
 }
 
 /**

@@ -871,6 +871,18 @@ private fun HeroCard(vm: MainViewModel, st: UiState, mode: Int) {
             }
             // batch31 B（fb-1239）：要的是通话录音（降噪模式），实际换了录音源、系统降噪没挂上
             val hints by com.taocrypt.micmask.inject.LiveHints.state.collectAsStateWithLifecycle()
+            // r303b：蓝牙麦一键提示（目标在录全 0 满 8 s / 和目标共用通话录音可能串音），附「改用机身麦」（同「延迟太高？」的一键文字按钮）
+            if (mine) listOfNotNull(
+                if (hints.btZero) com.taocrypt.micmask.inject.BtHintField.TEXT_ZERO else null,
+                if (hints.btShare) com.taocrypt.micmask.inject.BtHintField.TEXT_SHARE else null,
+            ).forEach { h ->
+                // i18n_check 原文：tr("蓝牙麦在目标录音时 8 秒没收到声音") tr("蓝牙麦和目标应用共用通话录音，可能串音")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("⚠ " + tr(h), Modifier.weight(1f), fontSize = 12.sp, color = fg2)
+                    Text(tr("改用机身麦"), fontSize = 12.sp, color = MiuixTheme.colorScheme.primary, maxLines = 1,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { vm.btUseBuiltin(h) }.padding(horizontal = 6.dp, vertical = 2.dp))
+                }
+            }
             if (mine && hints.nsOff) {
                 // batch33（追加）：AI 变声不论后期选不选声卡卡片都提示「输入降噪」（清理卡在模型之后，噪声已被模型唱出来）；输入降噪已开不提示
                 when (com.taocrypt.micmask.inject.NsOffHint.pick(mode, vm.aiDnIn())) {
@@ -3750,6 +3762,11 @@ private fun LazyListScope.settingsPage(vm: MainViewModel, st: UiState, open: (St
                 SwitchPreference(checked = lazy, onCheckedChange = { lazy = it; vm.setBtLazy(it) }, title = tr("按需占用"),
                     summary = if (lazy) tr("已开：目标应用停止录音 3 秒后释放蓝牙通话链路，视频 / 音乐恢复立体声；开麦时先用机身麦顶上，约 0.5–1.5 秒后切到蓝牙麦")
                     else tr("已关：变声期间一直占用蓝牙通话链路（开头不会混入机身麦，但视频 / 音乐一直是单声道）"))
+                // r303b：蓝牙麦用通话录音（源 7），默认开；关 = r303 之前的旧蓝牙逻辑
+                var src7 by remember { mutableStateOf(vm.btSrc7()) }
+                SwitchPreference(checked = src7, onCheckedChange = { src7 = it; vm.setBtSrc7(it) }, title = tr("蓝牙麦用通话录音（源 7）"),
+                    summary = if (src7) tr("已开：安卓 12 及以上固定用通话录音、等蓝牙通话链路就绪再开录（建链约 0.5–3 秒，期间状态行显示「等待蓝牙麦…」）。下次开始变声生效")
+                    else tr("已关：按旧方式录蓝牙麦（用原录音方式，全 0 时重建一次、仍全 0 改用手机麦）。安卓 17 等只认通话录音的机型可能一直没声音。下次开始变声生效"))
             }
             if (btHint) WindowDialog(show = true, title = tr("蓝牙耳机麦克风"), onDismissRequest = { btHint = false; vm.setBtMicHintSeen() }) {
                 Text(tr("用蓝牙耳机的麦克风时，系统会让耳机进入通话模式：期间播放的视频、音乐会变成单声道，音质也明显下降（只有约 16 kHz）。这是蓝牙通话协议的限制，不是 MicMask 的问题。"), fontSize = 14.sp)
@@ -4515,6 +4532,12 @@ private fun PermModeCard(vm: MainViewModel, st: UiState, open: (String) -> Unit)
                 else -> tr("Shizuku 模式：把变声直接送进目标应用的麦克风，支持实时 AI 变声、普通变声和虚拟声卡。")
             }, fontSize = 12.sp, color = Summary)
         }
+        // r303 方案二：ROOT 模式拉起注入（推理）进程时先进前台组（top-app），切到 QQ 等应用时推理仍能用大核；只在 ROOT 模式显示
+        if (st.rootMode && !st.privMode && !st.forceNormal) GlassDropdownPreference(items = listOf(tr("关"), tr("开启")), selectedIndex = if (st.rootTopApp) 1 else 0,
+            title = tr("ROOT：推理进程前台优先级"),
+            summary = if (st.rootTopApp) tr("已开启：拉起注入服务时把推理进程放进前台组（top-app），被系统挪出时自动写回；下次启动注入服务生效")
+                else tr("已关闭：推理进程留在拉起时继承的组，切到其他应用后可能只能用小核；下次启动注入服务生效"),
+            onSelectedIndexChange = { vm.setRootTopApp(it == 1) })
         // 只有 App 已被授予 MODIFY_AUDIO_ROUTING（刷了系统权限模块）才显示
         if (st.privAvail) GlassDropdownPreference(items = listOf(tr("关"), tr("开启")), selectedIndex = if (st.privMode) 1 else 0, title = tr("系统权限模式"),
             summary = if (st.liveOn) tr("变声中不可修改，先关闭变声") else if (st.privMode) tr("已开启：App 自带音频路由权限，不需要 Shizuku / Root") else tr("已检测到系统权限，可开启"),
