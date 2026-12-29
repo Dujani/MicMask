@@ -32,7 +32,7 @@ object PresetMkx {
     class MkxError(val key: String, vararg val args: Any) : Exception(key)
     class Unpacked(val preset: UserPreset, val files: Map<String, ByteArray>)
 
-    fun sha256(b: ByteArray): String = java.security.MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+    fun sha256(b: ByteArray): String = FileHash.hex(java.security.MessageDigest.getInstance("SHA-256").digest(b))
 
     /** 包内文件名：只留安全字符，空了用 file */
     fun safeName(n: String): String = n.substringAfterLast('/').substringAfterLast('\\').replace(Regex("[^\\p{L}\\p{N}._ ()-]"), "_").trim('.', ' ', '_').take(80).ifEmpty { "file" }

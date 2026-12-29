@@ -5180,7 +5180,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         val buf = ByteArray(1 shl 16); var n: Int
                         while (i.read(buf).also { n = it } > 0) { md.update(buf, 0, n); o.write(buf, 0, n) }
                     } }
-                    val got = md.digest().joinToString("") { "%02x".format(it) }
+                    val got = FileHash.hex(md.digest())
                     if (tmp.length() != size || got != sha) {
                         L.w("导入 $label 音高模型：$disp 不对（${tmp.length()} 字节，sha256 $got）")
                         throw WrongPitchFile(tr("选的文件「{0}」不是 {1}。", disp, name))

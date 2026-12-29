@@ -363,7 +363,7 @@ object PlayerHub {
 object LyricStore {
     fun key(title: String, artist: String): String {
         val md = MessageDigest.getInstance("SHA-1").digest((title.trim().lowercase() + "\u0001" + artist.trim().lowercase()).toByteArray())
-        return md.take(10).joinToString("") { "%02x".format(it) }
+        return FileHash.hex(md.copyOf(10))
     }
     private fun dir(ctx: Context) = File(ctx.filesDir, "lyrics").apply { mkdirs() }
     private fun f(ctx: Context, t: String, a: String, ext: String) = File(dir(ctx), key(t, a) + ext)

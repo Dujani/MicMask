@@ -409,7 +409,7 @@ object AudioIo {
             }
             while (left > 0) { val k = minOf(left, 16384L).toInt(); val z = ByteArray(k * 2 * ch); o.write(z); md.update(z); repeat(k) { pk.add(0f) }; left -= k }
         }
-        val sha = md.digest().joinToString("") { "%02x".format(it) }
+        val sha = FileHash.hex(md.digest())
         WavePeaks.put(f, pk.result())
         return SaveResult(f, f.absolutePath, null, f.length(), sha)
     }
@@ -826,7 +826,7 @@ object AudioIo {
             cr.update(u, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             // 媒体库可能因重名改了文件名（x (1).m4a），显示实际名字
             val name = runCatching { cr.query(u, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } }.getOrNull() ?: f.name
-            return Exported(tr("音乐/MicMask/{0}", name), u, n, md.digest().joinToString("") { "%02x".format(it) })
+            return Exported(tr("音乐/MicMask/{0}", name), u, n, FileHash.hex(md.digest()))
         } catch (t: Throwable) {
             runCatching { cr.delete(u, null, null) }
             throw t

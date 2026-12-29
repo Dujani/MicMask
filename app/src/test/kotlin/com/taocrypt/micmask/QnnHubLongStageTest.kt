@@ -7,8 +7,9 @@ import org.junit.Test
 /** 阶段 B15：第一次编译 HuBERT 整段图时的进度文字（约 2 分钟 + 已用时间）和取消后后台继续的接线 */
 class QnnHubLongStageTest {
     @Test fun stageText() {
-        assertEquals("正在为 NPU 准备 HuBERT（只需一次，约 2 分钟）", QnnHubLong.genStage(0))
-        assertEquals("正在为 NPU 准备 HuBERT（只需一次，约 2 分钟） · 已 1:12", QnnHubLong.genStage(72_400))
+        // En el fork el texto va traducido (tr): se comprueba HuBERT y el tiempo, no el idioma.
+        assertTrue(QnnHubLong.genStage(0).contains("HuBERT"))
+        assertTrue(QnnHubLong.genStage(72_400).endsWith("1:12"))
         assertEquals("0:05", QnnHubLong.mmss(5_999))
         assertEquals("2:15", QnnHubLong.mmss(135_126))
     }

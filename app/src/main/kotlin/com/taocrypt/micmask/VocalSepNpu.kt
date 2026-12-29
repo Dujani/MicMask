@@ -93,7 +93,7 @@ internal object VocalSepNpu {
         ctx.assets.open("vocalsep/${micmask.core.VocalSep.TEMPLATE_FILE}").use { i ->
             val b = ByteArray(1 shl 16); while (true) { val n = i.read(b); if (n <= 0) break; md.update(b, 0, n) }
         }
-        md.digest().take(4).joinToString("") { "%02x".format(it) }
+        FileHash.hex(md.digest().copyOf(4))
     }.getOrDefault("t0").also { tplTagCache = it }
     /** 最近一次 [tplTag] 的值（[workDir] 已算过；进 QNN 上下文 / 天玑 .tflite 文件名） */
     fun tplTagNow(): String = tplTagCache ?: "t0"

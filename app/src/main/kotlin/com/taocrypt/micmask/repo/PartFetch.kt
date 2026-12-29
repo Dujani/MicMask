@@ -56,7 +56,7 @@ class PartFetch(
             val buf = ByteArray(1 shl 16)
             for (s in segs) s.file.inputStream().use { ins -> while (true) { val n = ins.read(buf); if (n < 0) break; o.write(buf, 0, n); md.update(buf, 0, n) } }
         }
-        val got = md.digest().joinToString("") { "%02x".format(it) }
+        val got = com.taocrypt.micmask.FileHash.hex(md.digest())
         if (size > 0 && tmp.length() != size) {
             tmp.delete(); segs.forEach { it.drop() }
             throw java.io.IOException("拼接后长度 ${tmp.length()} ≠ $size，分段已清掉，下次重下")
@@ -138,7 +138,7 @@ class PartFetch(
         private val OID = Regex("/lfs/([0-9a-fA-F]{64})(?:[/?#]|$)")
         /** 地址里的 LFS oid（= 内容 SHA-256） */
         fun oid(url: String): String? = OID.find(url)?.groupValues?.get(1)?.lowercase()
-        fun key(url: String): String = oid(url) ?: MessageDigest.getInstance("SHA-256").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }.take(16)
+        fun key(url: String): String = oid(url) ?: com.taocrypt.micmask.FileHash.hex(MessageDigest.getInstance("SHA-256").digest(url.toByteArray())).take(16)
         /** 可以重试：网络类错误（[DownloadNetRules.isNetwork]）和单段校验不对；取消、中断、其它不重试 */
         fun retryable(e: Throwable): Boolean {
             if (e is InterruptedException || e is java.util.concurrent.CancellationException) return false
@@ -148,7 +148,7 @@ class PartFetch(
         private fun sha(f: File): String {
             val md = MessageDigest.getInstance("SHA-256")
             f.inputStream().use { ins -> val b = ByteArray(1 shl 16); while (true) { val n = ins.read(b); if (n < 0) break; md.update(b, 0, n) } }
-            return md.digest().joinToString("") { "%02x".format(it) }
+            return com.taocrypt.micmask.FileHash.hex(md.digest())
         }
     }
 }

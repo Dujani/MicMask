@@ -34,15 +34,15 @@ class ModelCatalogUpstreamTest {
     }
 
     @Test fun upstreamNoticeDecision() {
-        // No. 50 frente D: avisa si la oficial es mayor que la instalada
+        // No. 63: avisa si la oficial es mayor que la base integrada v3.0.2-alpha.2 y que la instalada
         // aunque sea la primera vez (antes se registraba la base sin avisar
         // y la alpha.14 quedó vista sin diálogo).
-        val instalada = "2.1.4-alpha.13-es.49"
-        assertTrue(UpstreamNotice.shouldShow("v2.2.0", null, instalada))
-        assertTrue(UpstreamNotice.shouldShow("v2.2.0", "", instalada))
-        assertFalse(UpstreamNotice.shouldShow("v2.2.0", "v2.2.0", instalada))  // ya vista
-        assertTrue(UpstreamNotice.shouldShow("v2.2.1", "v2.2.0", instalada))   // nueva upstream
-        assertFalse(UpstreamNotice.shouldShow("", "v2.2.0", instalada))
+        val instalada = "2.1.4-alpha.13-es.63"
+        assertTrue(UpstreamNotice.shouldShow("v3.1.0", null, instalada))
+        assertTrue(UpstreamNotice.shouldShow("v3.1.0", "", instalada))
+        assertFalse(UpstreamNotice.shouldShow("v3.1.0", "v3.1.0", instalada))  // ya vista
+        assertTrue(UpstreamNotice.shouldShow("v3.1.1", "v3.1.0", instalada))   // nueva upstream
+        assertFalse(UpstreamNotice.shouldShow("", "v3.1.0", instalada))
         assertEquals("2026-12-17", UpstreamNotice.dateOf("2026-12-17T10:00:00Z"))
     }
 }
