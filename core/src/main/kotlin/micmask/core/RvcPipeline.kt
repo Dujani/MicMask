@@ -194,7 +194,7 @@ class RvcPipeline(
                     Protect.fricativeWeights(audio16k, tf, first = 0))
                 val p = cfg.protect
                 FloatArray(tf) { 1f - u[it] * (1f - p) }
-            } else FloatArray(tf) { if (pitchf[it] > 0f) 1f else cfg.protect }
+            } else FloatArray(tf) { if (f0[it] > 0f) 1f else cfg.protect }
             finalFeats = Array(tf) { i ->
                 val wi = w[i]
                 val a = cur[i]; val b = up[i]
