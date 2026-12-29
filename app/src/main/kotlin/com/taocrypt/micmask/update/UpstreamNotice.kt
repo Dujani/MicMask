@@ -22,11 +22,11 @@ import org.json.JSONArray
  * primera vez se registraba la base sin avisar: así la alpha.14 oficial
  * quedó «vista» sin diálogo.
  *
- * No. 62: la base oficial integrada en este fork es la alpha.17 (No. 60),
- * pero el versionName del fork sigue siendo 2.1.4-alpha.13-es.NN, así que
- * comparar la oficial contra la instalada avisaba alpha.17 como nueva
- * aunque ya viniera dentro. Ahora manda [INTEGRATED_BASE]: alpha.17 y
- * anteriores nunca avisan; solo avisa una oficial mayor (alpha.18+),
+ * No. 62: la base oficial integrada se registra en [INTEGRATED_BASE]
+ * porque el versionName del fork sigue siendo 2.1.4-alpha.13-es.NN y
+ * comparar la oficial contra la instalada avisaba como nueva una base
+ * ya integrada. No. 63: base integrada v3.0.2-alpha.2; esa y anteriores
+ * nunca avisan; solo avisa una oficial mayor (v3.0.2-alpha.3+),
  * aunque sea la primera vez. No repite una ya vista («Ver cambios») ni
  * una pospuesta en esta sesión («Más tarde»). Mismos disparadores que el
  * fork: al abrir, a los 2 s, cada 3 min, al cambiar de pantalla y al
@@ -40,9 +40,9 @@ import org.json.JSONArray
 object UpstreamNotice {
 
     const val REPO = "https://github.com/Taocrypt/MicMask"
-    /** Base oficial ya integrada en este fork (No. 60: alpha.16+alpha.17).
+    /** Base oficial ya integrada en este fork (No. 63: v3.0.2-alpha.2).
      *  El aviso del original solo sale si publica una mayor que esta. */
-    const val INTEGRATED_BASE = "v2.1.4-alpha.17"
+    const val INTEGRATED_BASE = "v3.0.2-alpha.2"
     const val RELEASES_ATOM = "$REPO/releases.atom"
     private const val API_LIST = "https://api.github.com/repos/Taocrypt/MicMask/releases?per_page=20"
     private const val PREF_SEEN = "upstream_seen_tag"
@@ -57,10 +57,10 @@ object UpstreamNotice {
 
     /**
      * Decisión pura (pruebas JVM): avisar solo si la oficial es mayor que
-     * la base integrada ([base], alpha.17 desde la No. 62) y mayor que la
+     * la base integrada ([base], v3.0.2-alpha.2 desde la No. 63) y mayor que la
      * instalada, aunque nunca se hubiera visto ninguna (primera vez), y no
      * repetir la ya vista ni la pospuesta en esta sesión. Si ya se vio una
-     * mayor, una menor no vuelve a avisar. Alpha.17 o anterior: nunca,
+     * mayor, una menor no vuelve a avisar. v3.0.2-alpha.2 o anterior: nunca,
      * porque ya viene dentro del fork aunque el versionName diga
      * alpha.13-es.NN.
      */
@@ -126,10 +126,10 @@ object UpstreamNotice {
                 val seen = Prefs.main(app).getString(PREF_SEEN, null)
                 if (shouldShow(latest.tag, seen, BuildConfig.VERSION_NAME, laterTag)) {
                     L.i("Upstream Taocrypt/MicMask: nueva versión ${latest.tag} " +
-                        "(instalada ${BuildConfig.VERSION_NAME}, vista antes: ${seen ?: "ninguna"}); solo aviso, no se instala")
+                        "(instalada ${BuildConfig.VERSION_NAME}, base integrada $INTEGRATED_BASE, vista antes: ${seen ?: "ninguna"}); solo aviso, no se instala")
                     notice.value = latest
                 } else {
-                    L.i("Upstream Taocrypt/MicMask: sin aviso (${latest.tag}, instalada ${BuildConfig.VERSION_NAME}, vista: ${seen ?: "ninguna"})")
+                    L.i("Upstream Taocrypt/MicMask: sin aviso (${latest.tag}, instalada ${BuildConfig.VERSION_NAME}, base integrada $INTEGRATED_BASE, vista: ${seen ?: "ninguna"})")
                 }
             } catch (e: Exception) {
                 L.w("Upstream Taocrypt/MicMask: comprobación falló (${e.message})")

@@ -1,7 +1,7 @@
 # Manual de uso de MicMask
-<!-- manual-rev: 2026120169 -->
+<!-- manual-rev: 2026120231 -->
 
-> Manual completo en español del fork 2.1.4-alpha.13-es.51 (No. 51), incluido en la APK: en la app se lee en «Ajustes → Otros → Tutorial de uso», con buscador insensible a mayúsculas y acentos, y en español nunca se sustituye por una versión de red.
+> Manual completo en español del fork 2.1.4-alpha.13-es.63 (No. 63, base oficial v3.0.2-alpha.2 integrada), incluido en la APK: en la app se lee en «Ajustes → Otros → Tutorial de uso», con buscador insensible a mayúsculas y acentos, y en español nunca se sustituye por una versión de red.
 > La fuente que se empaqueta en la APK es `docs/manual.es.md`; `docs/manual-es.md` recoge las secciones del fork en el repositorio. Al editar las secciones del fork, hay que aplicar el mismo cambio en ambos archivos y subir el número `manual-rev` de esta cabecera.
 
 ## Índice
@@ -1107,6 +1107,16 @@ MicMask es completamente gratuito y de código abierto. Si te ha ayudado, eres b
 - Toda la inferencia se completa localmente en el teléfono y las grabaciones no se suben. La explicación de datos de las estadísticas anónimas, los anuncios y los comentarios está en «Acerca de → Otros → Explicación de privacidad» dentro de la app.
 
 ---
+
+## No. 63: base oficial v3.0.2-alpha.2
+
+- **AstraF0**: algoritmo de tono experimental solo CPU en «Avanzado → Algoritmo de tono», junto a RMVPE (por defecto) y FCPE. Su modelo (~4,4 MB) se descarga del repositorio de modelos o se importa `astraf0_fp32.onnx` verificado por tamaño y SHA-256. También se puede elegir en archivo (RVC/SVC).
+- **Archivo con tres motores**: voz RVC, voz de huella MeanVC2 o modelo SVC so-vits-svc. SVC se importa en la página de archivo con `G_xxx.pth` + su `config.json`, con ONNX exportado + json, o en ZIP; admite varios hablantes y clúster/retrieval opcional. El antiguo motor de frase fijo ya no está y sus modelos se limpian una sola vez.
+- **Separar voz y acompañamiento**: en parámetros de archivo, con modelo estándar o de alta calidad (descarga o importación verificada), NPU experimental opcional con vuelta a CPU si la precisión no pasa, volúmenes de voz y acompañamiento, guardar mezcla/voz/acompañamiento/original y exportar WAV, M4A u OGG con progreso y cancelación.
+- **Tarjeta de sonido**: rack kX con pieles y mezclador flotante, JamesDSP, efectos airwindows, consola de envío/escucha con acompañamiento importado o capturado y reproductor con letras. Si el rack deja sin sonido o sube el ruido, la tarjeta lo avisa con la causa.
+- **Denoise y articulación**: GTCRN en entrada, DeepFilterNet3 opcional en salida, AEC3, postproceso de tono, consonantes, fricativas, SOLA y contexto tras pausa, en Avanzado.
+- **Aviso del original**: solo sale si Taocrypt/MicMask publica una versión mayor que v3.0.2-alpha.2; es solo aviso con «Ver original», nunca se descarga ni se instala la versión original. Tus actualizaciones llegan de Dujani/MicMask y se instalan solo si aceptas.
+
 
 ## Licencia de código abierto
 

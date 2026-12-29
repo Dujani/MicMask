@@ -230,25 +230,25 @@ object QnnRmvpe {
      * 若有节点留在 CPU，.data 要保留给它们读，文件名同前缀）
      */
     fun open(env: OrtEnvironment, dir: File, src: File, t: Int, mels: List<FloatArray>, frames: Int, ref: (FloatArray) -> FloatArray,
-             mkTail: (File) -> OrtSession, closeTail: (OrtSession) -> Unit, backend: QnnBackend = QnnBackend.HTP): Rm? {
+             mkTail: (File) -> OrtSession, closeTail: (OrtSession) -> Unit, backend: QnnBackend = QnnBackend.HTP, tag: String = ""): Rm? {
         val arch = QnnPack.deviceArch() ?: return null
         if (backend.isGpu && !QnnPack.gpuInstalled(dir)) { L.w("QNN GPU 音高：还没下载 libQnnGpu.so"); return null }
         val base = File(src.parentFile, src.name.removeSuffix(".onnx") + ".${backend.tag}rmv${t}_${arch}_${QnnPack.VERSION}")
         val meta = File(base.path + ".json")
-        if (!MtkVocoder.crashEnter(base, meta, if (backend.isGpu) "骁龙 GPU 音高" else "骁龙 NPU 音高")) return null
-        try { return openBody(env, dir, src, t, base, meta, mels, frames, ref, mkTail, closeTail, backend) } finally { MtkVocoder.crashExit(base) }
+        if (!MtkVocoder.crashEnter(base, meta, if (backend.isGpu) "骁龙 GPU 音高$tag" else "骁龙 NPU 音高$tag")) return null
+        try { return openBody(env, dir, src, t, base, meta, mels, frames, ref, mkTail, closeTail, backend, tag) } finally { MtkVocoder.crashExit(base) }
     }
 
     private fun openBody(env: OrtEnvironment, dir: File, src: File, t: Int, base: File, meta: File, mels: List<FloatArray>, frames: Int,
                          ref: (FloatArray) -> FloatArray, mkTail: (File) -> OrtSession, closeTail: (OrtSession) -> Unit,
-                         backend: QnnBackend = QnnBackend.HTP): Rm? {
+                         backend: QnnBackend = QnnBackend.HTP, tag: String = ""): Rm? {
         val mj = if (meta.isFile) runCatching { org.json.JSONObject(meta.readText()) }.getOrNull() else null
-        if (mj?.optBoolean("ok", true) == false) { L.w("骁龙 NPU 音高：之前判定不可用（${mj.optString("why")}）；删除 ${meta.name} 可重试"); return null }
+        if (mj?.optBoolean("ok", true) == false) { L.w("骁龙 NPU 音高$tag：之前判定不可用（${mj.optString("why")}）；删除 ${meta.name} 可重试"); return null }
         val soc = QnnPack.deviceSoc() ?: "?"
         val ctx = File(base.path + ".ctx.onnx"); val tailF = File(base.path + ".tail.onnx")
         val headF = File(base.path + ".head.onnx"); val dataF = File(base.path + ".head.onnx.data")
         fun bad(why: String, e: Throwable? = null): Rm? {
-            if (e != null) L.e("骁龙 NPU 音高：$why", e) else L.w("骁龙 NPU 音高：$why")
+            if (e != null) L.e("骁龙 NPU 音高$tag：$why", e) else L.w("骁龙 NPU 音高$tag：$why")
             runCatching { meta.writeText(org.json.JSONObject().put("ok", false).put("why", why + (e?.message?.take(160)?.let { "：$it" } ?: "")).put("soc", soc).toString()) }
             return null
         }
@@ -261,7 +261,7 @@ object QnnRmvpe {
         if (!graphFile.isFile || graphFile.length() == 0L) {
             val t0 = System.nanoTime()
             val nNodes = try { writeHead(src, t, headF, dataF) } catch (e: Throwable) { headF.delete(); dataF.delete(); return bad("写图失败", e) }
-            L.i("骁龙 ${if (backend.isGpu) "GPU" else "NPU"} 音高：已写出 ${headF.name}（$nNodes 个节点，权重 ${dataF.length() shr 20} MB，${(System.nanoTime() - t0) / 1_000_000}ms）")
+            L.i("骁龙 ${if (backend.isGpu) "GPU" else "NPU"} 音高$tag：已写出 ${headF.name}（$nNodes 个节点，权重 ${dataF.length() shr 20} MB，${(System.nanoTime() - t0) / 1_000_000}ms）")
             if (!backend.isGpu) {
                 val tmp = File(ctx.path + ".tmp"); tmp.delete()
                 try { env.createSession(headF.absolutePath, opts(dir, tmp, backend = backend)).close() } catch (e: Throwable) {
@@ -289,14 +289,14 @@ object QnnRmvpe {
         } catch (e: Throwable) { rm.close(); return bad("试跑失败（$soc）${QnnHubert.qnnErrName(e.message).let { if (it.isEmpty()) "" else " $it" }}", e) }
         rm.desc = "骁龙 ${if (backend.isGpu) "GPU（QNN ${QnnPack.VERSION} GPU）" else "NPU（QNN ${QnnPack.VERSION} HTP）fp16"} · $soc · T=$t · " + (if (genMs > 0) "首次生成 ${genMs}ms" else "从缓存加载 ${loadMs}ms") +
             " · 单次（含 CPU 尾段）%.1fms".format(runMs)
-        L.i("骁龙 NPU 音高：${rm.desc}")
+        L.i("骁龙 NPU 音高$tag：${rm.desc}")
         if (mj == null) {
             val each = ArrayList<String>()
             val cos = try { mels.map { x -> cosine(ref(x), rm.run(x), frames).also { each += "%.4f".format(it) } }.average() }
                 catch (e: Throwable) { rm.close(); return bad("校验出错", e) }
             val ok = cos >= CHECK_COS
             val why = "与 CPU 版 salience 平均余弦 ${"%.4f".format(cos)}（${mels.size} 组 ${each.joinToString("/")}，阈值 $CHECK_COS）"
-            L.i("骁龙 NPU 音高校验：$why → ${if (ok) "通过" else "不通过"}")
+            L.i("骁龙 NPU 音高校验$tag：$why → ${if (ok) "通过" else "不通过"}")
             runCatching { meta.writeText(org.json.JSONObject().put("ok", ok).put("why", why).put("cos", cos).put("soc", soc).put("runMs", runMs).toString()) }
             if (!ok) { rm.close(); graphFile.delete(); dataF.delete(); return null }
         }

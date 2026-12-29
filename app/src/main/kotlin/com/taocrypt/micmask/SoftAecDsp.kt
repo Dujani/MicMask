@@ -318,7 +318,22 @@ object TrackClock {
  * - 每秒统计一次排队最小值，若整秒都比目标多出 [excessMs] 以上，接下来几帧少写（丢最旧的几毫秒），把排队拉回目标。
  * 返回值写进 [prefill]（要先写的静音样本数）和 [skip]（这一帧开头要丢掉的样本数）。
  */
-class MonQueue(private val sr: Int = 48000, val targetMs: Int = 40, private val excessMs: Int = 25, private val statSkipMs: Int = 300) {
+class MonQueue(private val sr: Int = 48000, initialMs: Int = 40, private val excessMs: Int = 25, private val statSkipMs: Int = 300,
+               /** 3.0.x 自适应目标：整秒没欠载连续 [calmSec] 秒降 [stepDownMs]（不低于 [minMs] 和本次学到的下限），欠载立刻升 [stepUpMs]（不高于 [maxMs]）
+                *  并把下限抬到「出事时的目标 + stepDownMs」，一次会话最多试探出几次欠载。关时行为与以前相同 */
+               private val adaptive: Boolean = false, private val minMs: Int = 20, private val maxMs: Int = 60,
+               private val calmSec: Int = 5, private val stepDownMs: Int = 5, private val stepUpMs: Int = 10) {
+    /** 运行时开关（回声消除开着时关：目标一变回声延迟就变，AEC3 要重估）；关掉时目标回到初值 */
+    var adaptOn = true
+        set(v) { if (field && !v) { targetMs = initial; calm = 0 }; field = v }
+    /** 当前目标排队（ms）；自适应时会变 */
+    var targetMs = initialMs; private set
+    private val initial = initialMs
+    private var floorMs = minMs
+    private var calm = 0
+    private var winUnder = false
+    /** 自适应调整次数（统计，调用方读后自行清零） */
+    var adaptUps = 0; var adaptDowns = 0
     var prefill = 0; private set
     var skip = 0; private set
     private var started = false
@@ -334,8 +349,22 @@ class MonQueue(private val sr: Int = 48000, val targetMs: Int = 40, private val 
     /** round16：播放头还没走时为了不堆积少写的样本数 */
     var waitTrimmed = 0L
     var qSum = 0L; var qN = 0; var qMin = Long.MAX_VALUE; var qMax = 0L
+    /**
+     * 播放头偏差（样本）：ph-0433（vivo V2329A 外放，实测）写端卡顿 100–200 ms 后，「已写 − 播放头」凭空多出 30–150 ms 且再也不回落，
+     * 轨道却在欠载（排队显示 189 ms，同时每秒欠载约 50 次）。旧逻辑把这段假排队当积压每秒削掉，削掉的量正好等于每秒少播的帧数。
+     * 欠载那一刻轨道是空的，之后真实排队不会超过上次 plan 以来写进轨道的量，多出来的就是偏差；只会往小里估，不会多减
+     */
+    var headBias = 0L; private set
+    /** 偏差修正次数（不随 [clearStats] 清零，换轨道时清） */
+    var biasFixes = 0; private set
+    /** 本条轨道累计削减的样本数（不随 [clearStats] 清零，换轨道时清；日志用） */
+    var trimmedTotal = 0L; private set
+    private var lastWritten = -1L
 
-    fun reset() { started = false; winMin = Long.MAX_VALUE; winN = 0; pendingSkip = 0; sinceStart = 0 }
+    fun reset() { started = false; winMin = Long.MAX_VALUE; winN = 0; pendingSkip = 0; sinceStart = 0; winUnder = false; calm = 0
+        headBias = 0; biasFixes = 0; trimmedTotal = 0; lastWritten = -1 }
+    /** 新会话 / 换输出设备：目标与学到的下限回到初值 */
+    fun resetAdaptive() { targetMs = initial; floorMs = minMs; calm = 0; winUnder = false }
     fun clearStats() { prefills = 0; prefillSamples = 0; trimmedSamples = 0; waitTrimmed = 0; qSum = 0; qN = 0; qMin = Long.MAX_VALUE; qMax = 0 }
 
     /**
@@ -344,9 +373,26 @@ class MonQueue(private val sr: Int = 48000, val targetMs: Int = 40, private val 
      * 等播放头一动排队就偏高、又被当成积压削掉。现在播放头没走时不预填，排队到目标就限量写；走了才预填并开始计时，
      * 开始后 [statSkipMs] 内的排队不计入统计、也不判断积压）
      */
-    fun plan(queued: Long, underran: Boolean, n: Int, hopsPerSec: Int = 100, headMoving: Boolean = true) {
+    fun plan(queued0: Long, underran: Boolean, n: Int, hopsPerSec: Int = 100, headMoving: Boolean = true,
+             /** [queued0] 里还没交给轨道的部分（MonitorOutput 自己的 FIFO，真实排队，不参与偏差修正） */
+             pending: Long = 0L,
+             /** 已写进轨道的累计样本数（与播放头同一计数；-1 = 不做偏差修正，行为与以前相同） */
+             written: Long = -1L) {
         prefill = 0; skip = 0
         val target = sr.toLong() * targetMs / 1000
+        var queued = queued0
+        if (queued0 >= 0 && written >= 0) {
+            val track = (queued0 - pending).coerceAtLeast(0L)
+            if (track < headBias) headBias = track
+            val since = if (lastWritten in 0..written) written - lastWritten else -1L
+            if (underran && started && since >= 0) {
+                val ex = track - headBias - since
+                if (ex > 0) { headBias += ex; biasFixes++ }
+            }
+            queued = track - headBias + pending
+        }
+        if (written >= 0) lastWritten = written
+        if (underran) pendingSkip = 0
         if (queued < 0) { if (!started) started = true; return }
         if (!started) {
             if (!headMoving) {
@@ -359,6 +405,13 @@ class MonQueue(private val sr: Int = 48000, val targetMs: Int = 40, private val 
         } else if (underran && queued < target / 2) {
             prefill = (target - queued).toInt()
         }
+        if (underran && started) {
+            winUnder = true
+            if (adaptive && adaptOn && targetMs < maxMs) {
+                floorMs = minOf(maxMs, maxOf(floorMs, targetMs + stepDownMs))
+                targetMs = minOf(maxMs, targetMs + stepUpMs); calm = 0; adaptUps++
+            }
+        }
         val counting = sinceStart >= statSkipMs * hopsPerSec / 1000
         if (sinceStart < Int.MAX_VALUE) sinceStart++
         if (counting) { qSum += queued; qN++; qMin = min(qMin, queued); qMax = max(qMax, queued) }
@@ -367,13 +420,24 @@ class MonQueue(private val sr: Int = 48000, val targetMs: Int = 40, private val 
         winMin = min(winMin, queued); winN++
         if (winN >= hopsPerSec) {
             val ex = winMin - target
-            if (ex > sr.toLong() * excessMs / 1000) pendingSkip = ex
+            val exMs = if (adaptive && adaptOn) minOf(excessMs, 15) else excessMs
+            // 这一秒里欠载过 = 排队实际见过底，没有积压可削（估计偏高时更不能削）
+            if (!winUnder && ex > sr.toLong() * exMs / 1000) pendingSkip = ex
+            if (adaptive && adaptOn) {
+                if (winUnder) calm = 0
+                else if (++calm >= calmSec) {
+                    calm = 0
+                    val nt = maxOf(floorMs, targetMs - stepDownMs)
+                    if (nt < targetMs) { targetMs = nt; adaptDowns++ }
+                }
+            }
+            winUnder = false
             winMin = Long.MAX_VALUE; winN = 0
         }
         if (pendingSkip > 0) {
             // 每帧最多丢 1/4 帧，分几帧丢完，避免一下子跳一大段
             val s = min(pendingSkip, (n / 4).toLong()).toInt()
-            skip = s; pendingSkip -= s; trimmedSamples += s
+            skip = s; pendingSkip -= s; trimmedSamples += s; trimmedTotal += s
         }
     }
 }

@@ -23,6 +23,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.TextView
 import com.taocrypt.micmask.inject.MicInjector
 import com.taocrypt.micmask.ui2.cardPresets
@@ -96,6 +97,8 @@ class LiveFloatService : Service() {
     /** 「音效包」小标题和上下间隔：音效包全部关闭（且没在放音效）时连同 sfxRow 一起隐藏，不留空白（2.1.1-alpha.27） */
     private val sfxHead = ArrayList<View>()
     private var lastSfxKey = ""
+    /** 模式行上次重建时的状态（#28：以前每秒 tick 都 removeAllViews 重建一遍） */
+    private var lastModeKey = ""
     private var lastPresetKey = ""
     private var lastStatT = 0L
 
@@ -172,7 +175,7 @@ class LiveFloatService : Service() {
         pers = personalizationAndroid(applicationContext, PersSection.FLOATING)
         ps = p.getFloat("lf_panel_scale", 0.85f).coerceIn(0.7f, 1.5f) * pers.config.compactionFactor()
         panelAlpha = p.getFloat("lf_panel_alpha", 1f).coerceIn(0.3f, 1f)
-        lastSfxKey = ""; lastPresetKey = ""; 
+        lastSfxKey = ""; lastPresetKey = ""; lastModeKey = ""; 
         p.unregisterOnSharedPreferenceChangeListener(prefL); p.registerOnSharedPreferenceChangeListener(prefL)
         getSharedPreferences("ui", 0).unregisterOnSharedPreferenceChangeListener(prefL)
         getSharedPreferences("ui", 0).registerOnSharedPreferenceChangeListener(prefL)
@@ -255,6 +258,7 @@ class LiveFloatService : Service() {
         }
         attachDrag(ball)
         wm.addView(root, lp)
+        OverlayShy.listen(shyL); OverlayShy.apply(wm, root, lp)
         peeked = false
         root?.post { place(false) }
         tick(); scheduleHide()
@@ -280,6 +284,23 @@ class LiveFloatService : Service() {
     private var bodyScroll: android.widget.ScrollView? = null
     /** 控制窗宽高（px）：宽默认 268dp，高 0 = 随内容 */
     private fun panelW() = Prefs.main(applicationContext).getInt("lf_panel_w", 268).let { minOf(dp(it), screen().first - dp(8)) }
+    /**
+     * #28 / @mnrval：没手动调过高度（随内容）时，内容高过屏幕 78% 就封顶，超出部分在面板里滚动，
+     * 不再整块伸出屏幕外、下面的按钮点不到。展开时和旋转后各检查一次。
+     */
+    private fun capAutoHeight() {
+        if (!::panel.isInitialized || Prefs.main(applicationContext).getInt("lf_panel_h", 0) > 0) return
+        val l = panel.layoutParams as? LinearLayout.LayoutParams ?: return
+        // 先放回随内容，量完再决定要不要封顶：内容变少、横屏转回竖屏后不会一直卡在上次封顶的高度
+        val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+        if (l.height != wrap) { l.height = wrap; panel.layoutParams = l; bodyScroll?.layoutParams = scrollLp(wrap) }
+        panel.post {
+            val maxH = (screen().second * 0.78f).toInt()
+            if (maxH > 0 && panel.height > maxH) { l.height = maxH; panel.layoutParams = l; bodyScroll?.layoutParams = scrollLp(maxH) }
+            place(false)
+        }
+    }
+
     private fun panelH() = Prefs.main(applicationContext).getInt("lf_panel_h", 0).let { if (it <= 0) ViewGroup.LayoutParams.WRAP_CONTENT else minOf(dp(it), screen().second - dp(80)) }
     private fun scrollLp(ph: Int) = if (ph == ViewGroup.LayoutParams.WRAP_CONTENT) LinearLayout.LayoutParams(-1, -2) else LinearLayout.LayoutParams(-1, 0, 1f)
 
@@ -478,7 +499,7 @@ class LiveFloatService : Service() {
         bodyScroll?.visibility = if (compact) View.GONE else View.VISIBLE
         panel.alpha = 0f; if (on) panel.animate().alpha(1f).setDuration(160).start()
         refresh(true)
-        root?.post { place(false) }
+        root?.post { if (on) capAutoHeight(); place(false) }
         scheduleHide()
     }
 
@@ -507,7 +528,7 @@ class LiveFloatService : Service() {
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
-        super.onConfigurationChanged(newConfig); root?.post { place(false) }
+        super.onConfigurationChanged(newConfig); root?.post { capAutoHeight(); place(false) }
     }
 
     // AI 变声时快速轮询输出状态，给色环上色
@@ -551,39 +572,41 @@ class LiveFloatService : Service() {
         // 性能：每秒一次
         val now = System.currentTimeMillis()
         if (force || now - lastStatT >= 900) { lastStatT = now; stat.text = statText() }
-        // 模式按钮
-        modeRow.removeAllViews()
+        // 模式按钮：只在相关状态变了才重建（#28 / @mnrval：以前每秒性能刷新都 removeAllViews 重建一遍，扰动面板布局）
         recRow.visibility = if (speaker) View.VISIBLE else View.GONE
-        // Fase12: TODAS las opciones siempre visibles (IA/Básico/Tarjeta),
-        // también sin Shizuku: Tarjeta avisa en vez de desaparecer.
-        MODES.forEachIndexed { i, n ->
-            val sel = st != null && mode == i
-            modeRow.addView(chip(n, if (sel) 0x55FF1F4D else 0x33FFFFFF, R1) {
-                // No. 48 (A25): los modos solo seleccionan; Iniciar es único.
-                if (vm == null) openApp() else vm.pickMode(i)
-            })
-        }
         if (speaker) paintRec(st)
-        run {
-            // 耳返（放在声卡后面）：只写「耳返」，颜色标识开关；戴耳机用，外放会啸叫
-            val mon = st?.liveMonitor == true
-            modeRow.addView(chip(tr("耳返"), if (mon) ACCENT_GREEN else 0x33FFFFFF, R1) { if (vm == null) openApp() else vm.requestLiveMonitor(!mon, fromFloat = true) })
-            // 降噪（通话录音源，带回声消除/降噪）：变声中切换会自动重启一次
-            val aec = st?.liveAec == true
-            modeRow.addView(chip(tr("降噪"), if (aec) ACCENT_GREEN else 0x33FFFFFF, R1) { if (vm == null) openApp() else vm.toggleLiveAecAnywhere() })
-            // round5：麦克风临时静音（只在注入变声中显示）：人声置零，音效包 / 本地音频照常送出；停止变声自动复位
-            run {
-                val muted = on && MicInjector.liveOn && MicInjector.micMuted
-                modeRow.addView(chip(if (muted) tr("已静音") else tr("静音"), if (muted) MUTE_RED else 0x33FFFFFF, R1) {
-                    if (on && MicInjector.liveOn) toggleMute()
-                    else android.widget.Toast.makeText(applicationContext, tr("界面：Inicia el cambio de voz para silenciar"), android.widget.Toast.LENGTH_SHORT).show()
+        val modeKey = "$mode|$on|$speaker|${System.identityHashCode(vm)}|${st != null}|${st?.liveMonitor}|${st?.liveAec}|" +
+            "${on && MicInjector.liveOn}|${on && MicInjector.liveOn && MicInjector.micMuted}|${st?.aiPostFx}|" +
+            "${runCatching { com.taocrypt.micmask.inject.MicInjector.shizukuGranted() }.getOrDefault(false)}|${tr("耳返")}|${pers.config}"
+        if (force || modeKey != lastModeKey) {
+            lastModeKey = modeKey
+            modeRow.removeAllViews()
+            // Fase12: TODAS las opciones siempre visibles (IA/Básico/Tarjeta),
+            // también sin Shizuku: Tarjeta avisa en vez de desaparecer.
+            MODES.forEachIndexed { i, n ->
+                val sel = st != null && mode == i
+                modeRow.addView(chip(n, if (sel) 0x55FF1F4D else 0x33FFFFFF, R1) {
+                    // No. 48 (A25): los modos solo seleccionan; Iniciar es único.
+                    if (vm == null) openApp() else vm.pickMode(i)
                 })
             }
-            // after-211：AI 模式下「后期」按钮，点一下在 后期（无）→ 普通 → 声卡 之间循环，变声中即时生效
-            if (mode == 0) {
-                val pf = st?.aiPostFx ?: 0
-                val name = if (pf == com.taocrypt.micmask.AiPostFx.CARD) tr("声卡") else if (pf == com.taocrypt.micmask.AiPostFx.NORMAL) tr("普通") else tr("后期")
-                modeRow.addView(chip(name, if (pf != 0) ACCENT else 0x33FFFFFF, R1) { if (vm == null) openApp() else vm.toggleAiPostFx() })
+            run {
+                val mon = st?.liveMonitor == true
+                modeRow.addView(chip(tr("耳返"), if (mon) ACCENT_GREEN else 0x33FFFFFF, R1) { if (vm == null) openApp() else vm.requestLiveMonitor(!mon, fromFloat = true) })
+                val aec = st?.liveAec == true
+                modeRow.addView(chip(tr("降噪"), if (aec) ACCENT_GREEN else 0x33FFFFFF, R1) { if (vm == null) openApp() else vm.toggleLiveAecAnywhere() })
+                run {
+                    val muted = on && MicInjector.liveOn && MicInjector.micMuted
+                    modeRow.addView(chip(if (muted) tr("已静音") else tr("静音"), if (muted) MUTE_RED else 0x33FFFFFF, R1) {
+                        if (on && MicInjector.liveOn) toggleMute()
+                        else android.widget.Toast.makeText(applicationContext, tr("界面：Inicia el cambio de voz para silenciar"), android.widget.Toast.LENGTH_SHORT).show()
+                    })
+                }
+                if (mode == 0) {
+                    val pf = st?.aiPostFx ?: 0
+                    val name = if (pf == com.taocrypt.micmask.AiPostFx.CARD) tr("声卡") else if (pf == com.taocrypt.micmask.AiPostFx.NORMAL) tr("普通") else tr("后期")
+                    modeRow.addView(chip(name, if (pf != 0) ACCENT else 0x33FFFFFF, R1) { if (vm == null) openApp() else vm.toggleAiPostFx() })
+                }
             }
         }
         fitDefaultWidth()
@@ -678,12 +701,14 @@ class LiveFloatService : Service() {
     private fun rebuildSfx(vm: MainViewModel?, st: UiState?) {
         sfxScrolls.forEach { (k, v) -> sfxScrollX[k] = v.scrollX }
         val y = bodyScroll?.scrollY ?: 0
-        sfxRow.removeAllViews(); sfxChips.clear(); sfxScrolls.clear(); sfxStop = null
+        sfxRow.removeAllViews(); sfxChips.clear(); sfxScrolls.clear(); sfxStop = null; seekRow = null
         sfxHead.forEach { it.visibility = View.VISIBLE }; sfxRow.visibility = View.VISIBLE
         if (vm == null || st == null) return
         if (st.sounds.isEmpty()) sfxRow.addView(chip(tr("去 App 导入素材"), 0x33FFFFFF) { openApp() })
-        val stopWrap = LinearLayout(this).apply { setPadding(0, sdp(2), 0, sdp(2)); visibility = View.GONE
-            addView(chip(tr("■ 停止音效"), 0xFFE5484D.toInt()) { vm()?.stopSound() }) }
+        // 本地音频进度条和「停止音效」同一行：左边停止按钮，右边进度条 + 时间，不多占一行
+        val stopWrap = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, sdp(2), 0, sdp(2)); visibility = View.GONE
+            addView(chip(tr("■ 停止音效"), 0xFFE5484D.toInt()) { vm()?.stopSound() })
+            addView(buildSeekRow(), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)) }
         sfxStop = stopWrap; sfxRow.addView(stopWrap)
         // 按分组展示：每组一个小标题 + 一行横向滚动
         st.sounds.groupBy { it.pack }.forEach { (pack, list) ->
@@ -702,6 +727,49 @@ class LiveFloatService : Service() {
         bodyScroll?.let { b -> b.post { b.scrollTo(0, y) } }
     }
 
+    /**
+     * 2.1.4-alpha.18：本地音频播放进度条，只在放本地音频时出现在「停止音效」右边（同一行），可以拖动跳转。
+     * 进度每 250 ms 按实际播放位置刷新（拖动中不刷）。
+     */
+    private var seekRow: LinearLayout? = null
+    private lateinit var seekBar: SeekBar
+    private lateinit var seekTime: TextView
+    private var seekDragging = false
+    private var seekTickOn = false
+    private val seekTick = object : Runnable { override fun run() {
+        seekTickOn = false
+        val st = vm()?.state?.value
+        if (!expanded || seekRow?.visibility != View.VISIBLE || st?.sfxPlaying == null) return
+        if (!seekDragging) vm()?.sfxProgress()?.let { r ->
+            seekBar.max = maxOf(1, r[1]); seekBar.progress = r[0].coerceIn(0, r[1])
+            seekTime.text = "${mmss(r[0])} / ${mmss(r[1])}"
+        }
+        seekTickOn = true; h.postDelayed(this, 250)
+    } }
+    private fun mmss(samples: Int): String { val sec = samples / SoundBoard.SR; return "%d:%02d".format(sec / 60, sec % 60) }
+    private fun buildSeekRow(): LinearLayout {
+        seekTime = TextView(this).apply { setTextColor(0xFFAAAAAA.toInt()); textSize = 10f * ps; typeface = Typeface.MONOSPACE; text = "0:00 / 0:00" }
+        seekBar = SeekBar(this).apply {
+            max = 1000
+            progressTintList = android.content.res.ColorStateList.valueOf(ACCENT)
+            thumbTintList = android.content.res.ColorStateList.valueOf(ACCENT)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x55FFFFFF)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar, v: Int, fromUser: Boolean) { if (fromUser) seekTime.text = "${mmss(v)} / ${mmss(sb.max)}" }
+                override fun onStartTrackingTouch(sb: SeekBar) { seekDragging = true; cancelHide() }
+                override fun onStopTrackingTouch(sb: SeekBar) {
+                    seekDragging = false
+                    if (sb.max > 1) vm()?.sfxSeekTo(sb.progress.toFloat() / sb.max)
+                    scheduleHide()
+                }
+            })
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE
+            addView(seekBar, LinearLayout.LayoutParams(0, dp(32), 1f)); addView(seekTime)
+        }.also { seekRow = it }
+    }
+
     private fun paintSfx(st: UiState?) {
         val playing = st?.sfxPlaying
         sfxChips.forEach { (id, p) ->
@@ -710,6 +778,15 @@ class LiveFloatService : Service() {
             if (c.text.toString() != t) { c.text = t; c.background = round(strokeFor(if (on) ACCENT else 0x33FFFFFF), R2) }
         }
         sfxStop?.visibility = if (playing != null) View.VISIBLE else View.GONE
+        // 本地音频才显示进度条（预设音效都很短）
+        val local = playing != null && st?.sounds?.firstOrNull { it.id == playing }?.pack == SoundBoard.PACK_LOCAL
+        seekRow?.let { r ->
+            if ((r.visibility == View.VISIBLE) != local) {
+                r.visibility = if (local) View.VISIBLE else View.GONE
+                if (local) { seekBar.progress = 0; seekTime.text = "0:00 / 0:00" }
+            }
+            if (local && !seekTickOn) { seekTickOn = true; h.post(seekTick) }
+        }
         if (st != null) {
             // 音效包全部关闭：整栏（小标题 + 间隔 + 内容）隐藏；开任一包或正在放音效时恢复显示
             val hide = false
@@ -798,13 +875,16 @@ class LiveFloatService : Service() {
         val rss = ss?.rssMb?.takeIf { it > 0 }?.let { "${it}M" } ?: "—"
         // 一行显示：段内不断行（不换行空格），宽度不够时才在段与段之间换行
         val segs = mutableListOf("CPU $cpu", temp, tr("内存 %.1f/%.1fG").format(avail / 1024f, total / 1024f) + if (mi.lowMemory) " ⚠" else "")
-        if (ss != null) { segs += tr("进程 {0}", rss); segs += tr("断流 {0}", ss.underruns) } else segs += tr("未开始变声")
+        if (ss != null) { segs += tr("进程 {0}", rss); segs += if (ss.devUnderruns < 0) tr("断流 {0}", ss.underruns) else tr("断流 应用 {0} / 设备 {1}", ss.underruns, ss.devUnderruns) } else segs += tr("未开始变声")
         // 每段内部用不换行空格 + 词连接符（U+2060）粘住，只在段与段之间换行，避免「进/程624M」这种拆字
         return segs.joinToString("  ") { seg -> seg.replace(' ', '\u00A0').toList().joinToString("\u2060") }
     }
 
+    private val shyL: () -> Unit = { if (root != null) OverlayShy.apply(wm, root, lp) }
+
     private fun remove() {
-        h.removeCallbacksAndMessages(null)
+        OverlayShy.unlisten(shyL)
+        h.removeCallbacksAndMessages(null); seekTickOn = false
         root?.let { runCatching { wm.removeViewImmediate(it) } }
         root = null; running = false
         LiveService.refresh(applicationContext)

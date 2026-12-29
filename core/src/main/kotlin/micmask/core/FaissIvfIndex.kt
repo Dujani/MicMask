@@ -128,7 +128,18 @@ class FaissIvfIndex private constructor(
      * numpy 的 `big_npy[ix]` 在 ix=-1 时会取最后一行，这里保持一致。
      * @return 混合后的特征 (T, d)
      */
-    fun mix(feats: Array<FloatArray>, indexRate: Float, k: Int = 8): Array<FloatArray> {
+    fun mix(feats: Array<FloatArray>, indexRate: Float, k: Int = 8): Array<FloatArray> = mixImpl(feats, k) { indexRate }
+
+    /**
+     * 同 [mix]，但每帧用自己的混合比例 [rates]（长度 ≥ feats.size；见 [TransientIndex]）。
+     * 所有比例相同时与 [mix] 逐位一致。
+     */
+    fun mix(feats: Array<FloatArray>, rates: FloatArray, k: Int = 8): Array<FloatArray> {
+        require(rates.size >= feats.size) { "rates 长度不足" }
+        return mixImpl(feats, k) { rates[it] }
+    }
+
+    private inline fun mixImpl(feats: Array<FloatArray>, k: Int, rateOf: (Int) -> Float): Array<FloatArray> {
         val t = feats.size
         val out = Array(t) { FloatArray(d) }
         val w = FloatArray(k)
@@ -153,8 +164,44 @@ class FaissIvfIndex private constructor(
             }
             val src = feats[f]
             val dst = out[f]
+            val indexRate = rateOf(f)
             for (j in 0 until d) dst[j] = blended[j] * indexRate + (1f - indexRate) * src[j]
         }
+        return out
+    }
+
+    /**
+     * 阶段 B4：so-vits-svc 4.1 的特征检索（inference/infer_tool.py get_unit_f0，读码）与 RVC 同一算法：
+     * 每帧 nprobe=1、k=8，权重 (1/score)²，加权平均后与原特征按 [rate] 混合；不同的是 SVC 在对齐到合成帧率之后做。
+     * 输入输出都是展平的 [t·d]（SVC 管线的布局），各帧独立，按 [threads] 个线程分帧并行。返回新数组，不改 [c]。
+     */
+    fun mixFlat(c: FloatArray, t: Int, rate: Float, threads: Int = 1, k: Int = 8): FloatArray {
+        require(c.size >= t * d) { "特征长度不符" }
+        val out = FloatArray(t * d)
+        fun range(a: Int, b: Int) {
+            val q = FloatArray(d); val w = DoubleArray(k); val blended = FloatArray(d)
+            for (f in a until b) {
+                System.arraycopy(c, f * d, q, 0, d)
+                val r = search(q, k)
+                var wsum = 0.0
+                for (i in 0 until k) { val inv = 1.0 / max(r.distances[i], 1e-12f).toDouble(); w[i] = (inv * inv).toFloat().toDouble(); wsum += w[i] }
+                java.util.Arrays.fill(blended, 0f)
+                for (i in 0 until k) {
+                    val wi = (w[i] / wsum).toFloat()
+                    if (wi == 0f) continue
+                    val vOff = (if (r.indices[i] < 0) ntotal - 1 else r.indices[i]) * d
+                    for (j in 0 until d) blended[j] += vectors[vOff + j] * wi
+                }
+                val o = f * d
+                for (j in 0 until d) out[o + j] = blended[j] * rate + (1f - rate) * q[j]
+            }
+        }
+        val n = threads.coerceIn(1, 16).coerceAtMost(maxOf(1, t / 64))
+        if (n <= 1) { range(0, t); return out }
+        val err = java.util.concurrent.atomic.AtomicReference<Throwable?>()
+        val ths = (0 until n).map { i -> Thread({ runCatching { range(t * i / n, t * (i + 1) / n) }.onFailure { err.compareAndSet(null, it) } }, "svc-index-$i").also { it.start() } }
+        ths.forEach { it.join() }
+        err.get()?.let { throw it }
         return out
     }
 

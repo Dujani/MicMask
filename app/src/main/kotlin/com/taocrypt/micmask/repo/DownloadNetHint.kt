@@ -1,7 +1,7 @@
 package com.taocrypt.micmask.repo
 
 /**
- * 下载慢 / 中断时弹一次网络说明（dl-net-hint）。模型、音色、TTS、FCPE、声纹、NPU 组件下载入口调 [begin]，
+ * 下载慢 / 中断时弹一次网络说明（dl-net-hint）。模型、音色、TTS、FCPE、AstraF0、声纹、NPU 组件下载入口调 [begin]，
  * 读数据时调 [bytes]，分片重试调 [retry]，失败时调 [failed]；同一次下载（两次 begin 之间）最多弹一次。
  * 全部 runCatching：JVM 单测里调到也不会因 Android 存根崩。
  */
@@ -36,20 +36,26 @@ object DownloadNetHint {
      * 原：弹窗按下载入口给去腾讯频道「素材分享」的搜索 tag（round6 定入口；round7 按用户 12-15 新 tag 体系分基础 / 音色）：
      * #音效包；#RVC基础模型（hubert_dyn8.onnx、rmvpe_q8.onnx、FCPE fcpe_q8.onnx）/ #RVC音色模型（AI 变声、文件变声共用）；
      * #MeanVC2基础模型（实时套装、说话人编码器）/ #MeanVC2音色模型（提取好的声纹音色）；#GPT-SoVITS基础模型 / #GPT-SoVITS音色模型。
-     * [TOPIC_MODEL] / [TOPIC_FILE] / [TOPIC_TTS] 是「入口」，还不知道缺的是基础还是音色时两个 tag 都列；下载过程中由 [item] 记下正在下的文件，
+     * [TOPIC_MODEL] / [TOPIC_TTS] 是「入口」，还不知道缺的是基础还是音色时两个 tag 都列；下载过程中由 [item] 记下正在下的文件，
      * 弹窗时用 [refine] 换成具体的基础 / 音色 tag。区分不了入口（反馈分流、声纹模型、NPU 组件等）→ [TOPIC_GENERIC] 列出全部对应关系。
      */
     const val TOPIC_GENERIC = 0
     const val TOPIC_MV2 = 1
     const val TOPIC_SFX = 2
     const val TOPIC_MODEL = 3
-    const val TOPIC_FILE = 4
+    // 4 原是文件变声「亚托莉句级」模型下载入口（TOPIC_FILE），句级已移除（阶段 B5），编号不复用
     const val TOPIC_TTS = 5
     const val TOPIC_RVC_BASE = 6
     const val TOPIC_RVC_VOICE = 7
     const val TOPIC_TTS_BASE = 8
     const val TOPIC_TTS_VOICE = 9
     const val TOPIC_FCPE = 10
+    /** 阶段 B12：文件变声的人声分离模型 nvs-m-v1（阶段 B13 起打开资源页 #vocal-sep 卡片） */
+    const val TOPIC_VOCALSEP = 11
+    /** AstraF0 音高模型 astraf0_fp32.onnx（实时 / 文件变声「音高算法」选 AstraF0 时下载；打开资源页 RVC 基础模型卡片） */
+    const val TOPIC_ASTRAF0 = 12
+    /** test6（用户 12-28）：高质量档人声分离模型 nvs-p-v5（同样打开资源页 #vocal-sep：标准 / 高质量两个压缩包在同一个网盘链接里），弹窗说明写高质量档 */
+    const val TOPIC_VOCALSEP_HQ = 13
 
     /** round7：按正在下载的文件把入口细化成基础 / 音色 tag，规则见 [DownloadTopic.refine]（纯逻辑，单测 DownloadTopicTest） */
     fun refine(entry: Int, item: String): Int = DownloadTopic.refine(entry, item)
@@ -72,15 +78,15 @@ object DownloadNetHint {
             session().failed = true
             // Si el aviso de lentitud ya salió, reabrirlo ahora como fallo para poder reanudar.
             if (cur?.shown == true) { cur?.shown = false }
-            fire(session(), "下载失败 ${e?.javaClass?.simpleName}"); true
+            fire(session(), "网络问题，下载失败（${DownloadNetRules.netCauseName(e) ?: e?.javaClass?.simpleName}）"); true
         }
     }.getOrDefault(false)
 
-    /** round6（第 9 项）：文件变声句级模型 / TTS 模型下载失败但不是网络问题（如仓库里没有、校验失败）：弹「模型下载失败」并按入口 [t] 给官网资源下载页的说明（round8） */
+    /** round6（第 9 项）：TTS 等模型下载失败但不是网络问题（如仓库里没有、校验失败）：弹「模型下载失败」并按入口 [t] 给官网资源下载页的说明（round8） */
     val failMsg = androidx.compose.runtime.mutableStateOf("")
     fun modelFail(msg: String, t0: Int = TOPIC_GENERIC) = runCatching {
         val t = refine(t0, cur?.item ?: "")
-        runCatching { com.taocrypt.micmask.L.i("下载网络提示：模型下载失败（非网络，tag 类别 $t），提示去官网资源下载页：$msg") }
+        runCatching { com.taocrypt.micmask.L.i("下载网络提示：非网络问题 → 弹「模型下载失败」（入口=${DownloadNetRules.topicName(t)}，topic $t），提示去官网资源下载页：$msg") }
         cur?.shown = true; cur?.failed = true
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             importKind.value = 0; noRepo.value = false; noOfficial.value = false; proceed = null; topic.value = t
@@ -123,7 +129,7 @@ object DownloadNetHint {
         if (s.shown) return
         s.shown = true
         val t = refine(pendTopic, s.item)
-        runCatching { com.taocrypt.micmask.L.i("下载网络提示：$why（tag 类别 $t）") }
+        runCatching { com.taocrypt.micmask.L.i("下载网络提示：$why → 弹「下载慢或中断？」（入口=${DownloadNetRules.topicName(t)}，topic $t）") }
         runCatching { android.os.Handler(android.os.Looper.getMainLooper()).post {
             importKind.value = 0; noRepo.value = false; noOfficial.value = false; proceed = null; topic.value = t; failMsg.value = ""; show.value = true
         } }

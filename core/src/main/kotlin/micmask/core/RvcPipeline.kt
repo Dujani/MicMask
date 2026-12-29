@@ -29,6 +29,25 @@ data class RvcConfig(
     val seed: Long = 1234L,
     /** 记录中间产物（逐级对齐验证用），正式运行请关掉 */
     val captureDebug: Boolean = false,
+    /** 输出峰值归一化到 0.95（默认，与以前相同）；文件变声分段拼接时关掉，由调用方整段统一归一化，避免段与段音量跳变 */
+    val normalize: Boolean = true,
+    /**
+     * F0 后处理（[F0Cleanup]：置信度门控 + ≤30 ms 短断层桥接 + 孤立八度跳变清理）。
+     * 文件变声默认关，保持与官方 RVC 输出一致；实时默认开（LiveRvc.f0Cleanup）
+     */
+    val f0Cleanup: Boolean = false,
+    /**
+     * 检索按瞬态自适应（[TransientIndex]，「辅音少用检索」）：字头 / 擦音 / 突变帧的检索比例降到最低 25%。
+     * 默认关，保持与官方 RVC 一致
+     */
+    val indexTransient: Boolean = false,
+    /** HuBERT 50→100 Hz 线性插值上采样（[PhoneUpsample.linearUp2]）；默认 false = 最近邻，与官方 RVC 一致 */
+    val linearUpsample: Boolean = false,
+    /**
+     * 清辅音保护增强（[Protect.unvoicedWeights]）：清音权重 = max(f0 = 0, 擦音强度)，且清浊判定用 F0 后处理之前的 f0
+     * （F0 后处理只改音高）。protect < 0.5 才起作用；默认关，与官方 RVC 一致
+     */
+    val protectFric: Boolean = false,
 )
 
 /**
@@ -55,6 +74,10 @@ class RvcPipeline(
 
     /** 分阶段耗时（毫秒），用于性能归因 */
     val timings = LinkedHashMap<String, Long>()
+
+    /** 上次 [convert] 的 F0 后处理统计（[RvcConfig.f0Cleanup] 关时为 null） */
+    var lastF0Stats: F0Cleanup.Stats? = null
+        private set
 
     /** net_g 的固定块长（帧），来自模型输入的静态维度 */
     val blockFrames: Int by lazy {
@@ -123,7 +146,9 @@ class RvcPipeline(
         if (index != null && cfg.indexRate > 0f) {
             onProgress("音色检索", 0.25f)
             t = System.nanoTime()
-            cur = index.mix(cur, cfg.indexRate, cfg.topK)
+            cur = if (cfg.indexTransient)
+                index.mix(cur, TransientIndex.rates(TransientIndex.hubertRowWeights(audio16k, cur.size), cfg.indexRate), cfg.topK)
+            else index.mix(cur, cfg.indexRate, cfg.topK)
             timings["index"] = (System.nanoTime() - t) / 1_000_000
             if (cap) debug["feat_after_index"] = flatten(cur)
         }
@@ -131,8 +156,9 @@ class RvcPipeline(
         val feats0 = if (cfg.protect < 0.5f) feats else null
 
         // ---------- 3. 最近邻上采样 x2 ----------
-        cur = Rmvpe.nearestUp2(cur)
-        val up = if (feats0 != null) Rmvpe.nearestUp2(feats0) else null
+        val up2: (Array<FloatArray>) -> Array<FloatArray> = if (cfg.linearUpsample) PhoneUpsample::linearUp2 else Rmvpe::nearestUp2
+        cur = up2(cur)
+        val up = if (feats0 != null) up2(feats0) else null
         if (cap) {
             debug["feat_interp"] = flatten(cur)
             if (up != null) debug["feat0_interp"] = flatten(up)
@@ -143,7 +169,14 @@ class RvcPipeline(
         t = System.nanoTime()
         val mel = Mel.logMel(audio16k)
         val tMel = System.nanoTime()
-        val f0 = runRmvpeModel(mel, audio16k.size, cap)
+        val conf = if (cfg.f0Cleanup) FloatArray(mel[0].size) else null
+        val f0 = runRmvpeModel(mel, audio16k.size, cap, conf)
+        // 清辅音保护增强：清浊判定用 F0 后处理之前的 f0
+        val f0Voicing = if (cfg.protectFric && feats0 != null) (if (cfg.f0Cleanup) f0.copyOf() else f0) else null
+        if (cfg.f0Cleanup) {
+            if (cap) debug["f0_raw"] = f0.copyOf()
+            lastF0Stats = F0Cleanup.wholeFile(f0, conf)
+        } else lastF0Stats = null
         val tRmvpe = System.nanoTime()
         timings["mel"] = (tMel - t) / 1_000_000
         timings["rmvpe"] = (tRmvpe - tMel) / 1_000_000
@@ -156,9 +189,14 @@ class RvcPipeline(
         val tf = minOf(cur.size, f0.size)
         val finalFeats: Array<FloatArray>
         if (up != null) {
+            val w = if (f0Voicing != null) {
+                val u = Protect.unvoicedWeights(FloatArray(tf) { f0Voicing[minOf(it, f0Voicing.size - 1)] },
+                    Protect.fricativeWeights(audio16k, tf, first = 0))
+                val p = cfg.protect
+                FloatArray(tf) { 1f - u[it] * (1f - p) }
+            } else FloatArray(tf) { if (pitchf[it] > 0f) 1f else cfg.protect }
             finalFeats = Array(tf) { i ->
-                val voiced = f0[i] > 0f
-                val wi = if (voiced) 1f else cfg.protect
+                val wi = w[i]
                 val a = cur[i]; val b = up[i]
                 FloatArray(a.size) { j -> a[j] * wi + b[j] * (1f - wi) }
             }
@@ -205,7 +243,7 @@ class RvcPipeline(
         }
     }
 
-    private fun runRmvpeModel(mel: Array<FloatArray>, audioLen: Int, cap: Boolean): FloatArray {
+    private fun runRmvpeModel(mel: Array<FloatArray>, audioLen: Int, cap: Boolean, conf: FloatArray? = null): FloatArray {
         val nMels = mel.size
         val frames = mel[0].size
         val (flat, totalFrames) = Rmvpe.padMel(mel)
@@ -221,7 +259,7 @@ class RvcPipeline(
                 val all = FloatArray(totalFrames * d)
                 outT.floatBuffer.get(all)
                 if (cap) debug["rmvpe_hidden"] = all.copyOf(frames * d)
-                return Rmvpe.decode(all, frames, d)
+                return Rmvpe.decode(all, frames, d, conf = conf)
             }
         }
     }
@@ -364,8 +402,10 @@ class RvcPipeline(
             val a = abs(v)
             if (a > maxAbs) maxAbs = a
         }
-        val gain = 0.95f / maxAbs
-        for (i in 0 until total) out[i] *= gain
+        if (cfg.normalize) {
+            val gain = 0.95f / maxAbs
+            for (i in 0 until total) out[i] *= gain
+        }
         return out
     }
 

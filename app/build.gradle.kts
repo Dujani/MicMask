@@ -19,17 +19,17 @@ android {
         applicationId = if (project.hasProperty("pruebas42")) "com.taocrypt.micmask.pruebas42" else "com.taocrypt.micmask"
         minSdk = 26
         targetSdk = 34
-        versionCode = 267
-        versionName = "2.1.4-alpha.13-es.62"
+        versionCode = 268
+        versionName = "2.1.4-alpha.13-es.63"
         // Beacon 后台（公告 / 推荐位 / 匿名统计 / 反馈）：CI 从 Secrets 注入，源码与本地构建为空 → SDK 关闭
         fun env(k: String) = (System.getenv(k) ?: "").replace("\\", "").replace("\"", "")
         buildConfigField("String", "BEACON_URL", "\"${env("BEACON_URL")}\"")
         buildConfigField("String", "BEACON_APP_ID", "\"${env("BEACON_APP_ID")}\"")
         buildConfigField("String", "BEACON_KEY", "\"${env("BEACON_KEY")}\"")
-        // 构建标识（CI 提交 + 运行号；本地构建为 local）：App 连上注入进程时比对，同 versionCode 的测试包升级后也能认出旧注入进程并重启它
+        // 构建标识（CI 提交 + 运行号；本地构建为 local+构建时间秒，同 versionCode 的本地测试包互相升级也会重启旧注入进程）：App 连上注入进程时比对，同 versionCode 的测试包升级后也能认出旧注入进程并重启它
         buildConfigField("boolean", "PRUEBAS42", if (project.hasProperty("pruebas42")) "true" else "false")
         manifestPlaceholders["appLabel"] = if (project.hasProperty("pruebas42")) "MicMask Pruebas No. 42" else "MicMask"
-        buildConfigField("String", "BUILD_STAMP", "\"${env("GITHUB_SHA").take(12).ifEmpty { "local" }}-${env("GITHUB_RUN_ID")}\"")
+        buildConfigField("String", "BUILD_STAMP", "\"${env("GITHUB_SHA").take(12).ifEmpty { "local" + (System.currentTimeMillis() / 1000) }}-${env("GITHUB_RUN_ID")}\"")
         ndk {
             // 只出 arm64-v8a（ONNX Runtime 与原生声码器 libmicmask_vocoder.so）
             // No. 30: -PvisualCi añade x86_64 solo para el emulador efímero de CI visual; la APK publicada sigue arm64.
@@ -86,7 +86,7 @@ android {
 
     buildFeatures {
         compose = true
-        // 调试通路（AUTORUN 自动跑）依赖 BuildConfig.DEBUG
+        // 调试通路（TTS 无人值守等）依赖 BuildConfig.DEBUG
         buildConfig = true
     }
 
@@ -163,16 +163,26 @@ dependencies {
     // 用户需要 NPU 时在 App 内同意许可后从官方 Maven 仓库按需下载（QnnPack.kt）。
     implementation("com.microsoft.onnxruntime:onnxruntime-android-qnn:1.29.0") { exclude(group = "com.qualcomm.qti") }
 
-    // 软件回声消除（WebRTC AEC3，可选功能默认关）：Kotlin/JNI 绑定，钉死非滚动版本。
-    // 注意 README 写的 cn.enaium.webrtc:webrtc-aec3-kmp 坐标不存在；AAR 带 4 个 ABI 的 .so，上面 abiFilters 只留 arm64-v8a，
+    // 人声分离高质量档（nvs-p-v5，3.0.2 测试中）：ExecuTorch Android 运行时直接跑 NeriPlayer 发布的原版 .pte（XNNPACK，CPU）。
+    // Maven Central 官方 AAR（BSD-3-Clause），版本钉 1.5.1：与 .pte（头 ET12）导出 / 上游 NeriPlayer CPU 运行时（nvs-runtime-executorch-1.5.1）/
+    // 评估用的 Python executorch 同一版本。带 arm64-v8a、x86_64 两个 libexecutorch.so，abiFilters 只留 arm64-v8a；
+    // 依赖 fbjni 0.7.0（libfbjni.so + libc++_shared.so，Apache-2.0）与 SoLoader nativeloader 0.10.5（Apache-2.0）。模型权重不进 APK。许可见 NOTICE.md
+    implementation("org.pytorch:executorch-android:1.5.1")
+
+    // 软件回声消除（WebRTC AEC3，可选功能默认关）：Kotlin/JNI 绑定。3.0.x 换到 groupId cn.enaium.webrtc 的 1.0.4-rolling.pRJneQThJ
+    // （修了 32/48 kHz 分频带，上游提交 b493670；Maven 上这个坐标目前只有这一个版本，钉死它）；旧坐标 cn.enaium.webrtc.aec3:1.0.3 不分频带。
+    // AAR 带 4 个 ABI 的 .so，上面 abiFilters 只留 arm64-v8a，
     // 发布的 .so 带调试段（约 12 MB），靠 CI 装了 NDK 时 AGP 的 strip 降到约 1.5 MB。许可见 NOTICE.md
-    implementation("cn.enaium.webrtc.aec3:webrtc-aec3-kmp-android:1.0.3")
+    implementation("cn.enaium.webrtc:webrtc-aec3-kmp-android:1.0.4-rolling.pRJneQThJ")
 
     // 天玑 NPU 声码器（2.1.4-alpha.7 起，测试中）：LiteRT CompiledModel + Google Maven 的联发科 NPU 运行时
     // （libLiteRtDispatch_MediaTek / libLiteRtCompilerPlugin_MediaTek，Apache-2.0；NeuronAdapter 用手机系统自带的，不随包）。
     // 版本与 perftest-1.3 实测一致（K70 至尊版 MT6989 / 2506BPN68G MT6991 都跑通）。flatbuffers-java 用来在手机上直接写 .tflite。
     implementation("com.google.ai.edge.litert:litert:2.4.2")
     implementation("com.google.ai.edge.litert:litert-npu-runtime-mediatek:2.4.2")
+    // fb-crash-2240：WorkManager 由 LiteRT（ai-delivery → asset-delivery）间接带进来，MicMask 自己不用。显式依赖同版本 2.9.1，
+    // 只为让 MicMaskApp 实现 Configuration.Provider（清单里去掉了启动自动初始化，改按需初始化 + 只记日志的初始化异常处理）
+    implementation("androidx.work:work-runtime:2.9.1")
     implementation("com.google.flatbuffers:flatbuffers-java:24.3.25")
     // 传音 MicMask 自有协议的 Opus 编解码：Concentus（libopus 纯 Java 移植，BSD-3-Clause），电脑版共用
     implementation("io.github.jaredmdobson:concentus:1.0.2")
