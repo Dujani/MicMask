@@ -25,8 +25,8 @@ import org.json.JSONArray
  * No. 62: la base oficial integrada se registra en [INTEGRATED_BASE]
  * porque el versionName del fork sigue siendo 2.1.4-alpha.13-es.NN y
  * comparar la oficial contra la instalada avisaba como nueva una base
- * ya integrada. No. 63: base integrada v3.0.2-alpha.2; esa y anteriores
- * nunca avisan; solo avisa una oficial mayor (v3.0.2-alpha.3+),
+ * ya integrada. No. 64: base integrada v3.0.2-alpha.4; esa y anteriores
+ * nunca avisan; solo avisa una oficial mayor (v3.0.2-alpha.5+),
  * aunque sea la primera vez. No repite una ya vista («Ver cambios») ni
  * una pospuesta en esta sesión («Más tarde»). Mismos disparadores que el
  * fork: al abrir, a los 2 s, cada 3 min, al cambiar de pantalla y al
@@ -40,9 +40,9 @@ import org.json.JSONArray
 object UpstreamNotice {
 
     const val REPO = "https://github.com/Taocrypt/MicMask"
-    /** Base oficial ya integrada en este fork (No. 63: v3.0.2-alpha.2).
+    /** Base oficial ya integrada en este fork (No. 64: v3.0.2-alpha.4).
      *  El aviso del original solo sale si publica una mayor que esta. */
-    const val INTEGRATED_BASE = "v3.0.2-alpha.2"
+    const val INTEGRATED_BASE = "v3.0.2-alpha.4"
     const val RELEASES_ATOM = "$REPO/releases.atom"
     private const val API_LIST = "https://api.github.com/repos/Taocrypt/MicMask/releases?per_page=20"
     private const val PREF_SEEN = "upstream_seen_tag"
@@ -57,10 +57,10 @@ object UpstreamNotice {
 
     /**
      * Decisión pura (pruebas JVM): avisar solo si la oficial es mayor que
-     * la base integrada ([base], v3.0.2-alpha.2 desde la No. 63) y mayor que la
+     * la base integrada ([base], v3.0.2-alpha.4 desde la No. 64) y mayor que la
      * instalada, aunque nunca se hubiera visto ninguna (primera vez), y no
      * repetir la ya vista ni la pospuesta en esta sesión. Si ya se vio una
-     * mayor, una menor no vuelve a avisar. v3.0.2-alpha.2 o anterior: nunca,
+     * mayor, una menor no vuelve a avisar. v3.0.2-alpha.4 o anterior: nunca,
      * porque ya viene dentro del fork aunque el versionName diga
      * alpha.13-es.NN.
      */

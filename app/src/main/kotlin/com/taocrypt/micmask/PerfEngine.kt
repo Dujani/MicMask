@@ -18,9 +18,17 @@ enum class ComputeMode(val v: Int) {
 
     companion object {
         fun of(v: Int): ComputeMode = entries.firstOrNull { it.v == v } ?: AUTO
-        /** Bits 32/64 del entero tuneVoc que viaja al proceso inyector. */
-        fun pack(voc: Int, mode: ComputeMode): Int = (voc and 31) or (mode.v shl 5)
-        fun unpack(voc: Int): ComputeMode = of((voc shr 5) and 3)
+        /**
+         * Bits 128/256 del entero tuneVoc que viaja al proceso inyector.
+         * No.64: antes 32/64, pero 32 es ASTRA_FLAG y 64 es HUB_NOFUSE_FLAG
+         * del original; con el empaquetado anterior AstraF0 se perdía al
+         * viajar y el modo se leía mal. Ahora se conservan los bits 0..127
+         * (vocoder, HuBERT, FCPE, NEON, AstraF0, sin fusión) y el modo va
+         * en 128/256. tuneVoc no se guarda en preferencias: solo viaja entre
+         * procesos de la misma versión, sin compatibilidad que mantener.
+         */
+        fun pack(voc: Int, mode: ComputeMode): Int = (voc and 127) or (mode.v shl 7)
+        fun unpack(voc: Int): ComputeMode = of((voc shr 7) and 3)
     }
 }
 

@@ -355,6 +355,8 @@ class MicMaskApp : Application(), androidx.work.Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        // feat/qnn-shim：QNN 垫片随 APK 原生库解包在这里（QnnShim 从这里复制到 QNN 加载目录）
+        runCatching { QnnShim.nativeDir = applicationInfo.nativeLibraryDir }
         if (!BeaconHub.isMainProcess(this)) return
         // fb-crash-2240：no_backup 下 WorkManager 数据库不可读 → 删掉重建；删不掉首页提示
         runCatching { WorkDbGuard.run(this) }

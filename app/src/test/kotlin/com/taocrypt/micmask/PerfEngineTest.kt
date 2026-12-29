@@ -24,10 +24,15 @@ class PerfEngineTest {
 
     @Test fun computeModePacking() {
         for (m in ComputeMode.entries) {
-            val packed = ComputeMode.pack(2 or 4 or 8 or 16, m)
+            // No.64: 32=AstraF0 y 64=HuBERT sin fusión deben sobrevivir al
+            // empaquetado del modo (antes el modo ocupaba 32/64 y los pisaba)
+            val packed = ComputeMode.pack(2 or 4 or 8 or 16 or 32 or 64, m)
             assertEquals(m, ComputeMode.unpack(packed))
             assertEquals(2, packed and 3)
             assertTrue(packed and 4 != 0 && packed and 8 != 0 && packed and 16 != 0)
+            assertTrue(packed and 32 != 0 && packed and 64 != 0)
+            assertEquals(LiveRvc.F0_ASTRA, LiveRvc.f0KindOf(packed))
+            assertTrue(packed and LiveRvc.HUB_NOFUSE_FLAG != 0)
         }
         assertEquals(ComputeMode.AUTO, ComputeMode.of(99))
     }

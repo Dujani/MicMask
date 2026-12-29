@@ -34,10 +34,10 @@ class ModelCatalogUpstreamTest {
     }
 
     @Test fun upstreamNoticeDecision() {
-        // No. 63: avisa si la oficial es mayor que la base integrada v3.0.2-alpha.2 y que la instalada
+        // No. 64: avisa si la oficial es mayor que la base integrada v3.0.2-alpha.4 y que la instalada
         // aunque sea la primera vez (antes se registraba la base sin avisar
         // y la alpha.14 quedó vista sin diálogo).
-        val instalada = "2.1.4-alpha.13-es.63"
+        val instalada = "2.1.4-alpha.13-es.64"
         assertTrue(UpstreamNotice.shouldShow("v3.1.0", null, instalada))
         assertTrue(UpstreamNotice.shouldShow("v3.1.0", "", instalada))
         assertFalse(UpstreamNotice.shouldShow("v3.1.0", "v3.1.0", instalada))  // ya vista

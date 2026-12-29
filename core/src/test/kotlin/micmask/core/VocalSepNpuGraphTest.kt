@@ -109,7 +109,11 @@ class VocalSepNpuGraphTest {
         val outs = rm.model.nodes.flatMap { it.outputs }; assertEquals(outs.size, outs.toSet().size)
         // rest 只在指定了 only 时有意义；全原生
         assertTrue(VocalSepNpuGraph.Variant(VocalSepNpuGraph.Gelu.NATIVE, setOf("mask")).isNative)
-        assertEquals(VocalSepNpuGraph.Gelu.AS_SPLIT, VocalSepNpuGraph.DEFAULT.gelu); assertEquals("as-mask", VocalSepNpuGraph.DEFAULT.tag)
+        assertEquals(VocalSepNpuGraph.Gelu.SIG5, VocalSepNpuGraph.DEFAULT.gelu); assertEquals("s5-mask", VocalSepNpuGraph.DEFAULT.tag)
+        assertEquals("as-mask", VocalSepNpuGraph.FALLBACK.tag)
+        assertEquals("s5-mask_g161", VocalSepNpuGraph.QNN_PRIMARY.tag); assertEquals("16=1", VocalSepNpuGraph.QNN_PRIMARY.cfg)
+        assertEquals("as-mask", VocalSepNpuGraph.QNN_FALLBACK.tag); assertEquals(null, VocalSepNpuGraph.QNN_FALLBACK.cfg)
+        assertEquals("", VocalSepNpuGraph.cfgTag(null)); assertEquals("_g150-161", VocalSepNpuGraph.cfgTag("15=0, 16=1"))
         assertEquals("as", VocalSepNpuGraph.MTK_DEFAULT.tag)
         assertEquals(listOf("n", "as-mask", "as", "t"), VocalSepNpuGraph.DIAG.map { it.tag })
     }

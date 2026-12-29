@@ -264,6 +264,8 @@ class LiveRvc(private val open0: (String) -> Any?) {
         /** MeanVC2 高频补全下发值（TX_LIVE_TUNE）的日志名 */
         fun bweModeLabel(m: Int) = when (m) { 0 -> "关"; 1 -> "自动"; 2 -> "LavaSR"; 3 -> "NovaSR"; else -> "未下发（旧版 App）" }
         const val FUSED_NEON_FLAG = 16
+        /** feat/qnn-shim：「HuBERT NPU 关激活融合」实验开关（setVocoder 的值再加 64）：HuBERT 首次编译 QNN 时经垫片加 HTP 图配置 15=0（[QnnShim]） */
+        const val HUB_NOFUSE_FLAG = 64
         val NETG_FILES = ModelStore.LIVE_NETG_ALL
         const val SR = 48000
         const val T = 100                 // 流式窗口帧数（10 ms/帧）
@@ -443,6 +445,14 @@ class LiveRvc(private val open0: (String) -> Any?) {
     private var backendTrial: RvcScheduleTrial? = RvcScheduleTrial()
     @Volatile private var useResidentOrt = false
     private val affinity = CpuPin()
+    /** r303 方案二 P0：推理两段线程（CpuPin.stageTids）当前在哪个核上，形如「1234@cpu6/1240@cpu7」；没有在跑的为空 */
+    fun stageCpus(): String = affinity.stageTids.joinToString("/") { tid ->
+        "$tid@cpu" + com.taocrypt.micmask.inject.CpuGroup.lastCpu(runCatching { java.io.File("/proc/self/task/$tid/stat").readText() }.getOrNull())
+    }
+    /** r303：加载时的允许核数（CpuPin 布局，变了只记日志、不重绑） */
+    fun pinAllowed(): List<Int> = affinity.layout.allowed
+    /** r303b 第 5 项：当前测速配置记录的测速时允许核数（没有测速配置 / 旧配置没记录 → null） */
+    fun profileCalCpus(): Int? = profile?.calCpus?.size
     @Volatile private var profile: RvcProfile? = null
     @Volatile private var measuredStartRejected = false
     private var quick: RvcQuick? = null
@@ -576,7 +586,20 @@ class LiveRvc(private val open0: (String) -> Any?) {
 
     private fun effThreads() {
         baseSerial = false
-        profile?.let { effF = it.featThreads; effS = it.synThreads; serial = it.serial; return }
+        profile?.let {
+            effF = it.featThreads; effS = it.synThreads; serial = it.serial
+            // r303 方案二：允许核比全部核少一半以上（推理进程落在受限 cpuset）时按允许核截断测速配置的线程数
+            val allowed = CpuPin.topology().allowed.size
+            val all = com.taocrypt.micmask.inject.CpuGroup.parseCpus(runCatching { java.io.File("/sys/devices/system/cpu/possible").readText() }.getOrNull())?.size
+                ?: Runtime.getRuntime().availableProcessors()
+            // r303b 第 5 项：和测速时的允许核数比（旧配置没有记录 → 全部核数）
+            val ref = com.taocrypt.micmask.inject.CpuGroup.refCount(it.calCpus?.size, all)
+            com.taocrypt.micmask.inject.CpuGroup.truncThreads(effF, effS, serial, allowed, ref)?.let { (f, sy) ->
+                L.w("线程：允许核只有 $allowed 个（测速时 ${it.calCpus?.size?.toString() ?: "未记录，按全部 $all"} 个，推理进程 cpuset 受限），测速配置 $effF/$effS${if (serial) " 串行" else " 并行"} 截断为 $f/$sy")
+                effF = f; effS = sy
+            }
+            return
+        }
         effF = featThreads; effS = synThreads; serial = false
         if (pinCores.isNotEmpty()) {
             val n = pinCores.size
@@ -653,7 +676,7 @@ class LiveRvc(private val open0: (String) -> Any?) {
     @Volatile var pinBig = true
     /** 声码器：0=自动（本机实测选最快：ORT 整图 / NEON fp16 / NPU）1=ORT 整图 2=NEON fp16（支持就用）3=骁龙 NPU（可用就用） */
     @Volatile var vocoder = 0; private set
-    /** Fase 21: selector CPU/GPU/NPU/Automático (bits 32/64 de tuneVoc). Manda sobre el ajuste histórico del vocoder si no es AUTO. */
+    /** Fase 21: selector CPU/GPU/NPU/Automático (bits 128/256 de tuneVoc, No.64). Manda sobre el ajuste histórico del vocoder si no es AUTO. */
     @Volatile var computeMode: ComputeMode = ComputeMode.AUTO; private set
     /** Fase 21: opciones de latencia extrema empaquetadas + protección de calidad (llegan por readTune). */
     @Volatile var perfOptionsPacked: Int = LatencyOptions.pack(emptyMap())
@@ -675,8 +698,17 @@ class LiveRvc(private val open0: (String) -> Any?) {
         val hubNpu = v and 4 != 0
         val fused = rvcCanUseNeon(backend) && (v and FUSED_NEON_FLAG) != 0
         val mode = ComputeMode.unpack(v)
-        val changed = backend != vocoder || hubNpu != hubWant || fused != fusedNeon || mode != computeMode
+        val noFuse = v and HUB_NOFUSE_FLAG != 0
+        // 关激活融合只在 HuBERT 用 NPU 时有意义：开关变了且 HuBERT 用 NPU 才重新加载。
+        // Fork No.64: en modo GPU el HuBERT no va por HTP, el shim no aplica.
+        val hubHtp = mode == ComputeMode.NPU || (mode == ComputeMode.AUTO && hubNpu)
+        val changed = backend != vocoder || hubNpu != hubWant || fused != fusedNeon || mode != computeMode || (hubHtp && noFuse != QnnShim.hubNoFuse)
         vocoder = backend; hubWant = hubNpu; fusedNeon = fused; computeMode = mode
+        // 进程级开关（QnnShim.hubNoFuse）只在这次要 HuBERT 上 NPU 时跟着改：别的调用（如只用 ORT 的临时引擎）不带这一位，不能把它清掉
+        if (hubHtp) {
+            if (noFuse != QnnShim.hubNoFuse) L.i("HuBERT NPU 关激活融合（实验）→ ${if (noFuse) "开" else "关"}")
+            QnnShim.hubNoFuse = noFuse
+        }
         // 8 = FCPE_FLAG 音高用 FCPE，32 = ASTRA_FLAG 音高用 AstraF0。只换音高会话（后台加载、在特征线程上换），不重载 HuBERT / 合成器
         setPitchKind(f0KindOf(v))
         return changed

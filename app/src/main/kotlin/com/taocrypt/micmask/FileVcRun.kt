@@ -898,11 +898,23 @@ internal class FileVcRunner(private val ctx: Context) : java.io.Closeable {
         val want = if (dim == 256) "feat9" else "feat"
         if (want !in cpu.outputNames) return null to "CPU（CPU HuBERT 没有 $want 输出）"
         val arch = QnnPack.deviceArch() ?: return null to "CPU（不是支持的骁龙芯片）"
-        val meta = File(hubF.parentFile, hubF.name.removeSuffix(".onnx") + ".filevc_hubL${QnnHubLong.T}_${dim}_${arch}_${QnnPack.VERSION}.json")
-        val mj = if (meta.isFile) runCatching { org.json.JSONObject(meta.readText()) }.getOrNull() else null
+        // feat/qnn-shim：「HuBERT NPU 关激活融合」开着且垫片就绪 → 带 HTP 图配置编译，缓存与结论名带 _g150；带配置编译失败改用原样
+        var cfg = QnnHubLong.cfgNow(dir, hubF, dim)
+        if (QnnHubLong.genFailed(hubF, dim, cfg)) { L.w("文件变声 SVC：NPU HuBERT 整段图带图配置 $cfg 上次编译失败，改用原样"); cfg = null }
+        fun metaOf(c: String?) = File(hubF.parentFile, hubF.name.removeSuffix(".onnx") + ".filevc_hubL${QnnHubLong.T}_${dim}_${arch}_${QnnPack.VERSION}${QnnShim.tag(c)}.json")
+        var meta = metaOf(cfg)
+        var mj = if (meta.isFile) runCatching { org.json.JSONObject(meta.readText()) }.getOrNull() else null
         if (mj?.optBoolean("ok", true) == false) return null to "CPU（这台机器上次文件模式 NPU HuBERT 校验不通过：${mj.optString("why")}；删除 ${meta.name} 可重试）"
         val t0 = System.currentTimeMillis()
-        val op = QnnHubLong.open(env, dir, hubF, dim, cpuOpts, onStage, checkCancel) ?: return null to "CPU（NPU HuBERT 整段图不可用，见上面「骁龙 NPU HuBERT 整段图」行）"
+        var op0 = QnnHubLong.open(env, dir, hubF, dim, cpuOpts, onStage, checkCancel, cfg)
+        if (op0 == null && QnnHubLong.genFailed(hubF, dim, cfg)) {
+            L.w("文件变声 SVC：NPU HuBERT 整段图带图配置 $cfg 编译失败，改用原样")
+            cfg = null; meta = metaOf(null)
+            mj = if (meta.isFile) runCatching { org.json.JSONObject(meta.readText()) }.getOrNull() else null
+            if (mj?.optBoolean("ok", true) == false) return null to "CPU（这台机器上次文件模式 NPU HuBERT 校验不通过：${mj.optString("why")}；删除 ${meta.name} 可重试）"
+            op0 = QnnHubLong.open(env, dir, hubF, dim, cpuOpts, onStage, checkCancel, null)
+        }
+        val op = op0 ?: return null to "CPU（NPU HuBERT 整段图不可用，见上面「骁龙 NPU HuBERT 整段图」行）"
         if (mj == null) {
             onStage(tr("校验 NPU 结果"))
             val r = runCatching {
@@ -917,7 +929,7 @@ internal class FileVcRunner(private val ctx: Context) : java.io.Closeable {
             }
             val c = r.getOrElse { e -> op.close(); L.e("文件变声 SVC：NPU HuBERT 整段图校验出错", e); return null to "CPU（整段图校验出错：${e.message?.take(80)}）" }
             val ok = c.mean >= FILE_HUB_COS
-            val why = "整段图（T=${QnnHubLong.T}）对 CPU 整段逐帧余弦 ${c.desc()}，门槛 $FILE_HUB_COS"
+            val why = "整段图（T=${QnnHubLong.T}）对 CPU 整段逐帧余弦 ${c.desc()}，门槛 $FILE_HUB_COS${c.snr?.let { "，SNR %.1f dB".format(it) } ?: ""}，关激活融合 ${if (cfg != null) "开" else "关"}"
             L.i("文件变声 SVC：NPU HuBERT 校验：$why，结论：${if (ok) "通过" else "不通过，改用 CPU"}")
             runCatching { meta.writeText(org.json.JSONObject().put("ok", ok).put("why", why).put("cos", c.mean).put("min", c.min).put("worst", c.worstDesc()).put("soc", QnnPack.deviceSoc() ?: "?").toString()) }
             if (!ok) { op.close(); return null to "CPU（NPU HuBERT 整段图校验不通过：平均余弦 ${"%.4f".format(c.mean)}）" }
