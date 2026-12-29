@@ -23,9 +23,11 @@ import org.json.JSONArray
  * quedó «vista» sin diálogo.
  *
  * No. 62: la base oficial integrada se registra en [INTEGRATED_BASE]
- * porque el versionName del fork sigue siendo 2.1.4-alpha.13-es.NN y
+ * porque el versionName del fork seguía siendo 2.1.4-alpha.13-es.NN y
  * comparar la oficial contra la instalada avisaba como nueva una base
- * ya integrada. No. 64: base integrada v3.0.2-alpha.4; esa y anteriores
+ * ya integrada. No. 64: base integrada v3.0.2-alpha.4; No. 65: el
+ * versionName visible del fork pasa a 3.0.2-alpha.4-es.65, la misma
+ * base oficial que trae dentro más la numeración del fork; esa y anteriores
  * nunca avisan; solo avisa una oficial mayor (v3.0.2-alpha.5+),
  * aunque sea la primera vez. No repite una ya vista («Ver cambios») ni
  * una pospuesta en esta sesión («Más tarde»). Mismos disparadores que el
@@ -61,8 +63,8 @@ object UpstreamNotice {
      * instalada, aunque nunca se hubiera visto ninguna (primera vez), y no
      * repetir la ya vista ni la pospuesta en esta sesión. Si ya se vio una
      * mayor, una menor no vuelve a avisar. v3.0.2-alpha.4 o anterior: nunca,
-     * porque ya viene dentro del fork aunque el versionName diga
-     * alpha.13-es.NN.
+     * porque ya viene dentro del fork y el versionName
+     * 3.0.2-alpha.4-es.65 ya lo declara.
      */
     fun shouldShow(tag: String, seen: String?, installed: String, later: String? = null,
                    base: String = INTEGRATED_BASE): Boolean {

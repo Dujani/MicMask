@@ -1,7 +1,7 @@
 # Manual de uso de MicMask
-<!-- manual-rev: 2026120233 -->
+<!-- manual-rev: 2026120234 -->
 
-> Manual completo en español del fork 2.1.4-alpha.13-es.64 (No. 64, base oficial v3.0.2-alpha.4 integrada), incluido en la APK: en la app se lee en «Ajustes → Otros → Tutorial de uso», con buscador insensible a mayúsculas y acentos, y en español nunca se sustituye por una versión de red.
+> Manual completo en español del fork 3.0.2-alpha.4-es.65 (No. 65, base oficial v3.0.2-alpha.4 integrada), incluido en la APK: en la app se lee en «Ajustes → Otros → Tutorial de uso», con buscador insensible a mayúsculas y acentos, y en español nunca se sustituye por una versión de red.
 > La fuente que se empaqueta en la APK es `docs/manual.es.md`; `docs/manual-es.md` recoge las secciones del fork en el repositorio. Al editar las secciones del fork, hay que aplicar el mismo cambio en ambos archivos y subir el número `manual-rev` de esta cabecera.
 
 ## Índice

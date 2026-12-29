@@ -7,7 +7,7 @@ name: Visual CI
 # mapas de diferencias e informe.
 on:
   push:
-    branches: [fase64-v302alpha4]
+    branches: [fase65-version-302alpha4]
   workflow_dispatch:
 
 permissions:
