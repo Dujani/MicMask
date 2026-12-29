@@ -1225,7 +1225,7 @@ private fun AiAdvanced(vm: MainViewModel, st: UiState) {
     Row(Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(8.dp)).clickable { open = !open }.padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(tr("高级"), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-        val custom = st.aiGate != com.taocrypt.micmask.LiveRvc.GATE_DB || (!mv2 && (st.aiTier != 0 || st.aiFeatTh != 3 || st.aiSynTh != 4 || vm.aiVocoder() != 0 || vm.aiHubNpu() || !vm.aiF0Clean() || vm.aiOnsetBoost() != 0 || vm.aiIndexTransient() || vm.aiLinearPhone() || vm.aiProtectFric() ||
+        val custom = st.aiGate != com.taocrypt.micmask.LiveRvc.GATE_DB || (!mv2 && (st.aiTier != 0 || st.aiFeatTh != 3 || st.aiSynTh != 4 || vm.aiVocoder() != 0 || vm.aiHubNpu() || vm.aiHubNoFuse() || !vm.aiF0Clean() || vm.aiOnsetBoost() != 0 || vm.aiIndexTransient() || vm.aiLinearPhone() || vm.aiProtectFric() ||
             vm.indexCap() != com.taocrypt.micmask.IndexConvert.CAP_DEFAULT || vm.aiSchedCustom()))
         if (!open && custom) Text(tr("已自定义  "), fontSize = 13.sp, color = MiuixTheme.colorScheme.primary)
         Text(if (open) tr("收起") else tr("展开"), fontSize = 13.sp, color = Summary)
@@ -1463,6 +1463,10 @@ private fun AiAdvanced(vm: MainViewModel, st: UiState) {
         SwitchPreference(checked = hubNpu, onCheckedChange = { hubNpu = it; vm.setAiHubNpu(it); vm.commitAiTune() }, title = tr("HuBERT / 音高用 NPU"),
             summary = if (!npuHave) tr("还没下载 NPU 组件，先用 CPU")
                 else tr("内容特征（HuBERT）和音高（RMVPE 卷积部分）交给骁龙 NPU（测试中）；首次使用要在手机上生成并编译模型，约 10–40 秒，另占约 400 MB 存储；明显比 CPU 慢或校验不通过会自动留在 CPU"))
+        // feat/qnn-shim：实验开关（默认关），只影响 HuBERT 的骁龙 QNN 会话；首次编译时经垫片加 HTP 图配置，缓存另起名
+        var hubNoFuse by remember(st.liveBench, vm.aiResetGen.intValue) { mutableStateOf(vm.aiHubNoFuse()) }
+        SwitchPreference(checked = hubNoFuse, onCheckedChange = { hubNoFuse = it; vm.setAiHubNoFuse(it); vm.commitAiTune() }, title = tr("HuBERT NPU 关激活融合（实验）"),
+            summary = tr("只影响 HuBERT 的骁龙 NPU（实时和文件变声）：编译时关掉卷积与激活的融合，可能更准、可能更慢；开关后首次使用要重新编译，结果写进日志。默认关"))
         NpuPack(vm, npuArch, npuHave) { npuHave = it }
     } else if (mtkNpu) {
         SwitchPreference(checked = hubNpu, onCheckedChange = { hubNpu = it; vm.setAiHubNpu(it); vm.commitAiTune() }, title = tr("HuBERT / 音高用 NPU"),
@@ -1579,6 +1583,7 @@ private fun aiCustomNames(vm: MainViewModel, st: UiState, mv2: Boolean): List<St
     if (!mv2 && st.aiSynTh != 4) add(tr("合成线程"))
     if (!mv2 && vm.aiVocoder() != 0) add(tr("声码器"))
     if (!mv2 && vm.aiHubNpu()) add(tr("HuBERT / 音高用 NPU"))
+    if (!mv2 && vm.aiHubNoFuse()) add(tr("HuBERT NPU 关激活融合（实验）"))
     if (!mv2 && vm.aiOnsetBoost() != 0) add(tr("咬字增强"))
     if (!mv2 && !vm.aiF0Clean()) add(tr("音高后处理"))
     if (!mv2 && vm.aiIndexTransient()) add(tr("辅音少用检索"))

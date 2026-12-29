@@ -538,6 +538,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         calEpochCleanup()
+        // feat/qnn-shim：文件变声 HuBERT（App 进程）的「关激活融合」实验开关；注入进程由 setVocoder 的位带过去
+        QnnShim.hubNoFuse = prefs.getBoolean("ai_hub_nofuse", false)
         // 外部数据目录存在但写不进（属主错乱）：每次启动记一行日志，提示只给一次
         Thread({ runCatching { ExtDirCheck.onAppStart(ctx)?.let { msg ->
             // 直接弹系统长 Toast（不走 state.toast：初始化期间别处整体 copy 状态可能把它覆盖掉，而提示只给一次）
@@ -1392,7 +1394,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) { VocalSepNpuDiag.run(ctx, maskCpu) }
     }
     /** test9：诊断入口要不要出现（读结论文件，界面在转换结束后重算） */
-    fun sepNpuDiagAvailable(): Boolean = VocalSepNpuDiag.available(ctx)
+    fun sepNpuDiagAvailable(): Boolean = VocalSepNpuDiag.available(ctx, sepNpuDiagForce())
+    /** feat/qnn-shim（真机测试用临时入口）：长按「分离用 NPU」开关切换，校验通过的手机也显示诊断入口（pref vsep_diag_force，默认关） */
+    fun sepNpuCheckFailed(): Boolean = VocalSepNpu.checkFailed(ctx)
+    fun sepNpuDiagForce(): Boolean = prefs.getBoolean("vsep_diag_force", false)
+    fun toggleSepNpuDiagForce(): Boolean {
+        val on = !sepNpuDiagForce()
+        prefs.edit().putBoolean("vsep_diag_force", on).apply()
+        L.i("UI 文件变声：长按「分离用 NPU」→ 强制显示 NPU 分离精度诊断入口 ${if (on) "开" else "关"}（临时测试入口）")
+        return on
+    }
     fun sepNpuDiagCancel() = VocalSepNpuDiag.cancel()
     fun setFileSepNpu(v: Boolean) {
         prefs.edit().putBoolean(FileVcModels.PREF_NPU_SEP, v).apply()
@@ -3621,13 +3632,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         com.taocrypt.micmask.inject.MicInjector.tuneVoc = aiTuneVoc()
         L.i("AI HuBERT NPU → $on")
     }
-    /** 发给推理引擎的值：声码器 0..3，HuBERT 上 NPU 再加 4，音高用 FCPE（且模型已下载）再加 8（LiveRvc.FCPE_FLAG），
+    /**
+     * feat/qnn-shim：「HuBERT NPU 关激活融合」实验开关（pref ai_hub_nofuse，默认关）。只影响 HuBERT 的骁龙 QNN 会话（实时与文件变声）：
+     * 首次编译时经垫片加 HTP 图配置 15=0（ADVANCED_ACTIVATION_FUSION=false），缓存另起名（_g150）。垫片不可用时照旧编译、日志说明
+     */
+    fun aiHubNoFuse(): Boolean = prefs.getBoolean("ai_hub_nofuse", false)
+    fun setAiHubNoFuse(on: Boolean) {
+        if (on == aiHubNoFuse()) return
+        prefs.edit().putBoolean("ai_hub_nofuse", on).apply()
+        QnnShim.hubNoFuse = on
+        com.taocrypt.micmask.inject.MicInjector.tuneVoc = aiTuneVoc()
+        L.i("AI HuBERT NPU 关激活融合（实验）→ $on")
+    }
+    /** 发给推理引擎的值：声码器 0..3，HuBERT 上 NPU 再加 4，关激活融合再加 64（LiveRvc.HUB_NOFUSE_FLAG），音高用 FCPE（且模型已下载）再加 8（LiveRvc.FCPE_FLAG），
      *  NEON 合并计算（PR #3，实验，默认关）再加 16（LiveRvc.FUSED_NEON_FLAG；PR 原用 8，与 FCPE 冲突，合并时改为 16），
      *  音高用 AstraF0（且模型已下载）再加 32（LiveRvc.ASTRA_FLAG） */
     fun aiTuneVoc(): Int {
         val vocoder = aiVocoder()
         val fused = aiFusedNeon() && rvcCanUseNeon(vocoder)
-        return vocoder or (if (aiHubNpu()) 4 else 0) or (if (aiF0Fcpe() && FcpeStore.ready(ctx)) LiveRvc.FCPE_FLAG else 0) or
+        return vocoder or (if (aiHubNpu()) 4 else 0) or (if (aiHubNoFuse()) LiveRvc.HUB_NOFUSE_FLAG else 0) or (if (aiF0Fcpe() && FcpeStore.ready(ctx)) LiveRvc.FCPE_FLAG else 0) or
             (if (aiF0Astra() && AstraF0Store.ready(ctx)) LiveRvc.ASTRA_FLAG else 0) or
             (if (fused) LiveRvc.FUSED_NEON_FLAG else 0)
     }
@@ -4618,7 +4641,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun resetAiTune(clearAllVoices: Boolean = false) {
         // 全局项
-        setAiTune(0, LiveRvc.GATE_DB, 3, 4); setAiVocoder(0); setAiHubNpu(false); setAiFusedNeon(false)
+        setAiTune(0, LiveRvc.GATE_DB, 3, 4); setAiVocoder(0); setAiHubNpu(false); setAiHubNoFuse(false); setAiFusedNeon(false)
         // alpha.31：调度诊断几项回到「自动 + 按平台默认」（清掉键，默认跟着调度路径走）
         prefs.edit().remove("ai_sched").remove("ai_backlog").remove("ai_adpf_tight").remove("ai_npu_grey_neon").apply()
         syncSched()

@@ -28,6 +28,11 @@ import java.nio.FloatBuffer
  * test6–test8 的逐段定位、QNN 选项组合、全部等长项去掉（真机已定位到 GELU / HTP Sigmoid，见 VocalSepNpuGraph）。
  * 诊断不读不写正常路径的结论文件、不动工作目录里的上下文 / 编译缓存（只可能多写一份 fold/npu_<变体>.onnx，和正常路径同名同内容），阈值不变；结果只进日志和弹窗。
  * 编译出的东西写 cacheDir/vsnpu-diag/，跑完删。诊断期间不能开始转换（MainViewModel 拦下）；放弃等待的编译线程记进 [VocalSepNpu.lingerAdd]。
+ *
+ * feat/qnn-shim（真机测试用）：骁龙再加 [SHIM] 四项——经 QNN 垫片（[QnnShim]）在首次编译时加 HTP 图配置：s5+高精度 Sigmoid（16=1）、
+ * 仅 mask 头 s5+高精度 Sigmoid、as-mask+高精度 Sigmoid、原生 Gelu+关高级激活融合（15=0）。垫片不可用时这几项记「失败（垫片不可用）」，
+ * 不会悄悄按不带配置的跑。每项日志多记 RTF（单窗 ÷ 窗步长 [WIN_SEC] 秒）。临时入口：长按「分离用 NPU」开关显示 / 隐藏诊断入口（[MainViewModel.sepNpuDiagForce]），
+ * 校验通过的手机也能跑。正常路径的默认变体（as-mask）与结论不受影响。
  */
 internal object VocalSepNpuDiag {
     private const val TAG = "NPU 分离精度诊断"
@@ -44,8 +49,25 @@ internal object VocalSepNpuDiag {
     /** 本机能不能跑（骁龙在 QNN 架构表里，或天玑 + Android 12） */
     fun supported(): Boolean = VocalSepNpu.supported()
 
-    /** 入口出现的条件：本机支持，且正常路径的 NPU 校验没通过（或诊断正在跑 / 刚跑完，让人能回去看结果） */
-    fun available(ctx: Context): Boolean = supported() && (progress.value != null || summary.value != null || VocalSepNpu.checkFailed(ctx))
+    /** 入口出现的条件：本机支持，且正常路径的 NPU 校验没通过（或诊断正在跑 / 刚跑完，让人能回去看结果）；[force] = 临时测试入口（长按开关打开） */
+    fun available(ctx: Context, force: Boolean = false): Boolean = supported() && (force || progress.value != null || summary.value != null || VocalSepNpu.checkFailed(ctx))
+
+    /** 一窗的步长（秒）：RTF = 单窗耗时 ÷ 它（相邻窗重叠 6%，每窗前进 [VocalSep.step] 个 44.1 kHz 样本，约 5.57 s） */
+    val WIN_SEC: Double = micmask.core.VocalSep.step().toDouble() / micmask.core.VocalSep.SR
+
+    /** feat/qnn-shim：骁龙经垫片加 HTP 图配置的诊断项（[cfg] = MM_QNN_GCFG） */
+    class ShimItem(val v: VocalSepNpuGraph.Variant, val cfg: String)
+    val SHIM = listOf(
+        ShimItem(VocalSepNpuGraph.Variant(VocalSepNpuGraph.Gelu.SIG5), QnnShim.CFG_HPSIG),
+        ShimItem(VocalSepNpuGraph.Variant(VocalSepNpuGraph.Gelu.SIG5, setOf("mask")), QnnShim.CFG_HPSIG),
+        ShimItem(VocalSepNpuGraph.Variant(VocalSepNpuGraph.Gelu.AS_SPLIT, setOf("mask")), QnnShim.CFG_HPSIG),
+        ShimItem(VocalSepNpuGraph.Variant(VocalSepNpuGraph.Gelu.NATIVE), QnnShim.CFG_NOFUSE),
+    )
+    private fun cfgLabel(cfg: String): String = when (cfg) {
+        QnnShim.CFG_HPSIG -> tr("高精度 Sigmoid")
+        QnnShim.CFG_NOFUSE -> tr("关激活融合")
+        else -> cfg
+    }
 
     /**
      * 预计时长。骁龙按 test8 真机（SM8650）：整图编译 41–62 秒 / 次，四种写法约 3.5–4 分钟；mask 留 CPU 切 7 段，多约 2 分钟。
@@ -53,8 +75,8 @@ internal object VocalSepNpuDiag {
      */
     fun estimate(maskCpu: Boolean): String = when {
         VocalSepNpu.mtk() -> tr("约 3–5 分钟（天玑未实测，以实际为准）")
-        maskCpu -> tr("约 5–7 分钟")
-        else -> tr("约 3–5 分钟")
+        maskCpu -> tr("约 9–12 分钟")
+        else -> tr("约 7–10 分钟")
     }
 
     private class Stop(msg: String) : Exception(msg)
@@ -117,11 +139,12 @@ internal object VocalSepNpuDiag {
         setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT); setIntraOpNumThreads(4); setInterOpNumThreads(1)
     }
 
-    private fun qnnOpts(qnnDir: File, fp16: String, fin: String, gen: File?) = OrtSession.SessionOptions().apply {
+    /** [cfg] 非空：首次编译经 QNN 垫片加 HTP 图配置（backend_path 指向垫片） */
+    private fun qnnOpts(qnnDir: File, fp16: String, fin: String, gen: File?, cfg: String? = null) = OrtSession.SessionOptions().apply {
         setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
         setIntraOpNumThreads(2); setInterOpNumThreads(1)
         addQnn(mapOf(
-            "backend_path" to File(qnnDir, "libQnnHtp.so").absolutePath,
+            "backend_path" to QnnShimUse.backend(qnnDir, cfg),
             "htp_performance_mode" to "burst",
             "enable_htp_fp16_precision" to fp16,
             "htp_graph_finalization_optimization_mode" to fin,
@@ -155,14 +178,16 @@ internal object VocalSepNpuDiag {
      * 放弃等待时原生编译线程留在后台：记进 [VocalSepNpu.lingerAdd]，它结束后删掉自己写的文件，然后抛 [Stop] 结束整个诊断。
      */
     private fun qnnRun(env: OrtEnvironment, qnnDir: File, tmp: File, label: String, model: ByteArray, fp16: String, fin: String, timeoutMs: Long,
-                       xs: List<Map<String, Out>>, outNames: List<String>, tick: (Long) -> Unit): Q {
+                       xs: List<Map<String, Out>>, outNames: List<String>, cfg: String? = null, tick: (Long) -> Unit): Q {
         val ctxF = File(tmp, "d${System.nanoTime()}.ctx.onnx")
+        // feat/qnn-shim：带图配置的项要求垫片就绪，否则直接算失败（不悄悄按不带配置的跑）
+        if (cfg != null && QnnShim.shimPath(qnnDir) == null) throw IllegalStateException("QNN 垫片不可用：${QnnShim.broken ?: "?"}")
         val r = NpuPrepGuard.await("vsnpu-diag", timeoutMs = timeoutMs, cancelled = { cancelReq }, onTick = tick,
             onLate = { res, ms ->
                 VocalSepNpu.lingerDone(); ctxF.delete()
                 L.i("$TAG：放弃等待的编译（$label）在开始后 ${ms / 1000} 秒${if (res.isSuccess) "完成" else "以失败结束：" + res.exceptionOrNull()?.message?.take(120)}，文件已删")
             }) {
-            qnnOpts(qnnDir, fp16, fin, ctxF).use { so -> env.createSession(model, so).close() }
+            QnnShimUse.compile(cfg, "$TAG $label 编译") { qnnOpts(qnnDir, fp16, fin, ctxF, cfg).use { so -> env.createSession(model, so).close() } }
             if (!ctxF.isFile || ctxF.length() == 0L) throw IllegalStateException("没生成 QNN 上下文文件")
         }
         val compileMs = when (r) {
@@ -177,7 +202,7 @@ internal object VocalSepNpuDiag {
         val sum = QnnHubert.ctxSummaryOf(ctxF)
         try {
             return qnnOpts(qnnDir, fp16, fin, null).use { so ->
-                env.createSession(ctxF.absolutePath, so).use { s ->
+                QnnShim.locked(null, "$TAG $label 加载") { env.createSession(ctxF.absolutePath, so) }.use { s ->
                     runOnce(env, s, xs.first(), outNames)
                     var best = Long.MAX_VALUE
                     val outs = xs.map { x -> val a = System.nanoTime(); val o = runOnce(env, s, x, outNames); best = minOf(best, (System.nanoTime() - a) / 1_000_000); o }
@@ -204,8 +229,9 @@ internal object VocalSepNpuDiag {
     private fun reportLine(refs: List<FloatArray>, label: String, outs: List<FloatArray>, compileMs: Long, runMs: Long, extra: String, tail: String, lines: MutableList<String>) {
         val ss = refs.indices.map { VocalSepNpuCheck.snrDb(refs[it], outs[it]) }
         val worst = if (ss.any { it.isNaN() }) Double.NaN else ss.min()
-        L.i("$TAG [GELU] $label：SNR ${db(worst)} dB（${ss.joinToString("/") { db(it) }}），编译 ${compileMs}ms，单窗 ${runMs}ms，$extra，${stat(refs[0], outs[0])}")
-        lines += tr("{0}：SNR {1} dB，单窗 {2} ms，编译 {3} 秒，{4}", label, db(worst), runMs, compileMs / 1000, tail)
+        val rtf = "%.3f".format(runMs / 1000.0 / WIN_SEC)
+        L.i("$TAG [GELU] $label：SNR ${db(worst)} dB（${ss.joinToString("/") { db(it) }}），编译 ${compileMs}ms，单窗 ${runMs}ms，RTF $rtf（窗步长 ${"%.2f".format(WIN_SEC)} s），$extra，${stat(refs[0], outs[0])}")
+        lines += tr("{0}：SNR {1} dB，单窗 {2} ms，RTF {3}，编译 {4} 秒，{5}", label, db(worst), runMs, rtf, compileMs / 1000, tail)
     }
 
     private fun failLine(label: String, e: Throwable, lines: MutableList<String>) {
@@ -247,7 +273,7 @@ internal object VocalSepNpuDiag {
         lines += tr("【骁龙 QNN HTP fp16】（整图，两组固定样本取最小 SNR，和原图 ORT CPU fp32 比，finalization={0}）", VocalSepQnn.FINALIZE)
         L.i("$TAG [GELU]：原折叠图 ${m0.nodes.size} 个节点、GELU ${VocalSepNpuGraph.gelus(m0).size} 处；HTP fp16=1 finalization=${VocalSepQnn.FINALIZE}；和原图整图 ORT CPU fp32 比，两组样本取最小")
         val variants = VocalSepNpuGraph.DIAG
-        val total = variants.size + if (maskCpu) 1 else 0
+        val total = variants.size + SHIM.size + if (maskCpu) 1 else 0
         for ((vi, v) in variants.withIndex()) {
             check()
             val label = variantLabel(v) + " [${v.tag}]"
@@ -259,6 +285,21 @@ internal object VocalSepNpuDiag {
                 val q = qnnRun(env, qnnDir, tmp, label, model, "1", VocalSepQnn.FINALIZE, COMPILE_TIMEOUT_MS, xs, listOf(outName)) { ms -> progress.value = head + "\n" + tr("编译中，已等待 {0} 秒", ms / 1000) }
                 q to "改写 ${r.count} 处，${r.model.nodes.size} 个节点，${q.ctxSum}"
             }.onSuccess { (q, extra) -> reportLine(refs, label, q.outs.map { it.getValue(outName).data }, q.compileMs, q.runMs, extra, partsOf(extra), lines) }
+             .onFailure { e -> if (e is Stop) throw e; failLine(label, e, lines) }
+        }
+        // feat/qnn-shim：经垫片加 HTP 图配置的写法（真机测试用）
+        L.i("$TAG [GELU]：QNN 垫片项 ${SHIM.joinToString("、") { "${it.v.tag}+${it.cfg}" }}；垫片 ${QnnShim.status()}")
+        for ((si, item) in SHIM.withIndex()) {
+            check()
+            val label = variantLabel(item.v) + " + " + cfgLabel(item.cfg) + " [${item.v.tag}+g${item.cfg.replace("=", "")}]"
+            val head = tr("诊断 {0}/{1}：{2}", variants.size + si + 1, total, label)
+            progress.value = head
+            runCatching {
+                val r = VocalSepNpuGraph.apply(m0, item.v)
+                val model = OnnxSub.build(r.model, r.model.nodes.indices.toList(), OnnxSub.graphInputs(r.model), r.model.outputs, rd)
+                val q = qnnRun(env, qnnDir, tmp, label, model, "1", VocalSepQnn.FINALIZE, COMPILE_TIMEOUT_MS, xs, listOf(outName), item.cfg) { ms -> progress.value = head + "\n" + tr("编译中，已等待 {0} 秒", ms / 1000) }
+                q to "改写 ${r.count} 处，${r.model.nodes.size} 个节点，HTP 图配置 ${item.cfg}（${QnnShim.describe(item.cfg)}，经垫片），${q.ctxSum}"
+            }.onSuccess { (q, extra) -> reportLine(refs, label, q.outs.map { o -> o.getValue(outName).data }, q.compileMs, q.runMs, extra, partsOf(extra), lines) }
              .onFailure { e -> if (e is Stop) throw e; failLine(label, e, lines) }
         }
         if (!maskCpu) return

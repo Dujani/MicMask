@@ -264,6 +264,8 @@ class LiveRvc(private val open0: (String) -> Any?) {
         /** MeanVC2 高频补全下发值（TX_LIVE_TUNE）的日志名 */
         fun bweModeLabel(m: Int) = when (m) { 0 -> "关"; 1 -> "自动"; 2 -> "LavaSR"; 3 -> "NovaSR"; else -> "未下发（旧版 App）" }
         const val FUSED_NEON_FLAG = 16
+        /** feat/qnn-shim：「HuBERT NPU 关激活融合」实验开关（setVocoder 的值再加 64）：HuBERT 首次编译 QNN 时经垫片加 HTP 图配置 15=0（[QnnShim]） */
+        const val HUB_NOFUSE_FLAG = 64
         val NETG_FILES = ModelStore.LIVE_NETG_ALL
         const val SR = 48000
         const val T = 100                 // 流式窗口帧数（10 ms/帧）
@@ -665,8 +667,15 @@ class LiveRvc(private val open0: (String) -> Any?) {
         val backend = v and 3
         val hubNpu = v and 4 != 0
         val fused = rvcCanUseNeon(backend) && (v and FUSED_NEON_FLAG) != 0
-        val changed = backend != vocoder || hubNpu != hubWant || fused != fusedNeon
+        val noFuse = v and HUB_NOFUSE_FLAG != 0
+        // 关激活融合只在 HuBERT 用 NPU 时有意义：开关变了且 HuBERT 用 NPU 才重新加载
+        val changed = backend != vocoder || hubNpu != hubWant || fused != fusedNeon || (hubNpu && noFuse != QnnShim.hubNoFuse)
         vocoder = backend; hubWant = hubNpu; fusedNeon = fused
+        // 进程级开关（QnnShim.hubNoFuse）只在这次要 HuBERT 上 NPU 时跟着改：别的调用（如只用 ORT 的临时引擎）不带这一位，不能把它清掉
+        if (hubNpu) {
+            if (noFuse != QnnShim.hubNoFuse) L.i("HuBERT NPU 关激活融合（实验）→ ${if (noFuse) "开" else "关"}")
+            QnnShim.hubNoFuse = noFuse
+        }
         // 8 = FCPE_FLAG 音高用 FCPE，32 = ASTRA_FLAG 音高用 AstraF0。只换音高会话（后台加载、在特征线程上换），不重载 HuBERT / 合成器
         setPitchKind(f0KindOf(v))
         return changed

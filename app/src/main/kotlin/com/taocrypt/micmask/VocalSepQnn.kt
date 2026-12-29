@@ -104,7 +104,7 @@ internal object VocalSepQnn {
             // 生成：只建会话（ORT 写出上下文）再关掉，在独立线程里跑；放弃等待后线程跑完时把 .tmp 改名留作缓存（下次直接加载）
             fun gen(): Long {
                 val tg = System.currentTimeMillis()
-                try { opts(qnnDir, tmp).use { so -> env.createSession(npuF.absolutePath, so).close() } } catch (e: Throwable) { tmp.delete(); throw e }
+                try { QnnShim.locked(null, "人声分离 骁龙 NPU 编译") { opts(qnnDir, tmp).use { so -> env.createSession(npuF.absolutePath, so).close() } } } catch (e: Throwable) { tmp.delete(); throw e }
                 if (!tmp.isFile || tmp.length() == 0L || !tmp.renameTo(ctxF)) { tmp.delete(); throw IllegalStateException("没生成 QNN 上下文文件") }
                 return System.currentTimeMillis() - tg
             }
@@ -123,7 +123,7 @@ internal object VocalSepQnn {
         onStage(tr("准备 NPU"))
         val tl = System.currentTimeMillis()
         val so = opts(qnnDir, null)
-        val s = try { env.createSession(ctxF.absolutePath, so) } catch (e: Throwable) {
+        val s = try { QnnShim.locked(null, "人声分离 骁龙 NPU 加载") { env.createSession(ctxF.absolutePath, so) } } catch (e: Throwable) {
             so.close(); ctxF.delete(); L.e("$what：从缓存加载失败，删缓存下次重建", e)
             throw VocalSepNpu.Unavailable(tr("加载 NPU 图失败：{0}", e.message?.take(80) ?: ""))
         }

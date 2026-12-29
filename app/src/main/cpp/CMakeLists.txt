@@ -87,3 +87,10 @@ if(MM_LOCALVQE AND ANDROID_ABI STREQUAL "arm64-v8a")
   target_link_libraries(micmask_lvqe PRIVATE dvqe_graph log)
   target_link_options(micmask_lvqe PRIVATE -Wl,--gc-sections -Wl,-z,max-page-size=16384)
 endif()
+
+# QNN HTP 后端垫片（feat/qnn-shim，实验）：ORT QNN EP 的 backend_path 指向它，它加载用户下载的真 libQnnHtp.so（不随 APK 分发），
+# 建图时按环境变量 MM_QNN_GCFG 追加 HTP 自定义图配置（如 15=0 关高级激活融合、16=1 高精度 Sigmoid）。只链 libdl / liblog，不含高通头文件与代码。
+add_library(micmask_qnnshim SHARED qnnshim/qnnshim.c)
+target_compile_options(micmask_qnnshim PRIVATE -O2 -fvisibility=hidden -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(micmask_qnnshim PRIVATE dl log)
+target_link_options(micmask_qnnshim PRIVATE -Wl,-z,max-page-size=16384)
