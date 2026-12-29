@@ -118,6 +118,7 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
     val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) vm.startRecording() else Toast.makeText(ctx, tr("没有麦克风权限，无法录音"), Toast.LENGTH_LONG).show()
     }
+    val impPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> vm.importRecordings(uris) }
     var recList by remember { mutableStateOf<List<MainViewModel.InputItem>?>(null) }
     var resList by remember { mutableStateOf<List<File>?>(null) }
     // 阶段 B13：单条和历史结果多选导出共用一个弹窗（一条时多「分享 WAV」）
@@ -571,6 +572,8 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                     if (st.speakerMode) Text(tr("未授权 Shizuku：设为待发送后，在变声页用悬浮球外放"), fontSize = persFontSize(11f), color = Dim, modifier = Modifier.padding(top = 6.dp))
                     if (addOpen) {
                         var nm by remember(rf) { mutableStateOf(rf.nameWithoutExtension.substringBefore("_micmask_").take(40)) }
+                        val groups = remember { vm.fxGroups() }
+                        var g by remember { mutableStateOf(groups.firstOrNull { it != com.taocrypt.micmask.SoundBoard.PACK_FX } ?: tr("我的音效")) }
                         WindowDialog(show = true, title = tr("加入本地音频"), summary = tr("加入后在语音页的「本地音频」里，可以送麦或外放"), onDismissRequest = { addOpen = false }) {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 if (groups.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -584,7 +587,7 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                                 TextField(value = nm, onValueChange = { nm = it.take(40) }, label = tr("音效名"), singleLine = true)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     TextButton(tr("取消"), onClick = { addOpen = false }, modifier = Modifier.weight(1f))
-                                    TextButton(tr("加入"), onClick = { vm.addFileToLocal(rf, nm); addOpen = false },
+                                    TextButton(tr("加入"), onClick = { vm.addFileToLocal(rf, nm, g); addOpen = false },
                                         modifier = Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
                                 }
                             }
@@ -665,10 +668,6 @@ internal fun FilePage(vm: MainViewModel, st: UiState) {
                 TextButton(tr("取消"), onClick = { vsepDel = false }, modifier = Modifier.weight(1f))
                 TextButton(tr("删除"), onClick = { vm.vsepDelete(); vsepDel = false }, modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.textButtonColorsPrimary())
-                if (com.taocrypt.micmask.AudioFormats.oggSupported(android.os.Build.VERSION.SDK_INT))
-                    TextButton(tr("OGG（Opus 64kbps，体积最小）"), onClick = { vm.exportResult(f, com.taocrypt.micmask.AudioFormats.OGG); expOpen = null }, modifier = Modifier.fillMaxWidth())
-                TextButton(tr("分享 WAV"), onClick = { vm.shareResult(f); expOpen = null }, modifier = Modifier.fillMaxWidth())
-                TextButton(tr("取消"), onClick = { expOpen = null }, modifier = Modifier.fillMaxWidth())
             }
         }
     }
@@ -841,6 +840,8 @@ private fun ExportDialog(vm: MainViewModel, fs: List<File>, onDismiss: () -> Uni
             TextButton(tr("WAV（无损，体积大）"), onClick = { vm.exportResults(fs, m4a = false); onDismiss() }, modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.textButtonColorsPrimary())
             TextButton(tr("M4A（AAC 128k，约小 5 倍）"), onClick = { vm.exportResults(fs, m4a = true); onDismiss() }, modifier = Modifier.fillMaxWidth())
+            if (fs.size == 1 && com.taocrypt.micmask.AudioFormats.oggSupported(android.os.Build.VERSION.SDK_INT))
+                TextButton(tr("OGG（Opus 64kbps，体积最小）"), onClick = { vm.exportResult(fs[0], com.taocrypt.micmask.AudioFormats.OGG); onDismiss() }, modifier = Modifier.fillMaxWidth())
             if (fs.size == 1) TextButton(tr("分享 WAV"), onClick = { vm.shareResult(fs[0]); onDismiss() }, modifier = Modifier.fillMaxWidth())
             TextButton(tr("取消"), onClick = onDismiss, modifier = Modifier.fillMaxWidth())
         }

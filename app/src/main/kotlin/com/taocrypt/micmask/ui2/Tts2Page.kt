@@ -58,7 +58,7 @@ import kotlin.math.roundToInt
 internal fun Tts2Page(vm: MainViewModel, st: UiState) {
     val ctx = LocalContext.current
     val t2 by vm.tts2.collectAsStateWithLifecycle()
-    val clip = remember { ClipPlayer() }
+    val clip = remember { ClipPlayer(MediaClipEngine) }
     DisposableEffect(Unit) { onDispose { clip.stop() } }
     LaunchedEffect(Unit) { vm.tts2Refresh(); vm.refreshVoices() }
 

@@ -60,7 +60,7 @@ internal fun CloudPage(vm: MainViewModel, st: UiState, open: (String) -> Unit = 
     val t2 by vm.tts2.collectAsStateWithLifecycle()
     val recorder = remember { Recorder(ctx) }
     val recState by recorder.state.collectAsStateWithLifecycle()
-    val clip = remember { ClipPlayer() }
+    val clip = remember { ClipPlayer(MediaClipEngine) }
     var msg by remember { mutableStateOf<String?>(null) }
     var tokenInput by remember { mutableStateOf("") }
     var hostInput by remember(cl.mode) { mutableStateOf(cl.host) }

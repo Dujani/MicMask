@@ -5849,9 +5849,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun packInfo(group: String) = SoundBoard.packInfo(ctx, group)
     fun fxGroups() = SoundBoard.fxGroups(ctx)
     /** 文件变声结果加进「本地音频」（阶段 B6，原来是加进音效包分组） */
-    fun addFileToLocal(f: File, name: String) {
+    fun addFileToLocal(f: File, name: String, group: String = SoundBoard.PACK_LOCAL) {
         viewModelScope.launch {
-            val r = kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { SoundBoard.importFile(ctx, f, SoundBoard.PACK_LOCAL, SoundBoard.safe(name.ifBlank { f.nameWithoutExtension }.take(40))) } }
+            val r = kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { SoundBoard.importFile(ctx, f, SoundBoard.safe(group.ifBlank { SoundBoard.PACK_LOCAL }), SoundBoard.safe(name.ifBlank { f.nameWithoutExtension }.take(40))) } }
             r.onSuccess { L.i("文件变声结果加入本地音频：${it.name}") }
             _state.value = _state.value.copy(sounds = SoundBoard.list(ctx),
                 toast = r.fold({ tr("已加入本地音频：{0}", it.name) }, { L.e("加入本地音频失败", it); tr("加入失败：{0}", it.message) }))
@@ -6811,16 +6811,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val r = try { kotlinx.coroutines.withContext(Dispatchers.IO) {
                 runCatching {
-                    val man = repoManifest ?: run {
-                        val urls = _state.value.repos.filter { it.on }.map { it.url }
-                        val fetched = if (urls.isNotEmpty())
-                            runCatching { com.taocrypt.micmask.repo.ModelRepo.fetchAll(urls) }.getOrNull() else null
-                        fetched ?: com.taocrypt.micmask.repo.ModelRepo.fetch(
-                            "https://www.modelscope.ai/models/Taocrypt/MicMask")
-                    }
-                    repoManifest = man
-                    val netG = man.file.firstOrNull { it.name == ModelStore.NET_G }
-                    com.taocrypt.micmask.repo.BaseModels.repair(ctx, netG, reinstall) { p, n, done, total ->
+                    com.taocrypt.micmask.repo.BaseModels.repair(ctx, reinstall) { p, n, done, total ->
                         dlTick(p, n, done, total)
                     }
                 }
@@ -9261,6 +9252,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    fun importRecordings(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        _state.value = _state.value.copy(busy = true, stage = tr("导入音频"), progress = 0.02f, error = null)
+        viewModelScope.launch(Dispatchers.Default) {
+            var ok = 0; val fail = mutableListOf<String>()
+            uris.forEachIndexed { i, u ->
+                val nm = runCatching { AudioIo.displayName(ctx, u) }.getOrDefault("")
+                _state.value = _state.value.copy(srcLoading = tr("导入 {0}/{1} · {2}", i + 1, uris.size, nm), progress = i.toFloat() / uris.size)
+                runCatching {
+                    val d = AudioIo.decodeTo16k(ctx, u)
+                    val base = d.sourceName.substringBeforeLast('.').replace(Regex("[\\\\/:*?\"<>|\\s]+"), "_").take(40).ifBlank { "audio" }
+                    var name = "imp_$base"; var k = 1
+                    while (File(AudioIo.recordingsDir(ctx), "$name.wav").exists()) name = "imp_${base}_${++k}"
+                    AudioIo.saveLocalWav(ctx, d.samples, 16000, "recordings", name, normalize = false)
+                    ok++
+                }.onFailure { L.e("导入录音失败 $u", it); fail += AudioIo.displayName(ctx, u) }
+                _state.value = _state.value.copy(progress = (i + 1f) / uris.size)
+            }
+            L.i("导入历史录音 $ok/${uris.size}")
+            _state.value = _state.value.copy(busy = false, srcLoading = null, recCount = listRecordings().size,
+                toast = tr("已导入 {0} 条到历史录音", ok) + if (fail.isNotEmpty()) tr("，{0} 条失败：{1}", fail.size, fail.joinToString("、")) else "")
+        }
+    }
+
 
     fun listRecordings(): List<File> = AudioIo.listWavs(ctx, "recordings")
 

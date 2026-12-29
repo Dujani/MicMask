@@ -168,7 +168,7 @@ object ModelStore {
         return n
     }
     /** 只有文件变声用的模型（合成器 + 检索索引）；hubert/rmvpe 实时也要用，不在这里删 */
-    val FILE_ONLY = listOf(NET_G, INDEX)
+    val FILE_ONLY = listOf(INDEX)
     fun fileOnlyBytes(ctx: Context): Long = FILE_ONLY.sumOf { n -> candidateDirs(ctx).sumOf { File(it, n).takeIf { f -> f.isFile }?.length() ?: 0L } }
     /** 删除文件变声模型，返回释放的字节数 */
     fun deleteFileModels(ctx: Context): Long {

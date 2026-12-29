@@ -100,7 +100,7 @@ object BaseModels {
     data class FileStatus(val name: String, val ok: Boolean, val detail: String)
 
     /** Nombres de los tres modelos base que necesitan los samples/conversión. */
-    val CONVERSION_NAMES: List<String> get() = FILES.map { it.name } + ModelStore.NET_G
+    val CONVERSION_NAMES: List<String> get() = FILES.map { it.name }
 
     /** Plan puro: Corregir toca solo faltantes/dañados; Descargar reinstala los tres. */
     fun planRepair(statuses: List<FileStatus>, reinstall: Boolean): List<String> =
@@ -118,14 +118,9 @@ object BaseModels {
         return FileStatus(name, true, "ok ${cur.length()}")
     }
 
-    /**
-     * Verificación real (tamaño + SHA-256) de HuBERT, RMVPE y el modelo de
-     * conversión. El tercero se verifica contra el manifiesto del repositorio
-     * ([netG]); sin manifiesto solo se puede comprobar presencia/tamaño.
-     */
-    fun verify(ctx: Context, netG: ModelRepo.RFile?): List<FileStatus> =
-        FILES.map { checkFile(ctx, it.name, it.size, it.sha256) } +
-            checkFile(ctx, ModelStore.NET_G, netG?.size ?: 0L, netG?.sha256 ?: "")
+    /** Verificación real (tamaño + SHA-256) de HuBERT y RMVPE. */
+    fun verify(ctx: Context): List<FileStatus> =
+        FILES.map { checkFile(ctx, it.name, it.size, it.sha256) }
 
     private fun deleteCopies(ctx: Context, name: String) {
         for (dir in listOf(ModelStore.internalDir(ctx), ModelStore.externalDir(ctx))) {
@@ -151,23 +146,19 @@ object BaseModels {
      */
     fun repair(
         ctx: Context,
-        netG: ModelRepo.RFile?,
         reinstall: Boolean,
         progress: (Float, String, Long, Long) -> Unit,
     ): List<FileStatus> {
         val dir = ModelStore.internalDir(ctx).also { it.mkdirs() }
         progress(0.02f, tr("界面：Verificando modelos base…"), 0L, 0L)
-        val before = verify(ctx, netG)
+        val before = verify(ctx)
         val plan = planRepair(before, reinstall)
         if (plan.isEmpty()) { progress(1f, "", 0L, 0L); return before }
-        if (ModelStore.NET_G in plan && netG == null)
-            throw java.io.IOException(tr("界面：Falta el modelo de conversión y no se pudo obtener su manifiesto de descarga."))
         if (reinstall) {
             progress(0.04f, tr("界面：Borrando copias anteriores…"), 0L, 0L)
             plan.forEach { deleteCopies(ctx, it) }
         }
-        val sizes = FILES.associate { it.name to it.size } +
-            (ModelStore.NET_G to (netG?.size ?: 0L))
+        val sizes = FILES.associate { it.name to it.size }
         val total = plan.sumOf { sizes[it] ?: 0L }.coerceAtLeast(1L)
         var done = 0L
         fun emit(fracOfFile: Float, name: String, size: Long) {
@@ -178,19 +169,14 @@ object BaseModels {
         }
         for (name in plan) {
             val dst = File(dir, name)
-            val pinned = FILES.firstOrNull { it.name == name }
-            if (pinned != null) {
-                ModelRepo.downloadPinned(pinned.sources, dst, pinned.sha256, pinned.size) { emit(it, name, pinned.size) }
-            } else {
-                val f = netG!!
-                ModelRepo.downloadOne(f, dst) { emit(it, name, f.size) }
-            }
+            val pinned = FILES.first { it.name == name }
+            ModelRepo.downloadPinned(pinned.sources, dst, pinned.sha256, pinned.size) { emit(it, name, pinned.size) }
             done += dst.length()
             ModelStore.dropExternal(ctx, name, "modelos base")
             L.i("Modelos base ${if (reinstall) "reinstalado" else "corregido"}: $name ${dst.length()} bytes")
         }
         progress(0.93f, tr("界面：Verificando instalación…"), total, total)
-        val after = verify(ctx, netG)
+        val after = verify(ctx)
         progress(1f, "", total, total)
         return after
     }

@@ -868,7 +868,7 @@ internal class FileVcRunner(private val ctx: Context) : java.io.Closeable {
         val closeTail: (OrtSession) -> Unit = { s -> runCatching { s.close() }; tailOpts.forEach { runCatching { it.close() } } }
         // 阶段 B10：骁龙走 QnnRmvpe（同实时的「音高骁龙 NPU」：U-Net 在 HTP，GRU 尾段 CPU；首次和 CPU 比 salience 余弦 ≥0.97，结论记在 .json）
         val rm = if (MtkVocoder.supported) MtkRmvpe.open(rmF, t, env, mels.map { it.first }, frames, ref, mkTail, closeTail)
-            else QnnRmvpe.open(env, qnnDir!!, rmF, t, mels.map { it.first }, frames, ref, mkTail, closeTail, if (path.isEmpty()) "" else "（文件变声 $path）")
+            else QnnRmvpe.open(env, qnnDir!!, rmF, t, mels.map { it.first }, frames, ref, mkTail, closeTail, tag = if (path.isEmpty()) "" else "（文件变声 $path）")
         if (rm == null) tailOpts.forEach { runCatching { it.close() } }
         return rm
     }

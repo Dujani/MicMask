@@ -57,7 +57,7 @@ internal fun TranslatePage(vm: MainViewModel, st: UiState) {
     val t2 by vm.tts2.collectAsStateWithLifecycle()
     val recorder = remember { Recorder(ctx) }
     val recState by recorder.state.collectAsStateWithLifecycle()
-    val clip = remember { ClipPlayer() }
+    val clip = remember { ClipPlayer(MediaClipEngine) }
     var msg by remember { mutableStateOf<String?>(null) }
     DisposableEffect(Unit) { onDispose { recorder.release(); clip.stop() } }
     LaunchedEffect(Unit) { vm.trRefresh(); vm.tts2Refresh() }

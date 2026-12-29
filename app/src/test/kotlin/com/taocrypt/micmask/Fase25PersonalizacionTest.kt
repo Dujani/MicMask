@@ -150,15 +150,14 @@ class Fase25PersonalizacionTest {
         val statuses = listOf(
             BaseModels.FileStatus("hubert_dyn8.onnx", ok = true, detail = "ok"),
             BaseModels.FileStatus("rmvpe_q8.onnx", ok = false, detail = "missing"),
-            BaseModels.FileStatus(ModelStore.NET_G, ok = false, detail = "sha256"),
         )
         // Corregir: solo faltante/dañado.
-        assertEquals(listOf("rmvpe_q8.onnx", ModelStore.NET_G),
+        assertEquals(listOf("rmvpe_q8.onnx"),
             BaseModels.planRepair(statuses, reinstall = false))
         // Descargar: reinstala los tres limpios.
         assertEquals(BaseModels.CONVERSION_NAMES,
             BaseModels.planRepair(statuses, reinstall = true))
-        assertEquals(3, BaseModels.CONVERSION_NAMES.size)
+        assertEquals(2, BaseModels.CONVERSION_NAMES.size)
         // Todo bien: Corregir no descarga nada.
         assertTrue(BaseModels.planRepair(
             statuses.map { it.copy(ok = true) }, reinstall = false).isEmpty())

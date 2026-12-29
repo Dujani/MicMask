@@ -183,7 +183,7 @@ object QnnVocoder {
         val graphFile = if (backend.isGpu) File(base.path + ".dec.onnx") else ctx
         if (backend.isGpu) {
             if (!graphFile.isFile || graphFile.length() == 0L) {
-                try { writeGraph(parse(split.blob, weights = true), t, hasCond, graphFile) }
+                try { DecOnnx.writeGraph(DecOnnx.parse(split.blob, weights = true), t, hasCond, graphFile) }
                 catch (e: Throwable) {
                     graphFile.delete()
                     L.e("QNN GPU 声码器：写 dec 图失败", e)
