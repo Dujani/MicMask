@@ -9,7 +9,7 @@ class QnnHubLongStageTest {
     @Test fun stageText() {
         // En el fork el texto va traducido (tr): se comprueba HuBERT y el tiempo, no el idioma.
         assertTrue(QnnHubLong.genStage(0).contains("HuBERT"))
-        assertTrue(QnnHubLong.genStage(72_400).endsWith("1:12"))
+        assertTrue(QnnHubLong.genStage(72_400).contains("1:12"))
         assertEquals("0:05", QnnHubLong.mmss(5_999))
         assertEquals("2:15", QnnHubLong.mmss(135_126))
     }

@@ -4721,7 +4721,7 @@
  "展开页面板内的搜索框（预览里不显示，保存后在悬浮窗里生效）": "El cuadro de búsqueda dentro del panel expandido (no se muestra en la vista previa; toma efecto en la ventana flotante después de guardar)",
  "左": "Izquierda",
  "左声道": "Canal izquierdo",
- "已 {0}": "{0} elapsed",
+ "已 {0}": "van {0}",
  "已为此音色补生成 fp32 模型（{0} MB，用时 {1} 秒）": "Generado un modelo fp32 para esta voz ({0} MB, tomó {1} s)",
  "已从 int8 模型补生成": "Reconstruido del modelo int8",
  "已分离人声": "vocales separadas",
