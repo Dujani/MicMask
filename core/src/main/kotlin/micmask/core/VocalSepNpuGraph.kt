@@ -71,11 +71,31 @@ object VocalSepNpuGraph {
     }
 
     /**
-     * 骁龙 QNN 正常路径用的 NPU 图。test9：as-mask（只把 mask 头 6 处 GELU 写成 A&S relu 拆分，其余 18 处保持原生 Gelu）。
-     * 真机 test8 诊断（SM8650 / V75 / QNN 2.42.0，observed）：as-mask 29.1 dB / 118 ms，as 30.9 / 211，原生 15.3 / 105，tanh 24.1 / 160，
-     * as-mask+t 31.0 / 164，mask 留 CPU 31.4 / 289 → as-mask 精度过阈值（20）且单窗接近原生。test8 是 as（24 处），test7 是 s5。
+     * 骁龙 QNN 正常路径首选的 NPU 图（qnnshim-test2，用户 12-29 19:47 批准）：s5-mask（只把 mask 头 6 处 GELU 写成 x·sigmoid(五次)，其余 18 处原生 Gelu），
+     * 且首次编译经 QNN 垫片加 HTP 图配置 [DEFAULT_CFG]（高精度 Sigmoid）——合起来是 [QNN_PRIMARY]。
+     * 真机 qnnshim-test1 诊断（SM8650 / V75 / QNN 2.42.0，observed）：s5-mask+16=1 31.1 dB / 101 ms / 编译 103 s，as-mask 29.1 / 116，
+     * s5+16=1 33.8 / 191，as-mask+16=1 29.1 / 118，原生+15=0 15.5（关融合无效）→ HTP Sigmoid 默认精度是根因，高精度 Sigmoid 下 s5-mask 又准又快。
+     * test9–test1 的默认是 as-mask（现在是 [FALLBACK]：垫片不可用 / 带配置编译出错时用）。
      */
-    val DEFAULT = Variant(Gelu.AS_SPLIT, setOf("mask"))
+    val DEFAULT = Variant(Gelu.SIG5, setOf("mask"))
+    /** [DEFAULT] 首次编译要加的 HTP 图配置：QNN_HTP_GRAPH_CONFIG_OPTION_HIGH_PRECISION_SIGMOID = true（ORT 1.29 未暴露，经垫片 MM_QNN_GCFG） */
+    const val DEFAULT_CFG = "16=1"
+    /**
+     * 骁龙回退变体：as-mask（不加图配置，test9–test1 的默认；真机 29.1 dB / 116–118 ms）。QNN 垫片不可用、带配置编译出错或进程崩溃时本次改用它。
+     */
+    val FALLBACK = Variant(Gelu.AS_SPLIT, setOf("mask"))
+
+    /** 骁龙 QNN 的一种编译方案：图变体 + 首次编译的 HTP 图配置（null = 不加）。[tag] 进上下文 / 结论文件名与结论 tpl（如 s5-mask_g161、as-mask） */
+    class QnnPlan(val v: Variant, val cfg: String?) {
+        val tag: String get() = v.tag + cfgTag(cfg)
+        override fun toString() = tag
+    }
+    val QNN_PRIMARY = QnnPlan(DEFAULT, DEFAULT_CFG)
+    val QNN_FALLBACK = QnnPlan(FALLBACK, null)
+
+    /** 图配置的文件名标记：null / 空 → ""；"15=0" → "_g150"；"15=0,16=1" → "_g150-161" */
+    fun cfgTag(cfg: String?): String = if (cfg.isNullOrBlank()) "" else
+        "_g" + cfg.split(',').map { it.trim() }.filter { it.isNotEmpty() }.joinToString("-") { it.replace("=", "") }
 
     /**
      * test9：天玑（LiteRT + 联发科编译插件）写 .tflite 前用的图变体：as（24 处全换，不用内置 GELU）。未经天玑真机验证（inferred）。
