@@ -25,7 +25,7 @@ object QnnShim {
     /** QNN_HTP_GRAPH_CONFIG_OPTION_ADVANCED_ACTIVATION_FUSION = false（同 onnxruntime-qnn PR #1315 的 disable_htp_advanced_activation_fusion=1） */
     const val CFG_NOFUSE = "15=0"
     /** QNN_HTP_GRAPH_CONFIG_OPTION_HIGH_PRECISION_SIGMOID = true（ORT 未暴露） */
-    const val CFG_HPSIG = "16=1"
+    const val CFG_HPSIG = micmask.core.VocalSepNpuGraph.DEFAULT_CFG
 
     /**
      * 「HuBERT NPU 关激活融合」实验开关（默认关）。App 进程由 MainViewModel 从设置读（pref ai_hub_nofuse），
@@ -36,8 +36,7 @@ object QnnShim {
     fun hubCfg(): String? = if (hubNoFuse) CFG_NOFUSE else null
 
     /** 缓存文件名标记：null / 空 → ""；"15=0" → "_g150"；"15=0,16=1" → "_g150-161" */
-    fun tag(cfg: String?): String = if (cfg.isNullOrBlank()) "" else
-        "_g" + cfg.split(',').map { it.trim() }.filter { it.isNotEmpty() }.joinToString("-") { it.replace("=", "") }
+    fun tag(cfg: String?): String = micmask.core.VocalSepNpuGraph.cfgTag(cfg)
 
     /** 日志用：配置的说明 */
     fun describe(cfg: String?): String = if (cfg.isNullOrBlank()) "无（原样）" else cfg.split(',').joinToString("，") { kv ->
@@ -186,14 +185,21 @@ internal object QnnShimUse {
     }
 
     /**
-     * 首次编译：[QnnShim.locked] 里跑 [block]；带配置时前后读垫片计数，记一行「本次给几个图加了配置」（0 = 没经过垫片建图，配置没生效）
+     * 首次编译：[QnnShim.locked] 里跑 [block]；带配置时前后读垫片计数，记一行「本次给几个图加了配置」（0 = 没经过垫片建图，配置没生效），
+     * 并交给 [onCount]（-1 = 读不到计数）
      */
-    fun <T> compile(cfg: String?, what: String, block: () -> T): T {
+    fun <T> compile(cfg: String?, what: String, onCount: ((Int) -> Unit)? = null, block: () -> T): T {
         if (cfg.isNullOrBlank()) return QnnShim.locked(null, what, block)
-        val before = QnnShim.cfgCount()
-        val r = QnnShim.locked(cfg, what, block)
-        val after = QnnShim.cfgCount()
-        val n = if (before >= 0 && after >= 0) after - before else -1
+        var n = -1
+        val r = QnnShim.locked(cfg, what) {
+            // 计数在写锁里读：别的带配置编译不会插进来
+            val before = QnnShim.cfgCount()
+            val x = block()
+            val after = QnnShim.cfgCount()
+            n = if (before >= 0 && after >= 0) after - before else -1
+            x
+        }
+        onCount?.invoke(n)
         if (n > 0) L.i("$what：QNN 垫片给 $n 个图加了图配置 $cfg（${QnnShim.status()}）")
         else L.w("$what：QNN 垫片这次没给任何图加配置（$cfg 未生效，${QnnShim.status()}）")
         return r

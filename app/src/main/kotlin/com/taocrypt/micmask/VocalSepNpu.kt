@@ -50,6 +50,8 @@ internal object VocalSepNpu {
      * 沙箱 fp16 模拟各写法见 [VocalSepNpuGraph]，选 x·sigmoid(五次多项式)（s5，24 处全换，全是 HTP 支持的算子）。
      * test8：真机 s5 仍 15.3（HTP Sigmoid 本身精度差），改 as（A&S 7.1.26 relu 拆分，24 处，真机 30.9 dB）
      * test9：真机 test8 诊断 as-mask 29.1 dB / 118 ms（as 30.9 / 211）→ 默认 as-mask（只改 mask 头 6 处），_as 结论作废、重新编译校验
+     * qnnshim-test2：首选 s5-mask + 首次编译加 HTP 图配置 16=1（高精度 Sigmoid，经 QNN 垫片），方案 [VocalSepNpuGraph.QNN_PRIMARY]（标记 s5-mask_g161）；
+     *   垫片不可用 / 带配置编译出错时本次改用 [VocalSepNpuGraph.QNN_FALLBACK]（as-mask，不加配置），见 [VocalSepQnn.open]。旧的 _as-mask 结论不复用于首选方案。
      */
     val NPU_VARIANT: VocalSepNpuGraph.Variant = VocalSepNpuGraph.DEFAULT
     /**
@@ -59,8 +61,10 @@ internal object VocalSepNpu {
     val MTK_VARIANT: VocalSepNpuGraph.Variant = VocalSepNpuGraph.MTK_DEFAULT
     /** 本机正常路径用的图变体（天玑 / 骁龙） */
     fun variantNow(): VocalSepNpuGraph.Variant = if (mtk()) MTK_VARIANT else NPU_VARIANT
-    /** 结论 .json 的 tpl：模板标签 + 图变体，二者任一变了都重新校验 */
-    fun graphTagNow(): String = "${tplTagNow()}_${variantNow().tag}"
+    /** 本机正常路径方案的标记：天玑 = 图变体（as）；骁龙 = 首选方案 s5-mask_g161（回退方案的结论由 [VocalSepQnn] 显式传 as-mask） */
+    fun variantTagNow(): String = if (mtk()) MTK_VARIANT.tag else VocalSepNpuGraph.QNN_PRIMARY.tag
+    /** 结论 .json 的 tpl：模板标签 + 图变体（骁龙含图配置标记），二者任一变了都重新校验；[vtag] 显式给方案标记（骁龙回退方案用） */
+    fun graphTagNow(vtag: String? = null): String = "${tplTagNow()}_${vtag ?: variantTagNow()}"
 
     /**
      * 骁龙 QNN 用的图：在 [folded] 同目录写 npu_<变体>.onnx（常量仍按相对路径指向 folded.onnx.data，新加的标量常量内联），已有就直接用。
@@ -136,7 +140,7 @@ internal object VocalSepNpu {
      * 线程跑完后由 [onLate] 收尾（在那个线程上调用）。[block] 自己出错照原样抛出。
      */
     fun <T> guarded(what: String, meta: File, soc: String, cancelled: () -> Boolean, onStage: (String) -> Unit,
-                    onLate: (Result<T>, Long) -> Unit, block: () -> T): T {
+                    onLate: (Result<T>, Long) -> Unit, vtag: String? = null, block: () -> T): T {
         if (lingering.get() > 0) throw Unavailable(tr("上次的 NPU 准备还在后台进行，这次用 CPU"))
         skipReq = false
         val head = tr("正在为 NPU 准备人声分离（只需一次）")
@@ -163,7 +167,7 @@ internal object VocalSepNpu {
                 val why = NpuPrepGuard.why(r.kind, r.waitedMs)
                 L.w("$what：$why，放弃等待，这次用 CPU；原生编译线程打断不了，留在后台跑完（它不拿 NPU 锁，跑完会关掉会话、留下已生成的缓存）。" +
                     "结论已记（版本 ${BuildConfig.VERSION_CODE}），同版本不再自动尝试，可在「分离用 NPU」下重试")
-                writeMeta(meta, false, why, kind = r.kind, extra = mapOf("soc" to soc, "waitedMs" to r.waitedMs))
+                writeMeta(meta, false, why, kind = r.kind, extra = mapOf("soc" to soc, "waitedMs" to r.waitedMs), vtag = vtag)
                 throw PrepAbandoned(r.kind, when (r.kind) {
                     NpuPrepGuard.KIND_TIMEOUT -> tr("NPU 准备超过 {0} 秒，这次改用 CPU", NpuPrepGuard.TIMEOUT_MS / 1000)
                     NpuPrepGuard.KIND_SKIP -> tr("已跳过 NPU 准备，这次用 CPU")
@@ -288,10 +292,10 @@ internal object VocalSepNpu {
             j.optLong("ver", -1), j.optString("kind").ifEmpty { null }, j.optBoolean("crash", false), j.optString("tpl").ifEmpty { null })
     }.getOrNull()
 
-    fun writeMeta(f: File, ok: Boolean, why: String, snr: Double? = null, kind: String? = null, extra: Map<String, Any> = emptyMap()) {
+    fun writeMeta(f: File, ok: Boolean, why: String, snr: Double? = null, kind: String? = null, extra: Map<String, Any> = emptyMap(), vtag: String? = null) {
         runCatching {
             val j = org.json.JSONObject().put("ok", ok).put("why", why).put("rule", VocalSepNpuCheck.RULE).put("ver", BuildConfig.VERSION_CODE.toLong())
-            tplTagCache?.let { j.put("tpl", graphTagNow()) }
+            tplTagCache?.let { j.put("tpl", graphTagNow(vtag)) }
             if (snr != null && !snr.isNaN()) j.put("snr", snr)
             if (kind != null) j.put("kind", kind)
             for ((k, v) in extra) j.put(k, v)
@@ -303,7 +307,7 @@ internal object VocalSepNpu {
      * 之前的结论怎么处理：null = 没有结论（要校验）；true = 之前通过（直接用）；抛 [Unavailable] = 之前不通过。
      * 「试跑失败」且 versionCode 变了的作废重试（[NpuTrialVerdict.retry]）；判定规则升级时灰区的旧结论重判（返回 null）。
      */
-    fun prior(meta: File, what: String, ctxReady: () -> Boolean = { false }): Boolean? {
+    fun prior(meta: File, what: String, vtag: String? = null, ctxReady: () -> Boolean = { false }): Boolean? {
         val m = readMeta(meta) ?: return null
         if (NpuPrepGuard.isPrepFail(m.kind)) {
             val ready = ctxReady()
@@ -319,7 +323,7 @@ internal object VocalSepNpu {
         }
         // test5：校验不通过（含灰区 15–20 dB 没有上次通过结论的）按 versionCode + 模板标签记，同版本同模板直接用 CPU，不再编译 / 试跑 / 校验
         // test7：tpl 记「模板标签_图变体」（[graphTagNow]），换默认变体也重新校验
-        val tplNow = tplTagCache?.let { graphTagNow() }
+        val tplNow = tplTagCache?.let { graphTagNow(vtag) }
         if (!VocalSepNpuCheck.reuseFail(m.snr, m.rule, m.ver, m.tpl, BuildConfig.VERSION_CODE.toLong(), tplNow)) {
             L.i("$what：上次校验不通过（${m.why}；版本 ${m.ver} 模板 ${m.tpl ?: "?"}），${if (m.rule < VocalSepNpuCheck.RULE) "判定规则升级" else "App 版本或模板变了"}，重新校验")
             meta.delete(); return null
