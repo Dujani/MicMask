@@ -16,7 +16,12 @@ jobs:
           AFDIAN_TOKEN: ${{ secrets.AFDIAN_TOKEN }}
           AFDIAN_PLAN_ID: 5a2e6d94e42011f18ad35254001e7c00
           SHOW_REMARK: "1"
-        run: python3 tools/afdian_sponsors.py
+        run: |
+          if [ -z "$AFDIAN_USER_ID" ] || [ -z "$AFDIAN_TOKEN" ]; then
+            echo "::notice::Sin secretos AFDIAN_USER_ID/AFDIAN_TOKEN en este fork: se conserva la lista actual y no se llama a la API."
+            exit 0
+          fi
+          python3 tools/afdian_sponsors.py
       - name: 提交
         run: |
           git config user.name "Taocrypt"
